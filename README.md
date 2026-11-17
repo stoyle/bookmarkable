@@ -29,12 +29,23 @@ the reader in the background.
 
 ## Database and runtime
 
-Use a standard Postgres URL in `DATABASE_URL`. The development setting in
-`mise.toml` is for this checkout's local container. To use an existing
-development database, run `deno task migrate` followed by `deno task dev` with
-its URL in the environment. Review and commit `deno.lock` with dependency
-changes. Deno applies its publication-age policy at resolution and does not run
-npm lifecycle scripts by default.
+To use an existing development database, set `DATABASE_URL` before running
+`mise run dev`. The task will use that database for migrations and skip starting
+the container. `mise run down` and `mise run reset` act on the project's local
+container and volume.
+
+If Postgres is ready inside the container but the published port resets
+connections, check **System Settings → Privacy & Security → Local Network** for
+`container-runtime-linux`. Apple documents this symptom in its
+[port-forwarding issue](https://github.com/apple/container/issues/2029).
+
+Review and commit `deno.lock` with dependency changes. Deno applies its
+publication-age policy at resolution and disables npm lifecycle scripts by
+default.
+
+The dev task preloads the article parser so Deno resolves its npm modules before
+Vite loads server-side routes dynamically. The production build uses its normal
+imports.
 
 The initial app is intended for local, single-user use. The server tasks bind to
 loopback. Before hosting it, put it behind authenticated access and configure

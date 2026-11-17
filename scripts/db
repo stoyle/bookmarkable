@@ -4,6 +4,12 @@ set -eu
 name=bookmarkable-dev-db
 volume=bookmarkable-dev-pgdata
 image=docker.io/library/postgres:18
+port=55432
+
+if [ "${1:-}" = url ]; then
+  printf 'postgres://bookmarkable:bookmarkable-dev@127.0.0.1:%s/bookmarkable\n' "$port"
+  exit 0
+fi
 
 if ! command -v container >/dev/null 2>&1; then
   echo "Install Apple's container runtime with brew install container or from https://github.com/apple/container/releases, then run container system start." >&2
@@ -31,8 +37,8 @@ stop() {
 
 up() {
   if ! exists; then
-    container run --detach --platform linux/arm64 --name "$name" \
-      --publish 127.0.0.1:55432:5432 \
+    container run --detach --progress plain --platform linux/arm64 --name "$name" \
+      --publish "127.0.0.1:$port:5432" \
       --volume "$volume:/var/lib/postgresql" \
       --env POSTGRES_USER=bookmarkable \
       --env POSTGRES_PASSWORD=bookmarkable-dev \
@@ -62,5 +68,5 @@ case "${1:-}" in
     if container volume inspect "$volume" >/dev/null 2>&1; then container volume rm "$volume"; fi
     up
     ;;
-  *) echo "Usage: $0 up|down|reset" >&2; exit 2 ;;
+  *) echo "Usage: $0 up|down|reset|url" >&2; exit 2 ;;
 esac
