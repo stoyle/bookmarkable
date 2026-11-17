@@ -1,0 +1,35 @@
+import { saveInput } from "#lib/bookmark-input.ts";
+import { saveBookmark } from "#lib/server/bookmarks.ts";
+import { captureNext } from "#lib/server/capture.ts";
+import type { RequestHandler } from "./$types";
+
+export const POST: RequestHandler = async ({ request, url }) => {
+  if (request.headers.get("origin") !== url.origin) {
+    return Response.json({ error: "Open Bookmarkable to save this page." }, {
+      status: 403,
+    });
+  }
+
+  const body = await request.text();
+  if (body.length > 24_000) {
+    return Response.json({ error: "This link is too long." }, { status: 413 });
+  }
+
+  let input: unknown;
+  try {
+    input = JSON.parse(body);
+  } catch {
+    return Response.json({ error: "Invalid bookmark data." }, { status: 400 });
+  }
+
+  const result = saveInput.safeParse(input);
+  if (!result.success) {
+    return Response.json({ error: result.error.issues[0].message }, {
+      status: 400,
+    });
+  }
+
+  const bookmark = await saveBookmark(result.data);
+  if (bookmark.created) void captureNext();
+  return Response.json(bookmark, { status: bookmark.created ? 201 : 200 });
+};

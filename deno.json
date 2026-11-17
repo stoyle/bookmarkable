@@ -1,0 +1,19 @@
+{
+  "nodeModulesDir": "auto",
+  "unstable": [
+    "fmt-component"
+  ],
+  "exclude": [
+    ".svelte-kit",
+    "build",
+    "node_modules"
+  ],
+  "tasks": {
+    "dev": "deno run -A npm:vite dev --host 127.0.0.1",
+    "build": "deno run -A npm:vite build",
+    "check": "deno run -A npm:@sveltejs/kit sync && deno run -A npm:svelte-check --tsconfig ./tsconfig.json",
+    "migrate": "deno run --allow-env --allow-net --allow-read scripts/migrate.ts",
+    "start": "sh ./scripts/start",
+    "test": "deno test --allow-read=node_modules --allow-env"
+  }
+}

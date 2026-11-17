@@ -1,0 +1,163 @@
+import { Readability } from "@mozilla/readability";
+import createDOMPurify from "dompurify";
+import { JSDOM } from "jsdom";
+
+export function extractArticle(
+  { source, url, contentType }: {
+    source: Uint8Array;
+    url: string;
+    contentType: string;
+  },
+) {
+  const dom = new JSDOM(source, { url, contentType });
+  try {
+    const article = new Readability(dom.window.document, {
+      maxElemsToParse: 35_000,
+    }).parse();
+    if (!article?.content) throw new Error("No article text was found.");
+
+    const purifier = createDOMPurify(dom.window);
+    const fragment = purifier.sanitize(article.content, {
+      ALLOWED_TAGS: [
+        "a",
+        "p",
+        "div",
+        "span",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "ul",
+        "ol",
+        "li",
+        "dl",
+        "dt",
+        "dd",
+        "blockquote",
+        "pre",
+        "code",
+        "kbd",
+        "em",
+        "strong",
+        "b",
+        "i",
+        "del",
+        "s",
+        "sub",
+        "sup",
+        "hr",
+        "br",
+        "figure",
+        "figcaption",
+        "img",
+        "table",
+        "thead",
+        "tbody",
+        "tfoot",
+        "tr",
+        "th",
+        "td",
+        "details",
+        "summary",
+      ],
+      ALLOWED_ATTR: [
+        "href",
+        "src",
+        "alt",
+        "colspan",
+        "rowspan",
+        "scope",
+        "start",
+      ],
+      ALLOW_DATA_ATTR: false,
+      ALLOW_ARIA_ATTR: false,
+      RETURN_DOM_FRAGMENT: true,
+    });
+
+    for (const link of fragment.querySelectorAll("a[href]")) {
+      const href = absoluteUrl(link.getAttribute("href"), url);
+      if (href) {
+        link.setAttribute("href", href);
+        link.setAttribute("rel", "noreferrer noopener");
+        link.setAttribute("target", "_blank");
+      } else {
+        link.removeAttribute("href");
+      }
+    }
+    for (const image of fragment.querySelectorAll("img")) {
+      const src = absoluteUrl(image.getAttribute("src"), url);
+      if (!src) {
+        image.remove();
+        continue;
+      }
+      image.setAttribute("src", src);
+      image.setAttribute("loading", "lazy");
+      image.setAttribute("decoding", "async");
+      image.setAttribute("referrerpolicy", "no-referrer");
+    }
+
+    const body = dom.window.document.createElement("div");
+    body.append(fragment);
+    const title = compactText(article.title || "").slice(0, 500);
+    let first = body.firstElementChild;
+    while (
+      first?.matches("div, span") && first.firstElementChild &&
+      (first.firstChild === first.firstElementChild ||
+        first.firstChild?.textContent?.trim() === "")
+    ) {
+      first = first.firstElementChild;
+    }
+    if (
+      first?.matches("p, h1, h2") &&
+      compactText(first.textContent || "") === title
+    ) {
+      first.remove();
+    }
+    for (const details of body.querySelectorAll("details")) {
+      const summary = details.firstElementChild;
+      if (
+        summary?.tagName === "SUMMARY" && details.childElementCount === 1 &&
+        compactText(details.textContent || "") ===
+          compactText(summary.textContent || "")
+      ) {
+        details.remove();
+      }
+    }
+    const html = body.innerHTML;
+    body.querySelectorAll(
+      "p, div, br, li, tr, pre, blockquote, figcaption, h1, h2, h3, h4, h5, h6",
+    ).forEach((node) => node.after("\n"));
+    const text = compactText(body.textContent || "").slice(0, 180_000);
+    if (!text) throw new Error("No article text was found.");
+    const excerpt = compactText(article.excerpt || "");
+
+    return {
+      title,
+      byline: article.byline?.trim().slice(0, 300) || null,
+      excerpt: (excerpt && excerpt !== title ? excerpt : text).slice(0, 300),
+      html,
+      text,
+    };
+  } finally {
+    dom.window.close();
+  }
+}
+
+function compactText(input: string) {
+  return input.replace(/\s+/g, " ").trim();
+}
+
+function absoluteUrl(input: string | null, base: string) {
+  if (!input) return "";
+  try {
+    const url = new URL(input, base);
+    return ["http:", "https:"].includes(url.protocol) && !url.username &&
+        !url.password
+      ? url.href
+      : "";
+  } catch {
+    return "";
+  }
+}

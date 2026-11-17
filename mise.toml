@@ -1,0 +1,38 @@
+[tools]
+deno = "2.9.8"
+
+[env]
+DATABASE_URL = "postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/bookmarkable"
+
+[tasks.install]
+description = "Install locked project dependencies"
+run = "deno install --frozen"
+
+[tasks.dev]
+description = "Start local Postgres, apply migrations, and serve the app"
+depends = ["install"]
+run = ["./scripts/db up", "deno task migrate", "deno task dev"]
+
+[tasks.down]
+description = "Stop local Postgres and keep the development data"
+run = "./scripts/db down"
+
+[tasks.reset]
+description = "Recreate the disposable local Postgres database"
+depends = ["install"]
+run = ["./scripts/db reset", "deno task migrate"]
+
+[tasks.check]
+description = "Check formatting, lint, and types"
+depends = ["install"]
+run = ["deno fmt --check", "deno lint", "deno task check"]
+
+[tasks.build]
+description = "Build the production server"
+depends = ["install"]
+run = "deno task build"
+
+[tasks.test]
+description = "Run the capture safety tests"
+depends = ["install"]
+run = "deno task test"

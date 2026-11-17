@@ -1,0 +1,66 @@
+#!/bin/sh
+set -eu
+
+name=bookmarkable-dev-db
+volume=bookmarkable-dev-pgdata
+image=docker.io/library/postgres:18
+
+if ! command -v container >/dev/null 2>&1; then
+  echo "Install Apple's container runtime with brew install container or from https://github.com/apple/container/releases, then run container system start." >&2
+  exit 1
+fi
+
+if ! container list --all >/dev/null 2>&1; then
+  echo "Start Apple's container runtime with: container system start" >&2
+  exit 1
+fi
+
+exists() {
+  container inspect "$name" >/dev/null 2>&1
+}
+
+stop() {
+  if exists && ! container stop "$name" >/dev/null 2>&1; then
+    # A stopped container can also be reused.
+    if container exec "$name" true >/dev/null 2>&1; then
+      echo "Could not stop $name." >&2
+      exit 1
+    fi
+  fi
+}
+
+up() {
+  if ! exists; then
+    container run --detach --platform linux/arm64 --name "$name" \
+      --publish 127.0.0.1:55432:5432 \
+      --volume "$volume:/var/lib/postgresql" \
+      --env POSTGRES_USER=bookmarkable \
+      --env POSTGRES_PASSWORD=bookmarkable-dev \
+      --env POSTGRES_DB=bookmarkable \
+      "$image"
+  elif ! container exec "$name" true >/dev/null 2>&1; then
+    container start "$name"
+  fi
+
+  attempts=0
+  until container exec "$name" pg_isready -h 127.0.0.1 -U bookmarkable -d bookmarkable >/dev/null 2>&1; do
+    attempts=$((attempts + 1))
+    if [ "$attempts" -ge 60 ]; then
+      echo "Postgres did not become ready. Check: container logs $name" >&2
+      exit 1
+    fi
+    sleep 1
+  done
+}
+
+case "${1:-}" in
+  up) up ;;
+  down) stop ;;
+  reset)
+    stop
+    if exists; then container rm "$name"; fi
+    if container volume inspect "$volume" >/dev/null 2>&1; then container volume rm "$volume"; fi
+    up
+    ;;
+  *) echo "Usage: $0 up|down|reset" >&2; exit 2 ;;
+esac
