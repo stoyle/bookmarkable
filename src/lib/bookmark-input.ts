@@ -47,3 +47,11 @@ export const detailsInput = z.object({
 });
 
 export const bookmarkId = z.uuid();
+
+export const lifecycleAction = z.enum([
+  "archive",
+  "unarchive",
+  "trash",
+  "restore",
+]);
+export type LifecycleAction = z.infer<typeof lifecycleAction>;

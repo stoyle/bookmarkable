@@ -14,8 +14,8 @@ export async function captureNext() {
     >(
       `WITH next AS (
         SELECT id FROM bookmarks
-        WHERE capture_state = 'pending'
-          OR (capture_state = 'fetching' AND claimed_at < now() - interval '2 minutes')
+        WHERE trashed_at IS NULL AND (capture_state = 'pending'
+          OR (capture_state = 'fetching' AND claimed_at < now() - interval '2 minutes'))
         ORDER BY saved_at LIMIT 1 FOR UPDATE SKIP LOCKED
       )
       UPDATE bookmarks AS b
@@ -43,10 +43,37 @@ export async function captureNext() {
     }
 
     await db.query(
-      `UPDATE bookmarks SET capture_state = 'ready', claimed_at = NULL, claim_id = NULL,
-        title = coalesce(nullif($3, ''), title), byline = $4, excerpt = $5,
-        article_html = $6, article_text = $7, original_html = $8
-       WHERE id = $1 AND claim_id = $2`,
+      `WITH current_capture AS (
+        SELECT * FROM bookmarks WHERE id = $1 AND claim_id = $2 FOR UPDATE
+      ), new_version AS (
+        INSERT INTO bookmark_versions (
+          bookmark_id, version, captured_at, title, byline, article_html, article_text, original_html
+        )
+        SELECT id, coalesce(latest_version, 0) + 1, now(),
+          coalesce(nullif($3, ''), title), $4, $6, $7, $8
+        FROM current_capture
+        WHERE latest_version IS NULL OR
+          (title, byline, article_html, article_text)
+          IS DISTINCT FROM (coalesce(nullif($3, ''), title), $4, $6, $7)
+        RETURNING version
+      ), filled_layout AS (
+        UPDATE bookmark_versions AS v SET original_html = $8
+        FROM current_capture AS b
+        WHERE v.bookmark_id = b.id AND v.version = b.latest_version
+          AND v.original_html IS NULL AND $8 IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM new_version)
+        RETURNING v.version
+      )
+      UPDATE bookmarks AS b SET capture_state = 'ready', claimed_at = NULL, claim_id = NULL,
+        title = coalesce(nullif($3, ''), b.title), byline = $4, excerpt = $5,
+        article_html = $6, article_text = $7,
+        original_html = CASE
+          WHEN EXISTS (SELECT 1 FROM new_version) OR EXISTS (SELECT 1 FROM filled_layout) THEN $8
+          ELSE b.original_html
+        END,
+        latest_version = coalesce((SELECT version FROM new_version), b.latest_version),
+        last_checked_at = now(), last_check_changed = EXISTS (SELECT 1 FROM new_version)
+      FROM current_capture WHERE b.id = current_capture.id`,
       [
         job.id,
         job.claim_id,

@@ -689,3 +689,101 @@ mark {
   box-shadow: 0 6px 18px #202b251c;
   border-radius: 8px;
 }
+
+.reader-history {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  padding: 5px clamp(12px, 3vw, 40px);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.reader-dates,
+.history-actions,
+.version-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12px;
+}
+
+.reader-dates {
+  color: var(--muted);
+}
+
+.reader-feedback {
+  color: var(--green);
+  font-weight: 650;
+}
+
+.history-actions .button {
+  min-height: 30px;
+  font-size: 12px;
+}
+
+.version-form select {
+  max-width: 100%;
+  padding: 4px 6px;
+}
+
+.article-diff {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+.article-diff del,
+.diff-key del {
+  background: #fbe1de;
+  color: #75251d;
+}
+
+.article-diff ins,
+.diff-key ins {
+  background: #def1d9;
+  color: #20492a;
+}
+
+.row-action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.bookmark-actions {
+  position: relative;
+}
+
+.bookmark-actions summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.bookmark-actions form {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 4px);
+  right: 0;
+  display: grid;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px #202b251c;
+}
+
+.bookmark-archived {
+  font-weight: 650;
+}
+
+@media (max-width: 700px) {
+  .nav {
+    flex-wrap: wrap;
+  }
+}

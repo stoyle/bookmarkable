@@ -1,8 +1,8 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
-import { invalidate } from "$app/navigation";
 import { page } from "$app/state";
 import { saveInput } from "#lib/bookmark-input.ts";
+import BookmarkActions from "#lib/BookmarkActions.svelte";
 import Icon from "#lib/Icon.svelte";
 import { libraryUrl, snippetEnd, snippetStart } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -11,6 +11,14 @@ let { data, form }: PageProps = $props();
 let saving = $state(false);
 let validationError = $state("");
 let filters = $derived(data.filters);
+let title = $derived(
+  {
+    library: "Your library",
+    queue: "Read later",
+    archive: "Archived",
+    trash: "Trash",
+  }[filters.view],
+);
 let activeUrl = $derived(libraryUrl(filters));
 let bookmarklet = $derived(
   `javascript:(()=>{const p=new URLSearchParams({url:location.href,title:document.title.slice(0,500)});window.open(${
@@ -18,21 +26,10 @@ let bookmarklet = $derived(
   }+p,"bookmarkable-capture","popup,noopener,noreferrer,width=460,height=260")})()`,
 );
 
-$effect(() => {
-  if (
-    !data.bookmarks.some(({ capture_state }) =>
-      ["pending", "fetching"].includes(capture_state)
-    )
-  ) {
-    return;
-  }
-  const timer = window.setInterval(() => void invalidate("app:library"), 3000);
-  return () => window.clearInterval(timer);
-});
-
 const date = new Intl.DateTimeFormat("en", {
   day: "numeric",
   month: "short",
+  year: "numeric",
   timeZone: "UTC",
 });
 
@@ -50,7 +47,7 @@ function actionUrl(name: string) {
 </script>
 
 <svelte:head>
-  <title>{filters.queue ? "Read later" : "Library"} · Bookmarkable</title>
+  <title>{title} · Bookmarkable</title>
   <meta name="description"
     content="Your private library for bookmarks and saved articles.">
 </svelte:head>
@@ -65,15 +62,21 @@ function actionUrl(name: string) {
 
     <nav aria-label="Library" class="nav">
       <a
-        class:active={!filters.queue}
-        aria-current={!filters.queue ? "page" : undefined}
-        href={libraryUrl({ ...filters, queue: false, page: 1 })}
+        class:active={filters.view === "library"}
+        aria-current={filters.view === "library" ? "page" : undefined}
+        href={libraryUrl({ ...filters, view: "library", page: 1 })}
       ><Icon name="book" size={17} /> Library</a>
       <a
-        class:active={filters.queue}
-        aria-current={filters.queue ? "page" : undefined}
-        href={libraryUrl({ ...filters, queue: true, page: 1 })}
+        class:active={filters.view === "queue"}
+        aria-current={filters.view === "queue" ? "page" : undefined}
+        href={libraryUrl({ ...filters, view: "queue", page: 1 })}
       ><Icon name="clock" size={17} /> Read later</a>
+      <a class:active={filters.view === "archive"}
+        aria-current={filters.view === "archive" ? "page" : undefined}
+        href={libraryUrl({view: "archive"})}><Icon name="bookmark" size={17} /> Archived</a>
+      <a class:active={filters.view === "trash"}
+        aria-current={filters.view === "trash" ? "page" : undefined}
+        href={libraryUrl({view: "trash"})}>Trash</a>
     </nav>
 
     <details class="bookmarklet">
@@ -88,9 +91,16 @@ function actionUrl(name: string) {
 
   <main class="library" id="library">
     <header class="library-heading">
-      <h1>{filters.queue ? "Read later" : "Your library"}</h1>
+      <h1>{title}</h1>
+      {#if filters.view === "trash"}
+        <p>Items are permanently deleted 24 hours after they’re moved to Trash.</p>
+        <form method="POST" action="?/emptyTrash" use:enhance>
+          <button class="button quiet">Empty trash</button>
+        </form>
+      {/if}
     </header>
 
+    {#if filters.view === "library" || filters.view === "queue"}
     <form
       method="POST"
       action={actionUrl("save")}
@@ -140,9 +150,12 @@ function actionUrl(name: string) {
         {#if form.savedId}<a href={readUrl(form.savedId)}>View bookmark</a>{/if}
       </p>
     {/if}
+    {:else if form?.error}
+      <p class="status failure" role="alert">{form.error}</p>
+    {/if}
 
     <form method="GET" action="/" class="search-form" role="search">
-      {#if filters.queue}<input type="hidden" name="view" value="queue">{/if}
+      {#if filters.view !== "library"}<input type="hidden" name="view" value={filters.view}>{/if}
       <label class="visually-hidden" for="search">Search bookmarks</label>
       <div class="input-group">
         <Icon name="search" size={18} />
@@ -155,7 +168,7 @@ function actionUrl(name: string) {
           placeholder="Search titles, notes, and article text"
         >
       </div>
-      {#if data.tags.length > 0}
+      {#if data.tags.length > 0 && filters.view !== "trash"}
         <label class="visually-hidden" for="tag">Filter by tag</label>
         <select id="tag" name="tag" value={filters.tag}>
           <option value="">All tags</option>
@@ -168,7 +181,7 @@ function actionUrl(name: string) {
     {#if filters.query || filters.tag}
       <div class="filter-summary">
         <span>Results{filters.query ? ` for “${filters.query}”` : ""}{filters.tag ? ` in ${filters.tag}` : ""}</span>
-        <a href={libraryUrl({ queue: filters.queue })}>Clear filters</a>
+        <a href={libraryUrl({ view: filters.view })}>Clear filters</a>
       </div>
     {/if}
 
@@ -180,8 +193,14 @@ function actionUrl(name: string) {
               <div class="bookmark-meta">
                 <span>{bookmark.domain}</span>
                 <span aria-hidden="true">·</span>
-                <time datetime={bookmark.saved_at.toISOString()}>{date.format(bookmark.saved_at)}</time>
-                {#if bookmark.capture_state === "pending" || bookmark.capture_state === "fetching"}
+                <time datetime={bookmark.saved_at.toISOString()}>Added {date.format(bookmark.saved_at)}</time>
+                {#if bookmark.trashed_at}
+                  <span aria-hidden="true">·</span>
+                  <time datetime={bookmark.trashed_at.toISOString()}>Trashed {date.format(bookmark.trashed_at)}</time>
+                {:else if bookmark.archived_at}
+                  <span aria-hidden="true">·</span><span class="bookmark-archived">Archived</span>
+                {/if}
+                {#if !bookmark.trashed_at && (bookmark.capture_state === "pending" || bookmark.capture_state === "fetching")}
                   <span aria-hidden="true">·</span><span>Preparing reader…</span>
                 {/if}
               </div>
@@ -205,7 +224,9 @@ function actionUrl(name: string) {
                 </ul>
               {/if}
             </div>
-            <form method="POST" action={actionUrl("state")} use:enhance class="row-action">
+            <div class="row-action">
+            {#if !bookmark.trashed_at}
+            <form method="POST" action={actionUrl("state")} use:enhance>
               <input type="hidden" name="id" value={bookmark.id}>
               <input type="hidden" name="state" value={bookmark.read_at ? "unread" : "read"}>
               <input type="hidden" name="from" value={activeUrl}>
@@ -215,26 +236,34 @@ function actionUrl(name: string) {
                 aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${bookmark.title}`}
               ><Icon name={bookmark.read_at ? "clock" : "check"} size={18} /></button>
             </form>
+            {/if}
+            <BookmarkActions id={bookmark.id} archived={Boolean(bookmark.archived_at)}
+              trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl} />
+            </div>
           </li>
         {/each}
       </ul>
     {:else}
       <section class="empty" aria-label="Library status">
         <span class="empty-icon">
-          <Icon name={filters.query || filters.tag ? "search" : filters.queue ? "clock" : "bookmark"} size={24} />
+          <Icon name={filters.query || filters.tag ? "search" : filters.view === "queue" ? "clock" : "bookmark"} size={24} />
         </span>
         <h2>
           {filters.query || filters.tag
             ? "No matching bookmarks"
-            : filters.queue
+            : filters.view === "queue"
             ? "You’re all caught up"
+            : filters.view === "archive"
+            ? "No archived bookmarks"
+            : filters.view === "trash"
+            ? "Trash is empty"
             : "No bookmarks yet"}
         </h2>
         {#if filters.query || filters.tag}
           <p>Try a different search or clear your filters.</p>
-        {:else if filters.queue}
+        {:else if filters.view === "queue"}
           <a href="/">Browse the library <Icon name="arrow-right" size={15} /></a>
-        {:else}
+        {:else if filters.view === "library"}
           <p>Paste a link above to save your first article.</p>
         {/if}
       </section>

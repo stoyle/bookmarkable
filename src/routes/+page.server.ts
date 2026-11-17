@@ -1,7 +1,9 @@
 import { fail, redirect } from "@sveltejs/kit";
-import { bookmarkId, saveInput } from "#lib/bookmark-input.ts";
-import { libraryReturn } from "#lib/library-url.ts";
+import { bookmarkId, lifecycleAction, saveInput } from "#lib/bookmark-input.ts";
+import { libraryReturn, libraryUrl, libraryView } from "#lib/library-url.ts";
 import {
+  changeBookmarkLifecycle,
+  emptyTrash,
   listBookmarks,
   listTags,
   saveBookmark,
@@ -16,13 +18,13 @@ export const load: PageServerLoad = async ({ url, depends }) => {
     .slice(0, 300);
   const tag = (url.searchParams.get("tag") || "").replaceAll("\0", "").trim()
     .toLowerCase().slice(0, 40);
-  const queue = url.searchParams.get("view") === "queue";
+  const view = libraryView(url.searchParams.get("view"));
   const requested = Number(url.searchParams.get("page"));
   const page =
     Number.isSafeInteger(requested) && requested > 0 && requested <= 10_000
       ? requested
       : 1;
-  const filters = { queue, query, tag, page };
+  const filters = { view, query, tag, page };
   const [library, tags] = await Promise.all([
     listBookmarks(filters),
     listTags(),
@@ -31,6 +33,24 @@ export const load: PageServerLoad = async ({ url, depends }) => {
 };
 
 export const actions: Actions = {
+  lifecycle: async ({ request }) => {
+    const form = await request.formData();
+    const id = bookmarkId.safeParse(form.get("id"));
+    const action = lifecycleAction.safeParse(form.get("action"));
+    if (!id.success || !action.success) {
+      return fail(400, { error: "Choose a valid bookmark action." });
+    }
+    if (!await changeBookmarkLifecycle(id.data, action.data)) {
+      return fail(409, { error: "This bookmark has already changed." });
+    }
+    redirect(303, libraryReturn(form.get("from")));
+  },
+
+  emptyTrash: async () => {
+    await emptyTrash();
+    redirect(303, libraryUrl({ view: "trash" }));
+  },
+
   save: async ({ request }) => {
     const form = await request.formData();
     const result = saveInput.safeParse({ url: form.get("url") });
@@ -44,9 +64,7 @@ export const actions: Actions = {
     const bookmark = await saveBookmark(result.data);
     if (bookmark.created) void captureNext();
     return {
-      message: bookmark.created
-        ? "Saved to Read later."
-        : "Already in your library.",
+      message: bookmark.message,
       savedId: bookmark.id,
     };
   },

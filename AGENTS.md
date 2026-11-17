@@ -33,6 +33,7 @@ hosting it on the web.
   management. Commit the dependency lockfile and use frozen installs. Share Zod
   schemas where browser and server validate the same input. Validate submitted
   data on the server before writing it.
+- Commit coherent, working increments as you build features.
 - Prefer platform APIs and add dependencies only when they solve a clear
   problem. Choose actively maintained projects with established maintainers.
 - Give Deno tasks explicit permissions that fit their work. Limit production

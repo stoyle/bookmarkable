@@ -1,11 +1,24 @@
 import type createDOMPurify from "dompurify";
 
+export const publisherChrome = [
+  'header:not(:is(main, article, [role="main"], [role="article"]) *)',
+  'nav:not(:is(main, article, [role="main"], [role="article"]) *)',
+  'footer:not(:is(article, [role="article"]) *)',
+  '[role="banner"]:not(:is(main, article, [role="main"], [role="article"]) *)',
+  '[role="navigation"]:not(:is(main, article, [role="main"], [role="article"]) *)',
+  '[role="contentinfo"]',
+].join(", ");
+
 export function originalArticle(
   document: Document,
   purifier: ReturnType<typeof createDOMPurify>,
   url: string,
 ) {
   const copy = document.cloneNode(true) as Document;
+
+  for (const element of copy.querySelectorAll(publisherChrome)) {
+    element.remove();
+  }
 
   for (const link of copy.querySelectorAll("link")) {
     if (link.rel.toLowerCase() !== "stylesheet") link.remove();

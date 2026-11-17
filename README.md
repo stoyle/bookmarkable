@@ -18,6 +18,9 @@ Homebrew can also install the full runtime with `brew install container`. Run
 - Stop the web app with Ctrl-C. `mise run down` stops Postgres and preserves the
   local database. `mise run reset` recreates the development database and
   deletes saved development bookmarks.
+- Vite reloads source changes in the browser. Changes under `migrations/` apply
+  pending migrations and reload the browser. Restart `mise run dev` to pick up
+  changes to its launch command, dependencies, or Deno permissions.
 - `mise run check` runs formatting, lint, and type checks.
 - `mise run test` runs article extraction and address validation tests.
 - `mise run build` builds the standalone server, which can run under Deno.
@@ -27,10 +30,22 @@ to the browser's bookmarks bar. Click it while viewing a public page, or paste a
 link directly into the app. The app saves the bookmark immediately and prepares
 the reader in the background.
 
-New articles open in **Original layout**, which keeps the publisher's layout and
-loads stylesheets, images, and fonts from their original sources in a sandboxed
-frame. **Reader view** opens the extracted article. Older bookmarks can use
-**Capture original layout** to fetch the page again.
+New articles open in **Original layout**, which keeps the publisher's article
+styling and loads its stylesheets, images, and fonts in a sandboxed frame.
+Bookmarkable hides the publisher's site menu and footer. **Reader view** opens
+the extracted article.
+
+**Refresh article** checks the source again. A changed article gets a new
+version and the existing captures remain available in **Version**. **Compare
+versions** shows added and removed text. Publisher assets stay live, so
+historical layout can change as those assets change. The library and reader
+update live as saves and refreshes finish. Live updates use PostgreSQL
+`LISTEN`/`NOTIFY` and require a session connection.
+
+**Archive** removes a bookmark from the library and Read later. Search results
+still show it with an **Archived** label. **Move to Trash** keeps a recoverable
+copy for 24 hours. The app removes expired entries while running and on startup.
+**Empty trash** immediately deletes the trash and its saved versions.
 
 ## Database and runtime
 
@@ -49,8 +64,7 @@ publication-age policy at resolution and disables npm lifecycle scripts by
 default.
 
 The dev task preloads the article parser so Deno resolves its npm modules before
-Vite loads server-side routes dynamically. The production build uses its normal
-imports.
+Vite loads server-side routes dynamically.
 
 Development, builds, and checks use the named Deno permission set in
 `deno.json`. Vite needs checkout writes for temporary config files and native

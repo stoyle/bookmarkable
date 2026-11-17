@@ -14,8 +14,10 @@ Deno.test("article extraction preserves readable structure and strips active con
       <meta http-equiv="refresh" content="1;url=/redirect">
       <style>body { background: #123456; }</style>
     </head><body class="publisher-theme">
-      <article>
+      <header><nav>Publisher menu</nav></header>
+      <main><article>
         <p>Making a reader</p>
+        <header><h1>Article heading</h1></header>
         <details><summary>Empty table of contents</summary></details>
         <p>${
     "A long article needs enough prose for Readability to recognize its content. "
@@ -26,7 +28,8 @@ Deno.test("article extraction preserves readable structure and strips active con
         <figure><img src="figures/diagram.png" onerror="alert(1)" alt="Diagram"><figcaption>A diagram</figcaption></figure>
         <p><a href="/notes">Reference</a> <a href="javascript:alert(1)">Unsafe link</a></p>
         <script>alert("unexpected")</script>
-      </article>
+      </article></main>
+      <footer role="contentinfo">Publisher footer</footer>
     </body></html>
   `);
 
@@ -47,6 +50,11 @@ Deno.test("article extraction preserves readable structure and strips active con
     /<style>body \{ background: #123456; \}<\/style>/,
   );
   assert.match(article.originalHtml, /<body class="publisher-theme">/);
+  assert.match(
+    article.originalHtml,
+    /<header><h1>Article heading<\/h1><\/header>/,
+  );
+  assert.doesNotMatch(article.originalHtml, /Publisher menu|Publisher footer/);
   assert.match(
     article.originalHtml,
     /href="\/notes" target="_blank" rel="noopener noreferrer"/,

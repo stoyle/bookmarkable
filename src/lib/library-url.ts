@@ -1,16 +1,24 @@
+export type LibraryView = "library" | "queue" | "archive" | "trash";
+
+export function libraryView(value: string | null): LibraryView {
+  return value === "queue" || value === "archive" || value === "trash"
+    ? value
+    : "library";
+}
+
 export function libraryUrl({
-  queue = false,
+  view = "library",
   query = "",
   tag = "",
   page = 1,
 }: {
-  queue?: boolean;
+  view?: LibraryView;
   query?: string;
   tag?: string;
   page?: number;
 } = {}) {
   const params = new URLSearchParams();
-  if (queue) params.set("view", "queue");
+  if (view !== "library") params.set("view", view);
   if (query) params.set("q", query);
   if (tag) params.set("tag", tag);
   if (page > 1) params.set("page", String(page));
@@ -23,7 +31,7 @@ export function libraryReturn(input: unknown) {
   ) return "/";
   const params = new URLSearchParams(input.slice(2));
   return libraryUrl({
-    queue: params.get("view") === "queue",
+    view: libraryView(params.get("view")),
     query: (params.get("q") || "").slice(0, 300),
     tag: (params.get("tag") || "").slice(0, 40),
     page: Number(params.get("page")) || 1,

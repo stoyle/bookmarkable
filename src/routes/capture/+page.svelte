@@ -1,4 +1,5 @@
 <script lang="ts">
+import { goto } from "$app/navigation";
 import { onMount } from "svelte";
 import { saveInput } from "#lib/bookmark-input.ts";
 
@@ -11,7 +12,9 @@ let timeout: number | undefined;
 onMount(() => {
   async function save() {
     const params = new URLSearchParams(location.hash.slice(1));
-    history.replaceState(history.state, "", location.pathname);
+    if (location.hash) {
+      await goto(location.pathname, { shallow: true, replace: true });
+    }
     const input = saveInput.safeParse({
       url: params.get("url"),
       title: params.get("title") || undefined,
@@ -36,9 +39,7 @@ onMount(() => {
       if (!response.ok) {
         throw new Error(result.error || "Could not save this page.");
       }
-      status = result.created
-        ? "Saved to Read later."
-        : "Already in your library.";
+      status = result.message;
       link = `/read/${result.id}`;
       if (result.created) {
         timeout = window.setTimeout(() => window.close(), 2200);
