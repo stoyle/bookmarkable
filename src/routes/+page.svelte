@@ -3,6 +3,7 @@ import { enhance } from "$app/forms";
 import { page } from "$app/state";
 import { saveInput } from "#lib/bookmark-input.ts";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
+import ThemeToggle from "#lib/ThemeToggle.svelte";
 import Icon from "#lib/Icon.svelte";
 import { libraryUrl, snippetEnd, snippetStart } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -87,6 +88,7 @@ function actionUrl(name: string) {
         <Icon name="bookmark" size={15} /> Save to Bookmarkable
       </a>
     </details>
+    <ThemeToggle />
   </aside>
 
   <main class="library" id="library">

@@ -10,7 +10,8 @@ let { name, size = 20 }: {
     | "check"
     | "clock"
     | "book"
-    | "link";
+    | "link"
+    | "moon";
   size?: number;
 } = $props();
 </script>
@@ -44,6 +45,8 @@ let { name, size = 20 }: {
     <circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 1.8" />
   {:else if name === "book"}
     <path d="M12 6c-3-2-5-2-9-2v14c4 0 6 0 9 2 3-2 5-2 9-2V4c-4 0-6 0-9 2zm0 0v14" />
+  {:else if name === "moon"}
+    <path d="M20.9 13.2A9 9 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z" />
   {:else if name === "link"}
     <path d="M10 13a4 4 0 0 0 6 .3l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5m.2 4.9a4 4 0 0 0-6-.3l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" />
   {/if}

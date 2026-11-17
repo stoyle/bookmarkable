@@ -1,6 +1,7 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
+import ThemeToggle from "#lib/ThemeToggle.svelte";
 import Icon from "#lib/Icon.svelte";
 import { libraryUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -102,6 +103,7 @@ function appendTag() {
     <span>{backLabel}</span>
   </a>
   <div class="reader-actions">
+    <ThemeToggle compact />
     {#if article.has_original && !data.comparison}
       <a class="button quiet" href={`?${toggleParams}`} onclick={() => detailsOpen = false}>
         {originalView ? "Reader view" : "Original layout"}

@@ -6,6 +6,8 @@ hosting it on the web.
 
 ## Product decisions
 
+- Default the app to light mode. Let the user toggle dark mode and remember
+  their choice across visits.
 - Every saved URL becomes a bookmark and enters **Read later**. Marking a
   bookmark read removes it from the queue and keeps it in the library. Make it
   easy to mark it unread and put it back in the queue.
