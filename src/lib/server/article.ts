@@ -1,6 +1,7 @@
 import { Readability } from "@mozilla/readability";
 import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
+import { originalArticle } from "./original-article.ts";
 
 export function extractArticle(
   { source, url, contentType }: {
@@ -11,12 +12,13 @@ export function extractArticle(
 ) {
   const dom = new JSDOM(source, { url, contentType });
   try {
+    const purifier = createDOMPurify(dom.window);
+    const originalHtml = originalArticle(dom.window.document, purifier, url);
     const article = new Readability(dom.window.document, {
       maxElemsToParse: 35_000,
     }).parse();
     if (!article?.content) throw new Error("No article text was found.");
 
-    const purifier = createDOMPurify(dom.window);
     const fragment = purifier.sanitize(article.content, {
       ALLOWED_TAGS: [
         "a",
@@ -138,6 +140,7 @@ export function extractArticle(
       byline: article.byline?.trim().slice(0, 300) || null,
       excerpt: (excerpt && excerpt !== title ? excerpt : text).slice(0, 300),
       html,
+      originalHtml,
       text,
     };
   } finally {

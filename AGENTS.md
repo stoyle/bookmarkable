@@ -20,6 +20,9 @@ hosting it on the web.
 - Store sanitized article HTML that preserves the structure of headings,
   paragraphs, lists, code blocks, figures, and captions. Images load from their
   original URLs. Keep the reader usable when an image is unavailable.
+- Open the original layout when available. Render the publisher's sanitized HTML
+  and styles in a sandboxed frame without scripts. Keep the extracted Reader
+  view available from the toolbar.
 - Make tags optional at capture and editable from the library. Search should
   match titles, URLs, notes, and extracted article text, with tag filters and
   excerpts that show why a result matched.
@@ -32,6 +35,8 @@ hosting it on the web.
   data on the server before writing it.
 - Prefer platform APIs and add dependencies only when they solve a clear
   problem. Choose actively maintained projects with established maintainers.
+- Give Deno tasks explicit permissions that fit their work. Limit production
+  file access to the build and its dependencies.
 - Use Postgres locally and plan for managed Postgres when hosted. Connect
   through `DATABASE_URL` and use Postgres full-text search initially.
 - Use mise to pin project tools and provide the development tasks. On this Mac,

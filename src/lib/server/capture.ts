@@ -45,7 +45,7 @@ export async function captureNext() {
     await db.query(
       `UPDATE bookmarks SET capture_state = 'ready', claimed_at = NULL, claim_id = NULL,
         title = coalesce(nullif($3, ''), title), byline = $4, excerpt = $5,
-        article_html = $6, article_text = $7
+        article_html = $6, article_text = $7, original_html = $8
        WHERE id = $1 AND claim_id = $2`,
       [
         job.id,
@@ -55,6 +55,7 @@ export async function captureNext() {
         article.excerpt,
         article.html,
         article.text,
+        article.originalHtml,
       ],
     );
   } catch (error) {

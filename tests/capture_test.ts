@@ -7,7 +7,13 @@ import {
 
 Deno.test("article extraction preserves readable structure and strips active content", () => {
   const source = new TextEncoder().encode(`
-    <html><head><title>Making a reader</title></head><body>
+    <html><head>
+      <title>Making a reader</title>
+      <link rel="stylesheet" href="/article.css">
+      <link rel="preload" as="script" href="/tracking.js">
+      <meta http-equiv="refresh" content="1;url=/redirect">
+      <style>body { background: #123456; }</style>
+    </head><body class="publisher-theme">
       <article>
         <p>Making a reader</p>
         <details><summary>Empty table of contents</summary></details>
@@ -30,6 +36,25 @@ Deno.test("article extraction preserves readable structure and strips active con
     contentType: "text/html; charset=utf-8",
   });
   assert.equal(article.title, "Making a reader");
+  assert.ok(article.originalHtml);
+  assert.match(
+    article.originalHtml,
+    /<base href="https:\/\/example\.org\/articles\/readers">/,
+  );
+  assert.match(article.originalHtml, /rel="stylesheet" href="\/article\.css"/);
+  assert.match(
+    article.originalHtml,
+    /<style>body \{ background: #123456; \}<\/style>/,
+  );
+  assert.match(article.originalHtml, /<body class="publisher-theme">/);
+  assert.match(
+    article.originalHtml,
+    /href="\/notes" target="_blank" rel="noopener noreferrer"/,
+  );
+  assert.doesNotMatch(
+    article.originalHtml,
+    /tracking\.js|http-equiv|javascript:|onerror|<script/,
+  );
   assert.match(article.text, /Testing the output const answer = 42;/);
   assert.match(article.html, /<pre><code>const answer = 42;<\/code><\/pre>/);
   assert.match(

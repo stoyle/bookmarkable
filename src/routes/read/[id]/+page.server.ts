@@ -4,6 +4,7 @@ import { libraryReturn } from "#lib/library-url.ts";
 import {
   findBookmark,
   listTags,
+  queueOriginalCapture,
   setRead,
   updateDetails,
 } from "#lib/server/bookmarks.ts";
@@ -25,11 +26,17 @@ export const load: PageServerLoad = async ({ params, url, depends }) => {
   return {
     bookmark,
     suggestedTags,
+    cleanView: url.searchParams.get("style") === "reader",
     back: libraryReturn(url.searchParams.get("from")),
   };
 };
 
 export const actions: Actions = {
+  capture: async ({ params }) => {
+    await queueOriginalCapture(validId(params.id));
+    return { message: "Preparing the original layout." };
+  },
+
   state: async ({ params, request }) => {
     const form = await request.formData();
     const state = form.get("state");

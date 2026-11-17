@@ -27,6 +27,11 @@ to the browser's bookmarks bar. Click it while viewing a public page, or paste a
 link directly into the app. The app saves the bookmark immediately and prepares
 the reader in the background.
 
+New articles open in **Original layout**, which keeps the publisher's layout and
+loads stylesheets, images, and fonts from their original sources in a sandboxed
+frame. **Reader view** opens the extracted article. Older bookmarks can use
+**Capture original layout** to fetch the page again.
+
 ## Database and runtime
 
 To use an existing development database, set `DATABASE_URL` before running
@@ -46,6 +51,13 @@ default.
 The dev task preloads the article parser so Deno resolves its npm modules before
 Vite loads server-side routes dynamically. The production build uses its normal
 imports.
+
+Development, builds, and checks use the named Deno permission set in
+`deno.json`. Vite needs checkout writes for temporary config files and native
+modules from `node_modules`. The type checker also reads parent directories to
+resolve modules. Network access is enabled for the dev server and article
+capture. The standalone production server has read access to its build and
+dependencies, with no write, subprocess, or native-addon permissions.
 
 The initial app is intended for local, single-user use. The server tasks bind to
 loopback. Before hosting it, put it behind authenticated access and configure

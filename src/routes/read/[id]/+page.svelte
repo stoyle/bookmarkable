@@ -7,6 +7,19 @@ import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let bookmark = $derived(data.bookmark);
+let originalView = $derived(bookmark.has_original && !data.cleanView);
+let viewParams = $derived(
+  new URLSearchParams({
+    from: data.back,
+    ...(data.cleanView ? { style: "reader" } : {}),
+  }),
+);
+let toggleParams = $derived(
+  new URLSearchParams({
+    from: data.back,
+    ...(originalView ? { style: "reader" } : {}),
+  }),
+);
 let working = $derived(
   bookmark.capture_state === "pending" || bookmark.capture_state === "fetching",
 );
@@ -51,19 +64,25 @@ function appendTag() {
 </svelte:head>
 
 <a class="skip-link" href="#article">Skip to article</a>
+<div class="reading-layout" class:original-view={originalView}>
 <div class="reader-bar">
   <a class="reader-back" href={data.back}>
     <Icon name="arrow-left" size={18} />
-    {data.back.includes("view=queue") ? "Read later" : "Library"}
+    <span>{data.back.includes("view=queue") ? "Read later" : "Library"}</span>
   </a>
   <div class="reader-actions">
-    <a class="button quiet original" href={bookmark.url} target="_blank"
+    {#if bookmark.has_original}
+      <a class="button quiet" href={`?${toggleParams}`} onclick={() => detailsOpen = false}>
+        {originalView ? "Reader view" : "Original layout"}
+      </a>
+    {/if}
+    <a class="button quiet original" href={bookmark.url} target="_blank" aria-label="Open original"
       rel="noreferrer">
       <Icon name="external" size={16} /> <span>Open original</span>
     </a>
     <form
       method="POST"
-      action={`?/state&${new URLSearchParams({ from: data.back })}`}
+      action={`?/state&${viewParams}`}
       use:enhance
     >
       <input type="hidden" name="state"
@@ -71,9 +90,24 @@ function appendTag() {
       <button
         class="button primary"><Icon name={bookmark.read_at ? "clock" : "check"} size={16} /> {action}</button>
     </form>
+    {#if originalView}
+      {@render bookmarkDetails()}
+    {/if}
   </div>
 </div>
 
+{#if originalView}
+  <main class="original-page" id="article">
+    <h1 class="visually-hidden">{bookmark.title}</h1>
+    {#if form?.message}<p class="visually-hidden" role="status">{form.message}</p>{/if}
+    <iframe
+      title={`Original layout of ${bookmark.title}`}
+      src={`/read/${bookmark.id}/original`}
+      sandbox="allow-popups allow-popups-to-escape-sandbox"
+      referrerpolicy="no-referrer"
+    ></iframe>
+  </main>
+{:else}
 <main class="reader" id="article">
   {#if form?.message}<p class="visually-hidden" role="status">{form.message}</p>{/if}
   <header class="reader-heading">
@@ -107,17 +141,35 @@ function appendTag() {
     </div>
   {/if}
 
-  {#if form?.error}
-    <p class="status failure" role="alert">{form.error}</p>
+  {#if !bookmark.has_original && !working}
+    <form class="capture-original" method="POST" action={`?/capture&${viewParams}`} use:enhance>
+      <button class="button quiet">Capture original layout</button>
+    </form>
+  {:else if working && bookmark.article_html}
+    <p class="status" role="status">Preparing the original layout…</p>
   {/if}
+
+  {@render bookmarkDetails()}
+</main>
+{/if}
+</div>
+
+{#snippet bookmarkDetails()}
   <details class="bookmark-details" bind:open={detailsOpen}>
-    <summary>Tags and notes</summary>
-    <form method="POST" action={`?/details&${new URLSearchParams({ from: data.back })}`}
-      use:enhance={() => async ({ result, update }) => {
+  <summary class:button={originalView} class:quiet={originalView}
+    title={originalView ? "Tags and notes" : undefined}>
+      {#if originalView}<Icon name="bookmark" size={15} />{/if}
+      <span>Tags and notes</span>
+    </summary>
+  <form method="POST" action={`?/details&${viewParams}`}
+    use:enhance={() => async ({ result, update }) => {
         await update({ reset: false });
         if (result.type === "success") tagOverride = undefined;
       }}
-    >
+  >
+      {#if form?.error}
+        <p class="status failure" role="alert">{form.error}</p>
+      {/if}
       <label for="tags">Tags <span>Separate tags with commas</span></label>
       <input id="tags" name="tags" value={tagDraft}
         oninput={(event) => tagOverride = { id: bookmark.id, value: event.currentTarget.value }}
@@ -154,5 +206,5 @@ function appendTag() {
       ></textarea>
       <button class="button primary">Save details</button>
     </form>
-  </details>
-</main>
+</details>
+{/snippet}

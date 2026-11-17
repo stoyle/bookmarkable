@@ -20,6 +20,7 @@ interface BookmarkSummary {
 interface Bookmark extends Omit<BookmarkSummary, "snippet"> {
   byline: string | null;
   article_html: string | null;
+  has_original: boolean;
   notes: string;
 }
 
@@ -95,7 +96,8 @@ export async function listTags() {
 export async function findBookmark(id: string) {
   const result = await database().query<Bookmark>(
     `SELECT id, url, domain, title, byline, excerpt, article_html, notes, tags,
-      saved_at, read_at, capture_state FROM bookmarks WHERE id = $1`,
+      saved_at, read_at, capture_state, original_html IS NOT NULL AS has_original
+     FROM bookmarks WHERE id = $1`,
     [id],
   );
   return result.rows[0];
@@ -119,4 +121,21 @@ export async function updateDetails(
     [id, tags, notes],
   );
   return result.rowCount === 1;
+}
+
+export async function findOriginalArticle(id: string) {
+  const result = await database().query<{ original_html: string | null }>(
+    "SELECT original_html FROM bookmarks WHERE id = $1",
+    [id],
+  );
+  return result.rows[0]?.original_html;
+}
+
+export async function queueOriginalCapture(id: string) {
+  await database().query(
+    `UPDATE bookmarks SET capture_state = 'pending'
+     WHERE id = $1 AND original_html IS NULL
+       AND capture_state IN ('ready', 'unavailable')`,
+    [id],
+  );
 }
