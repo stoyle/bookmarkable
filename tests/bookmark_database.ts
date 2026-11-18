@@ -230,14 +230,12 @@ try {
   assert.equal(claims.find(Boolean)?.id, firstImport);
   assert.equal(await claimCapture(), undefined);
   await db.query(
-    "UPDATE bookmarks SET claimed_at = now() - interval '3 minutes', import_attempted_at = now() - interval '15 seconds' WHERE id = $1",
+    `UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,
+       import_attempted_at = now() - interval '15 seconds' WHERE id = $1`,
     [firstImport],
   );
   const differentHost = await claimCapture();
   assert.equal(differentHost?.url, "https://example.com/already-read");
-  const abandoned = await findBookmark(firstImport);
-  assert.equal(abandoned?.capture_state, "unavailable");
-  assert.ok(abandoned?.last_checked_at);
   assert.equal(await changeBookmarkLifecycle(differentHost!.id, "trash"), true);
   assert.equal(
     await changeBookmarkLifecycle(differentHost!.id, "restore"),
@@ -252,7 +250,23 @@ try {
   await db.query(
     "UPDATE bookmarks SET import_attempted_at = now() - interval '2 minutes' WHERE import_attempted_at IS NOT NULL",
   );
-  assert.equal((await claimCapture())?.url, "https://example.org/same-host");
+  await assert.rejects(
+    db.query(
+      "UPDATE bookmarks SET capture_state = 'fetching', claimed_at = now() WHERE url = 'https://example.org/same-host'",
+    ),
+    /bookmarks_import_capture_claim/,
+  );
+  const lastImport = await claimCapture();
+  assert.equal(lastImport?.url, "https://example.org/same-host");
+  await db.query(
+    `UPDATE bookmarks SET claimed_at = now() - interval '3 minutes',
+       import_attempted_at = now() - interval '3 minutes' WHERE id = $1`,
+    [lastImport!.id],
+  );
+  assert.equal(await claimCapture(), undefined);
+  const abandoned = await findBookmark(lastImport!.id);
+  assert.equal(abandoned?.capture_state, "unavailable");
+  assert.ok(abandoned?.last_checked_at);
   assert.equal(await queueCapture(firstImport), true);
   assert.equal((await claimCapture())?.id, firstImport);
   assert.equal((await findBookmark(firstImport))?.import_capture, false);

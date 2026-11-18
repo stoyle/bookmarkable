@@ -1,5 +1,6 @@
 import { building } from "$app/env";
-import { env } from "node:process";
+import process, { env } from "node:process";
+import { clearInterval, setInterval } from "node:timers";
 import { purgeExpiredTrash } from "#lib/server/bookmarks.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import type { Handle } from "@sveltejs/kit/hooks";
@@ -21,7 +22,10 @@ export function init() {
   const captureTimer = setInterval(captureNext, 3000);
   cleanupTrash();
   const trashTimer = setInterval(cleanupTrash, 60_000);
+  captureTimer.unref();
+  trashTimer.unref();
   function stop() {
+    process.removeListener("sveltekit:shutdown", stop);
     clearInterval(captureTimer);
     clearInterval(trashTimer);
     if (runtime.bookmarkableStopWorkers === stop) {
@@ -29,6 +33,7 @@ export function init() {
     }
   }
   runtime.bookmarkableStopWorkers = stop;
+  process.once("sveltekit:shutdown", stop);
   import.meta.hot?.dispose(stop);
 }
 
