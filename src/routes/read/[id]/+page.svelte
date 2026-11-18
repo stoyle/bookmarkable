@@ -4,12 +4,16 @@ import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ThemeToggle from "#lib/ThemeToggle.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
+import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import { libraryUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let bookmark = $derived(data.bookmark);
 let article = $derived(data.article);
+let displayTitle = $derived(
+  bookmarkTitle(data.historical ? article.title : bookmark.title, bookmark.url),
+);
 let originalView = $derived(
   article.has_original && !data.cleanView && !data.comparison,
 );
@@ -116,7 +120,7 @@ function appendTag() {
 </script>
 
 <svelte:head>
-  <title>{article.title} · Bookmarkable</title>
+  <title>{displayTitle} · Bookmarkable</title>
 </svelte:head>
 
 <a class="skip-link" href="#article">Skip to article</a>
@@ -251,10 +255,10 @@ function appendTag() {
   </main>
 {:else if originalView}
   <main class="original-page" id="article">
-    <h1 class="visually-hidden">{article.title}</h1>
+    <h1 class="visually-hidden">{displayTitle}</h1>
     {#if form?.message}<p class="visually-hidden" role="status">{form.message}</p>{/if}
     <iframe
-      title={`Original layout of ${article.title}`}
+      title={`Original layout of ${displayTitle}`}
       src={`/read/${bookmark.id}/original?version=${data.selected}`}
       sandbox="allow-popups allow-popups-to-escape-sandbox"
       referrerpolicy="no-referrer"
@@ -268,7 +272,7 @@ function appendTag() {
       <span>{bookmark.domain}</span>
       {#if article.byline}<span aria-hidden="true">·</span><span>{article.byline}</span>{/if}
     </p>
-    <h1>{article.title}</h1>
+    <h1>{displayTitle}</h1>
     {#if bookmark.tags.length}
       <ul class="tags reader-tags" aria-label="Tags">
         {#each bookmark.tags as tag (tag)}
@@ -279,7 +283,7 @@ function appendTag() {
   </header>
 
   {#if article.article_html}
-    <article class="article-body" aria-label={article.title}>
+    <article class="article-body" aria-label={displayTitle}>
       <!-- Article HTML is sanitized by the server before storage. -->
       {@html article.article_html}
     </article>
@@ -315,6 +319,10 @@ function appendTag() {
       {#if form?.error}
         <p class="status failure" role="alert">{form.error}</p>
       {/if}
+      <label for="bookmark-title">Title</label>
+      <input id="bookmark-title" name="title" maxlength="500"
+        placeholder={article.title === bookmark.url ? displayTitle : article.title}
+        value={form && "title" in form ? form.title : bookmark.title_override ?? ""}>
       <label for="tags">Tags <span>Separate tags with commas</span></label>
       <input id="tags" name="tags" value={tagDraft}
         oninput={(event) => tagOverride = { id: bookmark.id, value: event.currentTarget.value }}

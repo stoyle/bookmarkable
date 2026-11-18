@@ -1,6 +1,7 @@
 import { database } from "./db.ts";
 import { fetchPublicPage } from "./public-url.ts";
 import { extractArticle } from "./article.ts";
+import { readLinkPreview } from "./link-preview.ts";
 
 let running = false;
 
@@ -26,18 +27,34 @@ export async function captureNext() {
     if (!job) return;
 
     let article;
+    let page: Awaited<ReturnType<typeof fetchPublicPage>> | undefined;
     try {
-      article = extractArticle(await fetchPublicPage(job.url));
+      page = await fetchPublicPage(job.url);
+      article = extractArticle(page);
     } catch (error) {
       console.info(
         "Article extraction failed for",
         job.id,
         error instanceof Error ? error.message : "",
       );
+      let preview;
+      try {
+        if (page) preview = readLinkPreview(page);
+      } catch {
+        // Keep the usable link even if metadata extraction fails too.
+      }
       await db.query(
-        `UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL
+        `UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,
+           title = coalesce(CASE WHEN title = url THEN $3::text ELSE title END, title),
+           excerpt = coalesce(excerpt, $4), thumbnail_url = coalesce(thumbnail_url, $5)
          WHERE id = $1 AND claim_id = $2`,
-        [job.id, job.claim_id],
+        [
+          job.id,
+          job.claim_id,
+          preview?.title ?? null,
+          preview?.description || null,
+          preview?.thumbnailUrl ?? null,
+        ],
       );
       return;
     }

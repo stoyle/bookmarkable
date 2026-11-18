@@ -18,11 +18,13 @@ interface BookmarkSummary {
   saved_at: Date;
   read_at: Date | null;
   capture_state: CaptureState;
+  has_reader: boolean;
   archived_at: Date | null;
   trashed_at: Date | null;
 }
 
 interface Bookmark extends Omit<BookmarkSummary, "snippet"> {
+  title_override: string | null;
   byline: string | null;
   article_html: string | null;
   has_original: boolean;
@@ -42,7 +44,7 @@ export interface LibraryFilters {
 const pageSize = 24;
 
 export async function saveBookmark(
-  { url, title }: { url: string; title?: string },
+  { url, title, tags = [] }: { url: string; title?: string; tags?: string[] },
 ) {
   const domain = new URL(url).hostname;
   const db = database();
@@ -54,9 +56,9 @@ export async function saveBookmark(
   // Emptying Trash can remove a conflicting row between the insert and lookup.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const saved = await db.query<{ id: string }>(
-      `INSERT INTO bookmarks (url, url_digest, domain, title) VALUES ($1, $2, $3, $4)
+      `INSERT INTO bookmarks (url, url_digest, domain, title, tags) VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT (url_digest) DO NOTHING RETURNING id`,
-      [url, digest, domain, title || url],
+      [url, digest, domain, title || url, tags],
     );
     if (saved.rows[0]) {
       return {
@@ -98,7 +100,7 @@ export async function listBookmarks(
          ELSE websearch_to_tsquery('simple', $2)
        END AS terms
      )
-     SELECT id, url, domain, title, excerpt, thumbnail_url, tags, saved_at, read_at, capture_state, archived_at, trashed_at,
+     SELECT id, url, domain, coalesce(title_override, title) AS title, excerpt, thumbnail_url, tags, saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, archived_at, trashed_at,
        CASE
          WHEN $2 = '' THEN NULL
          WHEN to_tsvector('simple', notes) @@ search.terms
@@ -142,8 +144,8 @@ export async function listTags() {
 
 export async function findBookmark(id: string) {
   const result = await database().query<Bookmark>(
-    `SELECT id, url, domain, title, byline, excerpt, thumbnail_url, article_html, notes, tags,
-      saved_at, read_at, capture_state, archived_at, trashed_at, original_html IS NOT NULL AS has_original,
+    `SELECT id, url, domain, coalesce(title_override, title) AS title, title_override, byline, excerpt, thumbnail_url, article_html, notes, tags,
+      saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, archived_at, trashed_at, original_html IS NOT NULL AS has_original,
       latest_version, last_checked_at, last_check_changed
      FROM bookmarks WHERE id = $1
        AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`,
@@ -163,11 +165,13 @@ export async function setRead(id: string, read: boolean) {
 
 export async function updateDetails(
   id: string,
-  { tags, notes }: { tags: string[]; notes: string },
+  { title, tags, notes }: { title?: string; tags: string[]; notes: string },
 ) {
   const result = await database().query(
-    "UPDATE bookmarks SET tags = $2, notes = $3 WHERE id = $1",
-    [id, tags, notes],
+    `UPDATE bookmarks SET tags = $2, notes = $3,
+        title_override = CASE WHEN $4::text IS NULL THEN title_override ELSE nullif($4, '') END
+      WHERE id = $1`,
+    [id, tags, notes, title ?? null],
   );
   return result.rowCount === 1;
 }

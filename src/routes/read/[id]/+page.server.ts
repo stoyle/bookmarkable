@@ -133,11 +133,17 @@ export const actions: Actions = {
 
   details: async ({ params, request }) => {
     const form = await request.formData();
+    const title = form.get("title") ?? undefined;
     const tags = String(form.get("tags") || "");
     const notes = String(form.get("notes") || "");
-    const details = detailsInput.safeParse({ tags, notes });
+    const details = detailsInput.safeParse({ title, tags, notes });
     if (!details.success) {
-      return fail(400, { error: details.error.issues[0].message, tags, notes });
+      return fail(400, {
+        error: details.error.issues[0].message,
+        tags,
+        notes,
+        title: typeof title === "string" ? title : "",
+      });
     }
     if (!await updateDetails(validId(params.id), details.data)) {
       error(404, "Bookmark not found");

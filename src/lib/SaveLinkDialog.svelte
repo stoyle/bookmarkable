@@ -9,6 +9,7 @@ let { action }: { action: string } = $props();
 let dialog: HTMLDialogElement;
 let input: HTMLInputElement;
 let url = $state("");
+let tags = $state("");
 let saving = $state(false);
 let loading = $state(false);
 let saveError = $state("");
@@ -78,11 +79,12 @@ async function loadPreview() {
   <form method="POST" {action} class="save-form"
     use:enhance={({ formData, cancel }) => {
       saveError = "";
-      const parsed = saveInput.safeParse({ url: formData.get("url") });
+      const parsed = saveInput.safeParse(Object.fromEntries(formData));
       if (!parsed.success || saving) {
         if (!parsed.success) {
           saveError = parsed.error.issues[0].message;
-          input.focus();
+          const field = parsed.error.issues[0].path[0] === "tags" ? "#save-tags" : "#save-url";
+          dialog.querySelector<HTMLInputElement>(field)?.focus();
         }
         cancel();
         return;
@@ -92,6 +94,7 @@ async function loadPreview() {
         try {
           if (result.type === "success") {
             url = "";
+            tags = "";
             dialog.close();
             await update({ reset: false });
           } else if (result.type === "failure") {
@@ -134,6 +137,13 @@ async function loadPreview() {
       {:else if previewError}
         <p class="status failure">{previewError}</p>
       {/if}
+    </div>
+    {#if preview}<input type="hidden" name="title" value={preview.title}>{/if}
+    <label for="save-tags">Tags <span class="optional">(optional)</span></label>
+    <div class="input-group">
+      <input id="save-tags" name="tags" type="text" bind:value={tags}
+        placeholder="Separate tags with commas" maxlength="800" readonly={saving}
+        oninput={() => saveError = ""}>
     </div>
     {#if saveError}<p class="status failure" role="alert">{saveError}</p>{/if}
     <footer class="dialog-actions">

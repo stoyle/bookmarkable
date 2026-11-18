@@ -2,6 +2,7 @@
 import { enhance } from "$app/forms";
 import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
 import { onDestroy, onMount } from "svelte";
+import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import SaveLinkDialog from "#lib/SaveLinkDialog.svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ThemeToggle from "#lib/ThemeToggle.svelte";
@@ -302,6 +303,7 @@ function actionUrl(name: string) {
     {#if data.bookmarks.length}
       <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList}>
         {#each data.bookmarks as bookmark (bookmark.id)}
+          {@const label = bookmarkTitle(bookmark.title, bookmark.url)}
           <li class="bookmark-row" class:with-thumbnail={Boolean(bookmark.thumbnail_url)}>
             {#if bookmark.thumbnail_url}
               {#key bookmark.thumbnail_url}
@@ -323,9 +325,11 @@ function actionUrl(name: string) {
                 {/if}
                 {#if !bookmark.trashed_at && (bookmark.capture_state === "pending" || bookmark.capture_state === "fetching")}
                   <span aria-hidden="true">·</span><span>Preparing reader…</span>
+                {:else if bookmark.capture_state === "unavailable" && !bookmark.has_reader}
+                  <span aria-hidden="true">·</span><span>Link only</span>
                 {/if}
               </div>
-              <h2><a class="bookmark-title" href={readUrl(bookmark.id)} title={bookmark.title}>{bookmark.title}</a></h2>
+              <h2><a class="bookmark-title" href={readUrl(bookmark.id)} title={label}>{label}</a></h2>
               {#if bookmark.snippet}
                 <p class="excerpt">
                   {#each bookmark.snippet.split(new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g")) as part}
@@ -354,7 +358,7 @@ function actionUrl(name: string) {
               <button
                 class="button icon-only"
                 title={bookmark.read_at ? "Mark unread" : "Mark read"}
-                aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${bookmark.title}`}
+                aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${label}`}
               ><Icon name={bookmark.read_at ? "clock" : "check"} size={18} /></button>
             </form>
             {/if}

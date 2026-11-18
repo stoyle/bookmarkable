@@ -1064,3 +1064,8 @@ mark {
     margin-inline-start: auto;
   }
 }
+
+.save-form .optional {
+  color: var(--muted);
+  font-weight: 400;
+}

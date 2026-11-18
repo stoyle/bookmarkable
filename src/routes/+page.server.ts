@@ -57,7 +57,11 @@ export const actions: Actions = {
 
   save: async ({ request }) => {
     const form = await request.formData();
-    const result = saveInput.safeParse({ url: form.get("url") });
+    const result = saveInput.safeParse({
+      url: form.get("url"),
+      title: form.get("title") ?? undefined,
+      tags: form.get("tags") ?? undefined,
+    });
     if (!result.success) {
       return fail(400, {
         error: result.error.issues[0].message,
