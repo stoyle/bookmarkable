@@ -111,6 +111,10 @@ Deno.test("original snapshot styles target script-driven NRK panels in older cap
   assert.match(styled, /\[data-background-id\] \{\s*contain: none !important/);
   assert.match(
     styled,
+    /@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\[data-background-id\] \{\s*position: sticky !important;\s*top: 0/,
+  );
+  assert.match(
+    styled,
     /\[data-show-background\] :is\([^\n]+\) \{\s*opacity: 1 !important/,
   );
   assert.match(

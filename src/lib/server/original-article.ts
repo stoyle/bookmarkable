@@ -15,7 +15,7 @@ const nrkIntro =
 const nrkIllustration =
   'figure[class*="dhans__animasjonsscroll-figure--"]:has(> picture > img[data-layer-animation])';
 
-const staticSnapshotStyles = `
+const snapshotStyles = `
 ${publisherChrome} { display: none !important; }
 
 ${nrkIntro} > [class*="dhis__logo-wrapper--"] {
@@ -63,6 +63,37 @@ ${nrkIntro} > [data-show-background] :is([class*="dhis__text-container--"], [cla
   animation: none !important;
   transition: none !important;
 }
+/* Keep the stills in normal flow when reduced motion is preferred. */
+@media (prefers-reduced-motion: no-preference) {
+  ${nrkIntro} {
+    isolation: isolate;
+  }
+  ${nrkIntro} > [data-background-id] {
+    position: sticky !important;
+    top: 0 !important;
+    height: 100vh !important;
+    z-index: 0 !important;
+  }
+  ${nrkIntro} > [data-background-id] > picture,
+  ${nrkIntro} > [data-background-id] img {
+    height: 100% !important;
+    max-height: none !important;
+  }
+  ${nrkIntro} > [data-show-background] {
+    position: relative !important;
+    display: grid !important;
+    place-items: center;
+    min-height: 65vh !important;
+    margin-top: -45vh !important;
+    z-index: 0 !important;
+  }
+  ${nrkIntro} > [data-show-background][class*="dhis__title-card--"] {
+    background: none !important;
+  }
+  ${nrkIntro} > [data-show-background] [class*="dhis__title-layout--"] {
+    background: rgb(20 22 23 / 86%);
+  }
+}
 ${nrkIllustration} {
   display: grid !important;
   height: auto !important;
@@ -81,7 +112,7 @@ ${nrkIllustration} > picture > img[data-layer-animation] {
 export function styleOriginalSnapshot(html: string) {
   return html.replace(
     /<\/head>/i,
-    () => `<style>${staticSnapshotStyles}</style></head>`,
+    () => `<style>${snapshotStyles}</style></head>`,
   );
 }
 
