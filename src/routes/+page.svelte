@@ -272,11 +272,6 @@ function actionUrl(name: string) {
       <span class:visually-hidden={sidebarCollapsed}>Export library</span>
     </a>
     <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
-      href="/capture/queue" title="Capture queue">
-      <Icon name="clock" size={16} />
-      <span class:visually-hidden={sidebarCollapsed}>Capture queue</span>
-    </a>
-    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
       href="/capture/iphone" title="Save from iPhone">
       <Icon name="phone" size={16} />
       <span class:visually-hidden={sidebarCollapsed}>Save from iPhone</span>
@@ -288,6 +283,7 @@ function actionUrl(name: string) {
       <div class="library-title">
         <h1>{title}</h1>
         <div class="library-tools">
+          <a class="button quiet" href="/capture/queue"><Icon name="clock" size={16} /> Capture queue</a>
           <ShortcutHelp actions={shortcuts} />
           <button type="button" class="button primary save-trigger" onclick={() => saveDialog.open()}>
             <Icon name="plus" size={17} /> Save link

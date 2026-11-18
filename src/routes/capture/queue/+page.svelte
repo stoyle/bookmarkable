@@ -30,17 +30,22 @@ onMount(() => {
     <header class="queue-heading">
       <h1>Capture queue</h1>
       <form method="POST" action={queue.paused ? "?/resume" : "?/pause"}
-        use:enhance={() => {
+        use:enhance={({ cancel }) => {
+          if (updating) {
+            cancel();
+            return;
+          }
           updating = true;
-          return async ({ update }) => {
+          return async ({ result, update }) => {
             try {
-              await update();
+              if (result.type === "success") await invalidate("app:capture-queue");
+              else await update();
             } finally {
               updating = false;
             }
           };
         }}>
-        <button class="button {queue.paused ? 'primary' : 'quiet'}" disabled={updating}>
+        <button class="button quiet queue-toggle" aria-disabled={updating || undefined}>
           {queue.paused ? "Resume queue" : "Pause queue"}
         </button>
       </form>

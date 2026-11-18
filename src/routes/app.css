@@ -937,6 +937,7 @@ mark {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
 }
 .library-title h1 {
@@ -1048,6 +1049,7 @@ mark {
 .library-tools {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 7px;
 }
 .library-tools > .button {
@@ -1143,9 +1145,6 @@ mark {
 @media (max-width: 420px) {
   .row-action {
     max-width: 69px;
-  }
-  .library-title {
-    flex-wrap: wrap;
   }
   .library-tools {
     margin-inline-start: auto;
@@ -1452,6 +1451,10 @@ mark {
 
 .queue-heading h1 {
   margin: 0;
+}
+
+.queue-toggle {
+  min-inline-size: 9rem;
 }
 
 .queue-state {
