@@ -39,11 +39,12 @@ function logQueueError(error: unknown) {
 
 export async function runArticleCapture(
   job: NonNullable<Awaited<ReturnType<typeof claimCapture>>>,
-  download = fetchPublicPage,
+  download: (url: string) => Promise<Parameters<typeof extractArticle>[0]> =
+    fetchPublicPage,
 ) {
   const db = database();
   let article;
-  let page: Awaited<ReturnType<typeof fetchPublicPage>> | undefined;
+  let page: Awaited<ReturnType<typeof download>> | undefined;
   try {
     page = await download(job.url);
     article = extractArticle(page);

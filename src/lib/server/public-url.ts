@@ -2,6 +2,9 @@ import { lookup } from "node:dns/promises";
 import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
 import { Buffer } from "node:buffer";
+import { type Readable, Transform, Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createBrotliDecompress, createGunzip } from "node:zlib";
 import ipaddr from "ipaddr.js";
 
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
@@ -24,6 +27,7 @@ function requestPublicUrl(
   address: string,
   signal: AbortSignal,
   accept: string,
+  acceptEncoding: string,
 ) {
   const request = url.protocol === "https:" ? https.request : http.request;
   return new Promise<IncomingMessage>((resolve, reject) => {
@@ -39,7 +43,7 @@ function requestPublicUrl(
       headers: {
         host: url.host,
         accept,
-        "accept-encoding": "identity",
+        "accept-encoding": acceptEncoding,
         "user-agent": "Bookmarkable/0.1",
       },
     }, resolve);
@@ -50,6 +54,7 @@ function requestPublicUrl(
 
 type Download = {
   accept: string;
+  acceptEncoding?: string;
   acceptsType: (type: string) => boolean;
   maxBytes: number;
   timeoutMs: number;
@@ -57,7 +62,8 @@ type Download = {
 
 async function downloadPublicUrl(
   input: string,
-  { accept, acceptsType, maxBytes, timeoutMs }: Download,
+  { accept, acceptEncoding = "identity", acceptsType, maxBytes, timeoutMs }:
+    Download,
   signal?: AbortSignal,
 ) {
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -90,7 +96,13 @@ async function downloadPublicUrl(
       left.family - right.family
     );
     signal.throwIfAborted();
-    const response = await requestPublicUrl(url, address, signal, accept);
+    const response = await requestPublicUrl(
+      url,
+      address,
+      signal,
+      accept,
+      acceptEncoding,
+    );
     const status = response.statusCode ?? 0;
     const location = response.headers.location;
 
@@ -113,21 +125,15 @@ async function downloadPublicUrl(
       );
     }
 
-    const parts: Buffer[] = [];
-    let size = 0;
-    for await (const part of response) {
-      const chunk = Buffer.from(part);
-      size += chunk.byteLength;
-      if (size > maxBytes) {
-        response.destroy();
-        throw new PublicDownloadError(
-          "content_too_large",
-          "Content exceeds the download limit.",
-        );
-      }
-      parts.push(chunk);
-    }
-    return { source: Buffer.concat(parts), url: url.href, contentType };
+    const encoding = (response.headers["content-encoding"] ?? "identity")
+      .trim().toLowerCase();
+    const { source, transferredBytes } = await readResponseBody(
+      response,
+      encoding,
+      maxBytes,
+      signal,
+    );
+    return { source, url: url.href, contentType, encoding, transferredBytes };
   }
 
   throw new PublicDownloadError(
@@ -136,9 +142,64 @@ async function downloadPublicUrl(
   );
 }
 
+export async function readResponseBody(
+  body: Readable,
+  encoding: string,
+  maxBytes: number,
+  signal?: AbortSignal,
+) {
+  const decoder = encoding === "gzip"
+    ? createGunzip()
+    : encoding === "br"
+    ? createBrotliDecompress()
+    : undefined;
+  if (!decoder && encoding !== "identity") {
+    body.destroy();
+    throw new PublicDownloadError(
+      "unsupported_encoding",
+      "The site returned an unsupported content encoding.",
+    );
+  }
+
+  function sizeError() {
+    return new PublicDownloadError(
+      "content_too_large",
+      "Content exceeds the download limit.",
+    );
+  }
+
+  let transferredBytes = 0;
+  let decodedBytes = 0;
+  const parts: Buffer[] = [];
+  const collect = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      decodedBytes += chunk.byteLength;
+      if (decodedBytes > maxBytes) return done(sizeError());
+      parts.push(chunk);
+      done();
+    },
+  });
+
+  if (decoder) {
+    const trackTransfer = new Transform({
+      transform(chunk: Buffer, _encoding, done) {
+        transferredBytes += chunk.byteLength;
+        if (transferredBytes > maxBytes) return done(sizeError());
+        done(null, chunk);
+      },
+    });
+    await pipeline(body, trackTransfer, decoder, collect, { signal });
+  } else {
+    await pipeline(body, collect, { signal });
+    transferredBytes = decodedBytes;
+  }
+  return { source: Buffer.concat(parts, decodedBytes), transferredBytes };
+}
+
 export function fetchPublicPage(input: string, signal?: AbortSignal) {
   return downloadPublicUrl(input, {
     accept: "text/html,application/xhtml+xml",
+    acceptEncoding: "br, gzip",
     acceptsType: (type) =>
       /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type),
     maxBytes: 3 * 1024 * 1024,

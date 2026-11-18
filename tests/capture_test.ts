@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import { Readable } from "node:stream";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import { extractArticle } from "../src/lib/server/article.ts";
 import { styleOriginalSnapshot } from "../src/lib/server/original-article.ts";
 import {
   fetchPublicPage,
   isPublicAddress,
+  readResponseBody,
 } from "../src/lib/server/public-url.ts";
 
 Deno.test("article extraction preserves readable structure and strips active content", () => {
@@ -133,4 +137,59 @@ Deno.test("original snapshot styles target script-driven NRK panels in older cap
     styled,
     /<\/style><\/head><body><article><h1>Saved article<\/h1>/,
   );
+});
+
+Deno.test("capture decodes gzip and Brotli and accepts uncompressed responses", async () => {
+  const html = Buffer.from("<html><p>Test content.</p></html>".repeat(120));
+  for (
+    const [encoding, transfer] of [
+      ["identity", html],
+      ["gzip", gzipSync(html)],
+      ["br", brotliCompressSync(html)],
+    ] as const
+  ) {
+    const result = await readResponseBody(
+      Readable.from([transfer.subarray(0, 10), transfer.subarray(10)]),
+      encoding,
+      html.length,
+    );
+    assert.deepEqual(result.source, html);
+    assert.equal(result.transferredBytes, transfer.length);
+  }
+});
+
+Deno.test("capture bounds both encoded and decoded response bytes", async () => {
+  const html = Buffer.from("<p>Sample content</p>".repeat(120));
+  const encoded = gzipSync(html);
+  assert.ok(encoded.length < html.length);
+  await assert.rejects(
+    readResponseBody(Readable.from([encoded]), "gzip", encoded.length - 1),
+    { code: "content_too_large" },
+  );
+  await assert.rejects(
+    readResponseBody(Readable.from([encoded]), "gzip", html.length - 1),
+    { code: "content_too_large" },
+  );
+  await assert.rejects(
+    readResponseBody(Readable.from([html]), "identity", html.length - 1),
+    { code: "content_too_large" },
+  );
+});
+
+Deno.test("capture propagates cancellation and rejects invalid or unrecognized compression", async () => {
+  const buffer = Buffer.from("Not a compressed page");
+  await assert.rejects(
+    readResponseBody(Readable.from([buffer]), "zstd", 1024),
+    { code: "unsupported_encoding" },
+  );
+  await assert.rejects(readResponseBody(Readable.from([buffer]), "br", 1024));
+  const controller = new AbortController();
+  const pending = readResponseBody(
+    new Readable({ read() {} }),
+    "gzip",
+    1024,
+    controller.signal,
+  );
+  controller.abort(new DOMException("Timed out", "TimeoutError"));
+  await assert.rejects(pending, { name: "AbortError" });
 });
