@@ -202,7 +202,8 @@ function actionUrl(name: string) {
     <div class="sidebar-heading">
       <a class="brand" href="/" title="Bookmarkable">
         <span class="brand-icon"><Icon name="bookmark" size={18} /></span>
-        <span class:visually-hidden={sidebarCollapsed}>Bookmarkable</span>
+        <span class="brand-name"
+          class:visually-hidden={sidebarCollapsed}>Bookmarkable</span>
       </a>
       <button type="button" class="button icon-only sidebar-toggle"
         aria-expanded={!sidebarCollapsed} aria-controls="library-navigation"
@@ -242,7 +243,7 @@ function actionUrl(name: string) {
         <h1>{title}</h1>
         <div class="library-tools">
           <ShortcutHelp actions={shortcuts} />
-          <button type="button" class="button primary" onclick={() => saveDialog.open()}>
+          <button type="button" class="button primary save-trigger" onclick={() => saveDialog.open()}>
             <Icon name="plus" size={17} /> Save link
           </button>
         </div>

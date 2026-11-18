@@ -4,6 +4,7 @@ import Icon from "./Icon.svelte";
 
 let { compact = false }: { compact?: boolean } = $props();
 let dark = $state(false);
+let label = $derived(dark ? "Switch to light mode" : "Switch to dark mode");
 
 onMount(() => {
   dark = document.documentElement.dataset.theme === "dark";
@@ -36,10 +37,9 @@ function toggle() {
   type="button"
   class="button quiet theme-toggle"
   class:theme-compact={compact}
-  aria-pressed={dark}
-  title="Dark mode"
+  title={label}
   onclick={toggle}
 >
-  <Icon name="moon" size={16} />
-  <span class:visually-hidden={compact}>Dark mode</span>
+  <Icon name={dark ? "sun" : "moon"} size={16} />
+  <span class:visually-hidden={compact}>{label}</span>
 </button>

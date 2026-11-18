@@ -122,7 +122,7 @@ button {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 206px minmax(0, 1fr);
+  grid-template-columns: 224px minmax(0, 1fr);
   max-width: 1480px;
   margin: auto;
   min-height: 100svh;
@@ -144,12 +144,18 @@ button {
   display: flex;
   gap: 10px;
   align-items: center;
-  margin: 0 0 23px 5px;
+  min-width: 0;
   font-size: 17px;
   color: var(--ink);
   font-weight: 690;
   letter-spacing: -.035em;
   text-decoration: none;
+}
+
+.brand-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .brand-icon,
@@ -740,9 +746,6 @@ mark {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
-  .brand {
-    margin: 0 0 13px;
-  }
   .nav {
     display: flex;
   }
@@ -910,10 +913,6 @@ mark {
   margin: 14px 0 0 5px;
 }
 
-.theme-toggle[aria-pressed="true"] {
-  background: var(--accent);
-}
-
 .theme-compact {
   min-width: 34px;
 }
@@ -1003,11 +1002,8 @@ mark {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  margin: 0 0 19px 5px;
-}
-.sidebar-heading .brand {
-  margin: 0;
+  gap: 8px;
+  margin: 0 0 19px;
 }
 .sidebar-toggle {
   flex-shrink: 0;
@@ -1035,7 +1031,29 @@ mark {
 .library-tools {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+}
+.library-tools > .button {
+  min-height: 36px;
+  border-radius: 5px;
+}
+.library-tools > .save-trigger {
+  padding-inline: 11px 13px;
+  font-weight: 600;
+}
+.library-tools > .icon-only,
+.button.icon-only.sidebar-toggle {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.library-tools > .icon-only {
+  width: 36px;
+}
+.library-tools > .icon-only:hover,
+.button.icon-only.sidebar-toggle:hover {
+  background: var(--accent);
+  color: var(--green);
 }
 .bookmark-row:has(.bookmark-title:focus-visible) {
   background: var(--nav-active);

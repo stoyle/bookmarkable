@@ -17,6 +17,7 @@ let { name, size = 20 }: {
     | "book"
     | "link"
     | "moon"
+    | "sun"
     | "more";
   size?: number;
 } = $props();
@@ -64,6 +65,8 @@ let { name, size = 20 }: {
     <path d="M12 6c-3-2-5-2-9-2v14c4 0 6 0 9 2 3-2 5-2 9-2V4c-4 0-6 0-9 2zm0 0v14" />
   {:else if name === "more"}
     <circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" />
+  {:else if name === "sun"}
+    <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19" />
   {:else if name === "moon"}
     <path d="M20.9 13.2A9 9 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z" />
   {:else if name === "link"}
