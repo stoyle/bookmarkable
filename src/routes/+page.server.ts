@@ -1,6 +1,11 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId, lifecycleAction, saveInput } from "#lib/bookmark-input.ts";
-import { libraryReturn, libraryUrl, libraryView } from "#lib/library-url.ts";
+import {
+  libraryQuery,
+  libraryReturn,
+  libraryUrl,
+  libraryView,
+} from "#lib/library-url.ts";
 import {
   changeBookmarkLifecycle,
   emptyTrash,
@@ -14,8 +19,7 @@ import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ url, depends }) => {
   depends("app:library");
-  const query = (url.searchParams.get("q") || "").replaceAll("\0", "").trim()
-    .slice(0, 300);
+  const query = libraryQuery(url.searchParams.get("q") || "");
   const tag = (url.searchParams.get("tag") || "").replaceAll("\0", "").trim()
     .toLowerCase().slice(0, 40);
   const view = libraryView(url.searchParams.get("view"));

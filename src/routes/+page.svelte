@@ -1,11 +1,17 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
-import { page } from "$app/state";
+import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
+import { onDestroy } from "svelte";
 import { saveInput } from "#lib/bookmark-input.ts";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ThemeToggle from "#lib/ThemeToggle.svelte";
 import Icon from "#lib/Icon.svelte";
-import { libraryUrl, snippetEnd, snippetStart } from "#lib/library-url.ts";
+import {
+  libraryQuery,
+  libraryUrl,
+  snippetEnd,
+  snippetStart,
+} from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
@@ -21,6 +27,63 @@ let title = $derived(
   }[filters.view],
 );
 let activeUrl = $derived(libraryUrl(filters));
+let searchDraft = $state<string>();
+let searchValue = $derived(searchDraft ?? filters.query);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let startingSearch = false;
+let searchNavigation: symbol | undefined;
+let searchRevision = 0;
+
+function clearSearchTimer() {
+  clearTimeout(searchTimer);
+  searchTimer = undefined;
+}
+
+beforeNavigate(() => {
+  if (!startingSearch) {
+    searchNavigation = undefined;
+    clearSearchTimer();
+  }
+});
+
+afterNavigate(() => {
+  if (!searchNavigation) searchDraft = undefined;
+});
+
+onDestroy(clearSearchTimer);
+
+async function updateSearch(tag = filters.tag) {
+  clearSearchTimer();
+  const query = libraryQuery(searchValue);
+  if (query === filters.query && tag === filters.tag && !searchNavigation) {
+    return;
+  }
+  const revision = searchRevision;
+  const token = searchNavigation = Symbol();
+  startingSearch = true;
+  const navigation = goto(libraryUrl({ view: filters.view, query, tag }), {
+    replace: tag === filters.tag,
+    reset: false,
+  });
+  startingSearch = false;
+  try {
+    await navigation;
+    if (
+      searchNavigation === token && searchRevision === revision &&
+      filters.query === query && filters.tag === tag
+    ) searchDraft = undefined;
+  } finally {
+    if (searchNavigation === token) searchNavigation = undefined;
+  }
+}
+
+function typeSearch(value: string) {
+  searchDraft = value;
+  searchRevision += 1;
+  clearSearchTimer();
+  searchTimer = setTimeout(() => void updateSearch(), 280);
+}
+
 let bookmarklet = $derived(
   `javascript:(()=>{const p=new URLSearchParams({url:location.href,title:document.title.slice(0,500)});window.open(${
     JSON.stringify(data.origin + "/capture#")
@@ -156,7 +219,13 @@ function actionUrl(name: string) {
       <p class="status failure" role="alert">{form.error}</p>
     {/if}
 
-    <form method="GET" action="/" class="search-form" role="search">
+    <form method="GET" action="/" class="search-form" role="search"
+      onsubmit={(event) => {
+        event.preventDefault();
+        const tag = new FormData(event.currentTarget).get("tag");
+        void updateSearch(typeof tag === "string" ? tag : "");
+      }}
+    >
       {#if filters.view !== "library"}<input type="hidden" name="view" value={filters.view}>{/if}
       <label class="visually-hidden" for="search">Search bookmarks</label>
       <div class="input-group">
@@ -166,13 +235,21 @@ function actionUrl(name: string) {
           name="q"
           type="search"
           maxlength="300"
-          value={filters.query}
+          value={searchValue}
+          oninput={(event) => {
+            if (!(event instanceof InputEvent && event.isComposing)) {
+              typeSearch(event.currentTarget.value);
+            }
+          }}
+          oncompositionstart={clearSearchTimer}
+          oncompositionend={(event) => typeSearch(event.currentTarget.value)}
           placeholder="Search titles, notes, and article text"
         >
       </div>
       {#if data.tags.length > 0 && filters.view !== "trash"}
         <label class="visually-hidden" for="tag">Filter by tag</label>
-        <select id="tag" name="tag" value={filters.tag}>
+        <select id="tag" name="tag" value={filters.tag}
+          onchange={(event) => void updateSearch(event.currentTarget.value)}>
           <option value="">All tags</option>
           {#each data.tags as tag (tag)}<option value={tag}>{tag}</option>{/each}
         </select>
@@ -181,7 +258,7 @@ function actionUrl(name: string) {
     </form>
 
     {#if filters.query || filters.tag}
-      <div class="filter-summary">
+      <div class="filter-summary" aria-live="polite">
         <span>Results{filters.query ? ` for “${filters.query}”` : ""}{filters.tag ? ` in ${filters.tag}` : ""}</span>
         <a href={libraryUrl({ view: filters.view })}>Clear filters</a>
       </div>

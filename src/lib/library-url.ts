@@ -6,6 +6,10 @@ export function libraryView(value: string | null): LibraryView {
     : "library";
 }
 
+export function libraryQuery(value: string) {
+  return value.replaceAll("\0", "").trim().slice(0, 300);
+}
+
 export function libraryUrl({
   view = "library",
   query = "",
