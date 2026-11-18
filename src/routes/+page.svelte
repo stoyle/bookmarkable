@@ -235,6 +235,11 @@ function actionUrl(name: string) {
       </a>
     </details>
     <ThemeToggle compact={sidebarCollapsed} />
+    <a class="button quiet export-library" class:icon-only={sidebarCollapsed}
+      href="/export" download title="Export library">
+      <Icon name="download" size={16} />
+      <span class:visually-hidden={sidebarCollapsed}>Export library</span>
+    </a>
   </aside>
 
   <main class="library" id="library">

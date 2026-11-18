@@ -12,6 +12,7 @@ let { name, size = 20 }: {
     | "arrow-left"
     | "arrow-right"
     | "external"
+    | "download"
     | "check"
     | "clock"
     | "book"
@@ -55,6 +56,8 @@ let { name, size = 20 }: {
     <path d="m11 6-6 6 6 6M5 12h14" />
   {:else if name === "arrow-right"}
     <path d="m13 6 6 6-6 6M5 12h14" />
+  {:else if name === "download"}
+    <path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" />
   {:else if name === "external"}
     <path d="M13 5h6v6m0-6-9 9m7-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
   {:else if name === "check"}

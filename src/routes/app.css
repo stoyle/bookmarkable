@@ -923,9 +923,10 @@ mark {
   }
 }
 
-.sidebar .theme-toggle {
+.sidebar .theme-toggle,
+.sidebar .export-library {
   align-self: flex-start;
-  margin: 14px 0 0 5px;
+  margin: 10px 0 0 5px;
 }
 
 .theme-compact {
@@ -1039,7 +1040,8 @@ mark {
 .sidebar-collapsed .bookmarklet {
   display: none;
 }
-.sidebar-collapsed .theme-toggle {
+.sidebar-collapsed .theme-toggle,
+.sidebar-collapsed .export-library {
   align-self: center;
   margin-inline: 0;
 }
@@ -1133,9 +1135,9 @@ mark {
     width: 32px;
     min-height: 32px;
   }
-  .sidebar-collapsed .theme-toggle {
-    margin-block: 0;
-    margin-inline-start: auto;
+  .sidebar-collapsed .theme-toggle,
+  .sidebar-collapsed .export-library {
+    margin: 0;
   }
 }
 @media (max-width: 420px) {

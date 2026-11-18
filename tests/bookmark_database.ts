@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readLibraryFilters } from "../src/lib/library-url.ts";
+import { libraryExport } from "../src/lib/server/library-export.ts";
 import { database } from "../src/lib/server/db.ts";
 import {
   findBookmark,
@@ -82,6 +83,21 @@ try {
     (await listBookmarks(filters("q=skogsb"))).bookmarks[0].id,
     oldest.id,
   );
+
+  await db.query(
+    `INSERT INTO bookmark_versions (bookmark_id, version, title, article_html)
+       VALUES ($1, 1, 'Blåbær i skogen', '<p>Saved HTML</p>')`,
+    [oldest.id],
+  );
+  let exported = "";
+  for await (const chunk of libraryExport()) exported += chunk;
+  const backup = JSON.parse(exported);
+  assert.equal(backup.schemaVersion, 1);
+  assert.deepEqual(
+    backup.bookmarks.find(({ id }: { id: string }) => id === oldest.id).tags,
+    ["norsk"],
+  );
+  assert.equal(backup.versions[0].article_html, "<p>Saved HTML</p>");
 
   await saveReadingProgress(oldest.id, 1, 450);
   assert.equal((await findReadingProgress())?.offset_px, 450);
