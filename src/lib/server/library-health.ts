@@ -1,8 +1,8 @@
 import { captureIssue, duplicateKey } from "../library-health.ts";
-import { database } from "./db.ts";
+import { libraryQuery } from "./library-db.ts";
 
 export async function libraryHealth() {
-  const { rows } = await database().query<{
+  const { rows } = await libraryQuery<{
     id: string;
     url: string;
     title: string;

@@ -1,8 +1,9 @@
 #!/bin/sh
 set -eu
 
-export HOST=127.0.0.1
+export HOST="${HOST:-127.0.0.1}"
 export PORT="${PORT:-3000}"
-export ORIGIN="${ORIGIN:-http://127.0.0.1:$PORT}"
+: "${ORIGIN:?Set ORIGIN to the canonical HTTPS origin for Bookmarkable}"
+export ORIGIN
 export BODY_SIZE_LIMIT="${BODY_SIZE_LIMIT:-5M}"
 exec deno run --allow-read=build,node_modules --allow-env --allow-net --deny-import --no-prompt build/index.js

@@ -10,10 +10,9 @@ hosting it on the web.
   troubleshooting.
 - See the
   [EU hosting and sign-in proposal](docs/decisions/0001-hosting-and-accounts.md)
-  for options, prices, and the first account release. The hosting provider and
-  login approach are pending owner review. The current app has one shared
-  library and binds to loopback. Require authenticated access before exposing it
-  to the web and verify library isolation before enabling multiple accounts.
+  for hosting options and prices. See
+  [Invite-only accounts](docs/decisions/0002-invite-only-accounts.md) for the
+  adopted sign-in and library ownership design.
 
 ## Product decisions
 
@@ -84,6 +83,14 @@ hosting it on the web.
   article capture uses `article_capture`. Commit claims before network I/O, cap
   article concurrency across backends, and preserve the automatic outcome when
   manually retrying.
+
+- Require a session for private data and use a short-lived single-use invite to
+  enroll a passkey. Keep invitation and member access management in the admin
+  page. Admins have the same per-library visibility as members.
+- Use the restricted library role and per-transaction user context for all
+  request-facing library queries and exports. Keep cross-account data access
+  confined to background workers and narrowly scoped account operations. Route
+  live notifications only to the owner. Test with two accounts.
 
 ## Stack and local development
 

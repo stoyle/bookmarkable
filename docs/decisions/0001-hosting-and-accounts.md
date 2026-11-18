@@ -46,7 +46,10 @@ events. Keep a long-running web process and a direct or session-mode database
 connection for live updates. Account for these when evaluating scale-to-zero
 plans or transaction-mode poolers. [Example pooling limitations][neon-pool]
 
-## Sign-in and local development
+## Original sign-in proposal
+
+The sign-in recommendations below were superseded by
+[invite-only passkey accounts](0002-invite-only-accounts.md).
 
 **Google first.** Use a server-side OpenID Connect flow with separate
 development and production credentials. Google allows an HTTP loopback callback,

@@ -1,0 +1,235 @@
+import {
+  type AuthenticationResponseJSON,
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  type RegistrationResponseJSON,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+} from "@simplewebauthn/server";
+import { Buffer } from "node:buffer";
+import { randomUUID } from "node:crypto";
+import type { PoolClient } from "pg";
+import {
+  type Account,
+  secretToken,
+  sessionDays,
+  tokenHash,
+} from "./accounts.ts";
+import { database } from "./db.ts";
+
+export type CeremonyKind = "invite" | "add" | "login";
+interface Challenge {
+  challenge: string;
+  kind: CeremonyKind;
+  invite_hash: string | null;
+  user_id: string | null;
+  display_name: string | null;
+}
+
+export async function allowAuthAttempt(address: string) {
+  const { rows } = await database().query<{ requests: number }>(
+    `INSERT INTO app_auth_limits (key, requests, resets_at)
+     VALUES ($1, 1, now() + interval '1 minute')
+     ON CONFLICT (key) DO UPDATE SET
+       requests = CASE WHEN app_auth_limits.resets_at <= now() THEN 1 ELSE app_auth_limits.requests + 1 END,
+       resets_at = CASE WHEN app_auth_limits.resets_at <= now() THEN excluded.resets_at ELSE app_auth_limits.resets_at END
+     RETURNING requests`,
+    [tokenHash(address)],
+  );
+  return rows[0].requests <= 30;
+}
+
+export async function beginCeremony(
+  kind: CeremonyKind,
+  origin: string,
+  account?: Account,
+  invitation?: { token: string; name: string },
+) {
+  const rpID = new URL(origin).hostname;
+  const db = database();
+  let userId: string | undefined;
+  let name: string | undefined;
+  let inviteHash: string | undefined;
+  let excludeCredentials: { id: string }[] = [];
+
+  if (kind === "invite") {
+    if (!invitation || account) return;
+    inviteHash = tokenHash(invitation.token);
+    const { rows } = await db.query<{ setup_user_id: string | null }>(
+      `SELECT setup_user_id FROM app_invites WHERE token_hash = $1
+       AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now()`,
+      [inviteHash],
+    );
+    if (!rows[0]) return;
+    userId = rows[0].setup_user_id ?? randomUUID();
+    name = invitation.name;
+  } else if (kind === "add") {
+    if (!account?.recent || account.development) return;
+    userId = account.id;
+    name = account.name;
+    const { rows } = await db.query<{ id: string }>(
+      "SELECT id FROM app_passkeys WHERE user_id = $1",
+      [userId],
+    );
+    excludeCredentials = rows;
+  }
+
+  const options = kind === "login"
+    ? await generateAuthenticationOptions({
+      rpID,
+      userVerification: "required",
+    })
+    : await generateRegistrationOptions({
+      rpID,
+      rpName: "Bookmarkable",
+      userID: new TextEncoder().encode(userId!),
+      userName: name!,
+      attestationType: "none",
+      excludeCredentials,
+      authenticatorSelection: {
+        residentKey: "required",
+        userVerification: "required",
+      },
+    });
+  const cookie = secretToken();
+  await db.query(
+    `INSERT INTO app_auth_challenges (token_hash, challenge, kind, invite_hash, user_id, display_name, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, now() + interval '5 minutes')`,
+    [tokenHash(cookie), options.challenge, kind, inviteHash, userId, name],
+  );
+  return { options, cookie };
+}
+
+async function saveSession(client: PoolClient, userId: string) {
+  const token = secretToken();
+  await client.query(
+    "INSERT INTO app_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))",
+    [tokenHash(token), userId, sessionDays],
+  );
+  return { token };
+}
+
+export async function finishCeremony(
+  cookie: string,
+  origin: string,
+  response: RegistrationResponseJSON | AuthenticationResponseJSON,
+  account?: Account,
+) {
+  const db = database();
+  const { rows } = await db.query<Challenge>(
+    `DELETE FROM app_auth_challenges WHERE token_hash = $1 AND expires_at > now()
+     RETURNING challenge, kind, invite_hash, user_id, display_name`,
+    [tokenHash(cookie)],
+  );
+  const ceremony = rows[0];
+  if (!ceremony) return;
+  const expected = {
+    expectedChallenge: ceremony.challenge,
+    expectedOrigin: origin,
+    expectedRPID: new URL(origin).hostname,
+    requireUserVerification: true,
+  };
+  const client = await db.connect();
+  let discard = false;
+  let committed = false;
+  try {
+    await client.query("BEGIN");
+    let result;
+    if (ceremony.kind === "login") {
+      const { rows } = await client.query<{
+        id: string;
+        user_id: string;
+        public_key: Uint8Array;
+        sign_count: string;
+      }>(
+        `SELECT p.id, p.user_id, p.public_key, p.sign_count
+         FROM app_passkeys AS p JOIN app_users AS u ON u.id = p.user_id
+         WHERE p.id = $1 AND u.disabled_at IS NULL FOR UPDATE OF p, u`,
+        [response.id],
+      );
+      const key = rows[0];
+      const signed = response as AuthenticationResponseJSON;
+      if (
+        !key ||
+        signed.response?.userHandle !==
+          Buffer.from(key.user_id).toString("base64url")
+      ) return;
+      const verified = await verifyAuthenticationResponse({
+        ...expected,
+        response: signed,
+        credential: {
+          id: key.id,
+          publicKey: new Uint8Array(key.public_key),
+          counter: Number(key.sign_count),
+        },
+      }).catch(() => null);
+      if (!verified?.verified) return;
+      await client.query(
+        "UPDATE app_passkeys SET sign_count = $1 WHERE id = $2",
+        [
+          verified.authenticationInfo.newCounter,
+          key.id,
+        ],
+      );
+      result = await saveSession(client, key.user_id);
+    } else {
+      if (!ceremony.user_id || !ceremony.display_name) return;
+      const verified = await verifyRegistrationResponse({
+        ...expected,
+        response: response as RegistrationResponseJSON,
+      }).catch(() => null);
+      if (!verified?.verified) return;
+      if (ceremony.kind === "invite") {
+        const invite = await client.query<{ setup_user_id: string | null }>(
+          `UPDATE app_invites SET used_at = now() WHERE token_hash = $1
+           AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING setup_user_id`,
+          [ceremony.invite_hash],
+        );
+        if (!invite.rows[0]) return;
+        if (invite.rows[0].setup_user_id) {
+          if (invite.rows[0].setup_user_id !== ceremony.user_id) return;
+          await client.query("UPDATE app_users SET name = $1 WHERE id = $2", [
+            ceremony.display_name,
+            ceremony.user_id,
+          ]);
+        } else {
+          await client.query(
+            "INSERT INTO app_users (id, name) VALUES ($1, $2)",
+            [
+              ceremony.user_id,
+              ceremony.display_name,
+            ],
+          );
+        }
+      } else {
+        if (
+          !account?.recent || account.development ||
+          account.id !== ceremony.user_id
+        ) return;
+        const active = await client.query(
+          "SELECT id FROM app_users WHERE id = $1 AND disabled_at IS NULL FOR UPDATE",
+          [account.id],
+        );
+        if (!active.rowCount) return;
+      }
+      const key = verified.registrationInfo.credential;
+      await client.query(
+        "INSERT INTO app_passkeys (id, user_id, public_key, sign_count) VALUES ($1, $2, $3, $4)",
+        [key.id, ceremony.user_id, Buffer.from(key.publicKey), key.counter],
+      );
+      result = ceremony.kind === "invite"
+        ? await saveSession(client, ceremony.user_id)
+        : { token: undefined };
+    }
+    await client.query("COMMIT");
+    committed = true;
+    return result;
+  } finally {
+    try {
+      if (!committed) await client.query("ROLLBACK");
+    } catch {
+      discard = true;
+    }
+    client.release(discard);
+  }
+}

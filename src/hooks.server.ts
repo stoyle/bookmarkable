@@ -1,13 +1,26 @@
-import { building } from "$app/env";
+import { building, dev } from "$app/env";
 import process, { env } from "node:process";
 import { clearInterval, setInterval } from "node:timers";
 import { purgeExpiredTrash } from "#lib/server/bookmarks.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import type { Handle } from "@sveltejs/kit/hooks";
+import {
+  accountFromSession,
+  authOrigin,
+  developmentAccount,
+  expireAuthData,
+  loopbackHosts,
+  registerSetupInvite,
+  sessionCookie,
+} from "#lib/server/accounts.ts";
+import { withLibrary } from "#lib/server/library-db.ts";
 
 function cleanupTrash() {
   void purgeExpiredTrash().catch((error) =>
     console.error("Trash cleanup failed:", error)
+  );
+  void expireAuthData().catch((error) =>
+    console.error("Sign-in cleanup failed:", error)
   );
 }
 
@@ -16,8 +29,15 @@ const runtime = globalThis as typeof globalThis & {
   bookmarkableStopWorkers?: () => void;
 };
 
-export function init() {
-  if (building || !env.DATABASE_URL) return;
+export async function init() {
+  if (building) return;
+  if (!dev) {
+    if (env.BOOKMARKABLE_DEV_USER && env.BOOKMARKABLE_DEV_USER !== "off") {
+      throw new Error("Development users are unavailable in production.");
+    }
+    authOrigin(false);
+  }
+  await registerSetupInvite();
   runtime.bookmarkableStopWorkers?.();
   const captureTimer = setInterval(captureNext, 1000);
   cleanupTrash();
@@ -38,7 +58,36 @@ export function init() {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const response = await resolve(event);
+  const selection = env.BOOKMARKABLE_DEV_USER;
+  const account = dev && selection && selection !== "off" &&
+      loopbackHosts.includes(event.url.hostname)
+    ? await developmentAccount(selection)
+    : await accountFromSession(
+      event.cookies.get(sessionCookie(event.url.protocol === "https:")),
+    );
+  event.locals.account = account;
+  const path = event.url.pathname;
+  const publicPage = path === "/login" || path === "/auth" ||
+    (path === "/capture" && event.request.method === "GET");
+  let response: Response;
+  if (account) {
+    response = await withLibrary(account.id, () => resolve(event));
+  } else if (publicPage) {
+    response = await resolve(event);
+  } else if (
+    event.request.method === "GET" &&
+    event.request.headers.get("accept")?.includes("text/html")
+  ) {
+    const next = new URLSearchParams({ next: path + event.url.search });
+    response = new Response(null, {
+      status: 303,
+      headers: { Location: `/login?${next}` },
+    });
+  } else {
+    response = Response.json({ error: "Sign in to Bookmarkable." }, {
+      status: 401,
+    });
+  }
   response.headers.set("Referrer-Policy", "no-referrer");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");

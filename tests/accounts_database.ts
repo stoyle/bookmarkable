@@ -1,0 +1,299 @@
+import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import {
+  createHash,
+  createSign,
+  generateKeyPairSync,
+  randomBytes,
+} from "node:crypto";
+import type { RegistrationResponseJSON } from "@simplewebauthn/server";
+import {
+  accountFromSession,
+  registerSetupInvite,
+  secretToken,
+  tokenHash,
+} from "../src/lib/server/accounts.ts";
+import { subscribeToBookmarks } from "../src/lib/server/bookmark-events.ts";
+import {
+  findBookmark,
+  findThumbnailUrl,
+  saveBookmark,
+  setRead,
+} from "../src/lib/server/bookmarks.ts";
+import {
+  importCaptureStatus,
+  setImportCapturePaused,
+} from "../src/lib/server/capture-queue.ts";
+import { database } from "../src/lib/server/db.ts";
+import {
+  libraryQuery,
+  ownerId,
+  withLibrary,
+} from "../src/lib/server/library-db.ts";
+import { libraryExport } from "../src/lib/server/library-export.ts";
+import { beginCeremony, finishCeremony } from "../src/lib/server/passkeys.ts";
+
+const origin = "https://bookmarks.example.org";
+const rpIdHash = createHash("sha256").update(new URL(origin).hostname).digest();
+
+function clientData(type: string, challenge: string, from = origin) {
+  return Buffer.from(
+    JSON.stringify({ type, challenge, origin: from, crossOrigin: false }),
+  );
+}
+
+// An ES256 fixture authenticator. Production parses and validates the same
+// WebAuthn responses through the real library.
+function authenticator() {
+  const id = randomBytes(16);
+  const { privateKey, publicKey } = generateKeyPairSync("ec", {
+    namedCurve: "prime256v1",
+  });
+  const { x, y } = publicKey.export({ format: "jwk" });
+  const cose = Buffer.concat([
+    Buffer.from("a5010203262001215820", "hex"),
+    Buffer.from(x!, "base64url"),
+    Buffer.from("225820", "hex"),
+    Buffer.from(y!, "base64url"),
+  ]);
+  return {
+    registration(challenge: string, from = origin): RegistrationResponseJSON {
+      const authData = Buffer.concat([
+        rpIdHash,
+        Buffer.from([0x45, 0, 0, 0, 0]),
+        Buffer.alloc(16),
+        Buffer.from([0, id.length]),
+        id,
+        cose,
+      ]);
+      const attestation = Buffer.concat([
+        Buffer.from(
+          "a363666d74646e6f6e656761747453746d74a068617574684461746158",
+          "hex",
+        ),
+        Buffer.from([authData.length]),
+        authData,
+      ]);
+      return {
+        id: id.toString("base64url"),
+        rawId: id.toString("base64url"),
+        type: "public-key",
+        clientExtensionResults: {},
+        response: {
+          attestationObject: attestation.toString("base64url"),
+          clientDataJSON: clientData("webauthn.create", challenge, from)
+            .toString("base64url"),
+        },
+      };
+    },
+    assertion(challenge: string, userId: string, from = origin) {
+      const authData = Buffer.concat([
+        rpIdHash,
+        Buffer.from([0x05, 0, 0, 0, 1]),
+      ]);
+      const data = clientData("webauthn.get", challenge, from);
+      const signature = createSign("SHA256")
+        .update(authData).update(createHash("sha256").update(data).digest())
+        .sign(privateKey);
+      return {
+        id: id.toString("base64url"),
+        rawId: id.toString("base64url"),
+        type: "public-key" as const,
+        clientExtensionResults: {},
+        response: {
+          authenticatorData: authData.toString("base64url"),
+          clientDataJSON: data.toString("base64url"),
+          signature: signature.toString("base64url"),
+          userHandle: Buffer.from(userId).toString("base64url"),
+        },
+      };
+    },
+  };
+}
+
+const db = database();
+try {
+  const setup = secretToken();
+  Deno.env.set("BOOKMARKABLE_SETUP_TOKEN", setup);
+  await registerSetupInvite();
+  const setupOptions = (await beginCeremony("invite", origin, undefined, {
+    token: setup,
+    name: "Original owner",
+  }))!;
+  const ownerKey = authenticator();
+  assert.equal(
+    await finishCeremony(
+      setupOptions.cookie,
+      origin,
+      ownerKey.registration(
+        setupOptions.options.challenge,
+        "https://incorrect.example.org",
+      ),
+    ),
+    undefined,
+  );
+  assert.equal(
+    await finishCeremony(
+      setupOptions.cookie,
+      origin,
+      ownerKey.registration(setupOptions.options.challenge),
+    ),
+    undefined,
+  );
+  const retry = (await beginCeremony("invite", origin, undefined, {
+    token: setup,
+    name: "Original owner",
+  }))!;
+  const ownerSession = (await finishCeremony(
+    retry.cookie,
+    origin,
+    ownerKey.registration(retry.options.challenge),
+  ))!;
+  const owner = (await accountFromSession(ownerSession.token))!;
+  assert.equal(owner.id, ownerId);
+  assert.equal(owner.role, "admin");
+  assert.equal(
+    await beginCeremony("invite", origin, undefined, {
+      token: setup,
+      name: "Replay",
+    }),
+    undefined,
+  );
+  await registerSetupInvite();
+
+  const backup = (await beginCeremony("add", origin, owner))!;
+  assert.ok(
+    await finishCeremony(
+      backup.cookie,
+      origin,
+      authenticator().registration(backup.options.challenge),
+      owner,
+    ),
+  );
+  assert.equal(
+    (await db.query("SELECT id FROM app_passkeys WHERE user_id = $1", [
+      ownerId,
+    ])).rowCount,
+    2,
+  );
+
+  const invitation = { token: secretToken(), name: "Invited reader" };
+  await db.query(
+    "INSERT INTO app_invites (token_hash, label, expires_at) VALUES ($1, 'Member', now() + interval '7 days')",
+    [tokenHash(invitation.token)],
+  );
+  const options =
+    (await beginCeremony("invite", origin, undefined, invitation))!;
+  const racing =
+    (await beginCeremony("invite", origin, undefined, invitation))!;
+  const memberKey = authenticator();
+  // The same invite cannot create two accounts, even with two valid passkeys.
+  const [registered, replayed] = await Promise.all([
+    finishCeremony(
+      options.cookie,
+      origin,
+      memberKey.registration(options.options.challenge),
+    ),
+    finishCeremony(
+      racing.cookie,
+      origin,
+      authenticator().registration(racing.options.challenge),
+    ),
+  ]);
+  assert.equal(Number(Boolean(registered)) + Number(Boolean(replayed)), 1);
+  const member = (await accountFromSession((registered ?? replayed)?.token))!;
+  assert.equal(member.role, "member");
+  const login = (await beginCeremony("login", origin))!;
+  const signedIn = (await finishCeremony(
+    login.cookie,
+    origin,
+    ownerKey.assertion(login.options.challenge, ownerId),
+  ))!;
+  assert.equal((await accountFromSession(signedIn.token))?.id, ownerId);
+
+  const url = "https://isolation.example.com/same-url";
+  const one = await withLibrary(
+    ownerId,
+    () => saveBookmark({ url, title: "Owner private title" }),
+  );
+  const two = await withLibrary(
+    member.id,
+    () => saveBookmark({ url, title: "Member private title" }),
+  );
+  assert.notEqual(one.id, two.id);
+  await withLibrary(member.id, async () => {
+    assert.equal(await findBookmark(one.id), undefined);
+    assert.equal(await findThumbnailUrl(one.id), null);
+    assert.equal(await setRead(one.id, true), false);
+    assert.equal(
+      (await libraryQuery("SELECT * FROM jobs WHERE bookmark_id = $1", [
+        one.id,
+      ])).rowCount,
+      0,
+    );
+    assert.equal((await importCaptureStatus()).paused, false);
+    await setImportCapturePaused(true);
+    let exported = "";
+    for await (const chunk of libraryExport()) exported += chunk;
+    assert.deepEqual(
+      JSON.parse(exported).bookmarks.map(({ id }: { id: string }) => id),
+      [two.id],
+    );
+  });
+  await withLibrary(ownerId, async () => {
+    assert.equal(await findBookmark(two.id), undefined);
+    await setImportCapturePaused(false);
+  });
+  assert.equal(
+    (await withLibrary(member.id, importCaptureStatus)).paused,
+    true,
+  );
+  const notifications: string[] = [];
+  let signal = () => {};
+  const ownerStop = subscribeToBookmarks(ownerId, () => {
+    notifications.push("owner");
+    signal();
+  });
+  const memberStop = subscribeToBookmarks(member.id, () => {
+    notifications.push("member");
+    signal();
+  });
+  async function received(count: number) {
+    if (notifications.length >= count) return;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("No library event arrived.")),
+        4000,
+      );
+      signal = () => {
+        if (notifications.length < count) return;
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  }
+  try {
+    await received(2);
+    notifications.length = 0;
+    assert.equal(await withLibrary(ownerId, () => setRead(one.id, true)), true);
+    await received(1);
+    assert.equal(
+      await withLibrary(member.id, () => setRead(two.id, true)),
+      true,
+    );
+    await received(2);
+    assert.deepEqual(notifications, ["owner", "member"]);
+  } finally {
+    ownerStop();
+    memberStop();
+  }
+  await db.query("UPDATE app_users SET disabled_at = now() WHERE id = $1", [
+    member.id,
+  ]);
+  assert.equal(
+    await accountFromSession((registered ?? replayed)?.token),
+    undefined,
+  );
+} finally {
+  await db.end();
+}

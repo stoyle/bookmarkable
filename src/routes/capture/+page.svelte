@@ -12,10 +12,12 @@ let link = $state("");
 let shared = $state(false);
 let saving = $state(false);
 let failed = $state(false);
+let originalFragment = "";
 
 let timeout: number | undefined;
 
 async function prepare() {
+  originalFragment = location.hash;
   const capture = captureFragment(location.hash);
   shared = capture.shared;
   if (location.hash) {
@@ -46,6 +48,10 @@ async function save() {
       body: JSON.stringify(input),
     });
     const result = await response.json();
+    if (response.status === 401) {
+      location.replace("/login?next=%2Fcapture" + originalFragment);
+      return;
+    }
     if (!response.ok) {
       throw new Error(result.error || "Could not save this page.");
     }

@@ -163,11 +163,68 @@ resolve modules. Network access is enabled for the dev server and article
 capture. The standalone production server has read access to its build and
 dependencies, with no write, subprocess, or native-addon permissions.
 
-The initial app is intended for local, single-user use. The server tasks bind to
-loopback. Before hosting it, put it behind authenticated access and configure
-the production database, TLS, and backups. See the proposed
-[EU hosting and sign-in decision](docs/decisions/0001-hosting-and-accounts.md)
-for the options under review.
+The server tasks bind to loopback. By default, `mise run dev` with the provided
+local database opens the owner library without a sign-in prompt. Use
+`BOOKMARKABLE_DEV_USER=demo mise run dev` for an isolated local library, or
+`BOOKMARKABLE_DEV_USER=off mise run dev` to exercise real passkey sign-in. Use a
+consistent local origin for passkey testing. An explicit `DATABASE_URL` leaves
+the shortcut disabled unless you opt in.
+
+## Invite-only deployment
+
+Choose the final HTTPS hostname before enrolling passkeys. Configure the reverse
+proxy, `DATABASE_URL`, and PostgreSQL backups. Use a dedicated app database
+owner with membership in the `bookmarkable_library` role. The first ownership
+migration creates that role if needed and grants membership to the migration
+login. A database administrator can provision the role and grant membership
+ahead of time if the migration login cannot create roles. If the runtime and
+migration logins differ, the runtime also needs access to the app tables and
+role as described in the account decision.
+
+Install and build with Deno, run dbmate, then start the server with `ORIGIN` set
+to the external HTTPS origin. Keep the dev-user setting off. No production
+operation requires mise. Back up any existing database and stop the old app and
+workers before applying the ownership migration.
+
+Generate a private setup token with `openssl rand -hex 32` and set it as
+`BOOKMARKABLE_SETUP_TOKEN` for the initial startup. Visit
+`https://your-host/login#invite=<setup token>` within 24 hours. Creating a
+passkey assigns the session to the existing library's owner account and consumes
+the setup link. Remove the setup secret from the deployed config after
+enrollment. Add a passkey on a second device or security key, then use
+**Invitations** to create, copy, or revoke member invite links.
+
+### HostStack
+
+1. Connect the Git repository and create one always-on web service from the root
+   `Dockerfile`. Create a managed PostgreSQL database in the same project and
+   link it to the service with the `DATABASE` alias. This injects the private
+   `DATABASE_URL`. Use the direct connection for live updates.
+2. Confirm the linked PostgreSQL login owns the database and can create roles,
+   or have a database administrator provision `bookmarkable_library` and grant
+   membership first. The first deploy needs this grant to enforce library
+   isolation. Start with an empty database for the first deploy check.
+3. Set `ORIGIN` to the canonical HTTPS URL, add the owner setup token as a
+   runtime secret, and set the HTTP health check path to `/login`. Leave the
+   container start command at its image default. It waits for Postgres, applies
+   migrations, then launches Bookmarkable on the platform's `PORT`.
+4. Trigger a deploy in the dashboard or with `hoststack deploy trigger svc_...`.
+   Confirm `/login` responds, then enroll the owner and verify capture and live
+   updates before importing real data.
+
+HostStack can start a new container while the old one is still serving. Stop the
+old app and worker first when deploying a schema change that is incompatible
+with the old version. A container rollback alone keeps the migrated database.
+
+To move providers, stop writes and captures, download a fresh database backup,
+and restore it into the destination Postgres before starting the app there.
+Database dumps omit cluster roles. Recreate `bookmarkable_library` as a
+`NOLOGIN NOSUPERUSER NOBYPASSRLS` role and grant it to the destination login
+before restoring the policies and grants. Keep the same HTTPS hostname for
+passkeys, and update DNS after verifying the restored app.
+
+See [Invite-only accounts](docs/decisions/0002-invite-only-accounts.md) and the
+proposed [EU hosting options](docs/decisions/0001-hosting-and-accounts.md).
 
 Instrument Sans and Instrument Serif are bundled as static WOFF2 assets with
 their SIL Open Font Licenses in `static/fonts/`. The app serves its own styles,

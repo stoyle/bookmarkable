@@ -1,4 +1,4 @@
-import { database } from "./db.ts";
+import { libraryTransaction } from "./library-db.ts";
 
 const sections = {
   savedSearches:
@@ -26,10 +26,9 @@ const sections = {
 };
 
 export async function* libraryExport() {
-  const client = await database().connect();
+  const client = await libraryTransaction(true);
   let finished = false;
   try {
-    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     yield `{"format":"bookmarkable","schemaVersion":1,"exportedAt":"${
       new Date().toISOString()
     }"`;

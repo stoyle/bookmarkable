@@ -1,3 +1,4 @@
+import { libraryQuery } from "./library-db.ts";
 import { database } from "./db.ts";
 
 export const captureConcurrency = 4;
@@ -18,9 +19,9 @@ interface ImportCaptureStatus {
 }
 
 export async function importCaptureStatus() {
-  const result = await database().query<ImportCaptureStatus>(
-    `SELECT paused, counts.*
-     FROM import_capture_control CROSS JOIN (
+  const result = await libraryQuery<ImportCaptureStatus>(
+    `SELECT coalesce((SELECT paused FROM import_capture_control), false) AS paused, counts.*
+     FROM (
        SELECT count(*) FILTER (WHERE j.state = 'queued')::int AS pending,
          count(*) FILTER (WHERE j.state = 'running')::int AS fetching,
          count(*) FILTER (WHERE j.state = 'succeeded')::int AS ready,
@@ -33,7 +34,7 @@ export async function importCaptureStatus() {
 }
 
 export async function hasImportCaptureWork() {
-  const result = await database().query<{ active: boolean }>(
+  const result = await libraryQuery<{ active: boolean }>(
     `SELECT EXISTS (
        SELECT FROM jobs AS j JOIN bookmarks AS b ON b.id = j.bookmark_id
        WHERE j.type = 'article_capture' AND j.source = 'import'
@@ -44,14 +45,17 @@ export async function hasImportCaptureWork() {
 }
 
 export async function setImportCapturePaused(paused: boolean) {
-  await database().query(
-    "UPDATE import_capture_control SET paused = $1 WHERE paused IS DISTINCT FROM $1",
+  await libraryQuery(
+    `WITH locked AS MATERIALIZED (SELECT pg_advisory_xact_lock(81325734))
+     INSERT INTO import_capture_control (paused) SELECT $1 FROM locked
+     ON CONFLICT (owner_id) DO UPDATE SET paused = excluded.paused
+       WHERE import_capture_control.paused IS DISTINCT FROM excluded.paused`,
     [paused],
   );
 }
 
 export async function prioritizeCapture(id: string) {
-  const result = await database().query(
+  const result = await libraryQuery(
     `UPDATE jobs AS j SET requested_at = now()
      FROM bookmarks AS b
      WHERE j.bookmark_id = $1 AND b.id = j.bookmark_id
@@ -69,9 +73,7 @@ export async function claimCapture() {
     await client.query("BEGIN");
     // This short lock makes the active-count, hostname and pause checks atomic
     // across worker processes. It is released before fetching a page.
-    const control = await client.query<{ paused: boolean }>(
-      "SELECT paused FROM import_capture_control FOR UPDATE",
-    );
+    await client.query("SELECT pg_advisory_xact_lock(81325734)");
     await client.query(
       `WITH expired AS (
          UPDATE bookmarks AS b SET claimed_at = NULL, claim_id = NULL,
@@ -92,10 +94,11 @@ export async function claimCapture() {
       `WITH next AS (
          SELECT j.id AS job_id, b.id, b.url, j.source
          FROM jobs AS j JOIN bookmarks AS b ON b.id = j.bookmark_id
+         LEFT JOIN import_capture_control AS control ON control.owner_id = b.owner_id
          WHERE j.type = 'article_capture' AND j.state = 'queued' AND b.trashed_at IS NULL
            AND b.capture_state = 'pending'
-           AND (j.source <> 'import' OR (j.started_at IS NULL AND (NOT $1 OR j.requested_at IS NOT NULL)))
-           AND (SELECT count(*) FROM jobs WHERE type = 'article_capture' AND state = 'running') < $2
+           AND (j.source <> 'import' OR (j.started_at IS NULL AND (NOT coalesce(control.paused, false) OR j.requested_at IS NOT NULL)))
+           AND (SELECT count(*) FROM jobs WHERE type = 'article_capture' AND state = 'running') < $1
            AND NOT EXISTS (
              SELECT FROM jobs AS active JOIN bookmarks AS other ON other.id = active.bookmark_id
              WHERE active.type = 'article_capture' AND other.domain = b.domain
@@ -108,7 +111,7 @@ export async function claimCapture() {
        UPDATE jobs AS j SET state = 'running', started_at = now(), claim_id = gen_random_uuid()
        FROM next WHERE j.id = next.job_id
        RETURNING next.id, next.url, j.claim_id, next.job_id, next.source`,
-      [control.rows[0].paused, captureConcurrency],
+      [captureConcurrency],
     );
     const job = result.rows[0];
     if (job) {

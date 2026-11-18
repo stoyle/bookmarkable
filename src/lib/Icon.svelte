@@ -20,6 +20,8 @@ let { name, size = 20 }: {
     | "book"
     | "link"
     | "palette"
+    | "account"
+    | "invite"
     | "tag"
     | "health"
     | "info"
@@ -91,6 +93,10 @@ let { name, size = 20 }: {
   {:else if name === "palette"}
     <path d="M12 3a9 9 0 0 0 0 18h1.5a1.6 1.6 0 0 0 1.2-2.7l-.3-.4a1.4 1.4 0 0 1 1.1-2.3H18a3 3 0 0 0 3-3V12a9 9 0 0 0-9-9Z" />
     <path d="M7.5 12h.01M9 8h.01M13 7.3h.01M17 10h.01" stroke-width="2.3" />
+  {:else if name === "account"}
+    <circle cx="12" cy="8" r="3.3" /><path d="M5 20v-2a7 7 0 0 1 14 0v2" />
+  {:else if name === "invite"}
+    <rect x="3" y="6" width="18" height="12" rx="2" /><path d="m4 8 8 5 8-5" />
   {:else if name === "link"}
     <path d="M10 13a4 4 0 0 0 6 .3l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5m.2 4.9a4 4 0 0 0-6-.3l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" />
   {/if}

@@ -14,6 +14,7 @@ set -eu
 if [ -z "${DATABASE_URL:-}" ]; then
   ./scripts/db up
   export DATABASE_URL="$(./scripts/db url)"
+  export BOOKMARKABLE_DEV_USER="${BOOKMARKABLE_DEV_USER:-owner}"
 fi
 deno task migrate
 exec deno task dev
@@ -41,7 +42,7 @@ run = "deno task build"
 [tasks.test]
 description = "Run the regression tests"
 depends = ["install"]
-run = "deno task test"
+run = ["deno task test", "sh tests/container-start.sh"]
 
 [tasks."test:migrations"]
 description = "Test dbmate install, legacy adoption, and bookmark behavior in Postgres"

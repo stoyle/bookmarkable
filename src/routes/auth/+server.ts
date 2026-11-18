@@ -1,0 +1,131 @@
+import type {
+  AuthenticationResponseJSON,
+  RegistrationResponseJSON,
+} from "@simplewebauthn/server";
+import { dev } from "$app/env";
+import { z } from "zod";
+import {
+  authOrigin,
+  ceremonyCookie,
+  sessionCookie,
+  sessionDays,
+  tokenHash,
+  tokenPattern,
+} from "#lib/server/accounts.ts";
+import { database } from "#lib/server/db.ts";
+import {
+  allowAuthAttempt,
+  beginCeremony,
+  finishCeremony,
+} from "#lib/server/passkeys.ts";
+import type { RequestHandler } from "./$types";
+
+const requestInput = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("login") }),
+  z.object({ action: z.literal("add") }),
+  z.object({
+    action: z.literal("invite"),
+    token: z.string().regex(tokenPattern),
+    name: z.string().trim().min(1).max(80).refine((name) =>
+      !name.includes("\0")
+    ),
+  }),
+  z.object({
+    action: z.literal("verify"),
+    response: z.looseObject({
+      id: z.string().min(1).max(2048),
+      response: z.object({}).passthrough(),
+    }),
+  }),
+]);
+
+function failure(status: number, error: string) {
+  return Response.json({ error }, { status });
+}
+
+export const POST: RequestHandler = async (
+  { cookies, getClientAddress, locals, request, url },
+) => {
+  const origin = authOrigin(dev, url);
+  if (request.headers.get("origin") !== origin) {
+    return failure(403, "Open Bookmarkable to sign in.");
+  }
+
+  const body = await request.text();
+  if (body.length > 32000) {
+    return failure(413, "The passkey response is too large.");
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    return failure(400, "Invalid sign-in request.");
+  }
+  const input = requestInput.safeParse(payload);
+  if (!input.success) return failure(400, "Invalid sign-in request.");
+  if (!await allowAuthAttempt(getClientAddress())) {
+    return failure(429, "Try again in a minute.");
+  }
+
+  const secure = origin.startsWith("https:");
+  const sessionName = sessionCookie(secure);
+  const ceremonyName = ceremonyCookie(secure);
+  const cookieSettings = {
+    path: "/",
+    httpOnly: true,
+    secure,
+    sameSite: "lax" as const,
+  };
+  const action = input.data.action;
+  if (action === "verify") {
+    const ceremony = cookies.get(ceremonyName);
+    cookies.delete(ceremonyName, cookieSettings);
+    if (!ceremony || !tokenPattern.test(ceremony)) {
+      return failure(400, "Start passkey setup or sign-in again.");
+    }
+    const result = await finishCeremony(
+      ceremony,
+      origin,
+      input.data.response as unknown as
+        | RegistrationResponseJSON
+        | AuthenticationResponseJSON,
+      locals.account,
+    );
+    if (!result) {
+      return failure(400, "The passkey or invitation could not be verified.");
+    }
+    if (result.token) {
+      const previous = cookies.get(sessionName);
+      if (previous) {
+        await database().query(
+          "DELETE FROM app_sessions WHERE token_hash = $1",
+          [tokenHash(previous)],
+        );
+      }
+      cookies.set(sessionName, result.token, {
+        ...cookieSettings,
+        maxAge: sessionDays * 86400,
+      });
+    }
+    return Response.json({ ok: true });
+  }
+  const result = await beginCeremony(
+    action,
+    origin,
+    locals.account,
+    action === "invite" ? input.data : undefined,
+  );
+  if (!result) {
+    return failure(
+      403,
+      action === "invite"
+        ? "This invitation is unavailable."
+        : "Sign in again before adding a passkey.",
+    );
+  }
+  cookies.set(ceremonyName, result.cookie, {
+    ...cookieSettings,
+    maxAge: 300,
+  });
+  return Response.json(result.options);
+};

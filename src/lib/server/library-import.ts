@@ -1,10 +1,10 @@
 import { bookmarkDigest } from "./bookmarks.ts";
-import { database } from "./db.ts";
+import { libraryQuery } from "./library-db.ts";
 import type { ImportedBookmark } from "./import-file.ts";
 
 export async function findImportDuplicates(bookmarks: ImportedBookmark[]) {
   if (!bookmarks.length) return new Set<string>();
-  const result = await database().query<{ url: string }>(
+  const result = await libraryQuery<{ url: string }>(
     "SELECT url FROM bookmarks WHERE url_digest = ANY($1::bytea[])",
     [bookmarks.map(({ url }) => bookmarkDigest(url))],
   );
@@ -23,7 +23,7 @@ export async function importBookmarks(bookmarks: ImportedBookmark[]) {
     saved_at: item.savedAt,
     unread: item.unread,
   }));
-  const result = await database().query(
+  const result = await libraryQuery(
     `WITH imported AS (
       INSERT INTO bookmarks (url, url_digest, domain, title, title_override, tags, notes, saved_at, read_at, import_capture)
      SELECT url, decode(digest, 'hex'), domain, title, nullif(title, url), tags, notes,
@@ -33,7 +33,7 @@ export async function importBookmarks(bookmarks: ImportedBookmark[]) {
        saved_at timestamptz, unread boolean
      )
      ORDER BY digest
-     ON CONFLICT (url_digest) DO NOTHING RETURNING id, saved_at
+     ON CONFLICT (owner_id, url_digest) DO NOTHING RETURNING id, saved_at
     )
     INSERT INTO jobs (type, bookmark_id, source, batch_id, created_at)
     SELECT 'article_capture', id, 'import', (SELECT gen_random_uuid()), saved_at FROM imported`,

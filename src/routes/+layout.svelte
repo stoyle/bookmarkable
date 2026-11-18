@@ -4,7 +4,7 @@ import { onMount } from "svelte";
 import { readTheme, themeKey } from "#lib/theme.ts";
 import "./app.css";
 
-let { children } = $props();
+let { children, data } = $props();
 
 onMount(() => {
   function syncTheme(event: StorageEvent) {
@@ -15,6 +15,12 @@ onMount(() => {
       document.documentElement.dataset.theme = readTheme(event.newValue);
     }
   }
+  window.addEventListener("storage", syncTheme);
+  return () => window.removeEventListener("storage", syncTheme);
+});
+
+$effect(() => {
+  if (!data.signedIn) return;
   const stream = new EventSource("/updates");
   let timer: number | undefined;
   function refresh() {
@@ -33,13 +39,11 @@ onMount(() => {
   stream.onopen = refresh;
   stream.onmessage = refresh;
   window.addEventListener("pageshow", refresh);
-  window.addEventListener("storage", syncTheme);
   document.addEventListener("visibilitychange", refresh);
   return () => {
     stream.close();
     window.clearTimeout(timer);
     window.removeEventListener("pageshow", refresh);
-    window.removeEventListener("storage", syncTheme);
     document.removeEventListener("visibilitychange", refresh);
   };
 });

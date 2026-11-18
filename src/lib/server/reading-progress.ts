@@ -1,8 +1,8 @@
 import type { ReaderStyle } from "../reader-style.ts";
-import { database } from "./db.ts";
+import { libraryQuery } from "./library-db.ts";
 
 export async function findReadingProgress(bookmarkId?: string) {
-  const result = await database().query<{
+  const result = await libraryQuery<{
     id: string;
     url: string;
     title: string;
@@ -20,7 +20,7 @@ export async function findReadingProgress(bookmarkId?: string) {
 }
 
 export async function readingPositions(bookmarkId: string, version: number) {
-  const { rows } = await database().query<
+  const { rows } = await libraryQuery<
     { layout: ReaderStyle; offset: number; extent: number | null }
   >(
     `SELECT layout, offset_px AS offset, extent_px AS extent
@@ -37,7 +37,7 @@ export async function saveReadingProgress(
   layout: ReaderStyle = "reader",
   extent: number | null = null,
 ) {
-  await database().query(
+  await libraryQuery(
     `INSERT INTO reading_progress (bookmark_id, version, offset_px, layout, extent_px)
      SELECT b.id, v.version, $3, $4, $5
      FROM bookmarks AS b JOIN bookmark_versions AS v ON v.bookmark_id = b.id

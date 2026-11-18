@@ -14,6 +14,17 @@ function watchMigrations(): Plugin {
       const directory = resolve(
         fileURLToPath(new URL("./migrations/", import.meta.url)),
       );
+      const devUser = process.env.BOOKMARKABLE_DEV_USER;
+      if (
+        devUser && devUser !== "off" &&
+        !["localhost", "127.0.0.1", "::1"].includes(
+          String(server.config.server.host),
+        )
+      ) {
+        throw new Error(
+          "Development users require a loopback-bound Vite server.",
+        );
+      }
       let pending = Promise.resolve();
 
       function apply(file: string) {

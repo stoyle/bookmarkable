@@ -1,7 +1,10 @@
 import { libraryExport } from "#lib/server/library-export.ts";
+import { withLibrary } from "#lib/server/library-db.ts";
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = ({ request }) => {
+export const GET: RequestHandler = ({ request, locals }) => {
+  const account = locals.account;
+  if (!account) return new Response(null, { status: 401 });
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") {
     return new Response(null, { status: 403 });
@@ -10,7 +13,7 @@ export const GET: RequestHandler = ({ request }) => {
   const chunks = libraryExport();
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
-      const chunk = await chunks.next();
+      const chunk = await withLibrary(account.id, () => chunks.next());
       if (chunk.done) controller.close();
       else controller.enqueue(encoder.encode(chunk.value));
     },

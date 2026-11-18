@@ -309,6 +309,28 @@ button {
   flex-shrink: 0;
 }
 
+.account-page .save-form {
+  max-width: 34rem;
+}
+.account-page .save-form button {
+  justify-self: start;
+}
+.account-section {
+  margin-top: 1.8rem;
+}
+.account-list {
+  list-style: none;
+  padding: 0;
+}
+.account-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+  padding: .5rem 0;
+  border-top: 1px solid var(--line);
+}
+
 .sidebar .theme-toggle,
 .bookmarklet summary {
   width: 100%;

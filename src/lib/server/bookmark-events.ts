@@ -1,12 +1,14 @@
 import { env } from "node:process";
 import pg from "pg";
 
-const subscribers = new Set<() => void>();
+const subscribers = new Map<() => void, string>();
 let listener: pg.Client | undefined;
 let retry: ReturnType<typeof setTimeout> | undefined;
 
-function broadcast() {
-  for (const subscriber of subscribers) subscriber();
+function broadcast(owner?: string) {
+  for (const [subscriber, userId] of subscribers) {
+    if (owner === undefined || owner === userId) subscriber();
+  }
 }
 
 function close(client: pg.Client) {
@@ -29,16 +31,18 @@ function listen() {
     retry = setTimeout(listen, 1000);
   }
 
-  client.on("notification", broadcast);
+  client.on("notification", (notice) => {
+    if (notice.payload) broadcast(notice.payload);
+  });
   client.on("error", disconnected);
   client.on("end", disconnected);
   void client.connect()
     .then(() => client.query("LISTEN bookmark_changes"))
-    .then(broadcast, disconnected);
+    .then(() => broadcast(), disconnected);
 }
 
-export function subscribeToBookmarks(subscriber: () => void) {
-  subscribers.add(subscriber);
+export function subscribeToBookmarks(userId: string, subscriber: () => void) {
+  subscribers.set(subscriber, userId);
   listen();
 
   return () => {

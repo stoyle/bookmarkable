@@ -334,6 +334,18 @@ function actionUrl(name: string) {
       </details>
     </div>
     <div class="sidebar-appearance">
+      <nav class="nav" aria-label="Account">
+        <a href="/account" title={sidebarCollapsed ? "Account" : undefined}>
+          <Icon name="account" size={17} />
+          <span class:visually-hidden={sidebarCollapsed}>Account</span>
+        </a>
+        {#if data.isAdmin}
+          <a href="/admin" title={sidebarCollapsed ? "Invitations" : undefined}>
+            <Icon name="invite" size={17} />
+            <span class:visually-hidden={sidebarCollapsed}>Invitations</span>
+          </a>
+        {/if}
+      </nav>
       <ThemePicker compact={sidebarCollapsed} />
     </div>
   </aside>

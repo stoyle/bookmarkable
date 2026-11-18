@@ -1,6 +1,6 @@
 import { JSDOM } from "jsdom";
 import type { ReaderHighlight } from "../bookmark-input.ts";
-import { database } from "./db.ts";
+import { libraryQuery } from "./library-db.ts";
 
 interface SavedHighlight {
   id: string;
@@ -12,7 +12,7 @@ interface SavedHighlight {
 }
 
 export async function listHighlights(id: string) {
-  const result = await database().query<SavedHighlight>(
+  const result = await libraryQuery<SavedHighlight>(
     `SELECT id, version, start_offset, end_offset, quote, note FROM bookmark_highlights
      WHERE bookmark_id = $1 ORDER BY created_at, id`,
     [id],
@@ -25,9 +25,8 @@ export async function saveHighlight(
   quote: string,
   anchor?: ReaderHighlight,
 ) {
-  const db = database();
   if (anchor) {
-    const current = await db.query<{ article_html: string | null }>(
+    const current = await libraryQuery<{ article_html: string | null }>(
       "SELECT article_html FROM bookmark_versions WHERE bookmark_id = $1 AND version = $2",
       [id, anchor.version],
     );
@@ -41,7 +40,7 @@ export async function saveHighlight(
     }
   }
 
-  const result = await db.query(
+  const result = await libraryQuery(
     `INSERT INTO bookmark_highlights (bookmark_id, quote, version, start_offset, end_offset)
      SELECT id, $2, $3, $4, $5 FROM bookmarks
      WHERE id = $1 AND trashed_at IS NULL FOR UPDATE
@@ -55,7 +54,7 @@ export async function saveHighlight(
     ],
   );
   if (result.rowCount) return true;
-  const existing = await db.query(
+  const existing = await libraryQuery(
     `SELECT FROM bookmark_highlights AS h JOIN bookmarks AS b ON b.id = h.bookmark_id
      WHERE h.bookmark_id = $1 AND b.trashed_at IS NULL AND h.quote = $2
      AND h.version IS NOT DISTINCT FROM $3 AND h.start_offset IS NOT DISTINCT FROM $4
@@ -72,7 +71,7 @@ export async function saveHighlight(
 }
 
 export async function removeHighlight(id: string, highlightId: string) {
-  const result = await database().query(
+  const result = await libraryQuery(
     `DELETE FROM bookmark_highlights AS h USING bookmarks AS b
      WHERE h.id = $1 AND h.bookmark_id = $2 AND b.id = h.bookmark_id AND b.trashed_at IS NULL`,
     [highlightId, id],
@@ -85,7 +84,7 @@ export async function setHighlightNote(
   highlightId: string,
   note: string,
 ) {
-  const result = await database().query(
+  const result = await libraryQuery(
     `WITH active AS (
       SELECT id FROM bookmarks WHERE id = $1 AND trashed_at IS NULL FOR UPDATE
     )

@@ -6,6 +6,7 @@ import {
   snippetStart,
 } from "../library-url.ts";
 import { canPrefixSearch } from "./search-query.ts";
+import { libraryQuery } from "./library-db.ts";
 import { database } from "./db.ts";
 
 type CaptureState = "pending" | "fetching" | "ready" | "unavailable";
@@ -53,18 +54,17 @@ export async function saveBookmark(
   { url, title, tags = [] }: { url: string; title?: string; tags?: string[] },
 ) {
   const domain = new URL(url).hostname;
-  const db = database();
   const digest = bookmarkDigest(url);
-  await db.query(
+  await libraryQuery(
     "DELETE FROM bookmarks WHERE url_digest = $1 AND trashed_at <= now() - interval '24 hours'",
     [digest],
   );
   // Emptying Trash can remove a conflicting row between the insert and lookup.
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const saved = await db.query<{ id: string }>(
+    const saved = await libraryQuery<{ id: string }>(
       `WITH saved AS (
          INSERT INTO bookmarks (url, url_digest, domain, title, tags) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (url_digest) DO NOTHING RETURNING id
+         ON CONFLICT (owner_id, url_digest) DO NOTHING RETURNING id
        )
        INSERT INTO jobs (type, bookmark_id, source)
        SELECT 'article_capture', id, 'save' FROM saved RETURNING bookmark_id AS id`,
@@ -77,7 +77,7 @@ export async function saveBookmark(
         message: "Saved to Read later.",
       };
     }
-    const existing = await db.query<
+    const existing = await libraryQuery<
       Pick<BookmarkSummary, "id" | "archived_at" | "trashed_at">
     >(
       "SELECT id, archived_at, trashed_at FROM bookmarks WHERE url_digest = $1",
@@ -105,7 +105,7 @@ export async function listBookmarks(
   afterId?: string,
 ) {
   const oldest = sort === "oldest";
-  const results = await database().query<BookmarkSummary>(
+  const results = await libraryQuery<BookmarkSummary>(
     `WITH search AS (
        SELECT CASE WHEN $6
          THEN (NULLIF(plainto_tsquery('simple', $2)::text, '') || ':*')::tsquery
@@ -175,7 +175,7 @@ export async function listBookmarks(
 }
 
 export async function listHosts(view: LibraryFilters["view"]) {
-  const result = await database().query<{ domain: string }>(
+  const result = await libraryQuery<{ domain: string }>(
     `SELECT DISTINCT domain FROM bookmarks WHERE
       CASE WHEN $1 = 'trash' THEN trashed_at > now() - interval '24 hours' ELSE trashed_at IS NULL END
       ORDER BY domain`,
@@ -185,14 +185,14 @@ export async function listHosts(view: LibraryFilters["view"]) {
 }
 
 export async function listTags() {
-  const result = await database().query<{ tag: string }>(
+  const result = await libraryQuery<{ tag: string }>(
     "SELECT DISTINCT unnest(tags) AS tag FROM bookmarks WHERE trashed_at IS NULL ORDER BY tag",
   );
   return result.rows.map(({ tag }) => tag);
 }
 
 export async function findThumbnailUrl(id: string) {
-  const result = await database().query<{ thumbnail_url: string | null }>(
+  const result = await libraryQuery<{ thumbnail_url: string | null }>(
     `SELECT thumbnail_url FROM bookmarks WHERE id = $1
       AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`,
     [id],
@@ -201,7 +201,7 @@ export async function findThumbnailUrl(id: string) {
 }
 
 export async function findBookmark(id: string) {
-  const result = await database().query<Bookmark>(
+  const result = await libraryQuery<Bookmark>(
     `SELECT id, url, domain, coalesce(title_override, title) AS title, title_override, byline, excerpt, md5(thumbnail_url) AS thumbnail_key, notes, tags,
       saved_at, read_at, capture_state, import_capture, archived_at, trashed_at,
       latest_version, last_checked_at, last_check_changed
@@ -213,7 +213,7 @@ export async function findBookmark(id: string) {
 }
 
 export async function setRead(id: string, read: boolean, version?: number) {
-  const result = await database().query(
+  const result = await libraryQuery(
     `UPDATE bookmarks AS b SET read_at = CASE
       WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END
      WHERE id = $1 AND trashed_at IS NULL AND (
@@ -243,15 +243,14 @@ export async function bulkUpdateBookmarks(
     archive:
       "SET archived_at = now() WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND archived_at IS NULL",
   };
-  const db = database();
   if (action !== "add-tags" && action !== "remove-tags") {
-    return (await db.query(`UPDATE bookmarks ${statements[action]}`, [ids]))
+    return (await libraryQuery(`UPDATE bookmarks ${statements[action]}`, [ids]))
       .rowCount ?? 0;
   }
   const nextTags = action === "add-tags"
     ? "ARRAY(SELECT DISTINCT tag FROM unnest(b.tags || $2::text[]) tag ORDER BY tag)"
     : "ARRAY(SELECT tag FROM unnest(b.tags) tag WHERE NOT (tag = ANY($2::text[])))";
-  return (await db.query(
+  return (await libraryQuery(
     `UPDATE bookmarks AS b SET tags = ${nextTags}
      WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL
        AND tags IS DISTINCT FROM ${nextTags}
@@ -264,7 +263,7 @@ export async function updateDetails(
   id: string,
   { title, tags, notes }: { title?: string; tags: string[]; notes: string },
 ) {
-  const result = await database().query(
+  const result = await libraryQuery(
     `UPDATE bookmarks SET tags = $2, notes = $3,
         title_override = CASE WHEN $4::text IS NULL THEN title_override ELSE nullif($4, '') END
       WHERE id = $1`,
@@ -284,7 +283,7 @@ interface ArticleVersion {
 }
 
 export async function listVersions(id: string, latest: number) {
-  const result = await database().query<
+  const result = await libraryQuery<
     Pick<ArticleVersion, "version" | "captured_at">
   >(
     `SELECT version, captured_at FROM bookmark_versions
@@ -295,7 +294,7 @@ export async function listVersions(id: string, latest: number) {
 }
 
 export async function findVersion(id: string, version: number) {
-  const result = await database().query<ArticleVersion>(
+  const result = await libraryQuery<ArticleVersion>(
     `SELECT version, captured_at, title, byline, article_html, article_text,
        original_html IS NOT NULL AS has_original
      FROM bookmark_versions WHERE bookmark_id = $1 AND version = $2`,
@@ -305,7 +304,7 @@ export async function findVersion(id: string, version: number) {
 }
 
 export async function findOriginalArticle(id: string, version: number | null) {
-  const result = await database().query<{ original_html: string | null }>(
+  const result = await libraryQuery<{ original_html: string | null }>(
     `SELECT v.original_html FROM bookmarks AS b
      JOIN bookmark_versions AS v ON v.bookmark_id = b.id AND v.version = coalesce($2::int, b.latest_version)
      WHERE b.id = $1 AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')`,
@@ -315,7 +314,7 @@ export async function findOriginalArticle(id: string, version: number | null) {
 }
 
 export async function queueCapture(id: string) {
-  const result = await database().query(
+  const result = await libraryQuery(
     `WITH queued AS (
        UPDATE bookmarks SET capture_state = 'pending', import_capture = false
        WHERE id = $1 AND trashed_at IS NULL AND capture_state IN ('ready', 'unavailable')
@@ -349,7 +348,7 @@ export async function changeBookmarkLifecycle(
   action: keyof typeof lifecycleUpdates,
 ) {
   const change = `UPDATE bookmarks ${lifecycleUpdates[action]} RETURNING id`;
-  const result = await database().query(
+  const result = await libraryQuery(
     action === "trash"
       ? `WITH changed AS (${change}), stopped AS (
            UPDATE jobs AS j SET
@@ -367,7 +366,7 @@ export async function changeBookmarkLifecycle(
 }
 
 export async function emptyTrash() {
-  await database().query("DELETE FROM bookmarks WHERE trashed_at IS NOT NULL");
+  await libraryQuery("DELETE FROM bookmarks WHERE trashed_at IS NOT NULL");
 }
 
 export async function purgeExpiredTrash() {
