@@ -1,13 +1,17 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import { afterNavigate, beforeNavigate, invalidate } from "$app/navigation";
-import { tick } from "svelte";
+import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ThemeToggle from "#lib/ThemeToggle.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
-import { minimumReadingOffset, readingOffset } from "#lib/reading-progress.ts";
+import {
+  minimumReadingOffset,
+  readingOffset,
+  scrolledToEnd,
+} from "#lib/reading-progress.ts";
 import { libraryUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
@@ -99,7 +103,101 @@ function trackPosition() {
   positionTimer = setTimeout(() => flushPosition(), 400);
 }
 
-beforeNavigate(() => flushPosition(true));
+const autoReadKey = "bookmarkable-auto-read";
+let autoRead = $state(false);
+let completionMessage = $state("");
+let previousScroll = 0;
+let userScrollUntil = 0;
+
+onMount(() => {
+  try {
+    autoRead = localStorage.getItem(autoReadKey) === "on";
+  } catch {
+    // The reading preference still works on the current page.
+  }
+});
+
+function syncReadingPreference(event: StorageEvent) {
+  if (event.key === autoReadKey || event.key === null) {
+    autoRead = event.newValue === "on";
+  }
+}
+
+function toggleAutoRead(enabled: boolean) {
+  autoRead = enabled;
+  userScrollUntil = 0;
+  try {
+    localStorage.setItem(autoReadKey, enabled ? "on" : "off");
+  } catch {
+    // The reading preference still works on the current page.
+  }
+}
+
+function observeScrollIntent(event: Event) {
+  if (!event.isTrusted || !autoRead || !progressVersion) return;
+  const target = event.target;
+  if (
+    target instanceof HTMLElement && (
+      target.isContentEditable ||
+      target.closest("input, textarea, select, dialog, .reader-tools")
+    )
+  ) return;
+  userScrollUntil = performance.now() + 1800;
+}
+
+function readerKeydown(event: KeyboardEvent) {
+  if (
+    event.defaultPrevented || event.isComposing ||
+    !["ArrowDown", "PageDown", "End", " "].includes(event.key) ||
+    (event.key === " " &&
+      (event.shiftKey || event.target instanceof HTMLButtonElement))
+  ) return;
+  observeScrollIntent(event);
+}
+
+function readerScrolled() {
+  trackPosition();
+  const previous = previousScroll;
+  previousScroll = window.scrollY;
+  const version = progressVersion;
+  if (
+    !autoRead || !version || changingState ||
+    performance.now() > userScrollUntil ||
+    document.querySelector("dialog[open]") ||
+    !scrolledToEnd(
+      previous,
+      previousScroll,
+      window.innerHeight,
+      document.documentElement.scrollHeight,
+    )
+  ) return;
+  userScrollUntil = 0;
+  void markFinished(bookmark.id, version);
+}
+
+async function markFinished(id: string, version: number) {
+  changingState = true;
+  try {
+    const response = await fetch(`/read/${id}/complete`, {
+      method: "POST",
+      body: new URLSearchParams({ version: String(version) }),
+      keepalive: true,
+    });
+    if (response.ok) {
+      if (id === bookmark.id) completionMessage = "Marked read.";
+      await invalidate("app:reader");
+    }
+  } catch {
+    // The bookmark can still be marked read from the toolbar.
+  } finally {
+    changingState = false;
+  }
+}
+
+beforeNavigate(() => {
+  userScrollUntil = 0;
+  flushPosition(true);
+});
 let lastReaderView = "";
 afterNavigate(async ({ from, to }) => {
   const id = bookmark.id;
@@ -110,7 +208,9 @@ afterNavigate(async ({ from, to }) => {
     toolsOpen = false;
     detailsOpen = false;
     newTag = "";
+    completionMessage = "";
   }
+  previousScroll = window.scrollY;
   lastReaderView = view;
   if (from?.url.href === to?.url.href) return;
   const version = progressVersion;
@@ -122,6 +222,7 @@ afterNavigate(async ({ from, to }) => {
     offset !== data.resumeOffset
   ) return;
   window.scrollTo(0, offset);
+  previousScroll = window.scrollY;
   lastPosition = `${id}:${version}:${Math.round(window.scrollY)}`;
 });
 
@@ -187,10 +288,13 @@ $effect(() => {
     notice = undefined;
     return;
   }
-  const text = form?.error || form?.message;
+  const text = form?.error || form?.message || completionMessage;
   notice = text ? { text, error: Boolean(form?.error) } : undefined;
   if (!text) return;
-  const timeout = setTimeout(() => notice = undefined, 4200);
+  const timeout = setTimeout(() => {
+    notice = undefined;
+    completionMessage = "";
+  }, 4200);
   return () => clearTimeout(timeout);
 });
 
@@ -208,7 +312,19 @@ function appendTag() {
 }
 </script>
 
-<svelte:window onscroll={trackPosition} onpagehide={() => flushPosition()} />
+<svelte:window
+  onscroll={readerScrolled}
+  onwheel={(event) => {
+    if (event.deltaY > 0 && !event.ctrlKey) observeScrollIntent(event);
+  }}
+  ontouchmove={observeScrollIntent}
+  onkeydown={readerKeydown}
+  onstorage={syncReadingPreference}
+  onpointerdown={(event) => {
+    if (event.clientX >= document.documentElement.clientWidth) observeScrollIntent(event);
+  }}
+  onpagehide={() => flushPosition()}
+/>
 
 <svelte:head>
   <title>{displayTitle} · Bookmarkable</title>
@@ -269,6 +385,11 @@ function appendTag() {
             <ShortcutHelp actions={shortcuts} />
           </div>
         </div>
+        <label class="auto-read-setting">
+          <input type="checkbox" checked={autoRead}
+            onchange={(event) => toggleAutoRead(event.currentTarget.checked)}>
+          <span>Mark read at the end <small>Reader view</small></span>
+        </label>
         {#if !bookmark.trashed_at}{@render bookmarkDetails()}{/if}
         {@render history()}
       </div>

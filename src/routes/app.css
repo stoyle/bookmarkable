@@ -568,6 +568,17 @@ mark {
 .reader-tools-panel .status {
   margin: 0;
 }
+.auto-read-setting {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.auto-read-setting small {
+  margin-inline-start: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
 .reader-notice:not(.visually-hidden) {
   position: fixed;
   z-index: 5;

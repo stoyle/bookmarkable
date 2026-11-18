@@ -196,11 +196,17 @@ export async function findBookmark(id: string) {
   return result.rows[0];
 }
 
-export async function setRead(id: string, read: boolean) {
+export async function setRead(id: string, read: boolean, version?: number) {
   const result = await database().query(
     `UPDATE bookmarks SET read_at = CASE
-      WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END WHERE id = $1 AND trashed_at IS NULL`,
-    [id, read],
+      WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END
+     WHERE id = $1 AND trashed_at IS NULL AND (
+       $3::int IS NULL OR (
+         latest_version = $3 AND article_html IS NOT NULL
+         AND read_at IS NULL AND archived_at IS NULL
+       )
+     )`,
+    [id, read, version ?? null],
   );
   return result.rowCount === 1;
 }

@@ -87,7 +87,11 @@ try {
   assert.equal((await findReadingProgress())?.offset_px, 450);
   await saveReadingProgress(oldest.id, 2, 600);
   assert.equal((await findReadingProgress(oldest.id))?.offset_px, 450);
-  await setRead(oldest.id, true);
+  assert.equal(await setRead(oldest.id, true, 2), false);
+  assert.equal(await setRead(newer.id, true, 1), false);
+  assert.equal((await findBookmark(oldest.id))?.read_at, null);
+  assert.equal(await setRead(oldest.id, true, 1), true);
+  assert.equal(await setRead(oldest.id, true, 1), false);
   assert.equal(await findReadingProgress(), null);
   assert.deepEqual(
     (await listBookmarks(filters("host=example.org&status=read"))).bookmarks

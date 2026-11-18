@@ -9,3 +9,13 @@ export function readingOffset(value: unknown) {
     ? pixels
     : null;
 }
+
+export function scrolledToEnd(
+  previous: number,
+  current: number,
+  viewport: number,
+  documentHeight: number,
+) {
+  return current > previous && viewport < documentHeight &&
+    current + viewport >= documentHeight - 4;
+}

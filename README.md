@@ -42,7 +42,9 @@ styling and loads its stylesheets, images, and fonts in a sandboxed frame.
 Bookmarkable hides the publisher's site menu and footer. **Reader view** opens
 the extracted article. Switching layouts saves your preference for that browser.
 The **Article options** menu keeps title, tags, notes, refresh, versions, and
-bookmark management in the same place in both layouts.
+bookmark management in the same place in both layouts. Turn on **Mark read at
+the end** there to mark an unread article when you scroll to the bottom in the
+clean Reader view. The setting is stored per browser and starts off.
 
 **Refresh article** checks the source again. A changed article gets a new
 version and the existing captures remain available in **Version**. **Compare

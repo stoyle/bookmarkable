@@ -36,6 +36,8 @@ hosting it on the web.
   original, and changing the reading state. Read later has an oldest-first sort,
   reading-time estimates, and a read-and-advance action. Keep one resumable
   position for the latest version of an unread article in the clean Reader view.
+  Marking read at the end of that view is an opt-in browser preference and
+  requires a user scroll.
 - Store sanitized article HTML that preserves the structure of headings,
   paragraphs, lists, code blocks, figures, and captions. Images load from their
   original URLs. Keep the reader usable when an image is unavailable.
