@@ -5,6 +5,10 @@ let { name, size = 20 }: {
     | "search"
     | "plus"
     | "close"
+    | "archive"
+    | "trash"
+    | "sidebar"
+    | "keyboard"
     | "arrow-left"
     | "arrow-right"
     | "external"
@@ -34,6 +38,15 @@ let { name, size = 20 }: {
     <circle cx="10.7" cy="10.7" r="6" /><path d="m15 15 4.5 4.5" />
   {:else if name === "plus"}
     <path d="M12 5v14M5 12h14" />
+  {:else if name === "archive"}
+    <path d="M4 9h16v11H4zM3 4h18v5H3zm7 9h4" />
+  {:else if name === "trash"}
+    <path d="M4 6h16M9 6V3h6v3m3 0-1 14H7L6 6m4 4v6m4-6v6" />
+  {:else if name === "sidebar"}
+    <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M9 5v14" />
+  {:else if name === "keyboard"}
+    <rect x="2.5" y="5.75" width="19" height="12.5" rx="2" />
+    <path d="M6.5 10h.01m3.65 0h.01m3.65 0h.01m3.65 0h.01M6.5 14h.01m3.65 0h3.66m3.66 0h.01" />
   {:else if name === "close"}
     <path d="m6 6 12 12M18 6 6 18" />
   {:else if name === "arrow-left"}

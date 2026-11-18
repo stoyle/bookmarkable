@@ -39,7 +39,7 @@ depends = ["install"]
 run = "deno task build"
 
 [tasks.test]
-description = "Run the capture safety tests"
+description = "Run the regression tests"
 depends = ["install"]
 run = "deno task test"
 

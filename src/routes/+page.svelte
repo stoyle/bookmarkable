@@ -1,10 +1,12 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
-import { onDestroy } from "svelte";
+import { onDestroy, onMount } from "svelte";
 import SaveLinkDialog from "#lib/SaveLinkDialog.svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ThemeToggle from "#lib/ThemeToggle.svelte";
+import ShortcutHelp from "#lib/ShortcutHelp.svelte";
+import { adjacentIndex } from "#lib/shortcuts.ts";
 import Icon from "#lib/Icon.svelte";
 import {
   libraryQuery,
@@ -16,6 +18,62 @@ import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let saveDialog: SaveLinkDialog;
+let searchInput: HTMLInputElement;
+let bookmarkList = $state<HTMLUListElement>();
+let sidebarCollapsed = $state(false);
+
+onMount(() => {
+  try {
+    sidebarCollapsed =
+      localStorage.getItem("bookmarkable-sidebar") === "collapsed";
+  } catch {
+    // The sidebar can still be toggled when storage is unavailable.
+  }
+});
+
+function toggleSidebar() {
+  sidebarCollapsed = !sidebarCollapsed;
+  try {
+    localStorage.setItem(
+      "bookmarkable-sidebar",
+      sidebarCollapsed ? "collapsed" : "expanded",
+    );
+  } catch {
+    // The chosen state still applies to the current page.
+  }
+}
+
+function moveBookmark(step: 1 | -1, arrow = false) {
+  const links = Array.from(
+    bookmarkList?.querySelectorAll<HTMLAnchorElement>(".bookmark-title") ?? [],
+  );
+  const active = document.activeElement;
+  const current = links.findIndex((link) => link === active);
+  if (arrow && current < 0 && active !== document.body) return false;
+  const next = links[adjacentIndex(current, links.length, step)];
+  if (!next) return false;
+  next.focus();
+  return true;
+}
+
+const shortcuts = {
+  "/": () => {
+    searchInput.focus();
+    searchInput.select();
+  },
+  n: () => saveDialog.open(),
+  j: () => moveBookmark(1),
+  k: () => moveBookmark(-1),
+  ArrowDown: () => moveBookmark(1, true),
+  ArrowUp: () => moveBookmark(-1, true),
+};
+
+const navigation = [
+  { view: "library", label: "Library", icon: "book" },
+  { view: "queue", label: "Read later", icon: "clock" },
+  { view: "archive", label: "Archived", icon: "archive" },
+  { view: "trash", label: "Trash", icon: "trash" },
+] as const;
 let filters = $derived(data.filters);
 let title = $derived(
   {
@@ -29,8 +87,7 @@ let activeUrl = $derived(libraryUrl(filters));
 let searchDraft = $state<string>();
 let searchValue = $derived(searchDraft ?? filters.query);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
-let startingSearch = false;
-let searchNavigation: symbol | undefined;
+let searchNavigation: { href: string } | undefined;
 let searchRevision = 0;
 
 function clearSearchTimer() {
@@ -38,11 +95,15 @@ function clearSearchTimer() {
   searchTimer = undefined;
 }
 
-beforeNavigate(() => {
-  if (!startingSearch) {
-    searchNavigation = undefined;
-    clearSearchTimer();
+beforeNavigate(({ type, to }) => {
+  if (
+    type === "goto" && to &&
+    `${to.url.pathname}${to.url.search}` === searchNavigation?.href
+  ) {
+    return;
   }
+  searchNavigation = undefined;
+  clearSearchTimer();
 });
 
 afterNavigate(() => {
@@ -58,21 +119,20 @@ async function updateSearch(tag = filters.tag) {
     return;
   }
   const revision = searchRevision;
-  const token = searchNavigation = Symbol();
-  startingSearch = true;
-  const navigation = goto(libraryUrl({ view: filters.view, query, tag }), {
-    replace: tag === filters.tag,
-    reset: false,
-  });
-  startingSearch = false;
+  const request = searchNavigation = {
+    href: libraryUrl({ view: filters.view, query, tag }),
+  };
   try {
-    await navigation;
+    await goto(request.href, {
+      replace: tag === filters.tag,
+      reset: false,
+    });
     if (
-      searchNavigation === token && searchRevision === revision &&
+      searchNavigation === request && searchRevision === revision &&
       filters.query === query && filters.tag === tag
     ) searchDraft = undefined;
   } finally {
-    if (searchNavigation === token) searchNavigation = undefined;
+    if (searchNavigation === request) searchNavigation = undefined;
   }
 }
 
@@ -116,30 +176,32 @@ function actionUrl(name: string) {
 </svelte:head>
 
 <a class="skip-link" href="#library">Skip to content</a>
-<div class="app-shell">
+<div class="app-shell" class:sidebar-collapsed={sidebarCollapsed}>
   <aside class="sidebar">
-    <a class="brand" href="/">
-      <span class="brand-icon"><Icon name="bookmark" size={18} /></span>
-      <span>Bookmarkable</span>
-    </a>
+    <div class="sidebar-heading">
+      <a class="brand" href="/" title="Bookmarkable">
+        <span class="brand-icon"><Icon name="bookmark" size={18} /></span>
+        <span class:visually-hidden={sidebarCollapsed}>Bookmarkable</span>
+      </a>
+      <button type="button" class="button icon-only sidebar-toggle"
+        aria-expanded={!sidebarCollapsed} aria-controls="library-navigation"
+        aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        onclick={toggleSidebar}><Icon name="sidebar" size={17} /></button>
+    </div>
 
-    <nav aria-label="Library" class="nav">
-      <a
-        class:active={filters.view === "library"}
-        aria-current={filters.view === "library" ? "page" : undefined}
-        href={libraryUrl({ ...filters, view: "library", page: 1 })}
-      ><Icon name="book" size={17} /> Library</a>
-      <a
-        class:active={filters.view === "queue"}
-        aria-current={filters.view === "queue" ? "page" : undefined}
-        href={libraryUrl({ ...filters, view: "queue", page: 1 })}
-      ><Icon name="clock" size={17} /> Read later</a>
-      <a class:active={filters.view === "archive"}
-        aria-current={filters.view === "archive" ? "page" : undefined}
-        href={libraryUrl({view: "archive"})}><Icon name="bookmark" size={17} /> Archived</a>
-      <a class:active={filters.view === "trash"}
-        aria-current={filters.view === "trash" ? "page" : undefined}
-        href={libraryUrl({view: "trash"})}>Trash</a>
+    <nav id="library-navigation" aria-label="Library" class="nav">
+      {#each navigation as item (item.view)}
+        <a class:active={filters.view === item.view}
+          aria-current={filters.view === item.view ? "page" : undefined}
+          title={sidebarCollapsed ? item.label : undefined}
+          href={libraryUrl(item.view === "library" || item.view === "queue"
+            ? { ...filters, view: item.view, page: 1 }
+            : { view: item.view })}>
+          <Icon name={item.icon} size={17} />
+          <span class:visually-hidden={sidebarCollapsed}>{item.label}</span>
+        </a>
+      {/each}
     </nav>
 
     <details class="bookmarklet">
@@ -150,16 +212,19 @@ function actionUrl(name: string) {
         <Icon name="bookmark" size={15} /> Save to Bookmarkable
       </a>
     </details>
-    <ThemeToggle />
+    <ThemeToggle compact={sidebarCollapsed} />
   </aside>
 
   <main class="library" id="library">
     <header class="library-heading">
       <div class="library-title">
         <h1>{title}</h1>
-        <button type="button" class="button primary" onclick={() => saveDialog.open()}>
-          <Icon name="plus" size={17} /> Save link
-        </button>
+        <div class="library-tools">
+          <ShortcutHelp actions={shortcuts} />
+          <button type="button" class="button primary" onclick={() => saveDialog.open()}>
+            <Icon name="plus" size={17} /> Save link
+          </button>
+        </div>
       </div>
       {#if filters.view === "trash"}
         <p>Items are permanently deleted 24 hours after they’re moved to Trash.</p>
@@ -200,6 +265,7 @@ function actionUrl(name: string) {
         <Icon name="search" size={18} />
         <input
           id="search"
+          bind:this={searchInput}
           name="q"
           type="search"
           maxlength="300"
@@ -225,15 +291,23 @@ function actionUrl(name: string) {
       <button class="button quiet">Search</button>
     </form>
 
+    <p class="visually-hidden" role="status">
+      {#if filters.query || filters.tag}
+        {data.bookmarks.length
+          ? `Showing ${data.bookmarks.length} ${data.bookmarks.length === 1 ? "bookmark" : "bookmarks"}`
+          : "No matching bookmarks"}
+        {filters.query ? ` for “${filters.query}”` : ""}{filters.tag ? ` in ${filters.tag}` : ""}.
+      {/if}
+    </p>
     {#if filters.query || filters.tag}
-      <div class="filter-summary" aria-live="polite">
+      <div class="filter-summary">
         <span>Results{filters.query ? ` for “${filters.query}”` : ""}{filters.tag ? ` in ${filters.tag}` : ""}</span>
         <a href={libraryUrl({ view: filters.view })}>Clear filters</a>
       </div>
     {/if}
 
     {#if data.bookmarks.length}
-      <ul class="bookmark-list" aria-label="Bookmarks">
+      <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList}>
         {#each data.bookmarks as bookmark (bookmark.id)}
           <li class="bookmark-row" class:with-thumbnail={Boolean(bookmark.thumbnail_url)}>
             {#if bookmark.thumbnail_url}
@@ -258,7 +332,7 @@ function actionUrl(name: string) {
                   <span aria-hidden="true">·</span><span>Preparing reader…</span>
                 {/if}
               </div>
-              <h2><a href={readUrl(bookmark.id)} title={bookmark.title}>{bookmark.title}</a></h2>
+              <h2><a class="bookmark-title" href={readUrl(bookmark.id)} title={bookmark.title}>{bookmark.title}</a></h2>
               {#if bookmark.snippet}
                 <p class="excerpt">
                   {#each bookmark.snippet.split(new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g")) as part}

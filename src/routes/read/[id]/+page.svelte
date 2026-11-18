@@ -2,6 +2,7 @@
 import { enhance } from "$app/forms";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ThemeToggle from "#lib/ThemeToggle.svelte";
+import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
 import { libraryUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -72,6 +73,29 @@ let tagDraft = $derived(
 );
 let newTag = $state("");
 let detailsOpen = $state(false);
+let backLink: HTMLAnchorElement;
+let originalLink: HTMLAnchorElement;
+let stateButton = $state<HTMLButtonElement>();
+let changingState = $state(false);
+let readerLayout: HTMLDivElement;
+const shortcuts = {
+  m: () => {
+    if (!stateButton || stateButton.disabled) return false;
+    stateButton.click();
+  },
+  o: () => originalLink.click(),
+  Escape: () => {
+    const menu = readerLayout.querySelector<HTMLDetailsElement>(
+      ".bookmark-details[open], .bookmark-actions[open]",
+    );
+    if (menu) {
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    } else {
+      backLink.click();
+    }
+  },
+};
 
 $effect(() => {
   if (form?.error) detailsOpen = true;
@@ -96,20 +120,22 @@ function appendTag() {
 </svelte:head>
 
 <a class="skip-link" href="#article">Skip to article</a>
-<div class="reading-layout" class:original-view={originalView}>
+<div class="reading-layout" class:original-view={originalView}
+  bind:this={readerLayout}>
 <div class="reader-bar">
-  <a class="reader-back" href={data.back}>
+  <a class="reader-back" href={data.back} bind:this={backLink}>
     <Icon name="arrow-left" size={18} />
     <span>{backLabel}</span>
   </a>
   <div class="reader-actions">
     <ThemeToggle compact />
+    <ShortcutHelp actions={shortcuts} />
     {#if article.has_original && !data.comparison}
       <a class="button quiet" href={`?${toggleParams}`} onclick={() => detailsOpen = false}>
         {originalView ? "Reader view" : "Original layout"}
       </a>
     {/if}
-    <a class="button quiet original" href={bookmark.url} target="_blank" aria-label="Open original"
+    <a class="button quiet original" bind:this={originalLink} href={bookmark.url} target="_blank" aria-label="Open original"
       rel="noreferrer">
       <Icon name="external" size={16} /> <span>Open original</span>
     </a>
@@ -117,12 +143,21 @@ function appendTag() {
     <form
       method="POST"
       action={`?/state&${viewParams}`}
-      use:enhance
+      use:enhance={() => {
+        changingState = true;
+        return async ({ update }) => {
+          try {
+            await update();
+          } finally {
+            changingState = false;
+          }
+        };
+      }}
     >
       <input type="hidden" name="state"
         value={bookmark.read_at ? "unread" : "read"}>
       <button
-        class="button primary"><Icon name={bookmark.read_at ? "clock" : "check"} size={16} /> {action}</button>
+        class="button primary" bind:this={stateButton} disabled={changingState}><Icon name={bookmark.read_at ? "clock" : "check"} size={16} /> {action}</button>
     </form>
     {#if originalView}
       {@render bookmarkDetails()}
