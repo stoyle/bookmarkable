@@ -28,6 +28,7 @@ import {
   setRead,
   updateDetails,
 } from "#lib/server/bookmarks.ts";
+import { listHighlights } from "#lib/server/highlights.ts";
 import { findReadingProgress } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -43,9 +44,10 @@ export const load: PageServerLoad = async (
 ) => {
   depends("app:reader");
   const id = validId(params.id);
-  const [bookmark, suggestedTags, progress] = await Promise.all([
+  const [bookmark, suggestedTags, highlights, progress] = await Promise.all([
     findBookmark(id),
     listTags(),
+    listHighlights(id),
     url.searchParams.get("resume") === "1" ? findReadingProgress(id) : null,
   ]);
   if (!bookmark) error(404, "Bookmark not found");
@@ -113,6 +115,7 @@ export const load: PageServerLoad = async (
     historical: requested !== null && selected !== bookmark.latest_version,
     comparison,
     suggestedTags,
+    highlights,
     style,
     back: libraryReturn(url.searchParams.get("from")),
     resumeOffset: requested === null && !comparison

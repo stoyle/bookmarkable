@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { readerHighlightInput } from "../src/lib/bookmark-input.ts";
+import { passageRange, selectedPassage } from "../src/lib/passage-range.ts";
+
+Deno.test("passage offsets preserve inline markup and repeated text", () => {
+  const { window } = new JSDOM(
+    "<article><p>🍏 A <strong>quote</strong>.</p><p>A <em>quote</em>.</p></article><p>Outside</p>",
+  );
+  const article = window.document.querySelector("article")!;
+  const paragraph = article.lastElementChild!;
+  const selection = window.getSelection()!;
+  const range = window.document.createRange();
+  range.setStart(paragraph.firstChild!, 0);
+  range.setEnd(paragraph.querySelector("em")!.firstChild!, 5);
+  selection.addRange(range);
+
+  const passage = selectedPassage(article, selection)!;
+  assert.deepEqual(passage, { quote: "A quote", start: 11, end: 18 });
+  const rebuilt = passageRange(
+    article,
+    passage.start,
+    passage.end,
+    passage.quote,
+  );
+  assert.equal(rebuilt?.toString(), "A quote");
+  assert.equal(rebuilt?.commonAncestorContainer, paragraph);
+  assert.equal(
+    passageRange(article, passage.start, passage.end, "A wrong"),
+    null,
+  );
+  assert.equal(
+    readerHighlightInput.safeParse({ ...passage, version: 1 }).success,
+    true,
+  );
+  assert.equal(
+    readerHighlightInput.safeParse({ ...passage, end: 17, version: 1 }).success,
+    false,
+  );
+
+  selection.removeAllRanges();
+  range.setEnd(window.document.querySelector("article + p")!.firstChild!, 1);
+  selection.addRange(range);
+  assert.equal(selectedPassage(article, selection), null);
+  window.close();
+});

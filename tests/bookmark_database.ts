@@ -1,3 +1,8 @@
+import {
+  listHighlights,
+  removeHighlight,
+  saveHighlight,
+} from "../src/lib/server/highlights.ts";
 import assert from "node:assert/strict";
 import { readLibraryFilters } from "../src/lib/library-url.ts";
 import { libraryExport } from "../src/lib/server/library-export.ts";
@@ -90,6 +95,19 @@ try {
        VALUES ($1, 1, 'Blåbær i skogen', '<p>Saved HTML</p>')`,
     [oldest.id],
   );
+  const anchor = { version: 1, start: 6, end: 10, quote: "HTML" };
+  assert.equal(await saveHighlight(oldest.id, "wrong text", anchor), false);
+  assert.equal(
+    await saveHighlight(oldest.id, anchor.quote, { ...anchor, version: 2 }),
+    false,
+  );
+  assert.equal(await saveHighlight(oldest.id, anchor.quote, anchor), true);
+  assert.equal(await saveHighlight(oldest.id, anchor.quote, anchor), true);
+  assert.equal(await saveHighlight(oldest.id, "Original selection"), true);
+  assert.equal(await saveHighlight(oldest.id, "Original selection"), true);
+  const passages = await listHighlights(oldest.id);
+  assert.equal(passages.length, 2);
+  assert.deepEqual(passages.map(({ version }) => version), [1, null]);
   let exported = "";
   for await (const chunk of libraryExport()) exported += chunk;
   const backup = JSON.parse(exported);
@@ -99,6 +117,13 @@ try {
     ["norsk"],
   );
   assert.equal(backup.versions[0].article_html, "<p>Saved HTML</p>");
+  assert.deepEqual(
+    backup.highlights.map(({ quote }: { quote: string }) => quote),
+    ["HTML", "Original selection"],
+  );
+  assert.equal(await removeHighlight(newer.id, passages[0].id), false);
+  assert.equal(await removeHighlight(oldest.id, passages[0].id), true);
+  assert.equal((await listHighlights(oldest.id)).length, 1);
 
   await saveReadingProgress(oldest.id, 1, 450);
   assert.equal((await findReadingProgress())?.offset_px, 450);

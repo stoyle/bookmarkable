@@ -1264,3 +1264,50 @@ mark {
   gap: 4px;
   overflow-wrap: anywhere;
 }
+
+.article-body ::highlight(bookmarkable-passages) {
+  background-color: #ffe391;
+  color: #2d2315;
+}
+
+.saved-passages ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.saved-passages li {
+  border-top: 1px solid var(--line);
+  padding: .65rem 0;
+}
+
+.saved-passages blockquote {
+  margin: 0 0 .5rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.passage-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.passage-feedback {
+  position: fixed;
+  z-index: 5;
+  inset: auto 1rem max(1rem, env(safe-area-inset-bottom)) auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .4rem;
+}
+
+.passage-feedback p:not(.visually-hidden) {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  padding: .4rem .7rem;
+  background: var(--surface);
+}

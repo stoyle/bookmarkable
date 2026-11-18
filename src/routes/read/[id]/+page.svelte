@@ -6,6 +6,11 @@ import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ThemeToggle from "#lib/ThemeToggle.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
+import {
+  type ReaderHighlight,
+  readerHighlightInput,
+} from "#lib/bookmark-input.ts";
+import { passageRange, selectedPassage } from "#lib/passage-range.ts";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import {
   minimumReadingOffset,
@@ -54,6 +59,107 @@ function readerParams({
   if (compare !== null) params.set("compare", String(compare));
   return params;
 }
+let passageRoot: HTMLDivElement | undefined = $state();
+let selection = $state<ReaderHighlight | null>(null);
+let passageBusy = $state(false);
+let passageMessage = $state("");
+
+$effect(() => {
+  if (!passageMessage) return;
+  const timer = window.setTimeout(() => passageMessage = "", 3500);
+  return () => window.clearTimeout(timer);
+});
+
+function readSelection() {
+  const version = data.selected;
+  if (!passageRoot || !version || bookmark.trashed_at) {
+    selection = null;
+    return;
+  }
+  const passage = selectedPassage(passageRoot, window.getSelection());
+  selection = passage ? { ...passage, version } : null;
+}
+
+$effect(() => {
+  const root = passageRoot;
+  const version = data.selected;
+  if (!root || !version || !article.article_html) return;
+  const highlights = data.highlights;
+  if (typeof Highlight === "undefined" || !CSS.highlights) return;
+
+  const paint = new Highlight();
+  paint.type = "highlight";
+  for (const passage of highlights) {
+    if (
+      passage.version !== version || passage.start_offset === null ||
+      passage.end_offset === null
+    ) continue;
+    const range = passageRange(
+      root,
+      passage.start_offset,
+      passage.end_offset,
+      passage.quote,
+    );
+    if (range) paint.add(range);
+  }
+  CSS.highlights.set("bookmarkable-passages", paint);
+  return () => CSS.highlights.delete("bookmarkable-passages");
+});
+
+async function updatePassage(removeId?: string) {
+  if (passageBusy) return;
+  const input = removeId ? null : readerHighlightInput.safeParse(selection);
+  if (input && !input.success) {
+    passageMessage = input.error.issues[0].message;
+    return;
+  }
+  const id = bookmark.id;
+  const endpoint = `/read/${id}/highlights`;
+  passageBusy = true;
+  passageMessage = "";
+  try {
+    const response = removeId
+      ? await fetch(`${endpoint}?id=${removeId}`, { method: "DELETE" })
+      : await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input?.data),
+      });
+    if (!response.ok) {
+      const result = await response.json().catch(() => null);
+      throw new Error(result?.error ?? "Could not update the passage.");
+    }
+    if (bookmark.id === id) {
+      if (!removeId) window.getSelection()?.removeAllRanges();
+      passageMessage = removeId ? "Passage removed." : "Passage highlighted.";
+    }
+    await invalidate("app:reader");
+  } catch (error) {
+    if (bookmark.id === id) {
+      passageMessage = error instanceof Error
+        ? error.message
+        : "Could not update the passage.";
+    }
+  } finally {
+    passageBusy = false;
+  }
+}
+
+afterNavigate(({ from, to }) => {
+  if (from?.url.href !== to?.url.href) {
+    selection = null;
+    passageMessage = "";
+  }
+});
+
+function highlightVersion(version: number) {
+  return `?${new URLSearchParams({
+    from: data.back,
+    style: "reader",
+    version: String(version),
+  })}`;
+}
+
 let progressVersion = $derived(
   !originalView && !data.historical && !data.comparison &&
     article.article_html &&
@@ -326,6 +432,8 @@ function appendTag() {
   onpagehide={() => flushPosition()}
 />
 
+<svelte:document onselectionchange={readSelection} />
+
 <svelte:head>
   <title>{displayTitle} · Bookmarkable</title>
 </svelte:head>
@@ -392,6 +500,36 @@ function appendTag() {
         </label>
         {#if !bookmark.trashed_at}{@render bookmarkDetails()}{/if}
         {@render history()}
+        <details class="bookmark-details saved-passages">
+          <summary>Passages{data.highlights.length ? ` (${data.highlights.length})` : ""}</summary>
+          {#if (originalView || data.comparison) && article.article_html && data.selected}
+            <p><a href={highlightVersion(data.selected)}>Open Reader view</a> to highlight text.</p>
+          {:else if !bookmark.trashed_at && article.article_html}
+            <p>Select article text to highlight a passage.</p>
+          {/if}
+          {#if data.highlights.length}
+            <ul>
+              {#each data.highlights as passage (passage.id)}
+                <li>
+                  <blockquote>{passage.quote}</blockquote>
+                  <div class="passage-actions">
+                    {#if passage.version}
+                      <a href={highlightVersion(passage.version)}>Version {passage.version}</a>
+                    {:else}
+                      <span>From original page</span>
+                    {/if}
+                    {#if !bookmark.trashed_at}
+                      <button type="button" class="button quiet" disabled={passageBusy}
+                        onclick={() => updatePassage(passage.id)}>Remove</button>
+                    {/if}
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p>No passages saved yet.</p>
+          {/if}
+        </details>
       </div>
     </details>
   </div>
@@ -399,6 +537,15 @@ function appendTag() {
 <p class="reader-notice" class:visually-hidden={!notice} class:failure={notice?.error} role="status">
   {notice?.text ?? ""}
 </p>
+
+<div class="passage-feedback">
+  {#if selection && passageRoot && selection.version === data.selected && !bookmark.trashed_at}
+    <button type="button" class="button primary" disabled={passageBusy}
+      onmousedown={(event) => event.preventDefault()}
+      onclick={() => updatePassage()}>Highlight selection</button>
+  {/if}
+  <p role="status" class:visually-hidden={!passageMessage}>{passageMessage}</p>
+</div>
 
 {#if working}
   <span class="visually-hidden" role="status">Checking the original…</span>
@@ -450,7 +597,7 @@ function appendTag() {
   {#if article.article_html}
     <article class="article-body" aria-label={displayTitle}>
       <!-- Article HTML is sanitized by the server before storage. -->
-      {@html article.article_html}
+      <div bind:this={passageRoot}>{@html article.article_html}</div>
     </article>
   {:else}
     <div class="reader-status" role="status">

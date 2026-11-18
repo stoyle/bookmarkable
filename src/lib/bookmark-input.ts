@@ -78,3 +78,19 @@ export const bulkInput = z.object({
   action: bulkAction,
   tags,
 });
+
+const passageText = z.string().max(2000, "Select up to 2,000 characters.")
+  .refine((text) => text.trim() && !text.includes("\0"), "Select a passage.");
+
+export const captureInput = saveInput.extend({ quote: passageText.optional() });
+
+export const readerHighlightInput = z.object({
+  version: z.number().int().min(1).max(2_147_483_647),
+  start: z.number().int().min(0).max(2_147_483_647),
+  end: z.number().int().min(1).max(2_147_483_647),
+  quote: passageText,
+}).refine(
+  ({ start, end, quote }) => end - start === quote.length,
+  "The selection no longer matches this passage.",
+);
+export type ReaderHighlight = z.infer<typeof readerHighlightInput>;

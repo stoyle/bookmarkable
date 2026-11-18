@@ -175,7 +175,7 @@ $effect(() => {
   }
 });
 let bookmarklet = $derived(
-  `javascript:(()=>{const p=new URLSearchParams({url:location.href,title:document.title.slice(0,500)});window.open(${
+  `javascript:(()=>{const p=new URLSearchParams({url:location.href,title:document.title.slice(0,500)});const q=String(window.getSelection()||"").trim().slice(0,2000);if(q)p.set("quote",q);window.open(${
     JSON.stringify(data.origin + "/capture#")
   }+p,"bookmarkable-capture","popup,noopener,noreferrer,width=460,height=260")})()`,
 );
@@ -254,7 +254,7 @@ function actionUrl(name: string) {
 
     <details class="bookmarklet">
       <summary><Icon name="link" size={16} /> Browser bookmarklet</summary>
-      <p>Drag this link to your bookmarks bar. Click it on a page to save it.</p>
+      <p>Drag this link to your bookmarks bar. Click it on a page to save it. Select text first to save a passage, too.</p>
       <a class="button quiet" href={bookmarklet}
         onclick={(event) => event.preventDefault()}>
         <Icon name="bookmark" size={15} /> Save to Bookmarkable

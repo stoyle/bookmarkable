@@ -1,7 +1,7 @@
 <script lang="ts">
 import { goto } from "$app/navigation";
 import { onMount } from "svelte";
-import { saveInput } from "#lib/bookmark-input.ts";
+import { captureInput } from "#lib/bookmark-input.ts";
 
 let status = $state("Saving…");
 let link = $state("");
@@ -15,9 +15,10 @@ onMount(() => {
     if (location.hash) {
       await goto(location.pathname, { shallow: true, replace: true });
     }
-    const input = saveInput.safeParse({
+    const input = captureInput.safeParse({
       url: params.get("url"),
       title: params.get("title") || undefined,
+      quote: params.get("quote") || undefined,
     });
 
     if (!input.success) {

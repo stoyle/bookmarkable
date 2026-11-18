@@ -1,5 +1,6 @@
-import { saveInput } from "#lib/bookmark-input.ts";
+import { captureInput } from "#lib/bookmark-input.ts";
 import { saveBookmark } from "#lib/server/bookmarks.ts";
+import { saveHighlight } from "#lib/server/highlights.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import type { RequestHandler } from "./$types";
 
@@ -22,7 +23,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
     return Response.json({ error: "Invalid bookmark data." }, { status: 400 });
   }
 
-  const result = saveInput.safeParse(input);
+  const result = captureInput.safeParse(input);
   if (!result.success) {
     return Response.json({ error: result.error.issues[0].message }, {
       status: 400,
@@ -31,5 +32,10 @@ export const POST: RequestHandler = async ({ request, url }) => {
 
   const bookmark = await saveBookmark(result.data);
   if (bookmark.created) void captureNext();
-  return Response.json(bookmark, { status: bookmark.created ? 201 : 200 });
+  const passageSaved = result.data.quote &&
+    await saveHighlight(bookmark.id, result.data.quote);
+  return Response.json({
+    ...bookmark,
+    message: passageSaved ? "Passage saved." : bookmark.message,
+  }, { status: bookmark.created ? 201 : 200 });
 };
