@@ -1,6 +1,8 @@
 import { database } from "./db.ts";
 
 const sections = {
+  savedSearches:
+    "SELECT id, name, path, created_at FROM saved_searches ORDER BY created_at, id",
   bookmarks: `SELECT id, url, domain, title, title_override, byline, excerpt,
       notes, tags, saved_at, read_at, archived_at, trashed_at, capture_state,
       latest_version, last_checked_at, last_check_changed, thumbnail_url

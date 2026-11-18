@@ -1544,3 +1544,30 @@ mark {
 .utility-url {
   display: block;
 }
+
+.saved-search-bar {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block: .6rem 1rem;
+}
+
+.saved-search-bar :is(summary, .saved-search-link) {
+  min-height: 30px;
+}
+
+.saved-search-bar form,
+.saved-search-row form {
+  margin-top: .5rem;
+}
+
+.saved-search-bar input,
+.saved-search-row input {
+  padding: .35rem .5rem;
+  max-width: 100%;
+}
+
+.saved-search-link[aria-current="page"] {
+  background: var(--nav-active);
+}

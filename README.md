@@ -71,6 +71,10 @@ still show it with an **Archived** label. **Move to Trash** keeps a recoverable
 copy for 24 hours. The app removes expired entries while running and on startup.
 **Empty trash** immediately deletes the trash and its saved versions.
 
+**Library health** groups failed captures by recorded outcome and suggests
+duplicates that differ only in common tracking parameters. Open an existing copy
+or the original while reviewing. The report makes no new fetches.
+
 **Export library** downloads versioned JSON with bookmarks, tags, notes, reading
 state and progress, saved article HTML, and passages. It includes archived
 bookmarks and items still in Trash. Publisher assets are referenced by URL.

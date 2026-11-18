@@ -1,3 +1,10 @@
+import {
+  addSavedSearch,
+  listSavedSearches,
+  removeSavedSearch,
+  renameSavedSearch,
+} from "../src/lib/server/saved-searches.ts";
+import { savedSearchPath } from "../src/lib/saved-search.ts";
 import { libraryHealth } from "../src/lib/server/library-health.ts";
 import { Buffer } from "node:buffer";
 import { runArticleCapture } from "../src/lib/server/capture.ts";
@@ -377,6 +384,23 @@ https://example.dev/parallel`,
     ),
     false,
   );
+  const path = savedSearchPath(
+    "/?view=queue&q=typescript&tag=norsk&tag=books&sort=oldest&page=4",
+  );
+  assert.equal(
+    path,
+    "/?view=queue&q=typescript&tag=norsk&tag=books&sort=oldest",
+  );
+  assert.equal(savedSearchPath("/?view=trash&q=typescript"), null);
+  assert.equal(savedSearchPath("//example.org/?q=x"), null);
+  assert.equal(await addSavedSearch("Reading", path!), true);
+  assert.equal(await addSavedSearch("READING", path!), false);
+  const [saved] = await listSavedSearches();
+  assert.equal(saved.path, path);
+  assert.equal(await renameSavedSearch(saved.id, "Unread TypeScript"), true);
+  assert.equal((await listSavedSearches())[0].name, "Unread TypeScript");
+  assert.equal(await removeSavedSearch(saved.id), true);
+  assert.equal((await listSavedSearches()).length, 0);
 } finally {
   await db.end();
 }

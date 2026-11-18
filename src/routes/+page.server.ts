@@ -23,18 +23,25 @@ import {
 import { findReadingProgress } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import { hasImportCaptureWork } from "#lib/server/capture-queue.ts";
+import { savedSearchName, savedSearchPath } from "#lib/saved-search.ts";
+import {
+  addSavedSearch,
+  listSavedSearches,
+} from "#lib/server/saved-searches.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ url, depends }) => {
   depends("app:library");
   const filters = readLibraryFilters(url.searchParams);
-  const [library, tags, hosts, resume, captureQueued] = await Promise.all([
-    listBookmarks(filters),
-    listTags(),
-    listHosts(filters.view),
-    findReadingProgress(),
-    hasImportCaptureWork(),
-  ]);
+  const [library, tags, hosts, resume, captureQueued, savedSearches] =
+    await Promise.all([
+      listBookmarks(filters),
+      listTags(),
+      listHosts(filters.view),
+      findReadingProgress(),
+      hasImportCaptureWork(),
+      listSavedSearches(6),
+    ]);
   return {
     ...library,
     tags,
@@ -42,11 +49,27 @@ export const load: PageServerLoad = async ({ url, depends }) => {
     filters,
     resume,
     captureQueued,
+    savedSearches,
     origin: url.origin,
   };
 };
 
 export const actions: Actions = {
+  saveSearch: async ({ request }) => {
+    const form = await request.formData();
+    const name = savedSearchName.safeParse(form.get("name"));
+    const path = savedSearchPath(form.get("path"));
+    if (!name.success) {
+      return fail(400, { error: name.error.issues[0].message });
+    }
+    if (!path) {
+      return fail(400, { error: "Choose a search or filter to save." });
+    }
+    if (!await addSavedSearch(name.data, path)) {
+      return fail(409, { error: "A saved search already uses that name." });
+    }
+    return { message: "Search saved." };
+  },
   bulk: async ({ request }) => {
     const form = await request.formData();
     const parsed = bulkInput.safeParse({

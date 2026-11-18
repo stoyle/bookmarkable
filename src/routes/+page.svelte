@@ -7,6 +7,7 @@ import SaveLinkDialog from "#lib/SaveLinkDialog.svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ThemeToggle from "#lib/ThemeToggle.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
+import { savedSearchPath } from "#lib/saved-search.ts";
 import { adjacentIndex } from "#lib/shortcuts.ts";
 import Icon from "#lib/Icon.svelte";
 import {
@@ -92,6 +93,12 @@ type SearchOptions = Pick<LibraryFilters, "tags" | "host" | "status" | "sort">;
 let filterDraft = $state<Partial<SearchOptions>>({});
 let searchOptions = $derived({ ...filters, ...filterDraft });
 let searchValue = $derived(searchDraft ?? filters.query);
+let activeSearch = $derived(
+  savedSearchPath(
+    libraryUrl({ ...searchOptions, query: searchValue, page: 1 }),
+  ),
+);
+let saveSearchOpen = $state(false);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchNavigation: { href: string } | undefined;
 
@@ -261,6 +268,11 @@ function actionUrl(name: string) {
       </a>
     </details>
     <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
+      href="/saved-searches" title="Saved searches">
+      <Icon name="search" size={16} />
+      <span class:visually-hidden={sidebarCollapsed}>Saved searches</span>
+    </a>
+    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
       href="/health" title="Library health">
       <Icon name="health" size={16} />
       <span class:visually-hidden={sidebarCollapsed}>Library health</span>
@@ -405,6 +417,36 @@ function actionUrl(name: string) {
         </div>
       </details>
     </form>
+
+    {#if activeSearch || data.savedSearches.length}
+      <div class="saved-search-bar">
+        {#if activeSearch}
+          <details bind:open={saveSearchOpen}>
+            <summary class="button quiet">Save search</summary>
+            <form action={actionUrl("saveSearch")} method="POST" class="utility-nav"
+              use:enhance={() => async ({ result, update }) => {
+                await update();
+                if (result.type === "success") saveSearchOpen = false;
+              }}>
+              <input type="hidden" name="path" value={activeSearch}>
+              <label>
+                <span class="visually-hidden">Search name</span>
+                <input name="name" placeholder="Search name" maxlength="80" required>
+              </label>
+              <button class="button primary">Save</button>
+            </form>
+          </details>
+        {/if}
+        {#if data.savedSearches.length}
+          <nav class="utility-nav" aria-label="Saved searches">
+            {#each data.savedSearches as search (search.id)}
+              <a class="button quiet saved-search-link" href={search.path}
+                aria-current={search.path === libraryUrl({ ...filters, page: 1 }) ? "page" : undefined}>{search.name}</a>
+            {/each}
+          </nav>
+        {/if}
+      </div>
+    {/if}
 
     {#if data.resume && (filters.view === "queue" || filters.view === "library") && !hasFilters}
       <a class="continue-reading" href={readerUrl(data.resume.id, activeUrl, true)}>
