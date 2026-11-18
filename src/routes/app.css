@@ -1431,3 +1431,68 @@ mark {
 .import-sample small {
   color: var(--muted);
 }
+
+.queue-shell {
+  align-items: start;
+  padding-block: clamp(24px, 7vh, 70px);
+}
+
+.queue-card {
+  width: min(100%, 610px);
+}
+
+.queue-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .55rem 1rem;
+  margin-block: 1rem 1.2rem;
+}
+
+.queue-heading h1 {
+  margin: 0;
+}
+
+.queue-state {
+  margin: 1.4rem 0 .65rem;
+}
+
+.queue-progress {
+  display: grid;
+  gap: .4rem;
+  color: var(--muted);
+}
+
+.queue-progress progress {
+  width: 100%;
+  accent-color: var(--green);
+}
+
+.queue-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: .5rem 1rem;
+  margin: 1.1rem 0;
+}
+
+.queue-counts > div {
+  border-top: 1px solid var(--line);
+  padding-block: .65rem;
+}
+
+.queue-counts dt {
+  color: var(--muted);
+}
+
+.queue-counts dd {
+  margin: .2rem 0 0;
+  font-size: 1.65rem;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-help {
+  color: var(--muted);
+  max-width: 54ch;
+}

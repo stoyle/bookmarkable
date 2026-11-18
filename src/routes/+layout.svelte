@@ -14,7 +14,8 @@ onMount(() => {
       timer = undefined;
       void invalidate((url) =>
         url.protocol === "app:" &&
-        (url.pathname === "library" || url.pathname === "reader")
+        (url.pathname === "library" || url.pathname === "reader" ||
+          url.pathname === "capture-queue")
       );
     }, 75);
   }

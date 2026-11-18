@@ -1,4 +1,8 @@
-import { claimCapture } from "../src/lib/server/capture-queue.ts";
+import {
+  claimCapture,
+  importCaptureStatus,
+  setImportCapturePaused,
+} from "../src/lib/server/capture-queue.ts";
 import { parseImportFile } from "../src/lib/server/import-file.ts";
 import {
   findImportDuplicates,
@@ -225,15 +229,33 @@ try {
   await db.query(
     "UPDATE bookmarks SET capture_state = 'unavailable' WHERE NOT import_capture",
   );
+  assert.deepEqual(await importCaptureStatus(), {
+    paused: false,
+    pending: 3,
+    fetching: 0,
+    ready: 0,
+    unavailable: 0,
+  });
+  await setImportCapturePaused(true);
+  await setImportCapturePaused(true);
+  assert.equal(await claimCapture(), undefined);
+  assert.equal((await importCaptureStatus()).pending, 3);
+  await setImportCapturePaused(false);
   const claims = await Promise.all([claimCapture(), claimCapture()]);
   assert.equal(claims.filter(Boolean).length, 1);
   assert.equal(claims.find(Boolean)?.id, firstImport);
+  await setImportCapturePaused(true);
+  assert.equal((await importCaptureStatus()).fetching, 1);
+  assert.equal((await findBookmark(firstImport))?.capture_state, "fetching");
   assert.equal(await claimCapture(), undefined);
   await db.query(
     `UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,
        import_attempted_at = now() - interval '15 seconds' WHERE id = $1`,
     [firstImport],
   );
+  assert.equal(await claimCapture(), undefined);
+  assert.equal((await importCaptureStatus()).unavailable, 1);
+  await setImportCapturePaused(false);
   const differentHost = await claimCapture();
   assert.equal(differentHost?.url, "https://example.com/already-read");
   assert.equal(await changeBookmarkLifecycle(differentHost!.id, "trash"), true);
@@ -267,6 +289,7 @@ try {
   const abandoned = await findBookmark(lastImport!.id);
   assert.equal(abandoned?.capture_state, "unavailable");
   assert.ok(abandoned?.last_checked_at);
+  await setImportCapturePaused(true);
   assert.equal(await queueCapture(firstImport), true);
   assert.equal((await claimCapture())?.id, firstImport);
   assert.equal((await findBookmark(firstImport))?.import_capture, false);

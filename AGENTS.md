@@ -63,7 +63,9 @@ hosting it on the web.
   bookmark HTML, and plain URL lists. Keep existing bookmarks in place on
   conflicts and preserve imported metadata. Queue one background capture attempt
   per newly imported link. Claim attempts durably and pace them across workers
-  and per hostname. Keep manual refresh available after failure.
+  and per hostname. Keep manual refresh available after failure. The live
+  Capture queue page persists the pause setting. Pause blocks new automatic
+  claims and lets an already-claimed fetch finish.
 
 ## Stack and local development
 

@@ -117,7 +117,10 @@ async function run(operation: "preview" | "import") {
         <h2 id="import-result" role="status">Imported {imported.added} {imported.added === 1 ? "bookmark" : "bookmarks"}</h2>
         {@render skipped(imported)}
         {#if imported.added}<p>Article capture continues in the background while Bookmarkable is running.</p>{/if}
-        <a class="button primary" href="/">Open library</a>
+        <div class="capture-links">
+          <a class="button primary" href="/capture/queue">View capture queue</a>
+          <a href="/">Open library</a>
+        </div>
       </section>
     {/if}
   </div>

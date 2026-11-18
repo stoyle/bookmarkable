@@ -272,6 +272,11 @@ function actionUrl(name: string) {
       <span class:visually-hidden={sidebarCollapsed}>Export library</span>
     </a>
     <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
+      href="/capture/queue" title="Capture queue">
+      <Icon name="clock" size={16} />
+      <span class:visually-hidden={sidebarCollapsed}>Capture queue</span>
+    </a>
+    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
       href="/capture/iphone" title="Save from iPhone">
       <Icon name="phone" size={16} />
       <span class:visually-hidden={sidebarCollapsed}>Save from iPhone</span>
