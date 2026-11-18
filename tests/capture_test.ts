@@ -119,6 +119,14 @@ Deno.test("original snapshot styles target script-driven NRK panels in older cap
   );
   assert.match(
     styled,
+    /animation-timeline: var\(--bookmarkable-nrk-timeline, none\)/,
+  );
+  assert.match(
+    styled,
+    /\[data-show-background="2"\] p \{\s*view-timeline-name: --bookmarkable-nrk-2/,
+  );
+  assert.match(
+    styled,
     /\[data-layer-animation\]\) > picture \{\s*grid-area: 1 \/ 1/,
   );
   assert.match(
