@@ -137,6 +137,8 @@ button {
   position: sticky;
   top: 0;
   min-height: 100svh;
+  max-height: 100svh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 23px 14px 20px;
@@ -176,41 +178,88 @@ button {
   color: var(--primary-ink);
   background: var(--green);
 }
-.nav {
-  display: grid;
-  gap: 4px;
+.sidebar-group {
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  padding-top: 9px;
 }
-.nav a {
-  min-height: 35px;
+
+.nav,
+.sidebar-actions {
+  display: grid;
+  gap: 2px;
+}
+
+.nav a,
+.sidebar .theme-toggle,
+.bookmarklet summary {
+  min-height: 33px;
   display: flex;
   gap: 12px;
   align-items: center;
-  padding: 0 12px;
+  justify-content: flex-start;
+  padding: 4px 12px;
   text-decoration: none;
   color: var(--muted);
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 14px;
   font-weight: 600;
 }
+
+.nav a svg,
+.sidebar-actions svg {
+  flex-shrink: 0;
+}
+
+.sidebar .theme-toggle,
+.bookmarklet summary {
+  width: 100%;
+  cursor: pointer;
+}
+
+.sidebar .button.theme-toggle {
+  border: 0;
+  background: transparent;
+}
+
 .nav a:hover,
-.nav a.active {
+.nav a.active,
+.sidebar .button.theme-toggle:hover,
+.bookmarklet summary:hover {
   color: var(--green);
   background: var(--nav-active);
 }
+
 .bookmarklet {
-  margin-top: 21px;
-  padding: 12px 5px 0;
-  border-top: 1px solid var(--line);
   font-size: 13px;
   color: var(--muted);
 }
+
 .bookmarklet summary {
-  cursor: pointer;
+  position: relative;
+  padding-inline-end: 24px;
+  white-space: nowrap;
 }
-.bookmarklet summary svg {
-  vertical-align: text-bottom;
-  margin: 0 3px;
+
+.bookmarklet summary::after {
+  content: "";
+  position: absolute;
+  right: 13px;
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(-45deg);
 }
+
+.bookmarklet[open] summary::after {
+  transform: rotate(45deg);
+}
+
+.bookmarklet summary::-webkit-details-marker {
+  display: none;
+}
+
 .bookmarklet p {
   line-height: 1.5;
 }
@@ -758,18 +807,13 @@ mark {
     position: static;
     padding: 14px 18px 12px;
     min-height: auto;
+    max-height: none;
+    overflow-y: visible;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
   .nav {
-    display: flex;
-  }
-  .nav a {
-    min-height: 37px;
-  }
-  .bookmarklet {
-    margin-top: 12px;
-    padding: 9px 0 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .library {
     padding-top: 23px;
@@ -917,18 +961,6 @@ mark {
   font-weight: 650;
 }
 
-@media (max-width: 700px) {
-  .nav {
-    flex-wrap: wrap;
-  }
-}
-
-.sidebar .theme-toggle,
-.sidebar .sidebar-utility {
-  align-self: flex-start;
-  margin: 10px 0 0 5px;
-}
-
 .theme-compact {
   min-width: 34px;
 }
@@ -1034,17 +1066,13 @@ mark {
   margin-left: 0;
   gap: 10px;
 }
-.sidebar-collapsed .nav a {
+.sidebar-collapsed .nav a,
+.sidebar-collapsed .theme-toggle {
   justify-content: center;
   padding-inline: 0;
 }
 .sidebar-collapsed .bookmarklet {
   display: none;
-}
-.sidebar-collapsed .theme-toggle,
-.sidebar-collapsed .sidebar-utility {
-  align-self: center;
-  margin-inline: 0;
 }
 .library-tools {
   display: flex;
@@ -1133,13 +1161,19 @@ mark {
     gap: 6px;
     margin: 0;
   }
-  .sidebar-collapsed .nav a {
-    width: 32px;
-    min-height: 32px;
-  }
-  .sidebar-collapsed .theme-toggle,
-  .sidebar-collapsed .sidebar-utility {
+  .sidebar-collapsed .sidebar-group {
+    border: 0;
     margin: 0;
+    padding: 0;
+  }
+  .sidebar-collapsed .nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .sidebar-collapsed .nav a,
+  .sidebar-collapsed .theme-toggle {
+    width: 34px;
+    min-height: 34px;
   }
 }
 @media (max-width: 420px) {
@@ -1570,14 +1604,6 @@ mark {
 
 .saved-search-link[aria-current="page"] {
   background: var(--nav-active);
-}
-
-.sidebar-help {
-  display: flex;
-  flex-direction: column;
-  margin-top: 1rem;
-  padding-top: .15rem;
-  border-top: 1px solid var(--line);
 }
 
 .information-nav {

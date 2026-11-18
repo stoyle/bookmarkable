@@ -78,6 +78,35 @@ const navigation = [
   { view: "archive", label: "Archived", icon: "archive" },
   { view: "trash", label: "Trash", icon: "trash" },
 ] as const;
+const sidebarGroups = [
+  {
+    label: "Library tools",
+    items: [
+      { href: "/saved-searches", label: "Saved searches", icon: "search" },
+      { href: "/health", label: "Library health", icon: "health" },
+      { href: "/import", label: "Import bookmarks", icon: "upload" },
+      {
+        href: "/export",
+        label: "Export library",
+        icon: "download",
+        download: true,
+      },
+      { href: "/capture/iphone", label: "Save from iPhone", icon: "phone" },
+    ],
+  },
+  {
+    label: "About Bookmarkable",
+    items: [
+      { href: "/about/how-it-works", label: "How this works", icon: "info" },
+      {
+        href: "/about/comparison",
+        label: "How this compares",
+        icon: "compare",
+      },
+    ],
+  },
+] as const;
+
 let filters = $derived(data.filters);
 let title = $derived(
   {
@@ -259,52 +288,29 @@ function actionUrl(name: string) {
       {/each}
     </nav>
 
-    <details class="bookmarklet">
-      <summary><Icon name="link" size={16} /> Browser bookmarklet</summary>
-      <p>Drag this link to your bookmarks bar. Click it on a page to save it. Select text first to save a passage, too.</p>
-      <a class="button quiet" href={bookmarklet}
-        onclick={(event) => event.preventDefault()}>
-        <Icon name="bookmark" size={15} /> Save to Bookmarkable
-      </a>
-    </details>
-    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
-      href="/saved-searches" title="Saved searches">
-      <Icon name="search" size={16} />
-      <span class:visually-hidden={sidebarCollapsed}>Saved searches</span>
-    </a>
-    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
-      href="/health" title="Library health">
-      <Icon name="health" size={16} />
-      <span class:visually-hidden={sidebarCollapsed}>Library health</span>
-    </a>
-    <ThemeToggle compact={sidebarCollapsed} />
-    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
-      href="/import" title="Import bookmarks">
-      <Icon name="upload" size={16} />
-      <span class:visually-hidden={sidebarCollapsed}>Import bookmarks</span>
-    </a>
-    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
-      href="/export" download title="Export library">
-      <Icon name="download" size={16} />
-      <span class:visually-hidden={sidebarCollapsed}>Export library</span>
-    </a>
-    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
-      href="/capture/iphone" title="Save from iPhone">
-      <Icon name="phone" size={16} />
-      <span class:visually-hidden={sidebarCollapsed}>Save from iPhone</span>
-    </a>
-    <nav class="sidebar-help" aria-label="About Bookmarkable">
-      <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
-        href="/about/how-it-works" title="How this works">
-        <Icon name="info" size={16} />
-        <span class:visually-hidden={sidebarCollapsed}>How this works</span>
-      </a>
-      <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
-        href="/about/comparison" title="How this compares">
-        <Icon name="compare" size={16} />
-        <span class:visually-hidden={sidebarCollapsed}>How this compares</span>
-      </a>
-    </nav>
+    {#each sidebarGroups as group (group.label)}
+      <nav class="nav sidebar-group" aria-label={group.label}>
+        {#each group.items as item (item.href)}
+          <a href={item.href} title={sidebarCollapsed ? item.label : undefined}
+            download={"download" in item ? "" : undefined}>
+            <Icon name={item.icon} size={17} />
+            <span class:visually-hidden={sidebarCollapsed}>{item.label}</span>
+          </a>
+        {/each}
+      </nav>
+    {/each}
+
+    <div class="sidebar-group sidebar-actions">
+      <details class="bookmarklet">
+        <summary><Icon name="link" size={17} /> Browser bookmarklet</summary>
+        <p>Drag this link to your bookmarks bar. Click it on a page to save it. Select text first to save a passage, too.</p>
+        <a class="button quiet" href={bookmarklet}
+          onclick={(event) => event.preventDefault()}>
+          <Icon name="bookmark" size={15} /> Save to Bookmarkable
+        </a>
+      </details>
+      <ThemeToggle compact={sidebarCollapsed} />
+    </div>
   </aside>
 
   <main class="library" id="library">
