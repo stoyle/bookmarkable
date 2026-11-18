@@ -1,3 +1,4 @@
+import { libraryHealth } from "../src/lib/server/library-health.ts";
 import { Buffer } from "node:buffer";
 import { runArticleCapture } from "../src/lib/server/capture.ts";
 import { PublicDownloadError } from "../src/lib/server/public-url.ts";
@@ -355,6 +356,27 @@ https://example.dev/parallel`,
   });
   assert.equal((await findBookmark(firstImport))?.latest_version, 1);
   assert.equal(await claimCapture(), undefined);
+  const duplicate = await saveBookmark({
+    url: "https://example.org/first?utm_source=duplicate",
+  });
+  const health = await libraryHealth();
+  assert.ok(
+    health.blocked.some(({ id, error_code }) =>
+      id === firstImport && error_code === "http_429"
+    ),
+  );
+  assert.ok(
+    health.duplicates.some(({ entries }) =>
+      entries.some(({ id }) => id === duplicate.id)
+    ),
+  );
+  await changeBookmarkLifecycle(duplicate.id, "trash");
+  assert.equal(
+    (await libraryHealth()).duplicates.some(({ entries }) =>
+      entries.some(({ id }) => id === duplicate.id)
+    ),
+    false,
+  );
 } finally {
   await db.end();
 }

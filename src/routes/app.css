@@ -1499,3 +1499,48 @@ mark {
   color: var(--muted);
   max-width: 54ch;
 }
+
+.utility-page {
+  width: min(100%, 760px);
+  margin-inline: auto;
+  padding: clamp(24px, 7vh, 64px) clamp(18px, 5vw, 42px);
+}
+
+.utility-page h1 {
+  font-size: clamp(2.4rem, 7vw, 3.65rem);
+  margin: .5em 0;
+}
+
+.utility-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.utility-row {
+  padding-block: .65rem;
+  border-block-start: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.utility-row :is(h2, p, ul) {
+  margin: .25rem 0;
+}
+
+.utility-row h2 {
+  font-size: 1rem;
+}
+
+.utility-row li + li {
+  margin-top: .45rem;
+}
+
+.utility-row :is(small, p, .utility-url) {
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.utility-url {
+  display: block;
+}

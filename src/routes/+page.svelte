@@ -260,6 +260,11 @@ function actionUrl(name: string) {
         <Icon name="bookmark" size={15} /> Save to Bookmarkable
       </a>
     </details>
+    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
+      href="/health" title="Library health">
+      <Icon name="health" size={16} />
+      <span class:visually-hidden={sidebarCollapsed}>Library health</span>
+    </a>
     <ThemeToggle compact={sidebarCollapsed} />
     <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
       href="/import" title="Import bookmarks">
