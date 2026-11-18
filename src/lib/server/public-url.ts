@@ -38,8 +38,9 @@ function requestPage(url: URL, address: string, signal: AbortSignal) {
   });
 }
 
-export async function fetchPublicPage(input: string) {
-  const signal = AbortSignal.timeout(12_000);
+export async function fetchPublicPage(input: string, signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(12_000);
+  signal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let url = new URL(input);
 
   for (let redirects = 0; redirects <= 4; redirects += 1) {
@@ -61,6 +62,7 @@ export async function fetchPublicPage(input: string) {
     const [{ address }] = addresses.sort((left, right) =>
       left.family - right.family
     );
+    signal.throwIfAborted();
     const response = await requestPage(url, address, signal);
     const status = response.statusCode ?? 0;
     const location = response.headers.location;

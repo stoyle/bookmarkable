@@ -227,7 +227,6 @@ button {
   font-size: clamp(42px, 5.8vw, 64px);
   margin: 0 0 16px;
 }
-.save-form,
 .search-form {
   display: flex;
   gap: 9px;
@@ -868,4 +867,82 @@ mark {
 
 .theme-compact {
   min-width: 34px;
+}
+
+.library-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.library-title h1 {
+  margin: 0;
+}
+.app-dialog {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 12px 40px var(--shadow);
+}
+.app-dialog::backdrop {
+  background: #10171188;
+}
+.dialog-heading,
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dialog-heading {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.dialog-heading h2 {
+  margin: 0;
+  font: 400 31px/1 var(--serif);
+}
+.dialog-actions {
+  justify-content: end;
+}
+.save-form {
+  display: grid;
+  gap: 8px;
+}
+.save-form label {
+  font-size: 14px;
+  font-weight: 650;
+}
+.save-form .status {
+  margin: 0;
+}
+.link-preview {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.link-preview img {
+  object-fit: cover;
+  border-radius: 4px;
+}
+.link-preview p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.link-preview strong {
+  display: block;
+  margin-block: 2px;
+}
+.save-fallback {
+  margin-top: 10px;
 }

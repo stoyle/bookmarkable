@@ -4,6 +4,7 @@ let { name, size = 20 }: {
     | "bookmark"
     | "search"
     | "plus"
+    | "close"
     | "arrow-left"
     | "arrow-right"
     | "external"
@@ -33,6 +34,8 @@ let { name, size = 20 }: {
     <circle cx="10.7" cy="10.7" r="6" /><path d="m15 15 4.5 4.5" />
   {:else if name === "plus"}
     <path d="M12 5v14M5 12h14" />
+  {:else if name === "close"}
+    <path d="m6 6 12 12M18 6 6 18" />
   {:else if name === "arrow-left"}
     <path d="m11 6-6 6 6 6M5 12h14" />
   {:else if name === "arrow-right"}

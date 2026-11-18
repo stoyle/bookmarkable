@@ -2,7 +2,7 @@
 import { enhance } from "$app/forms";
 import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
 import { onDestroy } from "svelte";
-import { saveInput } from "#lib/bookmark-input.ts";
+import SaveLinkDialog from "#lib/SaveLinkDialog.svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ThemeToggle from "#lib/ThemeToggle.svelte";
 import Icon from "#lib/Icon.svelte";
@@ -15,8 +15,7 @@ import {
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
-let saving = $state(false);
-let validationError = $state("");
+let saveDialog: SaveLinkDialog;
 let filters = $derived(data.filters);
 let title = $derived(
   {
@@ -156,7 +155,12 @@ function actionUrl(name: string) {
 
   <main class="library" id="library">
     <header class="library-heading">
-      <h1>{title}</h1>
+      <div class="library-title">
+        <h1>{title}</h1>
+        <button type="button" class="button primary" onclick={() => saveDialog.open()}>
+          <Icon name="plus" size={17} /> Save link
+        </button>
+      </div>
       {#if filters.view === "trash"}
         <p>Items are permanently deleted 24 hours after they’re moved to Trash.</p>
         <form method="POST" action="?/emptyTrash" use:enhance>
@@ -165,58 +169,22 @@ function actionUrl(name: string) {
       {/if}
     </header>
 
-    {#if filters.view === "library" || filters.view === "queue"}
-    <form
-      method="POST"
-      action={actionUrl("save")}
-      class="save-form"
-      use:enhance={({ formData, cancel, formElement }) => {
-        validationError = "";
-        const result = saveInput.safeParse({ url: formData.get("url") });
-        if (!result.success) {
-          validationError = result.error.issues[0].message;
-          formElement.querySelector("input")?.focus();
-          cancel();
-          return;
-        }
-        saving = true;
-        return async ({ update }) => {
-          try {
-            await update();
-          } finally {
-            saving = false;
-          }
-        };
-      }}
-    >
-      <label class="visually-hidden" for="save-url">URL to save</label>
-      <div class="input-group">
-        <Icon name="link" size={18} />
-        <input
-          id="save-url"
-          name="url"
-          type="url"
-          value={form && "input" in form ? form.input : ""}
-          placeholder="Paste a link to save"
-          maxlength="4096"
-          required
-          oninput={() => validationError = ""}
-        >
-      </div>
-      <button class="button primary" disabled={saving}>
-        <Icon name="plus" size={17} /> {saving ? "Saving…" : "Save link"}
-      </button>
-    </form>
-    {#if validationError || form?.error}
-      <p class="status failure" role="alert">{validationError || form?.error}</p>
+    <SaveLinkDialog bind:this={saveDialog} action={actionUrl("save")} />
+    <noscript>
+      <form method="POST" action={actionUrl("save")} class="save-fallback">
+        <label for="save-fallback-url">Article URL</label>
+        <input id="save-fallback-url" name="url" type="url" maxlength="4096" required
+          value={form && "input" in form ? form.input : ""}>
+        <button class="button primary">Save link</button>
+      </form>
+    </noscript>
+    {#if form?.error}
+      <p class="status failure" role="alert">{form.error}</p>
     {:else if form?.message}
       <p class="status" role="status">
         {form.message}
         {#if form.savedId}<a href={readUrl(form.savedId)}>View bookmark</a>{/if}
       </p>
-    {/if}
-    {:else if form?.error}
-      <p class="status failure" role="alert">{form.error}</p>
     {/if}
 
     <form method="GET" action="/" class="search-form" role="search"
@@ -350,7 +318,7 @@ function actionUrl(name: string) {
         {:else if filters.view === "queue"}
           <a href="/">Browse the library <Icon name="arrow-right" size={15} /></a>
         {:else if filters.view === "library"}
-          <p>Paste a link above to save your first article.</p>
+          <p>Save a link to add your first article.</p>
         {/if}
       </section>
     {/if}
