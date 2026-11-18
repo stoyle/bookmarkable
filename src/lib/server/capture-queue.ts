@@ -50,6 +50,18 @@ export async function setImportCapturePaused(paused: boolean) {
   );
 }
 
+export async function prioritizeCapture(id: string) {
+  const result = await database().query(
+    `UPDATE jobs AS j SET requested_at = now()
+     FROM bookmarks AS b
+     WHERE j.bookmark_id = $1 AND b.id = j.bookmark_id
+       AND j.type = 'article_capture' AND j.state = 'queued'
+       AND j.requested_at IS NULL AND b.capture_state = 'pending' AND b.trashed_at IS NULL`,
+    [id],
+  );
+  return result.rowCount === 1;
+}
+
 export async function claimCapture() {
   const client = await database().connect();
   let discard = false;
@@ -81,15 +93,16 @@ export async function claimCapture() {
          SELECT j.id AS job_id, b.id, b.url, j.source
          FROM jobs AS j JOIN bookmarks AS b ON b.id = j.bookmark_id
          WHERE j.type = 'article_capture' AND j.state = 'queued' AND b.trashed_at IS NULL
-           AND b.capture_state = 'pending' AND (j.source <> 'import' OR (NOT $1 AND j.started_at IS NULL))
+           AND b.capture_state = 'pending'
+           AND (j.source <> 'import' OR (j.started_at IS NULL AND (NOT $1 OR j.requested_at IS NOT NULL)))
            AND (SELECT count(*) FROM jobs WHERE type = 'article_capture' AND state = 'running') < $2
            AND NOT EXISTS (
              SELECT FROM jobs AS active JOIN bookmarks AS other ON other.id = active.bookmark_id
              WHERE active.type = 'article_capture' AND other.domain = b.domain
                AND (active.state = 'running' OR
-                 (j.source = 'import' AND active.started_at > now() - interval '1 minute'))
+                 (j.source = 'import' AND j.requested_at IS NULL AND active.started_at > now() - interval '1 minute'))
            )
-         ORDER BY (j.source = 'import'), j.created_at, j.id
+         ORDER BY j.requested_at ASC NULLS LAST, (j.source = 'import'), j.created_at, j.id
          LIMIT 1 FOR UPDATE OF b SKIP LOCKED
        )
        UPDATE jobs AS j SET state = 'running', started_at = now(), claim_id = gen_random_uuid()
