@@ -363,16 +363,22 @@ function actionUrl(name: string) {
       <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList}>
         {#each data.bookmarks as bookmark (bookmark.id)}
           {@const label = bookmarkTitle(bookmark.title, bookmark.url)}
-          <li class="bookmark-row" class:with-thumbnail={Boolean(bookmark.thumbnail_url)}>
-            {#if bookmark.thumbnail_url}
-              {#key bookmark.thumbnail_url}
-              <img class="bookmark-thumbnail" src={bookmark.thumbnail_url} alt="" width="64" height="48"
-                loading="lazy" decoding="async" referrerpolicy="no-referrer"
-                onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
-              {/key}
-            {/if}
+          <li class="bookmark-row">
+            <div class="thumbnail-slot" aria-hidden="true">
+              <Icon name={bookmark.has_reader ? "book" : "link"} size={18} />
+              {#if bookmark.thumbnail_url}
+                {#key bookmark.thumbnail_url}
+                <img class="bookmark-thumbnail" src={bookmark.thumbnail_url} alt="" width="64" height="48"
+                  loading="lazy" decoding="async" referrerpolicy="no-referrer"
+                  onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
+                {/key}
+              {/if}
+            </div>
             <div class="bookmark-content">
               <div class="bookmark-meta">
+                {#if !bookmark.read_at && !bookmark.trashed_at && filters.view !== "queue"}
+                  <span class="unread-indicator">Unread</span>
+                {/if}
                 <span>{bookmark.domain}</span>
                 <span aria-hidden="true">·</span>
                 <time datetime={bookmark.saved_at.toISOString()}>Added {date.format(bookmark.saved_at)}</time>
@@ -393,7 +399,7 @@ function actionUrl(name: string) {
               </div>
               <h2><a class="bookmark-title" href={readUrl(bookmark.id)} title={label}>{label}</a></h2>
               {#if bookmark.snippet}
-                <p class="excerpt">
+                <p class="excerpt search-match">
                   {#each bookmark.snippet.split(new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g")) as part}
                     {#if part.startsWith(snippetStart) && part.endsWith(snippetEnd)}
                       <mark>{part.slice(1, -1)}</mark>
@@ -424,7 +430,7 @@ function actionUrl(name: string) {
               ><Icon name={bookmark.read_at ? "clock" : "check"} size={18} /></button>
             </form>
             {/if}
-            <BookmarkActions id={bookmark.id} archived={Boolean(bookmark.archived_at)}
+            <BookmarkActions id={bookmark.id} {label} archived={Boolean(bookmark.archived_at)}
               trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl} />
             </div>
           </li>

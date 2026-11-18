@@ -344,24 +344,43 @@ textarea,
 }
 .bookmark-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: clamp(10px, 3vw, 30px);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(7px, 2vw, 13px);
   align-items: start;
-  padding: 13px 0 15px;
+  padding: 10px 0 11px;
   border-bottom: 1px solid var(--line);
 }
-.bookmark-row.with-thumbnail:has(.bookmark-thumbnail:not([hidden])) {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  column-gap: clamp(7px, 2vw, 14px);
-}
-
-.bookmark-thumbnail {
-  width: clamp(40px, 12vw, 64px);
-  height: auto;
+.thumbnail-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(37px, 11vw, 60px);
   aspect-ratio: 4 / 3;
-  object-fit: cover;
+  overflow: hidden;
   border-radius: 5px;
-  background: var(--surface);
+  color: var(--muted);
+  background: var(--accent);
+}
+.bookmark-thumbnail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.unread-indicator {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--green);
+  font-weight: 650;
+}
+.unread-indicator::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .bookmark-content {
@@ -377,8 +396,8 @@ textarea,
   line-height: 1.45;
 }
 .bookmark-row h2 {
-  margin: 6px 0 0;
-  font-size: clamp(19px, 2.7vw, 25px);
+  margin: 4px 0 0;
+  font-size: clamp(18px, 2.4vw, 22px);
   letter-spacing: -.033em;
   line-height: 1.2;
 }
@@ -390,19 +409,27 @@ textarea,
   color: var(--ink);
   text-decoration: none;
 }
-.bookmark-row h2 a:focus-visible {
-  white-space: normal;
-}
-
 .bookmark-row h2 a:hover {
   color: var(--green);
   text-decoration: underline;
 }
 .excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   color: var(--muted);
-  margin: 9px 0 0;
+  margin: 5px 0 0;
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.46;
+}
+.search-match {
+  color: var(--ink);
+  border-inline-start: 2px solid var(--quote-line);
+  padding-inline-start: 8px;
+}
+.search-match mark {
+  font-weight: 650;
 }
 mark {
   background: var(--highlight);
@@ -830,6 +857,9 @@ mark {
 .bookmark-actions summary {
   list-style: none;
   cursor: pointer;
+}
+.bookmark-actions summary::-webkit-details-marker {
+  display: none;
 }
 
 .bookmark-actions form {
