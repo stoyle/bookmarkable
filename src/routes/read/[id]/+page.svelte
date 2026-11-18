@@ -603,7 +603,7 @@ function appendTag() {
     <div class="reader-status" role="status">
       <Icon name={working ? "clock" : "link"} size={22} />
       {#if working}
-        <p>Preparing the article…</p>
+        <p>{bookmark.capture_state === "pending" && bookmark.import_capture ? "This article is queued for background capture." : "Preparing the article…"}</p>
       {:else}
         <p>A readable copy is unavailable. <a href={bookmark.url} target="_blank" rel="noreferrer">Open the original</a>.</p>
       {/if}
@@ -688,7 +688,8 @@ function appendTag() {
       </span>
     {/if}
     <span class="reader-feedback" role="status">
-      {#if working}Refreshing…
+      {#if bookmark.capture_state === "pending" && bookmark.import_capture}Queued for capture
+      {:else if working}Refreshing…
       {:else if bookmark.capture_state === "unavailable" && data.versions.length}Refresh failed
       {:else if bookmark.last_check_changed === false}No changes
       {:else if bookmark.last_check_changed && (bookmark.latest_version ?? 0) > 1}

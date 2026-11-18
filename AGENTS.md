@@ -61,8 +61,9 @@ hosting it on the web.
   expired trash and keep original image URLs.
 - Preview bookmark imports before writing. Accept Pinboard JSON/XML, browser
   bookmark HTML, and plain URL lists. Keep existing bookmarks in place on
-  conflicts. Preserve available metadata and import links without automatically
-  fetching articles.
+  conflicts and preserve imported metadata. Queue one background capture attempt
+  per newly imported link. Claim attempts durably and pace them across workers
+  and per hostname. Keep manual refresh available after failure.
 
 ## Stack and local development
 

@@ -80,8 +80,12 @@ plain URL lists. In Pinboard, choose **Settings → Backup → JSON** to preserv
 titles, notes, tags, saved dates, and the Read later flag. HTML contributes
 bookmark titles and any supported metadata in the file. Links without a reading
 status go straight to the library by default. An import adds new links and
-leaves existing bookmarks alone. Imported links start as link-only. Choose
-**Refresh article** in **Article options** to capture one.
+leaves existing bookmarks alone. While Bookmarkable is running, it makes one
+background capture attempt per imported URL. The queue starts at most one
+imported capture every five seconds and waits at least a minute between
+automatic captures to the same hostname. Failed or interrupted attempts keep the
+bookmark as a link. Choose **Refresh article** in **Article options** to try it
+again.
 
 The bookmark list uses the publisher preview image when available, then looks
 for a prominent image in the article. `mise run backfill:thumbnails` can fill in

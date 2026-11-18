@@ -1,3 +1,4 @@
+import { claimCapture } from "../src/lib/server/capture-queue.ts";
 import { parseImportFile } from "../src/lib/server/import-file.ts";
 import {
   findImportDuplicates,
@@ -14,8 +15,10 @@ import { libraryExport } from "../src/lib/server/library-export.ts";
 import { database } from "../src/lib/server/db.ts";
 import {
   bulkUpdateBookmarks,
+  changeBookmarkLifecycle,
   findBookmark,
   listBookmarks,
+  queueCapture,
   saveBookmark,
   setRead,
   updateDetails,
@@ -207,12 +210,52 @@ try {
     results.bookmarks[0].saved_at.toISOString(),
     "2012-04-01T20:10:00.000Z",
   );
-  assert.equal(results.bookmarks[0].capture_state, "unavailable");
+  assert.equal(results.bookmarks[0].capture_state, "pending");
+  assert.equal(results.bookmarks[0].import_capture, true);
   assert.equal(
     (await listBookmarks(filters("status=read&host=example.com"))).bookmarks
       .length,
     1,
   );
+  // Simulate the queue without contacting any publishers.
+  const firstImport = results.bookmarks[0].id;
+  const sameHost =
+    parseImportFile("https://example.org/same-host", true).bookmarks;
+  await importBookmarks(sameHost);
+  await db.query(
+    "UPDATE bookmarks SET capture_state = 'unavailable' WHERE NOT import_capture",
+  );
+  const claims = await Promise.all([claimCapture(), claimCapture()]);
+  assert.equal(claims.filter(Boolean).length, 1);
+  assert.equal(claims.find(Boolean)?.id, firstImport);
+  assert.equal(await claimCapture(), undefined);
+  await db.query(
+    "UPDATE bookmarks SET claimed_at = now() - interval '3 minutes', import_attempted_at = now() - interval '15 seconds' WHERE id = $1",
+    [firstImport],
+  );
+  const differentHost = await claimCapture();
+  assert.equal(differentHost?.url, "https://example.com/already-read");
+  const abandoned = await findBookmark(firstImport);
+  assert.equal(abandoned?.capture_state, "unavailable");
+  assert.ok(abandoned?.last_checked_at);
+  assert.equal(await changeBookmarkLifecycle(differentHost!.id, "trash"), true);
+  assert.equal(
+    await changeBookmarkLifecycle(differentHost!.id, "restore"),
+    true,
+  );
+  assert.equal(
+    (await findBookmark(differentHost!.id))?.capture_state,
+    "unavailable",
+  );
+  assert.equal(await claimCapture(), undefined);
+
+  await db.query(
+    "UPDATE bookmarks SET import_attempted_at = now() - interval '2 minutes' WHERE import_attempted_at IS NOT NULL",
+  );
+  assert.equal((await claimCapture())?.url, "https://example.org/same-host");
+  assert.equal(await queueCapture(firstImport), true);
+  assert.equal((await claimCapture())?.id, firstImport);
+  assert.equal((await findBookmark(firstImport))?.import_capture, false);
 } finally {
   await db.end();
 }

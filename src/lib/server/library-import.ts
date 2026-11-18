@@ -24,9 +24,9 @@ export async function importBookmarks(bookmarks: ImportedBookmark[]) {
     unread: item.unread,
   }));
   const result = await database().query(
-    `INSERT INTO bookmarks (url, url_digest, domain, title, tags, notes, saved_at, read_at, capture_state)
-     SELECT url, decode(digest, 'hex'), domain, title, tags, notes,
-       coalesce(saved_at, now()), CASE WHEN unread THEN NULL ELSE now() END, 'unavailable'
+    `INSERT INTO bookmarks (url, url_digest, domain, title, title_override, tags, notes, saved_at, read_at, import_capture)
+     SELECT url, decode(digest, 'hex'), domain, title, nullif(title, url), tags, notes,
+       coalesce(saved_at, now()), CASE WHEN unread THEN NULL ELSE now() END, true
      FROM jsonb_to_recordset($1::jsonb) AS b(
        url text, digest text, domain text, title text, tags text[], notes text,
        saved_at timestamptz, unread boolean

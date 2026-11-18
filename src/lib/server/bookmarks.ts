@@ -24,6 +24,7 @@ interface BookmarkSummary {
   read_at: Date | null;
   capture_state: CaptureState;
   has_reader: boolean;
+  import_capture: boolean;
   archived_at: Date | null;
   trashed_at: Date | null;
 }
@@ -123,7 +124,7 @@ export async function listBookmarks(
        SELECT rank, sort_date, id FROM matches WHERE id = $10
      )
      SELECT m.id, url, domain, coalesce(title_override, title) AS title, excerpt, md5(thumbnail_url) AS thumbnail_key, tags,
-       saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, archived_at, trashed_at,
+       saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, m.import_capture, archived_at, trashed_at,
        CASE WHEN $1 = 'queue' AND article_text <> '' THEN
          ceil(cardinality(regexp_split_to_array(article_text, '[[:space:]]+')) / 230.0)::int
        END AS reading_minutes,
@@ -191,7 +192,7 @@ export async function findThumbnailUrl(id: string) {
 export async function findBookmark(id: string) {
   const result = await database().query<Bookmark>(
     `SELECT id, url, domain, coalesce(title_override, title) AS title, title_override, byline, excerpt, md5(thumbnail_url) AS thumbnail_key, article_html, notes, tags,
-      saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, archived_at, trashed_at, original_html IS NOT NULL AS has_original,
+      saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, import_capture, archived_at, trashed_at, original_html IS NOT NULL AS has_original,
       latest_version, last_checked_at, last_check_changed
      FROM bookmarks WHERE id = $1
        AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`,
@@ -304,7 +305,7 @@ export async function findOriginalArticle(id: string, version: number | null) {
 
 export async function queueCapture(id: string) {
   const result = await database().query(
-    `UPDATE bookmarks SET capture_state = 'pending'
+    `UPDATE bookmarks SET capture_state = 'pending', import_capture = false
      WHERE id = $1 AND trashed_at IS NULL AND capture_state IN ('ready', 'unavailable')`,
     [id],
   );
@@ -317,7 +318,11 @@ const lifecycleUpdates = {
   unarchive:
     "SET archived_at = NULL WHERE id = $1 AND archived_at IS NOT NULL AND trashed_at IS NULL",
   trash: `SET trashed_at = now(), claim_id = NULL, claimed_at = NULL,
-    capture_state = CASE WHEN capture_state = 'fetching' THEN 'pending' ELSE capture_state END
+    last_checked_at = CASE WHEN import_capture AND capture_state = 'fetching' THEN import_attempted_at ELSE last_checked_at END,
+    capture_state = CASE
+      WHEN capture_state = 'fetching' AND import_capture THEN 'unavailable'
+      WHEN capture_state = 'fetching' THEN 'pending'
+      ELSE capture_state END
     WHERE id = $1 AND trashed_at IS NULL`,
   restore:
     "SET trashed_at = NULL WHERE id = $1 AND trashed_at > now() - interval '24 hours'",

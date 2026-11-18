@@ -99,7 +99,7 @@ async function run(operation: "preview" | "import") {
       <section class="import-preview" aria-labelledby="preview-title">
         <h2 id="preview-title">Import preview</h2>
         <p><strong>{preview.added} {preview.added === 1 ? "bookmark" : "bookmarks"} to add</strong> · {preview.format}</p>
-        <p>{preview.unread} will go to Read later. Existing bookmarks are kept as-is. Imported links can be fetched individually from Article options.</p>
+        <p>{preview.unread} will go to Read later. Existing bookmarks are kept as-is. Bookmarkable will make one background attempt to save a readable copy of each new link.</p>
         {@render skipped(preview)}
         {#if preview.sample.length}
           <ul class="import-sample" aria-label="Sample of bookmarks to add">
@@ -116,6 +116,7 @@ async function run(operation: "preview" | "import") {
       <section class="import-preview" aria-labelledby="import-result">
         <h2 id="import-result" role="status">Imported {imported.added} {imported.added === 1 ? "bookmark" : "bookmarks"}</h2>
         {@render skipped(imported)}
+        {#if imported.added}<p>Article capture continues in the background while Bookmarkable is running.</p>{/if}
         <a class="button primary" href="/">Open library</a>
       </section>
     {/if}

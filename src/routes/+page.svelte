@@ -511,7 +511,7 @@ function actionUrl(name: string) {
                   <span aria-hidden="true">·</span><span class="bookmark-archived">Archived</span>
                 {/if}
                 {#if !bookmark.trashed_at && (bookmark.capture_state === "pending" || bookmark.capture_state === "fetching")}
-                  <span aria-hidden="true">·</span><span>Preparing reader…</span>
+                  <span aria-hidden="true">·</span><span>{bookmark.capture_state === "pending" && bookmark.import_capture ? "Reader queued" : "Preparing reader…"}</span>
                 {:else if bookmark.capture_state === "unavailable" && !bookmark.has_reader}
                   <span aria-hidden="true">·</span><span>Link only</span>
                 {/if}
