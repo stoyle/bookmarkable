@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+: "${DATABASE_URL:?Set DATABASE_URL to the Postgres connection URL for Bookmarkable}"
+: "${ORIGIN:?Set ORIGIN to the canonical HTTPS origin for Bookmarkable}"
+
+case "${BOOKMARKABLE_DEV_USER:-off}" in
+  off) ;;
+  *) echo "Development users are unavailable in production." >&2; exit 1 ;;
+esac
+
+dbmate --wait --migration-lock --migrations-dir migrations --no-dump-schema migrate
+exec sh ./scripts/start
