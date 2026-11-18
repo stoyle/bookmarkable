@@ -4,6 +4,17 @@ Bookmarkable is a private web app for saving links, reading articles later, and
 finding saved material again. Start with a personal library and a path to
 hosting it on the web.
 
+## Start here
+
+- See [README.md](README.md) for local setup, routine commands, and
+  troubleshooting.
+- See the
+  [EU hosting and sign-in proposal](docs/decisions/0001-hosting-and-accounts.md)
+  for options, prices, and the first account release. The hosting provider and
+  login approach are pending owner review. The current app has one shared
+  library and binds to loopback. Require authenticated access before exposing it
+  to the web and verify library isolation before enabling multiple accounts.
+
 ## Product decisions
 
 - Default the app to light mode. Let the user toggle dark mode and remember
@@ -46,8 +57,14 @@ hosting it on the web.
   problem. Choose actively maintained projects with established maintainers.
 - Give Deno tasks explicit permissions that fit their work. Limit production
   file access to the build and its dependencies.
-- Use Postgres locally and plan for managed Postgres when hosted. Connect
-  through `DATABASE_URL` and use Postgres full-text search initially.
+- Use Postgres and connect through `DATABASE_URL` so deployment can use
+  self-managed or managed Postgres. Use Postgres full-text search.
+- Use dbmate for versioned SQL migrations in `migrations/`. Test migration
+  changes with `mise run test:migrations`.
+- Keep public-page preview and capture on the shared `fetchPublicPage` path in
+  `src/lib/server/public-url.ts`. Sanitize stored article HTML and keep original
+  layouts in the script-free sandbox. The `/updates` event stream uses Postgres
+  `LISTEN`/`NOTIFY` and needs a session connection.
 - Use mise to pin project tools and provide the development tasks. On this Mac,
   run local Postgres with Apple's `container` runtime. Treat installation of the
   full container runtime as machine setup.
@@ -55,6 +72,14 @@ hosting it on the web.
   migrations, and launch the app. `mise run down` should stop the project
   database and keep its data. `mise run reset` should recreate only the
   project's disposable development data.
-- Prefer Helium when opening an external browser for development or
+
+## UI iteration and verification
+
+- Use the browser built into Codex for hands-on UI iteration and shared review.
+  Reuse the running local app when available. Use Helium for standalone browser
   verification. The bookmarklet is intended to work across browsers, including
   Helium, Orion, Zen, and Safari.
+- Use a disposable Postgres database for automated browser flows that save,
+  archive, or delete bookmarks. Preserve the owner's saved library.
+- Verify code changes with `mise run check` and `mise run test`. Run
+  `mise run build` for changes that affect the production server or bundles.

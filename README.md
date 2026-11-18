@@ -22,13 +22,16 @@ Homebrew can also install the full runtime with `brew install container`. Run
   pending migrations and reload the browser. Restart `mise run dev` to pick up
   changes to its launch command, dependencies, or Deno permissions.
 - `mise run check` runs formatting, lint, and type checks.
-- `mise run test` runs article extraction and address validation tests.
+- `mise run test` runs the regression suite.
 - `mise run build` builds the standalone server, which can run under Deno.
 
-Open the app, expand **Browser bookmarklet**, and drag **Save to Bookmarkable**
-to the browser's bookmarks bar. Click it while viewing a public page, or paste a
-link directly into the app. The app saves the bookmark immediately and prepares
-the reader in the background.
+Use **Save link** to paste a URL and optionally preview it before saving. For
+one-click capture, expand the sidebar, open **Browser bookmarklet**, and drag
+**Save to Bookmarkable** to the browser's bookmarks bar. Click it while viewing
+a public page. The app prepares the reader after saving.
+
+The library updates search results as you type. Open **Keyboard shortcuts** or
+press **?** for the full list of shortcuts and the single-key setting.
 
 New articles open in **Original layout**, which keeps the publisher's article
 styling and loads its stylesheets, images, and fonts in a sandboxed frame.
@@ -94,7 +97,9 @@ dependencies, with no write, subprocess, or native-addon permissions.
 
 The initial app is intended for local, single-user use. The server tasks bind to
 loopback. Before hosting it, put it behind authenticated access and configure
-the production database, TLS, and backups.
+the production database, TLS, and backups. See the proposed
+[EU hosting and sign-in decision](docs/decisions/0001-hosting-and-accounts.md)
+for the options under review.
 
 Instrument Sans and Instrument Serif are bundled as static WOFF2 assets with
 their SIL Open Font Licenses in `static/fonts/`.
