@@ -30,11 +30,9 @@ interface BookmarkSummary {
 }
 
 interface Bookmark
-  extends Omit<BookmarkSummary, "snippet" | "reading_minutes"> {
+  extends Omit<BookmarkSummary, "snippet" | "reading_minutes" | "has_reader"> {
   title_override: string | null;
   byline: string | null;
-  article_html: string | null;
-  has_original: boolean;
   notes: string;
   latest_version: number | null;
   last_checked_at: Date | null;
@@ -128,7 +126,11 @@ export async function listBookmarks(
        SELECT rank, sort_date, id FROM matches WHERE id = $10
      )
      SELECT m.id, url, domain, coalesce(title_override, title) AS title, excerpt, md5(thumbnail_url) AS thumbnail_key, tags,
-       saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, m.import_capture, archived_at, trashed_at,
+       saved_at, read_at, capture_state, m.import_capture, archived_at, trashed_at,
+       EXISTS (
+         SELECT FROM bookmark_versions AS v
+         WHERE v.bookmark_id = m.id AND v.version = m.latest_version AND v.article_html IS NOT NULL
+       ) AS has_reader,
        CASE WHEN $1 = 'queue' AND article_text <> '' THEN
          ceil(cardinality(regexp_split_to_array(article_text, '[[:space:]]+')) / 230.0)::int
        END AS reading_minutes,
@@ -195,8 +197,8 @@ export async function findThumbnailUrl(id: string) {
 
 export async function findBookmark(id: string) {
   const result = await database().query<Bookmark>(
-    `SELECT id, url, domain, coalesce(title_override, title) AS title, title_override, byline, excerpt, md5(thumbnail_url) AS thumbnail_key, article_html, notes, tags,
-      saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, import_capture, archived_at, trashed_at, original_html IS NOT NULL AS has_original,
+    `SELECT id, url, domain, coalesce(title_override, title) AS title, title_override, byline, excerpt, md5(thumbnail_url) AS thumbnail_key, notes, tags,
+      saved_at, read_at, capture_state, import_capture, archived_at, trashed_at,
       latest_version, last_checked_at, last_check_changed
      FROM bookmarks WHERE id = $1
        AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`,
@@ -207,11 +209,14 @@ export async function findBookmark(id: string) {
 
 export async function setRead(id: string, read: boolean, version?: number) {
   const result = await database().query(
-    `UPDATE bookmarks SET read_at = CASE
+    `UPDATE bookmarks AS b SET read_at = CASE
       WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END
      WHERE id = $1 AND trashed_at IS NULL AND (
        $3::int IS NULL OR (
-         latest_version = $3 AND article_html IS NOT NULL
+         latest_version = $3 AND EXISTS (
+           SELECT FROM bookmark_versions AS v
+           WHERE v.bookmark_id = b.id AND v.version = $3 AND v.article_html IS NOT NULL
+         )
          AND read_at IS NULL AND archived_at IS NULL
        )
      )`,
@@ -296,13 +301,10 @@ export async function findVersion(id: string, version: number) {
 
 export async function findOriginalArticle(id: string, version: number | null) {
   const result = await database().query<{ original_html: string | null }>(
-    version === null
-      ? `SELECT original_html FROM bookmarks WHERE id = $1
-           AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`
-      : `SELECT v.original_html FROM bookmark_versions AS v JOIN bookmarks AS b ON b.id = v.bookmark_id
-           WHERE v.bookmark_id = $1 AND version = $2
-             AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')`,
-    version === null ? [id] : [id, version],
+    `SELECT v.original_html FROM bookmarks AS b
+     JOIN bookmark_versions AS v ON v.bookmark_id = b.id AND v.version = coalesce($2::int, b.latest_version)
+     WHERE b.id = $1 AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')`,
+    [id, version],
   );
   return result.rows[0]?.original_html;
 }

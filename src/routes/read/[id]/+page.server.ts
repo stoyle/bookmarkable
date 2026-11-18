@@ -111,7 +111,12 @@ export const load: PageServerLoad = async (
   );
   return {
     bookmark,
-    article: article ?? bookmark,
+    article: article ?? {
+      title: bookmark.title,
+      byline: bookmark.byline,
+      article_html: null,
+      has_original: false,
+    },
     versions,
     selected,
     historical: requested !== null && selected !== bookmark.latest_version,

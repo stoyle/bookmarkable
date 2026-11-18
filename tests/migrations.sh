@@ -36,7 +36,17 @@ for file in migrations/00[1-4]_*.sql; do
   psql_in_container -d "$legacy" -c "INSERT INTO schema_migrations VALUES ('$(basename "$file")')"
 done
 psql_in_container -d "$legacy" -c "INSERT INTO bookmarks (url, url_digest, domain, title) VALUES ('https://example.org', decode('01', 'hex'), 'example.org', 'Existing bookmark')"
+psql_in_container -d "$legacy" <<'SQL'
+UPDATE bookmarks SET latest_version = 1, article_html = '<p>Current reader</p>',
+  original_html = '<p>Current layout</p>', article_text = 'Current reader',
+  capture_state = 'ready';
+INSERT INTO bookmark_versions (bookmark_id, version, title, article_html, original_html)
+SELECT id, 1, title, '<p>Earlier reader</p>', '<p>Earlier layout</p>' FROM bookmarks;
+SQL
 psql_in_container -d "$legacy" < scripts/adopt-dbmate.sql
 migrate_database "$legacy"
 test "$(psql_in_container -d "$legacy" -c "SELECT title FROM bookmarks")" = "Existing bookmark"
+test "$(psql_in_container -d "$legacy" -c "SELECT latest_version FROM bookmarks")" = 2
+test "$(psql_in_container -d "$legacy" -c "SELECT article_html || original_html FROM bookmark_versions WHERE version = 1")" = "<p>Earlier reader</p><p>Earlier layout</p>"
+test "$(psql_in_container -d "$legacy" -c "SELECT article_html || original_html FROM bookmark_versions WHERE version = 2")" = "<p>Current reader</p><p>Current layout</p>"
 test "$(psql_in_container -d "$legacy" -c "SELECT count(*) FROM schema_migrations WHERE version IN ('001', '002', '003', '004')")" = 4

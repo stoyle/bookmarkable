@@ -14,13 +14,14 @@ let updated = 0;
 try {
   while (true) {
     const result: pg.QueryResult<
-      { id: string; url: string; article_html: string }
+      { id: string; url: string; version: number; article_html: string }
     > = await db
       .query(
-        `SELECT id, url, article_html FROM bookmarks
-         WHERE thumbnail_url IS NULL AND article_html LIKE '%<img %'
-           AND ($1::uuid IS NULL OR id > $1)
-         ORDER BY id LIMIT 50`,
+        `SELECT b.id, b.url, v.version, v.article_html FROM bookmarks AS b
+         JOIN bookmark_versions AS v ON v.bookmark_id = b.id AND v.version = b.latest_version
+         WHERE b.thumbnail_url IS NULL AND v.article_html LIKE '%<img %'
+           AND ($1::uuid IS NULL OR b.id > $1)
+         ORDER BY b.id LIMIT 50`,
         [lastId],
       );
     if (!result.rows.length) break;
@@ -34,8 +35,8 @@ try {
       if (!thumbnail) continue;
       const change = await db.query(
         `UPDATE bookmarks SET thumbnail_url = $2
-         WHERE id = $1 AND thumbnail_url IS NULL AND article_html = $3`,
-        [bookmark.id, thumbnail, bookmark.article_html],
+         WHERE id = $1 AND thumbnail_url IS NULL AND latest_version = $3`,
+        [bookmark.id, thumbnail, bookmark.version],
       );
       updated += change.rowCount ?? 0;
     }

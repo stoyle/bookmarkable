@@ -35,6 +35,8 @@ import {
   bulkUpdateBookmarks,
   changeBookmarkLifecycle,
   findBookmark,
+  findOriginalArticle,
+  findVersion,
   listBookmarks,
   queueCapture,
   saveBookmark,
@@ -75,7 +77,12 @@ try {
     [oldest.id, newer.id],
   );
   await db.query(
-    `UPDATE bookmarks SET latest_version = 1, article_html = '<p>Article</p>',
+    `INSERT INTO bookmark_versions (bookmark_id, version, title, article_html)
+       VALUES ($1, 1, 'Blåbær i skogen', '<p>Saved HTML</p>')`,
+    [oldest.id],
+  );
+  await db.query(
+    `UPDATE bookmarks SET latest_version = 1,
        article_text = repeat('sommer ', 230) || 'ferie', capture_state = 'ready'
      WHERE id = $1`,
     [oldest.id],
@@ -88,6 +95,10 @@ try {
     latest.id,
   ]);
   assert.equal((await listBookmarks(queue)).bookmarks[0].reading_minutes, 2);
+  assert.deepEqual(
+    (await listBookmarks(queue)).bookmarks.map(({ has_reader }) => has_reader),
+    [true, false, false],
+  );
   assert.equal(
     (await listBookmarks(queue, oldest.id)).bookmarks[0].id,
     newer.id,
@@ -117,11 +128,6 @@ try {
     oldest.id,
   );
 
-  await db.query(
-    `INSERT INTO bookmark_versions (bookmark_id, version, title, article_html)
-       VALUES ($1, 1, 'Blåbær i skogen', '<p>Saved HTML</p>')`,
-    [oldest.id],
-  );
   const anchor = { version: 1, start: 6, end: 10, quote: "HTML" };
   assert.equal(await saveHighlight(oldest.id, "wrong text", anchor), false);
   assert.equal(
@@ -156,6 +162,9 @@ try {
     "UPDATE bookmark_versions SET original_html = '<p>Original</p>' WHERE bookmark_id = $1 AND version = 1",
     [oldest.id],
   );
+  assert.equal(await findOriginalArticle(oldest.id, null), "<p>Original</p>");
+  assert.equal(await findOriginalArticle(oldest.id, 1), "<p>Original</p>");
+  assert.equal(await findOriginalArticle(newer.id, null), undefined);
   await saveReadingProgress(oldest.id, 1, 450);
   assert.equal((await findReadingProgress())?.offset_px, 450);
   await saveReadingProgress(oldest.id, 2, 600);
@@ -359,14 +368,15 @@ https://example.dev/parallel`,
   assert.equal((await findBookmark(firstImport))?.import_capture, false);
   const paragraph = "This article has a long enough paragraph for the reader. "
     .repeat(30);
-  await runArticleCapture(manual!, (url) =>
+  const downloadArticle = (url: string, body: string) =>
     Promise.resolve({
       source: Buffer.from(
-        `<html><head><title>Captured article</title></head><body><main><p>${paragraph}</p></main></body></html>`,
+        `<html><head><title>Captured article</title></head><body><main><p>${body}</p></main></body></html>`,
       ),
       url,
       contentType: "text/html; charset=utf-8",
-    }));
+    });
+  await runArticleCapture(manual!, (url) => downloadArticle(url, paragraph));
   assert.equal((await findBookmark(firstImport))?.capture_state, "ready");
   const success = await db.query(
     "SELECT state, finished_at FROM jobs WHERE id = $1",
@@ -374,6 +384,41 @@ https://example.dev/parallel`,
   );
   assert.equal(success.rows[0].state, "succeeded");
   assert.ok(success.rows[0].finished_at);
+  const firstVersion = (await findVersion(firstImport, 1))!;
+  assert.ok(firstVersion.article_html?.includes(paragraph.trim()));
+  const originalLayout = await findOriginalArticle(firstImport, null);
+  assert.ok(originalLayout);
+
+  await db.query(
+    "UPDATE bookmark_versions SET original_html = NULL WHERE bookmark_id = $1 AND version = 1",
+    [firstImport],
+  );
+  assert.equal(await queueCapture(firstImport), true);
+  await runArticleCapture(
+    (await claimCapture())!,
+    (url) => downloadArticle(url, paragraph),
+  );
+  assert.equal((await findBookmark(firstImport))?.latest_version, 1);
+  assert.equal((await findBookmark(firstImport))?.last_check_changed, false);
+  assert.equal(await findOriginalArticle(firstImport, null), originalLayout);
+
+  assert.equal(await queueCapture(firstImport), true);
+  await runArticleCapture(
+    (await claimCapture())!,
+    (url) => downloadArticle(url, paragraph + "An additional sentence."),
+  );
+  assert.equal((await findBookmark(firstImport))?.latest_version, 2);
+  assert.equal((await findBookmark(firstImport))?.last_check_changed, true);
+  assert.ok(
+    (await findVersion(firstImport, 2))?.article_html?.includes(
+      "An additional sentence.",
+    ),
+  );
+  assert.match(
+    (await findOriginalArticle(firstImport, null)) ?? "",
+    /An additional sentence/,
+  );
+  assert.equal(await findOriginalArticle(firstImport, 1), originalLayout);
 
   await queueCapture(firstImport);
   const failedManual = await claimCapture();
@@ -389,7 +434,7 @@ https://example.dev/parallel`,
     state: "failed",
     error_code: "http_429",
   });
-  assert.equal((await findBookmark(firstImport))?.latest_version, 1);
+  assert.equal((await findBookmark(firstImport))?.latest_version, 2);
   assert.equal(await claimCapture(), undefined);
   const duplicate = await saveBookmark({
     url: "https://example.org/first?utm_source=duplicate",
