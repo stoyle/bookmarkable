@@ -108,4 +108,7 @@ the production database, TLS, and backups. See the proposed
 for the options under review.
 
 Instrument Sans and Instrument Serif are bundled as static WOFF2 assets with
-their SIL Open Font Licenses in `static/fonts/`.
+their SIL Open Font Licenses in `static/fonts/`. The app serves its own styles,
+scripts, icons, and fonts. Bookmarkable fetches public raster thumbnails
+server-side for the library and link preview. Captured articles can still load
+publisher assets directly.

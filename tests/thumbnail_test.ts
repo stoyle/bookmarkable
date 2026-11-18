@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import {
+  fetchPublicRaster,
+  matchesRasterType,
+} from "../src/lib/server/public-url.ts";
 import { articleThumbnail } from "../src/lib/server/thumbnail.ts";
 
 const source = "https://news.example.org/features/story";
@@ -44,5 +48,25 @@ Deno.test("ambiguous images, tracking pixels, and local URLs produce no thumbnai
       '<img src="/dot.gif" width="1" height="1"><img src="http://127.0.0.1/cover.jpg"><img src="data:image/png;base64,AA">',
     ),
     null,
+  );
+});
+
+Deno.test("thumbnail downloads only accept raster bytes matching the declared type", () => {
+  const bytes = (value: string) => new TextEncoder().encode(value);
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0]);
+  assert.equal(matchesRasterType(png, "image/png"), true);
+  assert.equal(matchesRasterType(png, "image/jpeg"), false);
+  assert.equal(matchesRasterType(bytes("GIF89a"), "image/gif"), true);
+  assert.equal(matchesRasterType(bytes("RIFF0000WEBP"), "image/webp"), true);
+  assert.equal(matchesRasterType(bytes("0000ftypavif"), "image/avif"), true);
+  assert.equal(matchesRasterType(bytes("<svg></svg>"), "image/svg+xml"), false);
+  assert.equal(matchesRasterType(bytes("<html>"), "image/png"), false);
+  assert.equal(matchesRasterType(png.subarray(0, 4), "image/png"), false);
+});
+
+Deno.test("thumbnail downloads use the public address restrictions", async () => {
+  await assert.rejects(
+    fetchPublicRaster("http://127.0.0.1", 1024),
+    /not public/,
   );
 });

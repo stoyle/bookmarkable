@@ -58,6 +58,10 @@ hosting it on the web.
 - Add repeatable regression tests for behavior changed by a feature or fix.
 - Prefer platform APIs and add dependencies only when they solve a clear
   problem. Choose actively maintained projects with established maintainers.
+- Bundle app fonts, styles, scripts, and icons with the app. Serve library and
+  link-preview thumbnails from Bookmarkable using the bounded public raster
+  downloader. Captured articles may load publisher assets through their reader
+  rendering paths.
 - Give Deno tasks explicit permissions that fit their work. Limit production
   file access to the build and its dependencies.
 - Use Postgres and connect through `DATABASE_URL` so deployment can use

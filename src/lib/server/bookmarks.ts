@@ -16,7 +16,7 @@ interface BookmarkSummary {
   domain: string;
   title: string;
   excerpt: string | null;
-  thumbnail_url: string | null;
+  thumbnail_key: string | null;
   snippet: string | null;
   reading_minutes: number | null;
   tags: string[];
@@ -118,7 +118,7 @@ export async function listBookmarks(
      ), cursor_row AS (
        SELECT rank, sort_date, id FROM matches WHERE id = $10
      )
-     SELECT m.id, url, domain, coalesce(title_override, title) AS title, excerpt, thumbnail_url, tags,
+     SELECT m.id, url, domain, coalesce(title_override, title) AS title, excerpt, md5(thumbnail_url) AS thumbnail_key, tags,
        saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, archived_at, trashed_at,
        CASE WHEN $1 = 'queue' AND article_text <> '' THEN
          ceil(cardinality(regexp_split_to_array(article_text, '[[:space:]]+')) / 230.0)::int
@@ -175,9 +175,18 @@ export async function listTags() {
   return result.rows.map(({ tag }) => tag);
 }
 
+export async function findThumbnailUrl(id: string) {
+  const result = await database().query<{ thumbnail_url: string | null }>(
+    `SELECT thumbnail_url FROM bookmarks WHERE id = $1
+      AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`,
+    [id],
+  );
+  return result.rows[0]?.thumbnail_url ?? null;
+}
+
 export async function findBookmark(id: string) {
   const result = await database().query<Bookmark>(
-    `SELECT id, url, domain, coalesce(title_override, title) AS title, title_override, byline, excerpt, thumbnail_url, article_html, notes, tags,
+    `SELECT id, url, domain, coalesce(title_override, title) AS title, title_override, byline, excerpt, md5(thumbnail_url) AS thumbnail_key, article_html, notes, tags,
       saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, archived_at, trashed_at, original_html IS NOT NULL AS has_original,
       latest_version, last_checked_at, last_check_changed
      FROM bookmarks WHERE id = $1

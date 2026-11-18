@@ -42,21 +42,29 @@ function watchMigrations(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [
     watchMigrations(),
     sveltekit({
       adapter: adapter(),
       csp: {
         directives: {
+          "default-src": ["self"],
           "object-src": ["none"],
           "script-src": ["self"],
+          "style-src": ["self"],
+          "font-src": ["self"],
+          "connect-src": command === "serve"
+            ? ["self", "ws://127.0.0.1:*", "ws://localhost:*"]
+            : ["self"],
+          "frame-src": ["self"],
           "base-uri": ["none"],
           "frame-ancestors": ["none"],
           "form-action": ["self"],
-          "img-src": ["self", "https:", "http:"],
+          // The same document also renders the extracted Reader view.
+          "img-src": ["self", "data:", "https:", "http:"],
         },
       },
     }),
   ],
-});
+}));

@@ -4,7 +4,6 @@ import https from "node:https";
 import { Buffer } from "node:buffer";
 import ipaddr from "ipaddr.js";
 
-const maxBytes = 3 * 1024 * 1024;
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 
 export function isPublicAddress(input: string) {
@@ -14,7 +13,12 @@ export function isPublicAddress(input: string) {
     (address as ipaddr.IPv6).match(ipaddr.IPv6.parse("2000::"), 3);
 }
 
-function requestPage(url: URL, address: string, signal: AbortSignal) {
+function requestPublicUrl(
+  url: URL,
+  address: string,
+  signal: AbortSignal,
+  accept: string,
+) {
   const request = url.protocol === "https:" ? https.request : http.request;
   return new Promise<IncomingMessage>((resolve, reject) => {
     const outgoing = request({
@@ -28,7 +32,7 @@ function requestPage(url: URL, address: string, signal: AbortSignal) {
       signal,
       headers: {
         host: url.host,
-        accept: "text/html,application/xhtml+xml",
+        accept,
         "accept-encoding": "identity",
         "user-agent": "Bookmarkable/0.1",
       },
@@ -38,8 +42,19 @@ function requestPage(url: URL, address: string, signal: AbortSignal) {
   });
 }
 
-export async function fetchPublicPage(input: string, signal?: AbortSignal) {
-  const timeout = AbortSignal.timeout(12_000);
+type Download = {
+  accept: string;
+  acceptsType: (type: string) => boolean;
+  maxBytes: number;
+  timeoutMs: number;
+};
+
+async function downloadPublicUrl(
+  input: string,
+  { accept, acceptsType, maxBytes, timeoutMs }: Download,
+  signal?: AbortSignal,
+) {
+  const timeout = AbortSignal.timeout(timeoutMs);
   signal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let url = new URL(input);
 
@@ -63,7 +78,7 @@ export async function fetchPublicPage(input: string, signal?: AbortSignal) {
       left.family - right.family
     );
     signal.throwIfAborted();
-    const response = await requestPage(url, address, signal);
+    const response = await requestPublicUrl(url, address, signal, accept);
     const status = response.statusCode ?? 0;
     const location = response.headers.location;
 
@@ -76,11 +91,11 @@ export async function fetchPublicPage(input: string, signal?: AbortSignal) {
     const contentType = response.headers["content-type"] || "";
     if (
       status !== 200 ||
-      !/^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(contentType) ||
+      !acceptsType(contentType) ||
       Number(response.headers["content-length"]) > maxBytes
     ) {
       response.destroy();
-      throw new Error("The site did not return a supported article.");
+      throw new Error("The site did not return supported content.");
     }
 
     const parts: Buffer[] = [];
@@ -90,7 +105,7 @@ export async function fetchPublicPage(input: string, signal?: AbortSignal) {
       size += chunk.byteLength;
       if (size > maxBytes) {
         response.destroy();
-        throw new Error("Article exceeds the download limit.");
+        throw new Error("Content exceeds the download limit.");
       }
       parts.push(chunk);
     }
@@ -98,4 +113,70 @@ export async function fetchPublicPage(input: string, signal?: AbortSignal) {
   }
 
   throw new Error("Too many article redirects.");
+}
+
+export function fetchPublicPage(input: string, signal?: AbortSignal) {
+  return downloadPublicUrl(input, {
+    accept: "text/html,application/xhtml+xml",
+    acceptsType: (type) =>
+      /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type),
+    maxBytes: 3 * 1024 * 1024,
+    timeoutMs: 12_000,
+  }, signal);
+}
+
+const rasterTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+];
+
+function mimeType(header: string) {
+  return header.split(";")[0].trim().toLowerCase();
+}
+
+export function matchesRasterType(source: Uint8Array, type: string) {
+  const bytes = Buffer.from(
+    source.buffer,
+    source.byteOffset,
+    source.byteLength,
+  );
+  switch (type) {
+    case "image/jpeg":
+      return bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+    case "image/png":
+      return bytes.subarray(0, 8).equals(
+        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      );
+    case "image/gif":
+      return /^GIF8[79]a$/.test(bytes.toString("latin1", 0, 6));
+    case "image/webp":
+      return bytes.toString("latin1", 0, 4) === "RIFF" &&
+        bytes.toString("latin1", 8, 12) === "WEBP";
+    case "image/avif":
+      return bytes.toString("latin1", 4, 8) === "ftyp" &&
+        /^(avif|avis)$/.test(bytes.toString("latin1", 8, 12));
+    default:
+      return false;
+  }
+}
+
+export async function fetchPublicRaster(
+  input: string,
+  maxBytes: number,
+  signal?: AbortSignal,
+) {
+  const { source, contentType } = await downloadPublicUrl(input, {
+    accept: rasterTypes.join(","),
+    acceptsType: (type) => rasterTypes.includes(mimeType(type)),
+    maxBytes,
+    timeoutMs: 4500,
+  }, signal);
+  const type = mimeType(contentType);
+  if (!matchesRasterType(source, type)) {
+    throw new Error("Invalid raster image.");
+  }
+  return { source, type };
 }

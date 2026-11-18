@@ -378,9 +378,9 @@ function actionUrl(name: string) {
           <li class="bookmark-row">
             <div class="thumbnail-slot" aria-hidden="true">
               <Icon name={bookmark.has_reader ? "book" : "link"} size={18} />
-              {#if bookmark.thumbnail_url}
-                {#key bookmark.thumbnail_url}
-                <img class="bookmark-thumbnail" src={bookmark.thumbnail_url} alt="" width="64" height="48"
+              {#if bookmark.thumbnail_key}
+                {#key bookmark.thumbnail_key}
+                <img class="bookmark-thumbnail" src={`/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}`} alt="" width="64" height="48"
                   loading="lazy" decoding="async" referrerpolicy="no-referrer"
                   onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
                 {/key}

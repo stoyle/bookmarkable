@@ -78,6 +78,10 @@
 *::after {
   box-sizing: border-box;
 }
+#app-root {
+  display: contents;
+}
+
 body {
   margin: 0;
   min-width: 300px;
