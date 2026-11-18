@@ -441,7 +441,7 @@ function appendTag() {
     {#if bookmark.tags.length}
       <ul class="tags reader-tags" aria-label="Tags">
         {#each bookmark.tags as tag (tag)}
-          <li><a href={libraryUrl({ tag })}>{tag}</a></li>
+          <li><a href={libraryUrl({ tags: [tag] })}>{tag}</a></li>
         {/each}
       </ul>
     {/if}

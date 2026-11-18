@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { LifecycleAction } from "../bookmark-input.ts";
+import type { BulkAction, LifecycleAction } from "../bookmark-input.ts";
 import {
   type LibraryFilters,
   snippetEnd,
@@ -90,7 +90,7 @@ export async function saveBookmark(
 }
 
 export async function listBookmarks(
-  { view, query, tag, host, status, sort, page }: LibraryFilters,
+  { view, query, tags, host, status, sort, page }: LibraryFilters,
   afterId?: string,
 ) {
   const oldest = sort === "oldest";
@@ -109,10 +109,10 @@ export async function listBookmarks(
          WHEN 'queue' THEN trashed_at IS NULL AND archived_at IS NULL AND read_at IS NULL
          WHEN 'archive' THEN trashed_at IS NULL AND archived_at IS NOT NULL
          WHEN 'trash' THEN trashed_at > now() - interval '24 hours'
-         ELSE trashed_at IS NULL AND (archived_at IS NULL OR $2 <> '' OR $3 <> '' OR $7 <> '' OR $8 <> '')
+         ELSE trashed_at IS NULL AND (archived_at IS NULL OR $2 <> '' OR cardinality($3::text[]) > 0 OR $7 <> '' OR $8 <> '')
        END
          AND ($2 = '' OR search_vector @@ search.terms)
-         AND ($3 = '' OR tags @> ARRAY[$3])
+         AND tags @> $3::text[]
          AND ($7 = '' OR domain = $7)
          AND ($8 = '' OR (read_at IS NOT NULL) = ($8 = 'read'))
      ), cursor_row AS (
@@ -141,7 +141,7 @@ export async function listBookmarks(
     [
       view,
       query,
-      tag,
+      tags,
       afterId ? 0 : (page - 1) * pageSize,
       `StartSel=${snippetStart}, StopSel=${snippetEnd}, MaxFragments=1, MinWords=12, MaxWords=28`,
       canPrefixSearch(query),
@@ -209,6 +209,36 @@ export async function setRead(id: string, read: boolean, version?: number) {
     [id, read, version ?? null],
   );
   return result.rowCount === 1;
+}
+
+export async function bulkUpdateBookmarks(
+  ids: string[],
+  action: BulkAction,
+  tags: string[],
+) {
+  const statements = {
+    read:
+      "SET read_at = now() WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND read_at IS NULL",
+    unread:
+      "SET read_at = NULL WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND read_at IS NOT NULL",
+    archive:
+      "SET archived_at = now() WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND archived_at IS NULL",
+  };
+  const db = database();
+  if (action !== "add-tags" && action !== "remove-tags") {
+    return (await db.query(`UPDATE bookmarks ${statements[action]}`, [ids]))
+      .rowCount ?? 0;
+  }
+  const nextTags = action === "add-tags"
+    ? "ARRAY(SELECT DISTINCT tag FROM unnest(b.tags || $2::text[]) tag ORDER BY tag)"
+    : "ARRAY(SELECT tag FROM unnest(b.tags) tag WHERE NOT (tag = ANY($2::text[])))";
+  return (await db.query(
+    `UPDATE bookmarks AS b SET tags = ${nextTags}
+     WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL
+       AND tags IS DISTINCT FROM ${nextTags}
+       AND cardinality(${nextTags}) <= 20`,
+    [ids, tags],
+  )).rowCount ?? 0;
 }
 
 export async function updateDetails(

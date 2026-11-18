@@ -5,7 +5,7 @@ export type LibrarySort = "" | "oldest";
 export interface LibraryFilters {
   view: LibraryView;
   query: string;
-  tag: string;
+  tags: string[];
   host: string;
   status: ReadingStatus;
   sort: LibrarySort;
@@ -29,8 +29,13 @@ export function readLibraryFilters(params: URLSearchParams): LibraryFilters {
   return {
     view,
     query: libraryQuery(params.get("q") || ""),
-    tag: (params.get("tag") || "").replaceAll("\0", "").trim().toLowerCase()
-      .slice(0, 40),
+    tags: [
+      ...new Set(
+        params.getAll("tag").map((tag) =>
+          tag.replaceAll("\0", "").trim().toLowerCase().slice(0, 40)
+        ).filter(Boolean),
+      ),
+    ].slice(0, 20),
     host: (params.get("host") || "").replaceAll("\0", "").trim().toLowerCase()
       .slice(0, 253),
     status: view !== "queue" && (status === "read" || status === "unread")
@@ -44,7 +49,7 @@ export function readLibraryFilters(params: URLSearchParams): LibraryFilters {
 export function libraryUrl({
   view = "library",
   query = "",
-  tag = "",
+  tags = [],
   host = "",
   status = "",
   sort = "",
@@ -53,7 +58,7 @@ export function libraryUrl({
   const params = new URLSearchParams();
   if (view !== "library") params.set("view", view);
   if (query) params.set("q", query);
-  if (tag) params.set("tag", tag);
+  for (const tag of tags) params.append("tag", tag);
   if (host) params.set("host", host);
   if (status && view !== "queue") params.set("status", status);
   if (sort && view === "queue") params.set("sort", sort);

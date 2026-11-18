@@ -1217,3 +1217,50 @@ mark {
     width: min(244px, 100%);
   }
 }
+
+.selection-toolbar,
+.bulk-form,
+.select-all,
+.bookmark-leading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.selection-toolbar {
+  margin-top: 14px;
+}
+.bulk-form {
+  font-size: 13px;
+}
+.bulk-form input:not([type="checkbox"]) {
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.bookmark-leading {
+  flex-direction: column;
+}
+.bookmark-selection {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.tag-filter {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  max-height: 9rem;
+  margin: 0 0 4px;
+  padding: 4px 0;
+  overflow: auto;
+  border: 0;
+}
+.tag-filter label {
+  display: flex;
+  align-items: start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}

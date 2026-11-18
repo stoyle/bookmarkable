@@ -63,3 +63,18 @@ export const lifecycleAction = z.enum([
   "restore",
 ]);
 export type LifecycleAction = z.infer<typeof lifecycleAction>;
+
+export const bulkAction = z.enum([
+  "read",
+  "unread",
+  "archive",
+  "add-tags",
+  "remove-tags",
+]);
+export type BulkAction = z.infer<typeof bulkAction>;
+export const bulkInput = z.object({
+  ids: z.array(bookmarkId).min(1, "Select at least one bookmark.").max(100)
+    .transform((ids) => [...new Set(ids)]),
+  action: bulkAction,
+  tags,
+});

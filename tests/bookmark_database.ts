@@ -3,6 +3,7 @@ import { readLibraryFilters } from "../src/lib/library-url.ts";
 import { libraryExport } from "../src/lib/server/library-export.ts";
 import { database } from "../src/lib/server/db.ts";
 import {
+  bulkUpdateBookmarks,
   findBookmark,
   listBookmarks,
   saveBookmark,
@@ -113,6 +114,30 @@ try {
     (await listBookmarks(filters("host=example.org&status=read"))).bookmarks
       .map(({ id }) => id),
     [oldest.id],
+  );
+  assert.equal(
+    await bulkUpdateBookmarks([oldest.id, latest.id], "add-tags", ["essays"]),
+    2,
+  );
+  assert.deepEqual(
+    (await listBookmarks(filters("tag=norsk&tag=essays"))).bookmarks.map((
+      { id },
+    ) => id),
+    [latest.id, oldest.id],
+  );
+  assert.equal(
+    await bulkUpdateBookmarks([oldest.id], "remove-tags", ["essays"]),
+    1,
+  );
+  assert.equal(await bulkUpdateBookmarks([latest.id], "read", []), 1);
+  assert.equal(await bulkUpdateBookmarks([latest.id], "read", []), 0);
+  assert.equal(await bulkUpdateBookmarks([latest.id], "unread", []), 1);
+  assert.equal(await bulkUpdateBookmarks([latest.id], "archive", []), 1);
+  assert.deepEqual(
+    (await listBookmarks(filters("view=archive"))).bookmarks.map(({ id }) =>
+      id
+    ),
+    [latest.id],
   );
 } finally {
   await db.end();

@@ -88,7 +88,7 @@ let title = $derived(
 );
 let activeUrl = $derived(libraryUrl(filters));
 let searchDraft = $state<string>();
-type SearchOptions = Pick<LibraryFilters, "tag" | "host" | "status" | "sort">;
+type SearchOptions = Pick<LibraryFilters, "tags" | "host" | "status" | "sort">;
 let filterDraft = $state<Partial<SearchOptions>>({});
 let searchOptions = $derived({ ...filters, ...filterDraft });
 let searchValue = $derived(searchDraft ?? filters.query);
@@ -150,6 +150,30 @@ function typeSearch(value: string) {
   searchTimer = setTimeout(() => void updateSearch(), 280);
 }
 
+let selecting = $state(false);
+let selection = $state<string[]>([]);
+let selectionUrl = "";
+let bulkCommand = $state("archive");
+let bulkTags = $state("");
+let applyingBulk = $state(false);
+let selectedIds = $derived(
+  data.bookmarks.filter((item) => selection.includes(item.id)).map(({ id }) =>
+    id
+  ),
+);
+let allSelected = $derived(
+  data.bookmarks.length > 0 && selectedIds.length === data.bookmarks.length,
+);
+let editingTags = $derived(
+  bulkCommand === "add-tags" || bulkCommand === "remove-tags",
+);
+
+$effect(() => {
+  if (activeUrl !== selectionUrl) {
+    selectionUrl = activeUrl;
+    selection = [];
+  }
+});
 let bookmarklet = $derived(
   `javascript:(()=>{const p=new URLSearchParams({url:location.href,title:document.title.slice(0,500)});window.open(${
     JSON.stringify(data.origin + "/capture#")
@@ -168,13 +192,15 @@ function readUrl(id: string) {
 }
 
 let hasFilters = $derived(
-  Boolean(filters.query || filters.tag || filters.host || filters.status),
+  Boolean(
+    filters.query || filters.tags.length || filters.host || filters.status,
+  ),
 );
 let filterLabel = $derived(
   [
     filters.query ? `“${filters.query}”` : "",
     filters.host,
-    filters.tag,
+    ...filters.tags,
     filters.status === "unread"
       ? "Unread"
       : filters.status === "read"
@@ -319,7 +345,7 @@ function actionUrl(name: string) {
         </select>
       {/if}
       <details class="search-filters">
-        <summary class="button quiet">Filters{filters.host || filters.tag || filters.status ? " •" : ""}</summary>
+        <summary class="button quiet">Filters{filters.host || filters.tags.length || filters.status ? " •" : ""}</summary>
         <div class="search-filter-options">
           <label for="host">Website</label>
           <select id="host" name="host" value={searchOptions.host}
@@ -329,13 +355,22 @@ function actionUrl(name: string) {
             {#each data.hosts as host (host)}<option value={host}>{host}</option>{/each}
           </select>
           {#if filters.view !== "trash"}
-            <label for="tag">Tag</label>
-            <select id="tag" name="tag" value={searchOptions.tag}
-              onchange={(event) => changeFilter({ tag: event.currentTarget.value })}>
-              <option value="">All tags</option>
-              {#if filters.tag && !data.tags.includes(filters.tag)}<option value={filters.tag}>{filters.tag}</option>{/if}
-              {#each data.tags as tag (tag)}<option value={tag}>{tag}</option>{/each}
-            </select>
+            <fieldset class="tag-filter">
+              <legend>Tags</legend>
+              {#each [...new Set([...searchOptions.tags, ...data.tags])] as tag (tag)}
+                <label>
+                  <input type="checkbox" name="tag" value={tag}
+                    checked={searchOptions.tags.includes(tag)}
+                    disabled={searchOptions.tags.length >= 20 && !searchOptions.tags.includes(tag)}
+                    onchange={(event) => changeFilter({ tags: event.currentTarget.checked
+                      ? [...searchOptions.tags, tag]
+                      : searchOptions.tags.filter((value) => value !== tag) })}>
+                  <span>{tag}</span>
+                </label>
+              {:else}
+                <span>No tags yet</span>
+              {/each}
+            </fieldset>
           {/if}
           {#if filters.view !== "queue"}
             <label for="status">Reading status</label>
@@ -377,10 +412,66 @@ function actionUrl(name: string) {
     {/if}
 
     {#if data.bookmarks.length}
+      {#if filters.view !== "trash"}
+        <div class="selection-toolbar">
+          <button type="button" class="button quiet" aria-pressed={selecting}
+            onclick={() => { selecting = !selecting; selection = []; }}>
+            {selecting ? "Done selecting" : "Select bookmarks"}
+          </button>
+          {#if selecting}
+            <form id="bulk-bookmarks" class="bulk-form" method="POST" action={actionUrl("bulk")}
+              use:enhance={() => {
+                applyingBulk = true;
+                return async ({ result, update }) => {
+                  try {
+                    await update({ reset: false });
+                    if (result.type === "success") {
+                      selection = [];
+                      bulkTags = "";
+                    }
+                  } finally {
+                    applyingBulk = false;
+                  }
+                };
+              }}>
+              <label class="select-all">
+                <input type="checkbox" checked={allSelected} disabled={applyingBulk}
+                  onchange={(event) => selection = event.currentTarget.checked
+                    ? data.bookmarks.map(({ id }) => id)
+                    : []}>
+                <span>Select this page</span>
+              </label>
+              <span role="status">{selectedIds.length} selected</span>
+              <label class="visually-hidden" for="bulk-action">Bulk action</label>
+              <select id="bulk-action" name="action" bind:value={bulkCommand} disabled={applyingBulk}>
+                <option value="archive">Archive</option>
+                <option value="read">Mark read</option>
+                <option value="unread">Mark unread</option>
+                <option value="add-tags">Add tags</option>
+                <option value="remove-tags">Remove tags</option>
+              </select>
+              {#if editingTags}
+                <label class="visually-hidden" for="bulk-tags">Tags</label>
+                <input id="bulk-tags" name="tags" maxlength="800" placeholder="Tags, separated by commas"
+                  bind:value={bulkTags} readonly={applyingBulk} required>
+              {/if}
+              <button class="button primary" disabled={!selectedIds.length || applyingBulk}>
+                {applyingBulk ? "Applying…" : "Apply"}
+              </button>
+            </form>
+          {/if}
+        </div>
+      {/if}
       <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList}>
         {#each data.bookmarks as bookmark (bookmark.id)}
           {@const label = bookmarkTitle(bookmark.title, bookmark.url)}
           <li class="bookmark-row">
+            <div class="bookmark-leading">
+              {#if selecting && filters.view !== "trash"}
+                <input class="bookmark-selection" type="checkbox" form="bulk-bookmarks"
+                  name="ids" value={bookmark.id} bind:group={selection} disabled={applyingBulk}
+                  aria-label={`Select: ${label}`}>
+              {/if}
             <div class="thumbnail-slot" aria-hidden="true">
               <Icon name={bookmark.has_reader ? "book" : "link"} size={18} />
               {#if bookmark.thumbnail_key}
@@ -390,6 +481,7 @@ function actionUrl(name: string) {
                   onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
                 {/key}
               {/if}
+            </div>
             </div>
             <div class="bookmark-content">
               <div class="bookmark-meta">
@@ -429,7 +521,7 @@ function actionUrl(name: string) {
               {#if bookmark.tags.length}
                 <ul class="tags" aria-label="Tags">
                   {#each bookmark.tags as tag (tag)}
-                    <li><a href={libraryUrl({ ...filters, tag, page: 1 })}>{tag}</a></li>
+                    <li><a href={libraryUrl({ ...filters, tags: [tag], page: 1 })}>{tag}</a></li>
                   {/each}
                 </ul>
               {/if}

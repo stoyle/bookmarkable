@@ -11,7 +11,11 @@ Deno.test("live search normalizes input the same way as a library request", () =
   assert.equal(libraryQuery("  brook\0lyn  "), "brooklyn");
   assert.equal(libraryQuery("x".repeat(400)).length, 300);
   assert.equal(
-    libraryUrl({ view: "queue", query: libraryQuery(" train "), tag: "trips" }),
+    libraryUrl({
+      view: "queue",
+      query: libraryQuery(" train "),
+      tags: ["trips"],
+    }),
     "/?view=queue&q=train&tag=trips",
   );
 });
@@ -36,4 +40,11 @@ Deno.test("filters survive return links and only apply where meaningful", () => 
     "/?view=archive&status=read",
   );
   assert.equal(readLibraryFilters(new URLSearchParams("page=-1")).page, 1);
+});
+
+Deno.test("repeat tag query parameters keep combinations and remove duplicates", () => {
+  const from = "/?tag=wood&tag=Norwegian&tag=wood";
+  const filters = readLibraryFilters(new URLSearchParams(from.slice(2)));
+  assert.deepEqual(filters.tags, ["wood", "norwegian"]);
+  assert.equal(libraryReturn(from), "/?tag=wood&tag=norwegian");
 });

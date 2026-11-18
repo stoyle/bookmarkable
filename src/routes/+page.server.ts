@@ -1,11 +1,17 @@
 import { fail, redirect } from "@sveltejs/kit";
-import { bookmarkId, lifecycleAction, saveInput } from "#lib/bookmark-input.ts";
+import {
+  bookmarkId,
+  bulkInput,
+  lifecycleAction,
+  saveInput,
+} from "#lib/bookmark-input.ts";
 import {
   libraryReturn,
   libraryUrl,
   readLibraryFilters,
 } from "#lib/library-url.ts";
 import {
+  bulkUpdateBookmarks,
   changeBookmarkLifecycle,
   emptyTrash,
   listBookmarks,
@@ -31,6 +37,31 @@ export const load: PageServerLoad = async ({ url, depends }) => {
 };
 
 export const actions: Actions = {
+  bulk: async ({ request }) => {
+    const form = await request.formData();
+    const parsed = bulkInput.safeParse({
+      ids: form.getAll("ids"),
+      action: form.get("action"),
+      tags: form.get("tags") ?? "",
+    });
+    if (!parsed.success) {
+      return fail(400, { error: parsed.error.issues[0].message });
+    }
+    const { action, ids, tags } = parsed.data;
+    if ((action === "add-tags" || action === "remove-tags") && !tags.length) {
+      return fail(400, { error: "Enter at least one tag." });
+    }
+    const count = await bulkUpdateBookmarks(ids, action, tags);
+    const skipped = count < ids.length;
+    return {
+      message:
+        (count === 1 ? "1 bookmark updated." : `${count} bookmarks updated.`) +
+        (skipped
+          ? " Unchanged bookmarks and items over the 20-tag limit were skipped."
+          : ""),
+    };
+  },
+
   lifecycle: async ({ request }) => {
     const form = await request.formData();
     const id = bookmarkId.safeParse(form.get("id"));
