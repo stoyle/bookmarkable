@@ -1205,6 +1205,7 @@ mark {
   inset-inline-end: 0;
   top: calc(100% + 5px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
   width: min(244px, calc(100vw - 28px));
   padding: 12px;
@@ -1215,7 +1216,8 @@ mark {
   font-size: 13px;
 }
 .search-filter-options select {
-  max-width: 100%;
+  width: 100%;
+  min-width: 0;
   margin-bottom: 4px;
 }
 .continue-reading {
@@ -1291,6 +1293,10 @@ mark {
   overflow: auto;
   border: 0;
 }
+.tag-filter legend {
+  padding: 0;
+}
+
 .tag-filter label {
   display: flex;
   align-items: start;
@@ -1642,4 +1648,44 @@ mark {
 
 .comparison-row > a {
   font-size: .9rem;
+}
+
+.tag-management {
+  list-style: none;
+  padding: 0;
+}
+
+.tag-management-row {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+
+.tag-management-row button {
+  margin-inline-start: auto;
+}
+
+.tag-removal {
+  padding-block: .5rem;
+}
+
+.reader-progress {
+  display: inline-flex;
+  gap: .35rem;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 550px) {
+  .reader-bar:has(.reader-progress) {
+    flex-wrap: wrap;
+  }
+
+  .reader-progress {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
+  }
 }

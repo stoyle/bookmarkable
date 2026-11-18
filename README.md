@@ -44,9 +44,12 @@ results by website, tags, and reading status. Select several tags to match
 bookmarks that have all of them. **Select bookmarks** lets you mark, archive, or
 edit tags on several bookmarks from the current page. **Read later** shows
 estimated reading time and has an **Oldest first** sort. Open an article from
-that queue to use **Read & next**. **Continue reading** returns to the last
-saved position in the clean Reader view. Open **Keyboard shortcuts** or press
-**?** for the full list of shortcuts and the single-key setting.
+that queue to use **Read & next**. Reopening an article restores its saved
+position for that version and layout. **Continue reading** opens the most recent
+unfinished article. The reader toolbar shows estimated minutes left and scroll
+progress. Turn off **Show reading progress** under **Article options** if you
+prefer. Open **Keyboard shortcuts** or press **?** for the shortcut list.
+**Tags** lists the library's tags and lets you remove a tag from all bookmarks.
 
 New articles open in **Original layout**, which keeps the publisher's article
 styling and loads its stylesheets, images, and fonts in a sandboxed frame.
@@ -99,7 +102,9 @@ article** in **Article options** to try it again. **Capture queue** appears in
 the library header while imported links are waiting or fetching. Open it from
 **Import bookmarks** to see completed captures. Pause to let active fetches
 finish and keep the remaining links queued. The pause setting survives server
-restarts and applies to future imports.
+restarts and applies to future imports. Opening a queued article requests its
+capture as soon as a worker and its hostname are free, even while bulk capture
+is paused.
 
 The PostgreSQL `jobs` table stores typed jobs, attempt outcomes and timestamps.
 Article capture uses the `article_capture` type. New imports have a batch ID,

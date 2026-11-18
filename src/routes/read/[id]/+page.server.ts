@@ -1,6 +1,7 @@
 import { diffWordsWithSpace } from "diff";
 import {
   preferredReaderStyle,
+  readerProgressCookie,
   readerStyle,
   readerStyleCookie,
 } from "#lib/reader-style.ts";
@@ -29,7 +30,8 @@ import {
   updateDetails,
 } from "#lib/server/bookmarks.ts";
 import { listHighlights } from "#lib/server/highlights.ts";
-import { findReadingProgress } from "#lib/server/reading-progress.ts";
+import { estimatedReadingMinutes } from "#lib/reading-progress.ts";
+import { readingPositions } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -44,11 +46,10 @@ export const load: PageServerLoad = async (
 ) => {
   depends("app:reader");
   const id = validId(params.id);
-  const [bookmark, suggestedTags, highlights, progress] = await Promise.all([
+  const [bookmark, suggestedTags, highlights] = await Promise.all([
     findBookmark(id),
     listTags(),
     listHighlights(id),
-    url.searchParams.get("resume") === "1" ? findReadingProgress(id) : null,
   ]);
   if (!bookmark) error(404, "Bookmark not found");
   const requested = url.searchParams.get("version") || null;
@@ -62,7 +63,7 @@ export const load: PageServerLoad = async (
     error(404, "Version not found");
   }
   const compared = versionNumber(url.searchParams.get("compare"));
-  const [versions, article, previous] = await Promise.all([
+  const [versions, article, previous, positions] = await Promise.all([
     bookmark.latest_version
       ? listVersions(bookmark.id, bookmark.latest_version)
       : [],
@@ -70,6 +71,7 @@ export const load: PageServerLoad = async (
     selected && compared && compared < selected
       ? findVersion(bookmark.id, compared)
       : null,
+    selected && !bookmark.trashed_at ? readingPositions(id, selected) : [],
   ]);
   if (selected && !article) error(404, "Version not found");
 
@@ -118,9 +120,17 @@ export const load: PageServerLoad = async (
     highlights,
     style,
     back: libraryReturn(url.searchParams.get("from")),
-    resumeOffset: requested === null && !comparison
-      ? progress?.offset_px ?? null
-      : null,
+    resumePosition: comparison
+      ? null
+      : positions.find(({ layout }) =>
+        layout === (style === "original" && article?.has_original
+          ? "original"
+          : "reader")
+      ) ?? null,
+    showProgress: cookies.get(readerProgressCookie) !== "off",
+    estimatedMinutes: comparison
+      ? null
+      : estimatedReadingMinutes(article?.article_text),
   };
 };
 

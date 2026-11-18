@@ -38,16 +38,19 @@ hosting it on the web.
   them. Provide reader shortcuts for returning to the list, opening the
   original, and changing the reading state. Read later has an oldest-first sort,
   reading-time estimates, and a read-and-advance action. Keep one resumable
-  position for the latest version of an unread article in the clean Reader view.
-  Marking read at the end of that view is an opt-in browser preference and
+  position per bookmark, version, and layout. Continue reading opens the most
+  recent unfinished article. Keep the progress display optional per browser.
+  Marking read at the end of the clean Reader view is an opt-in preference and
   requires a user scroll.
 - Store sanitized article HTML that preserves the structure of headings,
   paragraphs, lists, code blocks, figures, and captions. Images load from their
   original URLs. Keep the reader usable when an image is unavailable.
 - Default to the original layout when available and remember the browser's
   layout preference. Render the publisher's sanitized HTML and styles in a
-  sandboxed frame without scripts. Keep the layout switch in the reader toolbar
-  and bookmark details and history in the same menu in both layouts.
+  sandboxed frame with an opaque origin. Allow only the app's nonced scroll
+  bridge, which exchanges numeric measurements with its parent. Keep the layout
+  switch in the reader toolbar and bookmark details and history in the same menu
+  in both layouts.
 - Make tags optional at capture and editable from the library. Search should
   update as the user types, with a debounce and shareable filter URLs. Match
   titles, URLs, notes, and extracted article text, with tag filters and excerpts
@@ -70,10 +73,12 @@ hosting it on the web.
   per newly imported link. Claim attempts durably and pace them across workers
   and per hostname. Keep manual refresh available after failure. The live
   Capture queue page persists the pause setting. Pause blocks new automatic
-  claims and lets already-claimed fetches finish. Store new background work in
-  the PostgreSQL `jobs` table with a `type`; article capture uses
-  `article_capture`. Commit claims before network I/O, cap article concurrency
-  across backends, and preserve the automatic outcome when manually retrying.
+  claims and lets already-claimed fetches finish. Opening a queued article
+  explicitly prioritizes that single capture and counts toward the same limits.
+  Store new background work in the PostgreSQL `jobs` table with a `type`;
+  article capture uses `article_capture`. Commit claims before network I/O, cap
+  article concurrency across backends, and preserve the automatic outcome when
+  manually retrying.
 
 ## Stack and local development
 

@@ -19,7 +19,8 @@ const sections = {
     FROM bookmark_highlights AS h JOIN bookmarks AS b ON b.id = h.bookmark_id
     WHERE b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours'
     ORDER BY h.bookmark_id, h.created_at, h.id`,
-  readingProgress: `SELECT p.bookmark_id, p.version, p.offset_px
+  readingProgress:
+    `SELECT p.bookmark_id, p.version, p.offset_px, p.extent_px, p.layout, p.updated_at
     FROM reading_progress AS p JOIN bookmarks AS b ON b.id = p.bookmark_id
     WHERE b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours'`,
 };

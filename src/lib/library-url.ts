@@ -1,3 +1,5 @@
+import type { ReaderStyle } from "./reader-style.ts";
+
 export type LibraryView = "library" | "queue" | "archive" | "trash";
 export type ReadingStatus = "" | "read" | "unread";
 export type LibrarySort = "" | "oldest";
@@ -76,12 +78,12 @@ export function libraryReturn(input: unknown) {
 export function readerUrl(
   id: string,
   from: string,
-  resume = false,
+  resume?: ReaderStyle,
 ) {
   const params = new URLSearchParams();
   if (from !== "/") params.set("from", from);
   if (resume) {
-    params.set("style", "reader");
+    params.set("style", resume);
     params.set("resume", "1");
   }
   return `/read/${id}${params.size ? `?${params}` : ""}`;

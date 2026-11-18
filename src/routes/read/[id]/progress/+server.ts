@@ -1,5 +1,6 @@
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { versionNumber } from "#lib/article-version.ts";
+import { readerStyle } from "#lib/reader-style.ts";
 import { readingOffset } from "#lib/reading-progress.ts";
 import { saveReadingProgress } from "#lib/server/reading-progress.ts";
 import type { RequestHandler } from "./$types";
@@ -15,9 +16,15 @@ export const POST: RequestHandler = async ({ request, params, url }) => {
     typeof version === "string" ? version : null,
   );
   const offset = readingOffset(form?.get("offset"));
-  if (!id.success || !parsedVersion || offset === null) {
+  const layout = readerStyle(form?.get("layout") ?? "reader");
+  const extentInput = form?.get("extent");
+  const extent = readingOffset(extentInput);
+  if (
+    !id.success || !parsedVersion || !layout || offset === null ||
+    (extentInput != null && (extent === null || offset > extent))
+  ) {
     return new Response(null, { status: 400 });
   }
-  await saveReadingProgress(id.data, parsedVersion, offset);
+  await saveReadingProgress(id.data, parsedVersion, offset, layout, extent);
   return new Response(null, { status: 204 });
 };

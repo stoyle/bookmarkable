@@ -15,7 +15,8 @@ onMount(() => {
       void invalidate((url) =>
         url.protocol === "app:" &&
         (url.pathname === "library" || url.pathname === "reader" ||
-          url.pathname === "capture-queue" || url.pathname === "health")
+          url.pathname === "capture-queue" || url.pathname === "health" ||
+          url.pathname === "tags")
       );
     }, 75);
   }

@@ -13,10 +13,12 @@ import {
 import { passageRange, selectedPassage } from "#lib/passage-range.ts";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import {
-  minimumReadingOffset,
+  progressPercent,
   readingOffset,
+  restoredOffset,
   scrolledToEnd,
 } from "#lib/reading-progress.ts";
+import { readerProgressCookie, type ReaderStyle } from "#lib/reader-style.ts";
 import { libraryUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
@@ -199,18 +201,39 @@ function highlightVersion(version: number) {
   })}`;
 }
 
+let layout = $derived<ReaderStyle>(originalView ? "original" : "reader");
 let progressVersion = $derived(
-  !originalView && !data.historical && !data.comparison &&
-    article.article_html &&
-    !bookmark.read_at && !bookmark.archived_at && !bookmark.trashed_at
+  !data.comparison && !bookmark.trashed_at &&
+    (originalView || article.article_html)
     ? data.selected
     : null,
 );
-let pendingPosition:
-  | { id: string; version: number; offset: number }
-  | undefined;
+let autoReadVersion = $derived(
+  !originalView && !data.historical && !bookmark.read_at &&
+    !bookmark.archived_at
+    ? progressVersion
+    : null,
+);
+let frame: HTMLIFrameElement | undefined = $state();
+let frameReady = false;
+let positionReady = false;
+let pendingPosition: {
+  id: string;
+  version: number;
+  layout: ReaderStyle;
+  offset: number;
+  extent: number;
+} | undefined;
 let positionTimer: ReturnType<typeof setTimeout> | undefined;
-let lastPosition = "";
+let lastPosition = -1;
+let percentage = $state(0);
+let progressOverride = $state<boolean>();
+let showProgress = $derived(progressOverride ?? data.showProgress);
+let minutesLeft = $derived(
+  data.estimatedMinutes == null
+    ? null
+    : Math.ceil(data.estimatedMinutes * (100 - percentage) / 100),
+);
 
 function flushPosition(refresh = false) {
   clearTimeout(positionTimer);
@@ -221,7 +244,9 @@ function flushPosition(refresh = false) {
     method: "POST",
     body: new URLSearchParams({
       version: String(position.version),
+      layout: position.layout,
       offset: String(position.offset),
+      extent: String(position.extent),
     }),
     keepalive: true,
   }).then((response) => {
@@ -229,23 +254,69 @@ function flushPosition(refresh = false) {
   }).catch(() => {});
 }
 
-function trackPosition() {
-  if (!progressVersion) return;
-  const offset = readingOffset(Math.round(window.scrollY));
-  if (offset === null) {
-    if (window.scrollY < minimumReadingOffset) {
-      clearTimeout(positionTimer);
-      pendingPosition = undefined;
-      lastPosition = "";
-    }
-    return;
-  }
-  const key = `${bookmark.id}:${progressVersion}:${offset}`;
-  if (lastPosition === key) return;
-  lastPosition = key;
-  pendingPosition = { id: bookmark.id, version: progressVersion, offset };
+function measurePosition(offset: number, extent: number, save = false) {
+  offset = Math.min(offset, extent);
+  percentage = progressPercent(offset, extent);
+  if (!save || !progressVersion || lastPosition === offset) return;
+  lastPosition = offset;
+  pendingPosition = {
+    id: bookmark.id,
+    version: progressVersion,
+    layout,
+    offset,
+    extent,
+  };
   clearTimeout(positionTimer);
   positionTimer = setTimeout(() => flushPosition(), 400);
+}
+
+function windowExtent() {
+  const root = document.documentElement;
+  return Math.max(0, root.scrollHeight - window.innerHeight);
+}
+
+function requestFramePosition() {
+  frameReady = false;
+  frame?.contentWindow?.postMessage({ type: "bookmarkable-measure" }, "*");
+}
+
+function framePosition(event: MessageEvent) {
+  if (
+    !originalView || !frame?.contentWindow ||
+    event.source !== frame.contentWindow ||
+    event.origin !== "null" || event.data?.type !== "bookmarkable-position"
+  ) return;
+  const extent = readingOffset(event.data.extent);
+  const offset = readingOffset(event.data.offset);
+  if (extent === null || offset === null) return;
+  if (event.data.kind === "initial") {
+    const target = restoredOffset(data.resumePosition, extent);
+    lastPosition = target;
+    frame.contentWindow.postMessage({
+      type: "bookmarkable-restore",
+      offset: target,
+    }, "*");
+    return;
+  }
+  if (event.data.kind === "restored") {
+    frameReady = true;
+    lastPosition = Math.min(offset, extent);
+  }
+  if (frameReady) measurePosition(offset, extent, event.data.kind === "scroll");
+}
+
+function toggleReadingProgress(enabled: boolean) {
+  const preference = enabled ? "on" : "off";
+  progressOverride = enabled;
+  document.cookie =
+    `${readerProgressCookie}=${preference}; path=/; max-age=31536000; SameSite=Lax${
+      location.protocol === "https:" ? "; Secure" : ""
+    }`;
+  try {
+    localStorage.setItem(readerProgressCookie, preference);
+  } catch {
+    // The display preference still works on this page.
+  }
 }
 
 const autoReadKey = "bookmarkable-auto-read";
@@ -258,13 +329,23 @@ onMount(() => {
   try {
     autoRead = localStorage.getItem(autoReadKey) === "on";
   } catch {
-    // The reading preference still works on the current page.
+    // The reading preferences still work on the current page.
   }
+  const resize = new ResizeObserver(() => {
+    if (!originalView && positionReady) {
+      measurePosition(Math.max(0, Math.round(window.scrollY)), windowExtent());
+    }
+  });
+  resize.observe(readerLayout);
+  return () => resize.disconnect();
 });
 
 function syncReadingPreference(event: StorageEvent) {
   if (event.key === autoReadKey || event.key === null) {
     autoRead = event.newValue === "on";
+  }
+  if (event.key === readerProgressCookie) {
+    progressOverride = event.newValue !== "off";
   }
 }
 
@@ -279,7 +360,7 @@ function toggleAutoRead(enabled: boolean) {
 }
 
 function observeScrollIntent(event: Event) {
-  if (!event.isTrusted || !autoRead || !progressVersion) return;
+  if (!event.isTrusted || !autoRead || !autoReadVersion) return;
   const target = event.target;
   if (
     target instanceof HTMLElement && (
@@ -301,10 +382,15 @@ function readerKeydown(event: KeyboardEvent) {
 }
 
 function readerScrolled() {
-  trackPosition();
+  if (originalView || !positionReady) return;
+  measurePosition(
+    Math.max(0, Math.round(window.scrollY)),
+    windowExtent(),
+    true,
+  );
   const previous = previousScroll;
   previousScroll = window.scrollY;
-  const version = progressVersion;
+  const version = autoReadVersion;
   if (
     !autoRead || !version || changingState ||
     performance.now() > userScrollUntil ||
@@ -342,9 +428,11 @@ async function markFinished(id: string, version: number) {
 beforeNavigate(() => {
   userScrollUntil = 0;
   flushPosition(true);
+  positionReady = false;
+  frameReady = false;
 });
 let lastReaderView = "";
-afterNavigate(async ({ from, to }) => {
+afterNavigate(async () => {
   const id = bookmark.id;
   const view = `${id}:${data.selected}:${
     data.comparison?.previous ?? ""
@@ -355,20 +443,36 @@ afterNavigate(async ({ from, to }) => {
     newTag = "";
     completionMessage = "";
   }
-  previousScroll = window.scrollY;
   lastReaderView = view;
-  if (from?.url.href === to?.url.href) return;
-  const version = progressVersion;
-  const offset = data.resumeOffset;
-  if (!offset || !version) return;
+  percentage = 0;
+  if (originalView) {
+    // An existing frame can survive same-article history/navigation changes.
+    requestFramePosition();
+    return;
+  }
   await tick();
+  if (id !== bookmark.id || originalView || view !== lastReaderView) return;
+  const extent = windowExtent();
+  const offset = restoredOffset(data.resumePosition, extent);
+  if (data.resumePosition) {
+    window.scrollTo({ top: offset, behavior: "instant" });
+  }
+  previousScroll = Math.max(0, Math.round(window.scrollY));
+  lastPosition = previousScroll;
+  positionReady = true;
+  measurePosition(previousScroll, extent);
+});
+
+let captureRequested = $state("");
+$effect(() => {
+  const id = bookmark.id;
   if (
-    id !== bookmark.id || version !== progressVersion ||
-    offset !== data.resumeOffset
+    bookmark.capture_state !== "pending" || bookmark.trashed_at ||
+    data.historical ||
+    data.comparison || captureRequested === id
   ) return;
-  window.scrollTo(0, offset);
-  previousScroll = window.scrollY;
-  lastPosition = `${id}:${version}:${Math.round(window.scrollY)}`;
+  captureRequested = id;
+  void fetch(`/read/${id}/capture`, { method: "POST" }).catch(() => {});
 });
 
 let working = $derived(
@@ -376,6 +480,13 @@ let working = $derived(
     (bookmark.capture_state === "pending" ||
       bookmark.capture_state === "fetching"),
 );
+$effect(() => {
+  if (!working) return;
+  // Event streams can be buffered. Keep a queued article's status current
+  // until the capture settles even when live notifications arrive late.
+  const timer = window.setInterval(() => void invalidate("app:reader"), 2000);
+  return () => window.clearInterval(timer);
+});
 const backLabels: Record<string, string> = {
   queue: "Read later",
   archive: "Archived",
@@ -459,6 +570,7 @@ function appendTag() {
 
 <svelte:window
   onscroll={readerScrolled}
+  onmessage={framePosition}
   onwheel={(event) => {
     if (event.deltaY > 0 && !event.ctrlKey) observeScrollIntent(event);
   }}
@@ -485,6 +597,12 @@ function appendTag() {
     <Icon name="arrow-left" size={18} />
     <span>{backLabel}</span>
   </a>
+  {#if showProgress && progressVersion}
+    <span class="reader-progress" aria-label={`${percentage}% read${minutesLeft === null ? "" : `, approximately ${minutesLeft} minutes left`}`}>
+      {#if minutesLeft !== null}<span>{minutesLeft} min left</span><span aria-hidden="true">·</span>{/if}
+      <span>{percentage}%</span>
+    </span>
+  {/if}
   <div class="reader-actions">
     {#if article.has_original && !data.comparison}
       <form method="POST" action={`?/style&${viewParams}`} use:enhance>
@@ -538,6 +656,11 @@ function appendTag() {
           </button>
           <p role="status" class:visually-hidden={!offlineMessage}>{offlineMessage}</p>
         {/if}
+        <label class="auto-read-setting">
+          <input type="checkbox" checked={showProgress}
+            onchange={(event) => toggleReadingProgress(event.currentTarget.checked)}>
+          <span>Show reading progress</span>
+        </label>
         <label class="auto-read-setting">
           <input type="checkbox" checked={autoRead}
             onchange={(event) => toggleAutoRead(event.currentTarget.checked)}>
@@ -615,12 +738,16 @@ function appendTag() {
 {:else if originalView}
   <main class="original-page" id="article">
     <h1 class="visually-hidden">{displayTitle}</h1>
-    <iframe
-      title={`Original layout of ${displayTitle}`}
-      src={`/read/${bookmark.id}/original?version=${data.selected}`}
-      sandbox="allow-popups allow-popups-to-escape-sandbox"
-      referrerpolicy="no-referrer"
-    ></iframe>
+    {#key `${bookmark.id}:${data.selected}`}
+      <iframe
+        bind:this={frame}
+        onload={requestFramePosition}
+        title={`Original layout of ${displayTitle}`}
+        src={`/read/${bookmark.id}/original?version=${data.selected}`}
+        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+        referrerpolicy="no-referrer"
+      ></iframe>
+    {/key}
   </main>
 {:else}
 <main class="reader" id="article">
@@ -648,7 +775,7 @@ function appendTag() {
     <div class="reader-status" role="status">
       <Icon name={working ? "clock" : "link"} size={22} />
       {#if working}
-        <p>{bookmark.capture_state === "pending" && bookmark.import_capture ? "This article is queued for background capture." : "Preparing the article…"}</p>
+        <p>{bookmark.capture_state === "pending" && captureRequested === bookmark.id ? "Waiting for a capture slot…" : "Preparing the article…"}</p>
       {:else}
         <p>A readable copy is unavailable. <a href={bookmark.url} target="_blank" rel="noreferrer">Open the original</a>.</p>
       {/if}

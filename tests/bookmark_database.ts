@@ -1,3 +1,4 @@
+import { removeTag, tagCounts } from "../src/lib/server/tags.ts";
 import {
   addSavedSearch,
   listSavedSearches,
@@ -13,6 +14,7 @@ import {
   claimCapture,
   hasImportCaptureWork,
   importCaptureStatus,
+  prioritizeCapture,
   setImportCapturePaused,
 } from "../src/lib/server/capture-queue.ts";
 import { parseImportFile } from "../src/lib/server/import-file.ts";
@@ -41,6 +43,7 @@ import {
 } from "../src/lib/server/bookmarks.ts";
 import {
   findReadingProgress,
+  readingPositions,
   saveReadingProgress,
 } from "../src/lib/server/reading-progress.ts";
 
@@ -149,6 +152,10 @@ try {
   assert.equal(await removeHighlight(oldest.id, passages[0].id), true);
   assert.equal((await listHighlights(oldest.id)).length, 1);
 
+  await db.query(
+    "UPDATE bookmark_versions SET original_html = '<p>Original</p>' WHERE bookmark_id = $1 AND version = 1",
+    [oldest.id],
+  );
   await saveReadingProgress(oldest.id, 1, 450);
   assert.equal((await findReadingProgress())?.offset_px, 450);
   await saveReadingProgress(oldest.id, 2, 600);
@@ -159,6 +166,27 @@ try {
   assert.equal(await setRead(oldest.id, true, 1), true);
   assert.equal(await setRead(oldest.id, true, 1), false);
   assert.equal(await findReadingProgress(), null);
+  await saveReadingProgress(oldest.id, 1, 250, "original", 600);
+  assert.deepEqual(
+    (await readingPositions(oldest.id, 1)).sort((a, b) =>
+      a.layout.localeCompare(b.layout)
+    ),
+    [
+      { layout: "original", offset: 250, extent: 600 },
+      { layout: "reader", offset: 450, extent: null },
+    ],
+  );
+  await saveReadingProgress(oldest.id, 1, 0, "reader", 700);
+  assert.deepEqual(
+    (await readingPositions(oldest.id, 1)).find(({ layout }) =>
+      layout === "reader"
+    ),
+    {
+      layout: "reader",
+      offset: 0,
+      extent: 700,
+    },
+  );
   assert.deepEqual(
     (await listBookmarks(filters("host=example.org&status=read"))).bookmarks
       .map(({ id }) => id),
@@ -401,6 +429,38 @@ https://example.dev/parallel`,
   assert.equal((await listSavedSearches())[0].name, "Unread TypeScript");
   assert.equal(await removeSavedSearch(saved.id), true);
   assert.equal((await listSavedSearches()).length, 0);
+  const tagged = await saveBookmark({
+    url: "https://example.org/tag-removal",
+    tags: ["remove-me", "keep"],
+  });
+  await updateDetails(duplicate.id, { tags: ["remove-me"], notes: "" });
+  assert.deepEqual((await tagCounts()).find(({ tag }) => tag === "remove-me"), {
+    tag: "remove-me",
+    count: 1,
+  });
+  assert.equal(await removeTag("remove-me"), 2);
+  assert.deepEqual((await findBookmark(tagged.id))?.tags, ["keep"]);
+  assert.deepEqual((await findBookmark(duplicate.id))?.tags, []);
+  await db.query("DELETE FROM jobs WHERE bookmark_id = $1", [tagged.id]);
+
+  await importBookmarks(
+    parseImportFile(
+      `https://example.org/priority
+https://example.net/still-paused`,
+      true,
+    ).bookmarks,
+  );
+  assert.equal(await claimCapture(), undefined);
+  const target = (await listBookmarks(filters("host=example.org"))).bookmarks
+    .find(
+      ({ url }) => url === "https://example.org/priority",
+    )!;
+  assert.equal(await prioritizeCapture(target.id), true);
+  assert.equal(await prioritizeCapture(target.id), false);
+  const priority = await claimCapture();
+  assert.equal(priority?.id, target.id);
+  assert.equal(await claimCapture(), undefined);
+  assert.equal((await importCaptureStatus()).paused, true);
 } finally {
   await db.end();
 }

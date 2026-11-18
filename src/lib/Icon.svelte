@@ -21,6 +21,7 @@ let { name, size = 20 }: {
     | "link"
     | "moon"
     | "sun"
+    | "tag"
     | "health"
     | "info"
     | "compare"
@@ -79,6 +80,8 @@ let { name, size = 20 }: {
     <circle cx="12" cy="12" r="8.5"/><path d="M12 11v5m0-8h.01" />
   {:else if name === "compare"}
     <path d="M4 7h16m-3-3 3 3-3 3M20 17H4m3-3-3 3 3 3" />
+  {:else if name === "tag"}
+    <path d="M3 4h8l10 10-7 7L3 11zM7 8h.01" />
   {:else if name === "health"}
     <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />
   {:else if name === "more"}

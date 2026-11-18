@@ -1,0 +1,35 @@
+export function attachReaderFrameTracking(
+  html: string,
+  origin: string,
+  nonce: string,
+) {
+  const source = JSON.stringify(origin).replaceAll("<", "\\u003c");
+  const script = `<script nonce="${nonce}">(() => {
+    const origin = ${source};
+    let previousExtent = -1;
+    function measure(kind) {
+      const root = document.scrollingElement;
+      if (!root) return;
+      const extent = Math.max(0, root.scrollHeight - root.clientHeight);
+      if (kind === "layout" && extent === previousExtent) return;
+      previousExtent = extent;
+      parent.postMessage({
+        type: "bookmarkable-position", kind,
+        offset: Math.max(0, Math.round(root.scrollTop)), extent
+      }, origin);
+    }
+    addEventListener("message", event => {
+      if (event.source !== parent || event.origin !== origin) return;
+      if (event.data?.type === "bookmarkable-measure") measure("initial");
+      if (event.data?.type === "bookmarkable-restore" && Number.isSafeInteger(event.data.offset)) {
+        scrollTo({ top: event.data.offset, behavior: "instant" });
+        measure("restored");
+      }
+    });
+    addEventListener("scroll", () => measure("scroll"), { passive: true });
+    addEventListener("resize", () => measure("layout"));
+    const resize = new ResizeObserver(() => measure("layout"));
+    resize.observe(document.body);
+  })();</script>`;
+  return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
+}

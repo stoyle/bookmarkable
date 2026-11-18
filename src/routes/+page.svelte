@@ -83,6 +83,7 @@ const sidebarGroups = [
     label: "Library tools",
     items: [
       { href: "/saved-searches", label: "Saved searches", icon: "search" },
+      { href: "/tags", label: "Tags", icon: "tag" },
       { href: "/health", label: "Library health", icon: "health" },
       { href: "/import", label: "Import bookmarks", icon: "upload" },
       {
@@ -175,6 +176,24 @@ async function updateSearch(replace = true) {
   }
 }
 
+let filterPanel: HTMLDetailsElement;
+let filterToggle: HTMLElement;
+
+function closeFiltersOnOutsideClick(event: PointerEvent) {
+  if (filterPanel?.open && !event.composedPath().includes(filterPanel)) {
+    filterPanel.open = false;
+  }
+}
+
+function closeFiltersOnEscape(event: KeyboardEvent) {
+  if (event.key !== "Escape" || event.defaultPrevented || !filterPanel?.open) {
+    return;
+  }
+  event.preventDefault();
+  filterPanel.open = false;
+  filterToggle.focus();
+}
+
 function changeFilter(options: Partial<SearchOptions>) {
   filterDraft = { ...filterDraft, ...options };
   void updateSearch(false);
@@ -251,6 +270,9 @@ function actionUrl(name: string) {
   }`;
 }
 </script>
+
+<svelte:document onpointerdown={closeFiltersOnOutsideClick}
+  onkeydown={closeFiltersOnEscape} />
 
 <svelte:head>
   <title>{title} · Bookmarkable</title>
@@ -392,8 +414,8 @@ function actionUrl(name: string) {
           <option value="oldest">Oldest first</option>
         </select>
       {/if}
-      <details class="search-filters">
-        <summary class="button quiet">Filters{filters.host || filters.tags.length || filters.status ? " •" : ""}</summary>
+      <details class="search-filters" bind:this={filterPanel}>
+        <summary class="button quiet" bind:this={filterToggle}>Filters{filters.host || filters.tags.length || filters.status ? " •" : ""}</summary>
         <div class="search-filter-options">
           <label for="host">Website</label>
           <select id="host" name="host" value={searchOptions.host}
@@ -467,7 +489,7 @@ function actionUrl(name: string) {
     {/if}
 
     {#if data.resume && (filters.view === "queue" || filters.view === "library") && !hasFilters}
-      <a class="continue-reading" href={readerUrl(data.resume.id, activeUrl, true)}>
+      <a class="continue-reading" href={readerUrl(data.resume.id, activeUrl, data.resume.layout)}>
         <span>Continue reading</span>
         <strong>{bookmarkTitle(data.resume.title, data.resume.url)}</strong>
         <Icon name="arrow-right" size={16} />
