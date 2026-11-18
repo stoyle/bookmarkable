@@ -1,27 +1,34 @@
 import adapter from "@sveltejs/adapter-node";
 import { sveltekit } from "@sveltejs/kit/vite";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
-import {
-  migrate,
-  migrationDirectory,
-  migrationFilename,
-} from "./scripts/migrations.ts";
+const run = promisify(execFile);
 
 function watchMigrations(): Plugin {
   return {
     name: "bookmarkable-migrations",
     configureServer(server) {
-      const directory = resolve(fileURLToPath(migrationDirectory));
+      const directory = resolve(
+        fileURLToPath(new URL("./migrations/", import.meta.url)),
+      );
       let pending = Promise.resolve();
 
       function apply(file: string) {
         if (
-          dirname(file) !== directory || !migrationFilename.test(basename(file))
+          dirname(file) !== directory || !/^\d+_.*\.sql$/.test(basename(file))
         ) return;
         pending = pending.then(async () => {
-          if (await migrate()) server.ws.send({ type: "full-reload" });
+          const { stdout } = await run("dbmate", [
+            "--migrations-dir",
+            directory,
+            "--no-dump-schema",
+            "migrate",
+          ]);
+          if (stdout.trim()) server.config.logger.info(stdout.trim());
+          server.ws.send({ type: "full-reload" });
         }).catch((error) => {
           server.config.logger.error(`Migration failed: ${String(error)}`);
         });

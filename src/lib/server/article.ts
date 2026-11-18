@@ -1,6 +1,7 @@
 import { Readability } from "@mozilla/readability";
 import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
+import { articleThumbnail } from "./thumbnail.ts";
 import { originalArticle } from "./original-article.ts";
 
 export function extractArticle(
@@ -14,10 +15,17 @@ export function extractArticle(
   try {
     const purifier = createDOMPurify(dom.window);
     const originalHtml = originalArticle(dom.window.document, purifier, url);
+    const metadata = dom.window.document.head?.cloneNode(true) as
+      | HTMLElement
+      | undefined;
     const article = new Readability(dom.window.document, {
       maxElemsToParse: 35_000,
     }).parse();
     if (!article?.content) throw new Error("No article text was found.");
+
+    const thumbnailBody = dom.window.document.createElement("template");
+    thumbnailBody.innerHTML = article.content;
+    const thumbnailUrl = articleThumbnail(thumbnailBody.content, url, metadata);
 
     const fragment = purifier.sanitize(article.content, {
       ALLOWED_TAGS: [
@@ -141,6 +149,7 @@ export function extractArticle(
       excerpt: (excerpt && excerpt !== title ? excerpt : text).slice(0, 300),
       html,
       originalHtml,
+      thumbnailUrl,
       text,
     };
   } finally {

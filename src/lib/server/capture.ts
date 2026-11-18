@@ -66,7 +66,7 @@ export async function captureNext() {
       )
       UPDATE bookmarks AS b SET capture_state = 'ready', claimed_at = NULL, claim_id = NULL,
         title = coalesce(nullif($3, ''), b.title), byline = $4, excerpt = $5,
-        article_html = $6, article_text = $7,
+        article_html = $6, article_text = $7, thumbnail_url = $9,
         original_html = CASE
           WHEN EXISTS (SELECT 1 FROM new_version) OR EXISTS (SELECT 1 FROM filled_layout) THEN $8
           ELSE b.original_html
@@ -83,6 +83,7 @@ export async function captureNext() {
         article.html,
         article.text,
         article.originalHtml,
+        article.thumbnailUrl,
       ],
     );
   } catch (error) {

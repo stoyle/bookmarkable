@@ -11,6 +11,7 @@ interface BookmarkSummary {
   domain: string;
   title: string;
   excerpt: string | null;
+  thumbnail_url: string | null;
   snippet: string | null;
   tags: string[];
   saved_at: Date;
@@ -91,7 +92,7 @@ export async function listBookmarks(
 ) {
   const results = await database().query<BookmarkSummary>(
     `WITH search AS (SELECT websearch_to_tsquery('simple', $2) AS terms)
-     SELECT id, url, domain, title, excerpt, tags, saved_at, read_at, capture_state, archived_at, trashed_at,
+     SELECT id, url, domain, title, excerpt, thumbnail_url, tags, saved_at, read_at, capture_state, archived_at, trashed_at,
        CASE
          WHEN $2 = '' THEN NULL
          WHEN to_tsvector('simple', notes) @@ search.terms
@@ -134,7 +135,7 @@ export async function listTags() {
 
 export async function findBookmark(id: string) {
   const result = await database().query<Bookmark>(
-    `SELECT id, url, domain, title, byline, excerpt, article_html, notes, tags,
+    `SELECT id, url, domain, title, byline, excerpt, thumbnail_url, article_html, notes, tags,
       saved_at, read_at, capture_state, archived_at, trashed_at, original_html IS NOT NULL AS has_original,
       latest_version, last_checked_at, last_check_changed
      FROM bookmarks WHERE id = $1

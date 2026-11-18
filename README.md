@@ -47,6 +47,25 @@ still show it with an **Archived** label. **Move to Trash** keeps a recoverable
 copy for 24 hours. The app removes expired entries while running and on startup.
 **Empty trash** immediately deletes the trash and its saved versions.
 
+The bookmark list uses the publisher preview image when available, then looks
+for a prominent image in the article. `mise run backfill:thumbnails` can fill in
+thumbnails from previously saved reader copies without refetching.
+
+## Database migrations
+
+mise pins dbmate. Each file in `migrations/` has an up and a down section. To
+adopt a database that predates dbmate, run this once against that database
+before starting the app:
+
+```sh
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/adopt-dbmate.sql
+```
+
+The script converts the old migration filenames into dbmate version records. For
+the local container, get the connection URL with `./scripts/db url`.
+`mise run test:migrations` checks a fresh install and legacy adoption in
+disposable databases inside the local Postgres container.
+
 ## Database and runtime
 
 To use an existing development database, set `DATABASE_URL` before running

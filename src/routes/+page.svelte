@@ -190,7 +190,14 @@ function actionUrl(name: string) {
     {#if data.bookmarks.length}
       <ul class="bookmark-list" aria-label="Bookmarks">
         {#each data.bookmarks as bookmark (bookmark.id)}
-          <li class="bookmark-row">
+          <li class="bookmark-row" class:with-thumbnail={Boolean(bookmark.thumbnail_url)}>
+            {#if bookmark.thumbnail_url}
+              {#key bookmark.thumbnail_url}
+              <img class="bookmark-thumbnail" src={bookmark.thumbnail_url} alt="" width="64" height="48"
+                loading="lazy" decoding="async" referrerpolicy="no-referrer"
+                onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
+              {/key}
+            {/if}
             <div class="bookmark-content">
               <div class="bookmark-meta">
                 <span>{bookmark.domain}</span>
@@ -206,7 +213,7 @@ function actionUrl(name: string) {
                   <span aria-hidden="true">·</span><span>Preparing reader…</span>
                 {/if}
               </div>
-              <h2><a href={readUrl(bookmark.id)}>{bookmark.title}</a></h2>
+              <h2><a href={readUrl(bookmark.id)} title={bookmark.title}>{bookmark.title}</a></h2>
               {#if bookmark.snippet}
                 <p class="excerpt">
                   {#each bookmark.snippet.split(new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g")) as part}

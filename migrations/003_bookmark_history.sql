@@ -1,3 +1,4 @@
+-- migrate:up
 CREATE TABLE bookmark_versions (
   bookmark_id uuid NOT NULL REFERENCES bookmarks(id) ON DELETE CASCADE,
   version integer NOT NULL CHECK (version > 0),
@@ -37,3 +38,9 @@ CREATE TRIGGER bookmark_change
 AFTER INSERT OR UPDATE OR DELETE ON bookmarks
 FOR EACH ROW
 EXECUTE FUNCTION notify_bookmark_change();
+
+-- migrate:down
+DROP TRIGGER bookmark_change ON bookmarks;
+DROP FUNCTION notify_bookmark_change();
+ALTER TABLE bookmarks DROP COLUMN latest_version, DROP COLUMN last_checked_at, DROP COLUMN last_check_changed;
+DROP TABLE bookmark_versions;

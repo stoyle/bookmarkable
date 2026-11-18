@@ -351,7 +351,22 @@ textarea,
   padding: 13px 0 15px;
   border-bottom: 1px solid var(--line);
 }
+.bookmark-row.with-thumbnail:has(.bookmark-thumbnail:not([hidden])) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: clamp(7px, 2vw, 14px);
+}
+
+.bookmark-thumbnail {
+  width: clamp(40px, 12vw, 64px);
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 5px;
+  background: var(--surface);
+}
+
 .bookmark-content {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 .bookmark-meta {
@@ -369,9 +384,17 @@ textarea,
   line-height: 1.2;
 }
 .bookmark-row h2 a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ink);
   text-decoration: none;
 }
+.bookmark-row h2 a:focus-visible {
+  white-space: normal;
+}
+
 .bookmark-row h2 a:hover {
   color: var(--green);
   text-decoration: underline;

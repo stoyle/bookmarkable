@@ -1,5 +1,6 @@
 [tools]
 deno = "2.9.8"
+dbmate = "2.38.1"
 
 [tasks.install]
 description = "Install locked project dependencies"
@@ -41,3 +42,17 @@ run = "deno task build"
 description = "Run the capture safety tests"
 depends = ["install"]
 run = "deno task test"
+
+[tasks."test:migrations"]
+description = "Test a clean dbmate install and adoption of a legacy database"
+run = "sh tests/migrations.sh"
+
+[tasks."backfill:thumbnails"]
+description = "Choose thumbnails from previously saved article HTML"
+run = '''
+set -eu
+if [ -z "${DATABASE_URL:-}" ]; then
+  export DATABASE_URL="$(./scripts/db url)"
+fi
+deno run --no-prompt --allow-read=node_modules --allow-env --allow-net --deny-import scripts/backfill-thumbnails.ts
+'''

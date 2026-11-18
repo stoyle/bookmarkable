@@ -9,10 +9,10 @@
     "node_modules"
   ],
   "tasks": {
-    "dev": "deno run -P=tooling --no-prompt --allow-net --preload=./src/lib/server/article.ts npm:vite dev --host 127.0.0.1",
+    "dev": "deno run -P=tooling --no-prompt --allow-net --allow-run=dbmate --preload=./src/lib/server/article.ts npm:vite dev --host 127.0.0.1",
     "build": "deno run -P=tooling --no-prompt npm:vite build",
     "check": "deno run -P=tooling --no-prompt npm:@sveltejs/kit sync && deno run --no-prompt --allow-read --allow-write=. --deny-write=.git,.aws,.codex,.agents --allow-env --allow-sys=uid,gid,homedir --allow-ffi=node_modules --deny-import npm:svelte-check --tsconfig ./tsconfig.json",
-    "migrate": "deno run --allow-env --allow-net --allow-read=migrations,node_modules --deny-import --no-prompt scripts/migrate.ts",
+    "migrate": "dbmate --migrations-dir migrations --no-dump-schema migrate",
     "start": "sh ./scripts/start",
     "test": "deno test --allow-read=node_modules --allow-env"
   },

@@ -1,3 +1,4 @@
+-- migrate:up
 CREATE TABLE bookmarks (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   url text NOT NULL,
@@ -30,3 +31,6 @@ CREATE INDEX bookmarks_saved_idx ON bookmarks (saved_at DESC, id);
 CREATE INDEX bookmarks_queue_idx ON bookmarks (saved_at DESC, id) WHERE read_at IS NULL;
 CREATE INDEX bookmarks_capture_idx ON bookmarks (saved_at)
   WHERE capture_state IN ('pending', 'fetching');
+
+-- migrate:down
+DROP TABLE bookmarks;

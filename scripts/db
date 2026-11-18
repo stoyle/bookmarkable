@@ -7,7 +7,7 @@ image=docker.io/library/postgres:18
 port=55432
 
 if [ "${1:-}" = url ]; then
-  printf 'postgres://bookmarkable:bookmarkable-dev@127.0.0.1:%s/bookmarkable\n' "$port"
+  printf 'postgres://bookmarkable:bookmarkable-dev@127.0.0.1:%s/bookmarkable?sslmode=disable\n' "$port"
   exit 0
 fi
 
