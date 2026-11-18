@@ -1,59 +1,71 @@
 <script lang="ts">
 import { goto } from "$app/navigation";
 import { onMount } from "svelte";
-import { captureInput } from "#lib/bookmark-input.ts";
+import { captureFragment } from "#lib/capture-link.ts";
+import type { captureInput } from "#lib/bookmark-input.ts";
+import type { z } from "zod";
 
-let status = $state("Saving…");
+type Capture = z.output<typeof captureInput>;
+let input = $state<Capture>();
+let status = $state("Preparing link…");
 let link = $state("");
+let shared = $state(false);
+let saving = $state(false);
 let failed = $state(false);
 
 let timeout: number | undefined;
 
-onMount(() => {
-  async function save() {
-    const params = new URLSearchParams(location.hash.slice(1));
-    if (location.hash) {
-      await goto(location.pathname, { shallow: true, replace: true });
-    }
-    const input = captureInput.safeParse({
-      url: params.get("url"),
-      title: params.get("title") || undefined,
-      quote: params.get("quote") || undefined,
-    });
-
-    if (!input.success) {
-      status = input.error.issues[0].message;
-      failed = true;
-      return;
-    }
-
-    try {
-      const response = await fetch("/capture", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify(input.data),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || "Could not save this page.");
-      }
-      status = result.message;
-      link = `/read/${result.id}`;
-      if (result.created) {
-        timeout = window.setTimeout(() => window.close(), 2200);
-      }
-    } catch (error) {
-      status = error instanceof Error
-        ? error.message
-        : "Could not save this page.";
-      failed = true;
-    }
+async function prepare() {
+  const capture = captureFragment(location.hash);
+  shared = capture.shared;
+  if (location.hash) {
+    await goto(location.pathname, { shallow: true, replace: true });
   }
+  if (!capture.input.success) {
+    status = capture.input.error.issues[0].message;
+    failed = true;
+    return;
+  }
+  input = capture.input.data;
+  if (shared) status = "Save to Read later?";
+  else await save();
+}
 
-  void save();
+async function save() {
+  if (!input || saving || link) return;
+  saving = true;
+  failed = false;
+  status = "Saving…";
+  try {
+    const response = await fetch("/capture", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(input),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || "Could not save this page.");
+    }
+    status = result.message;
+    link = `/read/${result.id}`;
+    if (!shared && result.created) {
+      timeout = window.setTimeout(() => window.close(), 2200);
+    }
+  } catch (error) {
+    status = error instanceof Error
+      ? error.message
+      : "Could not save this page.";
+    failed = true;
+  } finally {
+    saving = false;
+  }
+}
+
+onMount(() => {
+  void prepare();
   return () => window.clearTimeout(timeout);
 });
 </script>
@@ -66,13 +78,19 @@ onMount(() => {
   <div class="capture-card">
     <p class="wordmark">Bookmarkable</p>
     <h1 aria-live="polite">{status}</h1>
+    {#if shared && input && !link}
+      <p class="capture-url">{input.url}</p>
+    {/if}
     <div class="capture-links">
-      {#if link}<a href={link} onclick={() => window.clearTimeout(timeout)}>View bookmark</a>{/if}
-      {#if link || failed}
-        <button class="button quiet" onclick={() => window.close()}>Close</button>
+      {#if shared && input && !link}
+        <button type="button" class="button primary" disabled={saving} onclick={save}>Save link</button>
       {/if}
-      {#if failed}<a href="/">Open library</a>{/if}
+      {#if link}<a href={link} onclick={() => window.clearTimeout(timeout)}>View bookmark</a>{/if}
+      {#if !shared && (link || failed)}
+        <button type="button" class="button quiet" onclick={() => window.close()}>Close</button>
+      {/if}
+      {#if (shared && input) || failed}<a href="/">{shared && input && !link && !failed ? "Cancel" : "Open library"}</a>{/if}
     </div>
-    <noscript>Enable JavaScript for the bookmarklet, or paste a URL into the library.</noscript>
+    <noscript>Enable JavaScript to save this link, or paste it into the library.</noscript>
   </div>
 </main>

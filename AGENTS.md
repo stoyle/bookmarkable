@@ -25,7 +25,10 @@ hosting it on the web.
 - Desktop capture starts with a bookmarklet that saves the current page and
   shows a brief confirmation. Keep a paste-URL dialog with a preview that lets
   the user decide whether to save. A failed preview or extraction should still
-  leave a way to save and revisit the link.
+  leave a way to save and revisit the link. The bookmarklet can also carry
+  selected text. iPhone capture uses the share sheet through a manually
+  configured Apple Shortcut. Its fragment is cleared before any write, and its
+  capture page asks before saving. It requires a reachable private instance.
 - Keep the library sidebar collapsible and remember its state. Provide keyboard
   navigation and a visible shortcuts guide with a setting for single-key
   shortcuts.
@@ -48,7 +51,14 @@ hosting it on the web.
 - Make tags optional at capture and editable from the library. Search should
   update as the user types, with a debounce and shareable filter URLs. Match
   titles, URLs, notes, and extracted article text, with tag filters and excerpts
-  that show why a result matched.
+  that show why a result matched. Multi-tag filters match every selected tag.
+  Bulk actions apply to explicitly selected bookmarks on the current page.
+- Preserve a Reader highlight's exact range and quote with its saved version.
+  Show bookmarklet passages alongside highlights and keep their publisher
+  selection as a quote.
+- Keep the versioned JSON export portable. Include bookmark metadata, lifecycle
+  and reading state, progress, saved article versions, and passages. Omit
+  expired trash and keep original image URLs.
 
 ## Stack and local development
 

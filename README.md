@@ -28,14 +28,23 @@ Homebrew can also install the full runtime with `brew install container`. Run
 Use **Save link** to paste a URL and optionally preview it before saving. For
 one-click capture, expand the sidebar, open **Browser bookmarklet**, and drag
 **Save to Bookmarkable** to the browser's bookmarks bar. Click it while viewing
-a public page. The app prepares the reader after saving.
+a public page. Select text before clicking to keep the passage with the
+bookmark. Drag the new bookmarklet over again to update an older copy. The app
+prepares the reader after saving.
+
+Use **Save from iPhone** in the sidebar for a one-time Apple Shortcuts setup.
+The shortcut opens a confirmation page before saving. It requires a private
+Bookmarkable address your iPhone can reach. The default localhost address only
+works on the development Mac.
 
 The library updates search results as you type. Use **Filters** to narrow
-results by website, tag, and reading status. **Read later** shows estimated
-reading time and has an **Oldest first** sort. Open an article from that queue
-to use **Read & next**. **Continue reading** returns to the last saved position
-in the clean Reader view. Open **Keyboard shortcuts** or press **?** for the
-full list of shortcuts and the single-key setting.
+results by website, tags, and reading status. Select several tags to match
+bookmarks that have all of them. **Select bookmarks** lets you mark, archive, or
+edit tags on several bookmarks from the current page. **Read later** shows
+estimated reading time and has an **Oldest first** sort. Open an article from
+that queue to use **Read & next**. **Continue reading** returns to the last
+saved position in the clean Reader view. Open **Keyboard shortcuts** or press
+**?** for the full list of shortcuts and the single-key setting.
 
 New articles open in **Original layout**, which keeps the publisher's article
 styling and loads its stylesheets, images, and fonts in a sandboxed frame.
@@ -45,6 +54,10 @@ The **Article options** menu keeps title, tags, notes, refresh, versions, and
 bookmark management in the same place in both layouts. Turn on **Mark read at
 the end** there to mark an unread article when you scroll to the bottom in the
 clean Reader view. The setting is stored per browser and starts off.
+
+Select text in **Reader view** and choose **Highlight selection**. Highlights
+stay attached to the article version you selected. Find or remove saved
+highlights and bookmarklet passages under **Article options → Passages**.
 
 **Refresh article** checks the source again. A changed article gets a new
 version and the existing captures remain available in **Version**. **Compare
@@ -57,6 +70,10 @@ update live as saves and refreshes finish. Live updates use PostgreSQL
 still show it with an **Archived** label. **Move to Trash** keeps a recoverable
 copy for 24 hours. The app removes expired entries while running and on startup.
 **Empty trash** immediately deletes the trash and its saved versions.
+
+**Export library** downloads versioned JSON with bookmarks, tags, notes, reading
+state and progress, saved article HTML, and passages. It includes archived
+bookmarks and items still in Trash. Publisher assets are referenced by URL.
 
 The bookmark list uses the publisher preview image when available, then looks
 for a prominent image in the article. `mise run backfill:thumbnails` can fill in

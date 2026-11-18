@@ -261,10 +261,15 @@ function actionUrl(name: string) {
       </a>
     </details>
     <ThemeToggle compact={sidebarCollapsed} />
-    <a class="button quiet export-library" class:icon-only={sidebarCollapsed}
+    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
       href="/export" download title="Export library">
       <Icon name="download" size={16} />
       <span class:visually-hidden={sidebarCollapsed}>Export library</span>
+    </a>
+    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
+      href="/capture/iphone" title="Save from iPhone">
+      <Icon name="phone" size={16} />
+      <span class:visually-hidden={sidebarCollapsed}>Save from iPhone</span>
     </a>
   </aside>
 

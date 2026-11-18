@@ -924,7 +924,7 @@ mark {
 }
 
 .sidebar .theme-toggle,
-.sidebar .export-library {
+.sidebar .sidebar-utility {
   align-self: flex-start;
   margin: 10px 0 0 5px;
 }
@@ -1041,7 +1041,7 @@ mark {
   display: none;
 }
 .sidebar-collapsed .theme-toggle,
-.sidebar-collapsed .export-library {
+.sidebar-collapsed .sidebar-utility {
   align-self: center;
   margin-inline: 0;
 }
@@ -1136,7 +1136,7 @@ mark {
     min-height: 32px;
   }
   .sidebar-collapsed .theme-toggle,
-  .sidebar-collapsed .export-library {
+  .sidebar-collapsed .sidebar-utility {
     margin: 0;
   }
 }
@@ -1310,4 +1310,47 @@ mark {
   border-radius: .4rem;
   padding: .4rem .7rem;
   background: var(--surface);
+}
+
+.capture-url {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.share-setup {
+  width: min(100%, 500px);
+}
+
+.capture-back {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.share-setup ol {
+  padding-inline-start: 1.4rem;
+}
+
+.share-setup li + li {
+  margin-top: .6rem;
+}
+
+.share-setup-note {
+  border-inline-start: 2px solid var(--green);
+  padding-inline-start: .8rem;
+}
+
+.share-prefix {
+  display: grid;
+  gap: .35rem;
+  margin-bottom: .65rem;
+}
+
+.share-prefix input {
+  width: 100%;
+}
+
+.share-copy-status {
+  margin-inline-start: .5rem;
+  font-size: .9rem;
 }
