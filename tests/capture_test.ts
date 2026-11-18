@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { extractArticle } from "../src/lib/server/article.ts";
+import { styleOriginalSnapshot } from "../src/lib/server/original-article.ts";
 import {
   fetchPublicPage,
   isPublicAddress,
@@ -96,4 +97,28 @@ Deno.test("article fetching rejects non-public address ranges", async () => {
   assert.equal(isPublicAddress("8.8.8.8"), true);
   assert.equal(isPublicAddress("2001:4860:4860::8888"), true);
   await assert.rejects(fetchPublicPage("http://127.0.0.1"), /not public/);
+});
+
+Deno.test("original snapshot styles target script-driven NRK panels in older captures", () => {
+  const html = "<html><head><style>body { color: navy; }</style></HEAD>" +
+    "<body><article><h1>Saved article</h1></article></body></html>";
+  const styled = styleOriginalSnapshot(html);
+  assert.match(styled, /<style>body \{ color: navy; \}<\/style>/);
+  assert.match(
+    styled,
+    /:has\(> \[data-show-background\]\[class\*="dhis__card--"\]\)/,
+  );
+  assert.match(styled, /\[data-background-id\] \{\s*contain: none !important/);
+  assert.match(
+    styled,
+    /\[data-show-background\] :is\([^\n]+\) \{\s*opacity: 1 !important/,
+  );
+  assert.match(
+    styled,
+    /\[data-layer-animation\]\) > picture \{\s*grid-area: 1 \/ 1/,
+  );
+  assert.match(
+    styled,
+    /<\/style><\/head><body><article><h1>Saved article<\/h1>/,
+  );
 });

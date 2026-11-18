@@ -9,6 +9,82 @@ export const publisherChrome = [
   '[role="contentinfo"]',
 ].join(", ");
 
+// NRK's scroll modules use scripts to switch panels and composite image layers.
+const nrkIntro =
+  '.article-feature__cover:has(> [data-show-background][class*="dhis__card--"])';
+const nrkIllustration =
+  'figure[class*="dhans__animasjonsscroll-figure--"]:has(> picture > img[data-layer-animation])';
+
+const staticSnapshotStyles = `
+${publisherChrome} { display: none !important; }
+
+${nrkIntro} > [class*="dhis__logo-wrapper--"] {
+  position: static !important;
+  margin: 0 !important;
+  height: auto !important;
+  padding: 1rem !important;
+}
+${nrkIntro} > [data-background-id] {
+  contain: none !important;
+  position: static !important;
+  height: auto !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+}
+${nrkIntro} > [data-background-id] > picture {
+  display: block;
+}
+${nrkIntro} > [data-background-id] img {
+  display: block !important;
+  position: static !important;
+  width: 100% !important;
+  height: auto !important;
+  max-height: min(58vh, 38rem) !important;
+  object-fit: contain !important;
+}
+${nrkIntro} > [data-show-background],
+${nrkIntro} > [data-show-background] [class*="dhis__title-layout--"] {
+  display: block !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 1rem !important;
+}
+${nrkIntro} > [data-show-background][class*="dhis__title-card--"] {
+  background-color: #141617 !important;
+}
+${nrkIntro} > [data-show-background] [class*="dhis__byline--"] {
+  margin-block: 1rem 0 !important;
+  padding: 0 !important;
+}
+${nrkIntro} > [data-show-background],
+${nrkIntro} > [data-show-background] :is([class*="dhis__text-container--"], [class*="dhis__byline--"]) {
+  opacity: 1 !important;
+  animation: none !important;
+  transition: none !important;
+}
+${nrkIllustration} {
+  display: grid !important;
+  height: auto !important;
+}
+${nrkIllustration} > picture {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+${nrkIllustration} > picture > img[data-layer-animation] {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+`;
+
+export function styleOriginalSnapshot(html: string) {
+  return html.replace(
+    /<\/head>/i,
+    () => `<style>${staticSnapshotStyles}</style></head>`,
+  );
+}
+
 export function originalArticle(
   document: Document,
   purifier: ReturnType<typeof createDOMPurify>,
