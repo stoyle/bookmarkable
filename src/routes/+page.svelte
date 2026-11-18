@@ -283,7 +283,9 @@ function actionUrl(name: string) {
       <div class="library-title">
         <h1>{title}</h1>
         <div class="library-tools">
-          <a class="button quiet" href="/capture/queue"><Icon name="clock" size={16} /> Capture queue</a>
+          {#if data.captureQueued}
+            <a class="button quiet" href="/capture/queue"><Icon name="clock" size={16} /> Capture queue</a>
+          {/if}
           <ShortcutHelp actions={shortcuts} />
           <button type="button" class="button primary save-trigger" onclick={() => saveDialog.open()}>
             <Icon name="plus" size={17} /> Save link

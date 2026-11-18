@@ -75,7 +75,10 @@ async function run(operation: "preview" | "import") {
 
 <main class="capture-shell import-shell">
   <div class="capture-card import-card">
-    <a class="capture-back" href="/"><Icon name="arrow-left" size={16} /> Library</a>
+    <nav class="capture-links" aria-label="Import navigation">
+      <a class="capture-back" href="/"><Icon name="arrow-left" size={16} /> Library</a>
+      {#if !imported}<a href="/capture/queue">Capture queue</a>{/if}
+    </nav>
     <h1>Import bookmarks</h1>
     <p>Use a Pinboard JSON or XML export, a browser bookmarks HTML file, or a text file with one URL per line.</p>
     <p class="import-hint">For Pinboard, choose <strong>Settings → Backup → JSON</strong> for the most complete metadata.</p>

@@ -22,18 +22,28 @@ import {
 } from "#lib/server/bookmarks.ts";
 import { findReadingProgress } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
+import { hasImportCaptureWork } from "#lib/server/capture-queue.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ url, depends }) => {
   depends("app:library");
   const filters = readLibraryFilters(url.searchParams);
-  const [library, tags, hosts, resume] = await Promise.all([
+  const [library, tags, hosts, resume, captureQueued] = await Promise.all([
     listBookmarks(filters),
     listTags(),
     listHosts(filters.view),
     findReadingProgress(),
+    hasImportCaptureWork(),
   ]);
-  return { ...library, tags, hosts, filters, resume, origin: url.origin };
+  return {
+    ...library,
+    tags,
+    hosts,
+    filters,
+    resume,
+    captureQueued,
+    origin: url.origin,
+  };
 };
 
 export const actions: Actions = {

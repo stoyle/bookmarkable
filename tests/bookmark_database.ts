@@ -1,5 +1,6 @@
 import {
   claimCapture,
+  hasImportCaptureWork,
   importCaptureStatus,
   setImportCapturePaused,
 } from "../src/lib/server/capture-queue.ts";
@@ -176,6 +177,7 @@ try {
     ),
     [latest.id],
   );
+  assert.equal(await hasImportCaptureWork(), false);
   const imported = parseImportFile(
     JSON.stringify([
       {
@@ -240,6 +242,7 @@ try {
   await setImportCapturePaused(true);
   assert.equal(await claimCapture(), undefined);
   assert.equal((await importCaptureStatus()).pending, 3);
+  assert.equal(await hasImportCaptureWork(), true);
   await setImportCapturePaused(false);
   const claims = await Promise.all([claimCapture(), claimCapture()]);
   assert.equal(claims.filter(Boolean).length, 1);
@@ -280,6 +283,7 @@ try {
   );
   const lastImport = await claimCapture();
   assert.equal(lastImport?.url, "https://example.org/same-host");
+  assert.equal(await hasImportCaptureWork(), true);
   await db.query(
     `UPDATE bookmarks SET claimed_at = now() - interval '3 minutes',
        import_attempted_at = now() - interval '3 minutes' WHERE id = $1`,
@@ -289,6 +293,7 @@ try {
   const abandoned = await findBookmark(lastImport!.id);
   assert.equal(abandoned?.capture_state, "unavailable");
   assert.ok(abandoned?.last_checked_at);
+  assert.equal(await hasImportCaptureWork(), false);
   await setImportCapturePaused(true);
   assert.equal(await queueCapture(firstImport), true);
   assert.equal((await claimCapture())?.id, firstImport);

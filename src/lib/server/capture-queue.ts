@@ -28,6 +28,16 @@ export async function importCaptureStatus() {
   return result.rows[0];
 }
 
+export async function hasImportCaptureWork() {
+  const result = await database().query<{ active: boolean }>(
+    `SELECT EXISTS (
+       SELECT FROM bookmarks WHERE import_capture AND trashed_at IS NULL
+         AND capture_state IN ('pending', 'fetching')
+     ) AS active`,
+  );
+  return result.rows[0].active;
+}
+
 export async function setImportCapturePaused(paused: boolean) {
   await database().query(
     "UPDATE import_capture_control SET paused = $1 WHERE paused IS DISTINCT FROM $1",

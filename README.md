@@ -85,9 +85,11 @@ background capture attempt per imported URL. The queue starts at most one
 imported capture every five seconds and waits at least a minute between
 automatic captures to the same hostname. Failed or interrupted attempts keep the
 bookmark as a link. Choose **Refresh article** in **Article options** to try it
-again. **Capture queue** in the library header shows live counts for imported
-links. Pause to let the active fetch finish and keep the remaining links queued.
-The pause setting survives server restarts and applies to future imports.
+again. **Capture queue** appears in the library header while imported links are
+waiting or fetching. Open it from **Import bookmarks** to see completed
+captures. Pause to let the active fetch finish and keep the remaining links
+queued. The pause setting survives server restarts and applies to future
+imports.
 
 The bookmark list uses the publisher preview image when available, then looks
 for a prominent image in the article. `mise run backfill:thumbnails` can fill in
