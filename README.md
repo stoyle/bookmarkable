@@ -1,7 +1,9 @@
 # Bookmarkable
 
 A private web library for saving links, reading extracted articles, and finding
-them again.
+them again. The library links to **How this works** and **How this compares**
+for readers who want to understand what is saved and how other tools approach
+the same job.
 
 ## Run locally
 

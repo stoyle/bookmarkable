@@ -293,6 +293,18 @@ function actionUrl(name: string) {
       <Icon name="phone" size={16} />
       <span class:visually-hidden={sidebarCollapsed}>Save from iPhone</span>
     </a>
+    <nav class="sidebar-help" aria-label="About Bookmarkable">
+      <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
+        href="/about/how-it-works" title="How this works">
+        <Icon name="info" size={16} />
+        <span class:visually-hidden={sidebarCollapsed}>How this works</span>
+      </a>
+      <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
+        href="/about/comparison" title="How this compares">
+        <Icon name="compare" size={16} />
+        <span class:visually-hidden={sidebarCollapsed}>How this compares</span>
+      </a>
+    </nav>
   </aside>
 
   <main class="library" id="library">

@@ -1571,3 +1571,49 @@ mark {
 .saved-search-link[aria-current="page"] {
   background: var(--nav-active);
 }
+
+.sidebar-help {
+  display: flex;
+  flex-direction: column;
+  margin-top: 1rem;
+  padding-top: .15rem;
+  border-top: 1px solid var(--line);
+}
+
+.information-nav {
+  margin-top: 1.4rem;
+  gap: .55rem 1rem;
+}
+
+.information-nav a[aria-current="page"] {
+  font-weight: 700;
+  text-underline-offset: .32rem;
+}
+
+.information-page section {
+  margin-top: 1.65rem;
+}
+
+.information-page h2 {
+  margin-block: 0 .45rem;
+}
+
+.information-page p {
+  max-width: 64ch;
+  line-height: 1.6;
+  margin-block: 0 .7rem;
+}
+
+.information-page .information-intro {
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+
+.comparison-list .comparison-row {
+  margin-top: 0;
+  padding-block: .9rem;
+}
+
+.comparison-row > a {
+  font-size: .9rem;
+}
