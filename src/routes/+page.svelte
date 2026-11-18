@@ -430,6 +430,10 @@ function actionUrl(name: string) {
               {/if}
             </div>
             <div class="row-action">
+            <a class="button icon-only" href={bookmark.url} target="_blank" rel="noreferrer"
+              title="Open original" aria-label={`Open original: ${label}`}>
+              <Icon name="external" size={16} />
+            </a>
             {#if !bookmark.trashed_at}
             <form method="POST" action={actionUrl("state")} use:enhance>
               <input type="hidden" name="id" value={bookmark.id}>

@@ -1139,6 +1139,9 @@ mark {
   }
 }
 @media (max-width: 420px) {
+  .row-action {
+    max-width: 69px;
+  }
   .library-title {
     flex-wrap: wrap;
   }
