@@ -1,55 +1,93 @@
-import { claimCapture } from "./capture-queue.ts";
+import { env } from "node:process";
+import { captureConcurrency, claimCapture } from "./capture-queue.ts";
 import { database } from "./db.ts";
-import { fetchPublicPage } from "./public-url.ts";
+import { fetchPublicPage, PublicDownloadError } from "./public-url.ts";
 import { extractArticle } from "./article.ts";
 import { readLinkPreview } from "./link-preview.ts";
 
-let running = false;
+let filling = false;
+let active = 0;
 
 export async function captureNext() {
-  if (running) return;
-  running = true;
-  try {
-    const db = database();
-    const job = await claimCapture();
-    if (!job) return;
+  const configured = Number(env.CAPTURE_WORKERS ?? captureConcurrency);
+  const limit = Number.isInteger(configured) && configured >= 0
+    ? Math.min(configured, captureConcurrency)
+    : captureConcurrency;
 
-    let article;
-    let page: Awaited<ReturnType<typeof fetchPublicPage>> | undefined;
+  if (filling || active >= limit) return;
+  filling = true;
+  try {
+    while (active < limit) {
+      const job = await claimCapture();
+      if (!job) break;
+      active++;
+      void runArticleCapture(job).catch(logQueueError).finally(() => active--);
+    }
+  } catch (error) {
+    logQueueError(error);
+  } finally {
+    filling = false;
+  }
+}
+
+function logQueueError(error: unknown) {
+  console.error(
+    "Article capture queue failed:",
+    error instanceof Error ? error.message : error,
+  );
+}
+
+export async function runArticleCapture(
+  job: NonNullable<Awaited<ReturnType<typeof claimCapture>>>,
+  download = fetchPublicPage,
+) {
+  const db = database();
+  let article;
+  let page: Awaited<ReturnType<typeof fetchPublicPage>> | undefined;
+  try {
+    page = await download(job.url);
+    article = extractArticle(page);
+  } catch (error) {
+    const reason = error instanceof Error ? error.cause ?? error : error;
+    const code = page
+      ? "extraction_failed"
+      : error instanceof PublicDownloadError
+      ? error.code
+      : reason instanceof Error && reason.name === "TimeoutError"
+      ? "timeout"
+      : "download_failed";
+    console.info("Article capture failed", { job: job.job_id, code });
+    let preview;
     try {
-      page = await fetchPublicPage(job.url);
-      article = extractArticle(page);
-    } catch (error) {
-      console.info(
-        "Article extraction failed for",
-        job.id,
-        error instanceof Error ? error.message : "",
-      );
-      let preview;
-      try {
-        if (page) preview = readLinkPreview(page);
-      } catch {
-        // Keep the usable link even if metadata extraction fails too.
-      }
-      await db.query(
-        `UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,
+      if (page) preview = readLinkPreview(page);
+    } catch {
+      // Keep the usable link even if metadata extraction fails too.
+    }
+    await db.query(
+      `WITH failed AS (
+           UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,
            title = coalesce(CASE WHEN title = url THEN $3::text ELSE title END, title),
            excerpt = coalesce(excerpt, $4), thumbnail_url = coalesce(thumbnail_url, $5),
            last_checked_at = now(), last_check_changed = NULL
-         WHERE id = $1 AND claim_id = $2`,
-        [
-          job.id,
-          job.claim_id,
-          preview && preview.title !== preview.domain ? preview.title : null,
-          preview?.description || null,
-          preview?.thumbnailUrl ?? null,
-        ],
-      );
-      return;
-    }
+           WHERE id = $1 AND claim_id = $2 RETURNING id
+         )
+         UPDATE jobs SET state = 'failed', claim_id = NULL, finished_at = now(), error_code = $7
+         WHERE id = $6 AND claim_id = $2 AND EXISTS (SELECT FROM failed)`,
+      [
+        job.id,
+        job.claim_id,
+        preview && preview.title !== preview.domain ? preview.title : null,
+        preview?.description || null,
+        preview?.thumbnailUrl ?? null,
+        job.job_id,
+        code,
+      ],
+    );
+    return;
+  }
 
-    await db.query(
-      `WITH current_capture AS (
+  await db.query(
+    `WITH current_capture AS (
         SELECT * FROM bookmarks WHERE id = $1 AND claim_id = $2 FOR UPDATE
       ), new_version AS (
         INSERT INTO bookmark_versions (
@@ -69,7 +107,7 @@ export async function captureNext() {
           AND v.original_html IS NULL AND $8 IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM new_version)
         RETURNING v.version
-      )
+      ), captured AS (
       UPDATE bookmarks AS b SET capture_state = 'ready', claimed_at = NULL, claim_id = NULL,
         title = coalesce(nullif($3, ''), b.title), byline = $4, excerpt = $5,
         article_html = $6, article_text = $7, thumbnail_url = $9,
@@ -79,25 +117,21 @@ export async function captureNext() {
         END,
         latest_version = coalesce((SELECT version FROM new_version), b.latest_version),
         last_checked_at = now(), last_check_changed = EXISTS (SELECT 1 FROM new_version)
-      FROM current_capture WHERE b.id = current_capture.id`,
-      [
-        job.id,
-        job.claim_id,
-        article.title,
-        article.byline,
-        article.excerpt,
-        article.html,
-        article.text,
-        article.originalHtml,
-        article.thumbnailUrl,
-      ],
-    );
-  } catch (error) {
-    console.error(
-      "Article capture queue failed:",
-      error instanceof Error ? error.message : error,
-    );
-  } finally {
-    running = false;
-  }
+      FROM current_capture WHERE b.id = current_capture.id RETURNING b.id
+      )
+      UPDATE jobs SET state = 'succeeded', claim_id = NULL, finished_at = now()
+      WHERE id = $10 AND claim_id = $2 AND EXISTS (SELECT FROM captured)`,
+    [
+      job.id,
+      job.claim_id,
+      article.title,
+      article.byline,
+      article.excerpt,
+      article.html,
+      article.text,
+      article.originalHtml,
+      article.thumbnailUrl,
+      job.job_id,
+    ],
+  );
 }

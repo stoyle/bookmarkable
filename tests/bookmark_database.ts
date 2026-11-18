@@ -1,3 +1,6 @@
+import { Buffer } from "node:buffer";
+import { runArticleCapture } from "../src/lib/server/capture.ts";
+import { PublicDownloadError } from "../src/lib/server/public-url.ts";
 import {
   claimCapture,
   hasImportCaptureWork,
@@ -225,79 +228,133 @@ try {
   );
   // Simulate the queue without contacting any publishers.
   const firstImport = results.bookmarks[0].id;
-  const sameHost =
-    parseImportFile("https://example.org/same-host", true).bookmarks;
-  await importBookmarks(sameHost);
+  const more = parseImportFile(
+    `https://example.org/same-host
+https://example.net/parallel
+https://example.co/parallel
+https://example.dev/parallel`,
+    true,
+  ).bookmarks;
+  await importBookmarks(more);
+  await db.query("DELETE FROM jobs WHERE source <> 'import'");
   await db.query(
     "UPDATE bookmarks SET capture_state = 'unavailable' WHERE NOT import_capture",
   );
   assert.deepEqual(await importCaptureStatus(), {
     paused: false,
-    pending: 3,
+    pending: 6,
     fetching: 0,
     ready: 0,
     unavailable: 0,
   });
-  await setImportCapturePaused(true);
+  const batches = await db.query(
+    "SELECT count(DISTINCT batch_id)::int AS count FROM jobs",
+  );
+  assert.equal(batches.rows[0].count, 2);
+
   await setImportCapturePaused(true);
   assert.equal(await claimCapture(), undefined);
-  assert.equal((await importCaptureStatus()).pending, 3);
+  assert.equal((await importCaptureStatus()).pending, 6);
   assert.equal(await hasImportCaptureWork(), true);
   await setImportCapturePaused(false);
-  const claims = await Promise.all([claimCapture(), claimCapture()]);
-  assert.equal(claims.filter(Boolean).length, 1);
-  assert.equal(claims.find(Boolean)?.id, firstImport);
-  await setImportCapturePaused(true);
-  assert.equal((await importCaptureStatus()).fetching, 1);
-  assert.equal((await findBookmark(firstImport))?.capture_state, "fetching");
-  assert.equal(await claimCapture(), undefined);
-  await db.query(
-    `UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,
-       import_attempted_at = now() - interval '15 seconds' WHERE id = $1`,
-    [firstImport],
-  );
-  assert.equal(await claimCapture(), undefined);
-  assert.equal((await importCaptureStatus()).unavailable, 1);
-  await setImportCapturePaused(false);
-  const differentHost = await claimCapture();
-  assert.equal(differentHost?.url, "https://example.com/already-read");
-  assert.equal(await changeBookmarkLifecycle(differentHost!.id, "trash"), true);
-  assert.equal(
-    await changeBookmarkLifecycle(differentHost!.id, "restore"),
-    true,
-  );
-  assert.equal(
-    (await findBookmark(differentHost!.id))?.capture_state,
-    "unavailable",
-  );
-  assert.equal(await claimCapture(), undefined);
 
-  await db.query(
-    "UPDATE bookmarks SET import_attempted_at = now() - interval '2 minutes' WHERE import_attempted_at IS NOT NULL",
-  );
   await assert.rejects(
     db.query(
-      "UPDATE bookmarks SET capture_state = 'fetching', claimed_at = now() WHERE url = 'https://example.org/same-host'",
+      "UPDATE bookmarks SET capture_state = 'fetching', claimed_at = now(), import_attempted_at = now(), claim_id = gen_random_uuid() WHERE id = $1",
+      [firstImport],
     ),
-    /bookmarks_import_capture_claim/,
+    /requires a running job claim/,
   );
-  const lastImport = await claimCapture();
-  assert.equal(lastImport?.url, "https://example.org/same-host");
-  assert.equal(await hasImportCaptureWork(), true);
+  const claims = (await Promise.all(Array.from({ length: 8 }, () =>
+    claimCapture())))
+    .filter((job) => job !== undefined);
+  assert.equal(claims.length, 4);
+  assert.equal(new Set(claims.map(({ id }) => id)).size, 4);
+  assert.equal(new Set(claims.map(({ url }) => new URL(url).hostname)).size, 4);
+  assert.ok(claims.some(({ id }) => id === firstImport));
+  assert.equal(await claimCapture(), undefined);
+
+  await setImportCapturePaused(true);
+  assert.equal((await importCaptureStatus()).fetching, 4);
   await db.query(
-    `UPDATE bookmarks SET claimed_at = now() - interval '3 minutes',
-       import_attempted_at = now() - interval '3 minutes' WHERE id = $1`,
-    [lastImport!.id],
+    "UPDATE jobs SET started_at = now() - interval '3 minutes' WHERE state = 'running'",
   );
   assert.equal(await claimCapture(), undefined);
-  const abandoned = await findBookmark(lastImport!.id);
-  assert.equal(abandoned?.capture_state, "unavailable");
-  assert.ok(abandoned?.last_checked_at);
+  assert.equal((await importCaptureStatus()).unavailable, 4);
+  assert.equal((await findBookmark(firstImport))?.capture_state, "unavailable");
+  assert.ok((await findBookmark(firstImport))?.last_checked_at);
+
+  await setImportCapturePaused(false);
+  await db.query(
+    "UPDATE jobs SET started_at = now() - interval '15 seconds' WHERE bookmark_id = $1",
+    [firstImport],
+  );
+  const otherHost = await claimCapture();
+  assert.ok(otherHost && new URL(otherHost.url).hostname !== "example.org");
+  assert.equal(await claimCapture(), undefined);
+  assert.equal(await changeBookmarkLifecycle(otherHost.id, "trash"), true);
+  assert.equal(await changeBookmarkLifecycle(otherHost.id, "restore"), true);
+  assert.equal(
+    (await findBookmark(otherHost.id))?.capture_state,
+    "unavailable",
+  );
+
+  await db.query(
+    "UPDATE jobs SET started_at = now() - interval '2 minutes' WHERE bookmark_id = $1",
+    [firstImport],
+  );
+  const remaining = await claimCapture();
+  assert.equal(remaining?.url, "https://example.org/same-host");
+  assert.equal(await hasImportCaptureWork(), true);
+  await db.query(
+    "UPDATE jobs SET started_at = now() - interval '3 minutes' WHERE state = 'running'",
+  );
+  assert.equal(await claimCapture(), undefined);
   assert.equal(await hasImportCaptureWork(), false);
   await setImportCapturePaused(true);
   assert.equal(await queueCapture(firstImport), true);
-  assert.equal((await claimCapture())?.id, firstImport);
+  const manual = await claimCapture();
+  assert.equal(manual?.id, firstImport);
+  assert.notEqual(
+    manual?.job_id,
+    claims.find(({ id }) => id === firstImport)?.job_id,
+  );
+  assert.equal((await importCaptureStatus()).unavailable, 6);
   assert.equal((await findBookmark(firstImport))?.import_capture, false);
+  const paragraph = "This article has a long enough paragraph for the reader. "
+    .repeat(30);
+  await runArticleCapture(manual!, (url) =>
+    Promise.resolve({
+      source: Buffer.from(
+        `<html><head><title>Captured article</title></head><body><main><p>${paragraph}</p></main></body></html>`,
+      ),
+      url,
+      contentType: "text/html; charset=utf-8",
+    }));
+  assert.equal((await findBookmark(firstImport))?.capture_state, "ready");
+  const success = await db.query(
+    "SELECT state, finished_at FROM jobs WHERE id = $1",
+    [manual!.job_id],
+  );
+  assert.equal(success.rows[0].state, "succeeded");
+  assert.ok(success.rows[0].finished_at);
+
+  await queueCapture(firstImport);
+  const failedManual = await claimCapture();
+  await runArticleCapture(
+    failedManual!,
+    () => Promise.reject(new PublicDownloadError("http_429", "Rate limited")),
+  );
+  const failure = await db.query(
+    "SELECT state, error_code FROM jobs WHERE id = $1",
+    [failedManual!.job_id],
+  );
+  assert.deepEqual(failure.rows[0], {
+    state: "failed",
+    error_code: "http_429",
+  });
+  assert.equal((await findBookmark(firstImport))?.latest_version, 1);
+  assert.equal(await claimCapture(), undefined);
 } finally {
   await db.end();
 }

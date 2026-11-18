@@ -6,6 +6,12 @@ import ipaddr from "ipaddr.js";
 
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 
+export class PublicDownloadError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+  }
+}
+
 export function isPublicAddress(input: string) {
   const address = ipaddr.parse(input);
   if (address.range() !== "unicast") return false;
@@ -64,7 +70,10 @@ async function downloadPublicUrl(
       !["http:", "https:"].includes(url.protocol) || url.username ||
       url.password || url.port
     ) {
-      throw new Error("Unsupported article address.");
+      throw new PublicDownloadError(
+        "unsupported_address",
+        "Unsupported article address.",
+      );
     }
     const hostname = url.hostname.replace(/^\[|\]$/g, "");
     const addresses = await lookup(hostname, { all: true });
@@ -72,7 +81,10 @@ async function downloadPublicUrl(
       !addresses.length ||
       addresses.some(({ address }) => !isPublicAddress(address))
     ) {
-      throw new Error("Article address is not public.");
+      throw new PublicDownloadError(
+        "nonpublic_address",
+        "Article address is not public.",
+      );
     }
     const [{ address }] = addresses.sort((left, right) =>
       left.family - right.family
@@ -95,7 +107,10 @@ async function downloadPublicUrl(
       Number(response.headers["content-length"]) > maxBytes
     ) {
       response.destroy();
-      throw new Error("The site did not return supported content.");
+      throw new PublicDownloadError(
+        status === 200 ? "unsupported_content" : `http_${status}`,
+        "The site did not return supported content.",
+      );
     }
 
     const parts: Buffer[] = [];
@@ -105,14 +120,20 @@ async function downloadPublicUrl(
       size += chunk.byteLength;
       if (size > maxBytes) {
         response.destroy();
-        throw new Error("Content exceeds the download limit.");
+        throw new PublicDownloadError(
+          "content_too_large",
+          "Content exceeds the download limit.",
+        );
       }
       parts.push(chunk);
     }
     return { source: Buffer.concat(parts), url: url.href, contentType };
   }
 
-  throw new Error("Too many article redirects.");
+  throw new PublicDownloadError(
+    "too_many_redirects",
+    "Too many article redirects.",
+  );
 }
 
 export function fetchPublicPage(input: string, signal?: AbortSignal) {

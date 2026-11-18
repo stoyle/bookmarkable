@@ -65,7 +65,10 @@ hosting it on the web.
   per newly imported link. Claim attempts durably and pace them across workers
   and per hostname. Keep manual refresh available after failure. The live
   Capture queue page persists the pause setting. Pause blocks new automatic
-  claims and lets an already-claimed fetch finish.
+  claims and lets already-claimed fetches finish. Store new background work in
+  the PostgreSQL `jobs` table with a `type`; article capture uses
+  `article_capture`. Commit claims before network I/O, cap article concurrency
+  across backends, and preserve the automatic outcome when manually retrying.
 
 ## Stack and local development
 

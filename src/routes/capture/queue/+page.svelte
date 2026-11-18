@@ -54,9 +54,9 @@ onMount(() => {
     <p class="queue-state" role="status">
       {#if queue.paused}
         <strong>Paused</strong>
-        {#if queue.fetching} · The active fetch will finish.{:else} · New attempts are on hold.{/if}
+        {#if queue.fetching} · Active fetches will finish.{:else} · New attempts are on hold.{/if}
       {:else if queue.fetching}
-        <strong>Capturing an article…</strong>
+        <strong>Capturing {queue.fetching === 1 ? "an article" : `${queue.fetching} articles`}…</strong>
       {:else if queue.pending}
         <strong>Waiting for the next attempt…</strong>
       {:else if total}

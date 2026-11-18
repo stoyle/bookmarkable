@@ -1,9 +1,12 @@
 import { database } from "./db.ts";
 
+export const captureConcurrency = 4;
+
 interface CaptureJob {
   id: string;
   url: string;
   claim_id: string;
+  job_id: string;
 }
 
 interface ImportCaptureStatus {
@@ -18,11 +21,12 @@ export async function importCaptureStatus() {
   const result = await database().query<ImportCaptureStatus>(
     `SELECT paused, counts.*
      FROM import_capture_control CROSS JOIN (
-       SELECT count(*) FILTER (WHERE capture_state = 'pending')::int AS pending,
-         count(*) FILTER (WHERE capture_state = 'fetching')::int AS fetching,
-         count(*) FILTER (WHERE capture_state = 'ready')::int AS ready,
-         count(*) FILTER (WHERE capture_state = 'unavailable')::int AS unavailable
-       FROM bookmarks WHERE import_capture AND trashed_at IS NULL
+       SELECT count(*) FILTER (WHERE j.state = 'queued')::int AS pending,
+         count(*) FILTER (WHERE j.state = 'running')::int AS fetching,
+         count(*) FILTER (WHERE j.state = 'succeeded')::int AS ready,
+         count(*) FILTER (WHERE j.state = 'failed')::int AS unavailable
+       FROM jobs AS j JOIN bookmarks AS b ON b.id = j.bookmark_id
+       WHERE j.type = 'article_capture' AND j.source = 'import' AND b.trashed_at IS NULL
      ) AS counts`,
   );
   return result.rows[0];
@@ -31,8 +35,9 @@ export async function importCaptureStatus() {
 export async function hasImportCaptureWork() {
   const result = await database().query<{ active: boolean }>(
     `SELECT EXISTS (
-       SELECT FROM bookmarks WHERE import_capture AND trashed_at IS NULL
-         AND capture_state IN ('pending', 'fetching')
+       SELECT FROM jobs AS j JOIN bookmarks AS b ON b.id = j.bookmark_id
+       WHERE j.type = 'article_capture' AND j.source = 'import'
+         AND j.state IN ('queued', 'running') AND b.trashed_at IS NULL
      ) AS active`,
   );
   return result.rows[0].active;
@@ -46,68 +51,63 @@ export async function setImportCapturePaused(paused: boolean) {
 }
 
 export async function claimCapture() {
-  const db = database();
-  const result = await db.query<CaptureJob>(
-    `WITH next AS (
-      SELECT id FROM bookmarks
-      WHERE trashed_at IS NULL AND NOT import_capture AND (capture_state = 'pending'
-        OR (capture_state = 'fetching' AND claimed_at < now() - interval '2 minutes'))
-      ORDER BY saved_at LIMIT 1 FOR UPDATE SKIP LOCKED
-    )
-    UPDATE bookmarks AS b
-    SET capture_state = 'fetching', claimed_at = now(), claim_id = gen_random_uuid()
-    FROM next WHERE b.id = next.id RETURNING b.id, b.url, b.claim_id`,
-  );
-  if (result.rows[0]) return result.rows[0];
-  return claimImportedCapture();
-}
-
-async function claimImportedCapture() {
   const client = await database().connect();
   let discard = false;
   try {
     await client.query("BEGIN");
-    // The pause action uses the same row. Once it commits, no other worker
-    // can claim a job until the queue resumes.
+    // This short lock makes the active-count, hostname and pause checks atomic
+    // across worker processes. It is released before fetching a page.
     const control = await client.query<{ paused: boolean }>(
-      "SELECT paused FROM import_capture_control FOR UPDATE SKIP LOCKED",
+      "SELECT paused FROM import_capture_control FOR UPDATE",
     );
-    if (!control.rows[0]) {
-      await client.query("COMMIT");
-      return;
-    }
     await client.query(
-      `UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,
-         last_checked_at = import_attempted_at, last_check_changed = NULL
-       WHERE import_capture AND capture_state = 'fetching' AND claimed_at < now() - interval '2 minutes'`,
+      `WITH expired AS (
+         UPDATE bookmarks AS b SET claimed_at = NULL, claim_id = NULL,
+           capture_state = CASE WHEN j.source = 'import' THEN 'unavailable' ELSE 'pending' END,
+           last_checked_at = CASE WHEN j.source = 'import' THEN j.started_at ELSE b.last_checked_at END,
+           last_check_changed = CASE WHEN j.source = 'import' THEN NULL ELSE b.last_check_changed END
+         FROM jobs AS j WHERE j.type = 'article_capture' AND j.state = 'running'
+           AND j.started_at < now() - interval '2 minutes' AND b.claim_id = j.claim_id AND b.id = j.bookmark_id
+         RETURNING j.id
+       )
+       UPDATE jobs AS j SET claim_id = NULL,
+         state = CASE WHEN source = 'import' THEN 'failed' ELSE 'queued' END,
+         finished_at = CASE WHEN source = 'import' THEN now() END,
+         error_code = CASE WHEN source = 'import' THEN 'interrupted' END
+       FROM expired WHERE j.id = expired.id`,
     );
-    if (control.rows[0].paused) {
-      await client.query("COMMIT");
-      return;
-    }
-    const result = await client.query<CaptureJob>(
+    const result = await client.query<CaptureJob & { source: string }>(
       `WITH next AS (
-        SELECT pending.id FROM bookmarks AS pending
-        WHERE pending.import_capture AND pending.capture_state = 'pending'
-          AND pending.trashed_at IS NULL AND pending.import_attempted_at IS NULL
-          AND NOT EXISTS (
-            SELECT FROM bookmarks WHERE import_attempted_at > now() - interval '5 seconds'
-          )
-          AND NOT EXISTS (
-            SELECT FROM bookmarks WHERE import_capture AND capture_state = 'fetching'
-          )
-          AND NOT EXISTS (
-            SELECT FROM bookmarks AS recent
-            WHERE recent.domain = pending.domain AND recent.import_attempted_at > now() - interval '1 minute'
-          )
-        ORDER BY pending.saved_at, pending.id LIMIT 1 FOR UPDATE OF pending SKIP LOCKED
-      )
-      UPDATE bookmarks AS b SET capture_state = 'fetching', claimed_at = now(),
-        import_attempted_at = now(), claim_id = gen_random_uuid()
-      FROM next WHERE b.id = next.id RETURNING b.id, b.url, b.claim_id`,
+         SELECT j.id AS job_id, b.id, b.url, j.source
+         FROM jobs AS j JOIN bookmarks AS b ON b.id = j.bookmark_id
+         WHERE j.type = 'article_capture' AND j.state = 'queued' AND b.trashed_at IS NULL
+           AND b.capture_state = 'pending' AND (j.source <> 'import' OR (NOT $1 AND j.started_at IS NULL))
+           AND (SELECT count(*) FROM jobs WHERE type = 'article_capture' AND state = 'running') < $2
+           AND NOT EXISTS (
+             SELECT FROM jobs AS active JOIN bookmarks AS other ON other.id = active.bookmark_id
+             WHERE active.type = 'article_capture' AND other.domain = b.domain
+               AND (active.state = 'running' OR
+                 (j.source = 'import' AND active.started_at > now() - interval '1 minute'))
+           )
+         ORDER BY (j.source = 'import'), j.created_at, j.id
+         LIMIT 1 FOR UPDATE OF b SKIP LOCKED
+       )
+       UPDATE jobs AS j SET state = 'running', started_at = now(), claim_id = gen_random_uuid()
+       FROM next WHERE j.id = next.job_id
+       RETURNING next.id, next.url, j.claim_id, next.job_id, next.source`,
+      [control.rows[0].paused, captureConcurrency],
     );
+    const job = result.rows[0];
+    if (job) {
+      await client.query(
+        `UPDATE bookmarks SET capture_state = 'fetching', claimed_at = now(), claim_id = $2,
+           import_attempted_at = CASE WHEN $3 THEN now() ELSE import_attempted_at END
+         WHERE id = $1`,
+        [job.id, job.claim_id, job.source === "import"],
+      );
+    }
     await client.query("COMMIT");
-    return result.rows[0];
+    return job;
   } catch (error) {
     try {
       await client.query("ROLLBACK");

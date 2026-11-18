@@ -19,7 +19,7 @@ const runtime = globalThis as typeof globalThis & {
 export function init() {
   if (building || !env.DATABASE_URL) return;
   runtime.bookmarkableStopWorkers?.();
-  const captureTimer = setInterval(captureNext, 3000);
+  const captureTimer = setInterval(captureNext, 1000);
   cleanupTrash();
   const trashTimer = setInterval(cleanupTrash, 60_000);
   captureTimer.unref();

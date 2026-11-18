@@ -81,15 +81,26 @@ titles, notes, tags, saved dates, and the Read later flag. HTML contributes
 bookmark titles and any supported metadata in the file. Links without a reading
 status go straight to the library by default. An import adds new links and
 leaves existing bookmarks alone. While Bookmarkable is running, it makes one
-background capture attempt per imported URL. The queue starts at most one
-imported capture every five seconds and waits at least a minute between
-automatic captures to the same hostname. Failed or interrupted attempts keep the
-bookmark as a link. Choose **Refresh article** in **Article options** to try it
-again. **Capture queue** appears in the library header while imported links are
-waiting or fetching. Open it from **Import bookmarks** to see completed
-captures. Pause to let the active fetch finish and keep the remaining links
-queued. The pause setting survives server restarts and applies to future
-imports.
+background capture attempt per imported URL. Up to four articles can be captured
+at once across all running backends. Captures of the same hostname run one at a
+time, with at least a minute between automatic import attempts to that hostname.
+Failed or interrupted imports keep the bookmark as a link. Choose **Refresh
+article** in **Article options** to try it again. **Capture queue** appears in
+the library header while imported links are waiting or fetching. Open it from
+**Import bookmarks** to see completed captures. Pause to let active fetches
+finish and keep the remaining links queued. The pause setting survives server
+restarts and applies to future imports.
+
+The PostgreSQL `jobs` table stores typed jobs, attempt outcomes and timestamps.
+Article capture uses the `article_capture` type. New imports have a batch ID,
+and manual refresh creates a separate job. Multiple instances can share the same
+database. Set `CAPTURE_WORKERS` per instance to a number from 0 to 4, default 4.
+Use 0 to disable article capture on a web replica. The four-capture shared limit
+applies regardless of replica count.
+
+When upgrading from the old capture queue, stop the old backend processes before
+applying the jobs migrations. Then start the upgraded processes against the same
+database. The migrations carry over pending imports and their outcomes.
 
 The bookmark list uses the publisher preview image when available, then looks
 for a prominent image in the article. `mise run backfill:thumbnails` can fill in

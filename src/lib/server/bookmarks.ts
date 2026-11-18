@@ -60,8 +60,12 @@ export async function saveBookmark(
   // Emptying Trash can remove a conflicting row between the insert and lookup.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const saved = await db.query<{ id: string }>(
-      `INSERT INTO bookmarks (url, url_digest, domain, title, tags) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (url_digest) DO NOTHING RETURNING id`,
+      `WITH saved AS (
+         INSERT INTO bookmarks (url, url_digest, domain, title, tags) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (url_digest) DO NOTHING RETURNING id
+       )
+       INSERT INTO jobs (type, bookmark_id, source)
+       SELECT 'article_capture', id, 'save' FROM saved RETURNING bookmark_id AS id`,
       [url, digest, domain, title || url, tags],
     );
     if (saved.rows[0]) {
@@ -305,8 +309,13 @@ export async function findOriginalArticle(id: string, version: number | null) {
 
 export async function queueCapture(id: string) {
   const result = await database().query(
-    `UPDATE bookmarks SET capture_state = 'pending', import_capture = false
-     WHERE id = $1 AND trashed_at IS NULL AND capture_state IN ('ready', 'unavailable')`,
+    `WITH queued AS (
+       UPDATE bookmarks SET capture_state = 'pending', import_capture = false
+       WHERE id = $1 AND trashed_at IS NULL AND capture_state IN ('ready', 'unavailable')
+       RETURNING id
+     )
+     INSERT INTO jobs (type, bookmark_id, source)
+     SELECT 'article_capture', id, 'refresh' FROM queued`,
     [id],
   );
   return result.rowCount === 1;
@@ -332,8 +341,19 @@ export async function changeBookmarkLifecycle(
   id: string,
   action: keyof typeof lifecycleUpdates,
 ) {
+  const change = `UPDATE bookmarks ${lifecycleUpdates[action]} RETURNING id`;
   const result = await database().query(
-    `UPDATE bookmarks ${lifecycleUpdates[action]}`,
+    action === "trash"
+      ? `WITH changed AS (${change}), stopped AS (
+           UPDATE jobs AS j SET
+             state = CASE WHEN j.source = 'import' THEN 'failed' ELSE 'queued' END,
+             finished_at = CASE WHEN j.source = 'import' THEN now() END,
+             started_at = CASE WHEN j.source = 'import' THEN j.started_at END,
+             error_code = CASE WHEN j.source = 'import' THEN 'interrupted' END,
+             claim_id = NULL
+           FROM changed WHERE j.bookmark_id = changed.id AND j.type = 'article_capture' AND j.state = 'running'
+         ) SELECT id FROM changed`
+      : change,
     [id],
   );
   return result.rowCount === 1;
