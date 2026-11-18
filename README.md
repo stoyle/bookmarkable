@@ -61,8 +61,8 @@ the end** there to mark an unread article when you scroll to the bottom in the
 clean Reader view. The setting is stored per browser and starts off.
 
 Select text in **Reader view** and choose **Highlight selection**. Highlights
-stay attached to the article version you selected. Find or remove saved
-highlights and bookmarklet passages under **Article options → Passages**.
+stay attached to the article version you selected. Open the **Passages** button
+to jump to highlights, edit their notes, or remove them.
 
 **Refresh article** checks the source again. A changed article gets a new
 version and the existing captures remain available in **Version**. **Compare
@@ -71,9 +71,10 @@ historical layout can change as those assets change. The library and reader
 update live as saves and refreshes finish. Live updates use PostgreSQL
 `LISTEN`/`NOTIFY` and require a session connection.
 
-In **Article options**, **Keep offline copy** downloads the selected version as
-a standalone HTML file. The file embeds available publisher styles and raster
-images within a download budget, with fallback fonts and static article content.
+In **Article options**, **Download Reader HTML** saves the selected version in a
+standalone reading layout with the source, byline, capture date, and available
+images. Use **Download original layout** to save available publisher styles.
+Both files embed raster images within a download budget.
 
 **Archive** removes a bookmark from the library and Read later. Search results
 still show it with an **Archived** label. **Move to Trash** keeps a recoverable

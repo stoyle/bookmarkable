@@ -69,8 +69,9 @@ hosting it on the web.
 - Keep health reviews local to the recorded capture outcomes and suggest URL
   duplicates for manual review. Save named library filters as normalized URLs.
   Generate offline copies only on request, from the selected saved version.
-  Embed bounded publisher assets through the shared public URL checks and block
-  remote resources and scripts in the downloaded document.
+  Offer a standalone reading layout by default and a publisher layout when
+  available. Embed bounded publisher assets through the shared public URL checks
+  and block remote resources and scripts in the downloaded document.
 - Preview bookmark imports before writing. Accept Pinboard JSON/XML, browser
   bookmark HTML, and plain URL lists. Keep existing bookmarks in place on
   conflicts and preserve imported metadata. Queue one background capture attempt

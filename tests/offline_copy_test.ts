@@ -87,13 +87,19 @@ Deno.test("offline snapshots embed publisher styles and assets and block remote 
   }
 });
 
-Deno.test("offline Reader fallback is styled and respects an expired asset budget", async () => {
+Deno.test("offline Reader preserves article structure and metadata with an expired asset budget", async () => {
   const html = await makeOfflineCopy(
     {
       title: "A clean copy",
       url: "https://example.org/article",
       original: null,
-      reader: "<p>Words that survive offline.</p><img src='/lost.png'>",
+      byline: "Alex & Dana",
+      capturedAt: new Date("2026-11-17T13:14:00Z"),
+      reader: `<p style="color:red">Words that survive offline.</p>
+        <figure><img src="/lost.png" alt="The illustration"><figcaption>From the archive</figcaption></figure>
+        <img src="data:image/png;base64,${raster.toString("base64")}">
+        <table><tbody><tr><td>A result</td></tr></tbody></table>
+        <pre><code>const count = 1;</code></pre>`,
     },
     AbortSignal.abort(),
     {
@@ -102,8 +108,60 @@ Deno.test("offline Reader fallback is styled and respects an expired asset budge
         Promise.reject(new Error("Should not fetch after abort")),
     },
   );
-  assert.match(html, /<h1>A clean copy<\/h1>/);
-  assert.match(html, /Words that survive offline/);
-  assert.match(html, /Some publisher assets were unavailable/);
-  assert.doesNotMatch(html, /src="\/lost.png"/);
+  const dom = new JSDOM(html);
+  const { document } = dom.window;
+  try {
+    assert.equal(
+      document.querySelector("header h1")?.textContent,
+      "A clean copy",
+    );
+    assert.equal(
+      document.querySelector("header a")?.getAttribute("href"),
+      "https://example.org/article",
+    );
+    assert.match(
+      document.querySelector(".offline-meta")?.textContent ?? "",
+      /Alex & Dana/,
+    );
+    assert.equal(
+      document.querySelector("time")?.dateTime,
+      "2026-11-17T13:14:00.000Z",
+    );
+    assert.equal(
+      document.querySelector("article p")?.textContent,
+      "Words that survive offline.",
+    );
+    assert.equal(document.querySelectorAll("article [style]").length, 0);
+    assert.equal(
+      document.querySelector("figure .offline-image")?.textContent,
+      "Image unavailable — The illustration",
+    );
+    assert.equal(
+      document.querySelector("figcaption")?.textContent,
+      "From the archive",
+    );
+    assert.match(
+      document.querySelector("img")?.src ?? "",
+      /^data:image\/png;base64,/,
+    );
+    assert.equal(
+      document.querySelector(".offline-table td")?.textContent,
+      "A result",
+    );
+    assert.equal(
+      document.querySelector("pre code")?.textContent,
+      "const count = 1;",
+    );
+    assert.match(
+      document.querySelector("footer")?.textContent ?? "",
+      /Some publisher images were unavailable/,
+    );
+    assert.match(
+      document.querySelector("style")?.textContent ?? "",
+      /@media print/,
+    );
+    assert.doesNotMatch(html, /src="\/lost.png"/);
+  } finally {
+    dom.window.close();
+  }
 });

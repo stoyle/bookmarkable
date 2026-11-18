@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import { styleOriginalSnapshot } from "./original-article.ts";
+import { decorateOfflineReader } from "./offline-reader.ts";
 import {
   fetchPublicRaster,
   fetchPublicStylesheet,
@@ -13,20 +14,17 @@ export const offlinePolicy =
 const assetLimit = 32;
 const imageLimit = 1024 * 1024;
 const embeddedLimit = 6 * 1024 * 1024;
-const readerStyle =
-  `html {color-scheme:light dark} body{max-width:42rem;margin:3rem auto;padding:0 1.2rem;font:19px/1.7 Georgia,serif;overflow-wrap:anywhere}
-img{max-width:100%;height:auto} figure{margin:1.5rem 0} figcaption{font-size:.85em}
-pre,table{overflow:auto} blockquote{border-left:2px solid;padding-left:1rem}`;
-
 interface OfflineInput {
   title: string;
   url: string;
   original: string | null;
   reader: string | null;
+  byline?: string | null;
+  capturedAt?: Date | null;
 }
 
 export async function makeOfflineCopy(
-  { title, url, original, reader }: OfflineInput,
+  { title, url, original, reader, byline, capturedAt }: OfflineInput,
   signal: AbortSignal,
   loaders = { image: fetchPublicRaster, stylesheet: fetchPublicStylesheet },
 ) {
@@ -69,6 +67,7 @@ export async function makeOfflineCopy(
           "audio",
           "source",
           "template",
+          ...(!original ? ["style", "link"] : []),
         ],
         FORBID_ATTR: [
           "srcset",
@@ -77,6 +76,7 @@ export async function makeOfflineCopy(
           "background",
           "autofocus",
           "contenteditable",
+          ...(!original ? ["style"] : []),
         ],
       },
     ) as HTMLElement;
@@ -139,7 +139,18 @@ export async function makeOfflineCopy(
       image.removeAttribute("src");
       const offline = value ? await imageUrl(value, assetBase) : null;
       if (offline) image.setAttribute("src", offline);
-      else if (value) omitted++;
+      else if (value || !original) {
+        omitted++;
+        if (!original) {
+          const placeholder = document.createElement("span");
+          placeholder.className = "offline-image";
+          const alt = image.getAttribute("alt")?.trim();
+          placeholder.textContent = alt
+            ? `Image unavailable — ${alt}`
+            : "Image unavailable";
+          image.replaceWith(placeholder);
+        }
+      }
     }
 
     for (const link of root.querySelectorAll("link")) {
@@ -228,28 +239,31 @@ export async function makeOfflineCopy(
     titleElement.textContent = title;
     head.querySelectorAll("title").forEach((element) => element.remove());
     head.prepend(charset, policy, viewport, titleElement);
-    if (!original) {
-      const style = document.createElement("style");
-      style.textContent = readerStyle;
-      head.append(style);
-      const heading = document.createElement("h1");
-      heading.textContent = title;
-      body.querySelector("article")?.prepend(heading);
+    if (original) {
+      const note = document.createElement("p");
+      note.style.cssText =
+        "position:relative;z-index:1;padding:8px 12px;background:#edf3ea;color:#254130;font:14px/1.4 system-ui";
+      const originalLink = document.createElement("a");
+      originalLink.href = url;
+      originalLink.rel = "noreferrer noopener";
+      originalLink.textContent = "Open original";
+      note.append(
+        "Bookmarkable offline copy · ",
+        ...(omitted ? ["Some publisher assets were unavailable · "] : []),
+        originalLink,
+      );
+      body.prepend(note);
+    } else {
+      const main = body.querySelector("main");
+      if (!main) throw new Error("The article HTML could not be exported.");
+      decorateOfflineReader(head, main, {
+        title,
+        url,
+        byline,
+        capturedAt,
+        missingImages: omitted > 0,
+      });
     }
-
-    const note = document.createElement("p");
-    note.style.cssText =
-      "position:relative;z-index:1;padding:8px 12px;background:#edf3ea;color:#254130;font:14px/1.4 system-ui";
-    const originalLink = document.createElement("a");
-    originalLink.href = url;
-    originalLink.rel = "noreferrer noopener";
-    originalLink.textContent = "Open original";
-    note.append(
-      "Bookmarkable offline copy · ",
-      ...(omitted ? ["Some publisher assets were unavailable · "] : []),
-      originalLink,
-    );
-    body.prepend(note);
     return "<!doctype html>\n" + root.outerHTML;
   } finally {
     dom.window.close();

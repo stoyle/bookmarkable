@@ -65,7 +65,7 @@ function readerParams({
 let savingOffline = $state(false);
 let offlineMessage = $state("");
 
-async function downloadOffline() {
+async function downloadOffline(layout: ReaderStyle) {
   if (!data.selected || savingOffline) return;
   const version = data.selected;
   const id = bookmark.id;
@@ -73,10 +73,13 @@ async function downloadOffline() {
   savingOffline = true;
   offlineMessage = "Preparing offline copy…";
   try {
-    const response = await fetch(`/read/${id}/offline?version=${version}`, {
-      method: "POST",
-      headers: { Accept: "application/json" },
-    });
+    const response = await fetch(
+      `/read/${id}/offline?version=${version}&layout=${layout}`,
+      {
+        method: "POST",
+        headers: { Accept: "application/json" },
+      },
+    );
     if (!response.ok) {
       const result = await response.json().catch(() => null);
       throw new Error(result?.message ?? "Could not prepare an offline copy.");
@@ -86,7 +89,7 @@ async function downloadOffline() {
     anchor.href = object;
     anchor.download = `${
       title.replace(/[\\/:*?"<>|]/g, "-").slice(0, 100)
-    }-v${version}.html`;
+    }-v${version}-${layout}.html`;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
@@ -760,9 +763,18 @@ function appendTag() {
           </div>
         </div>
         {#if data.selected && !bookmark.trashed_at && (article.article_html || article.has_original)}
-          <button type="button" class="button quiet" disabled={savingOffline} onclick={downloadOffline}>
-            <Icon name="download" size={16} /> Keep offline copy
-          </button>
+          <div class="reader-downloads">
+            {#if article.article_html}
+              <button type="button" class="button quiet" disabled={savingOffline} onclick={() => downloadOffline("reader")}>
+                <Icon name="download" size={16} /> Download Reader HTML
+              </button>
+            {/if}
+            {#if article.has_original}
+              <button type="button" class="button quiet" disabled={savingOffline} onclick={() => downloadOffline("original")}>
+                <Icon name="download" size={16} /> Download original layout
+              </button>
+            {/if}
+          </div>
           <p role="status" class:visually-hidden={!offlineMessage}>{offlineMessage}</p>
         {/if}
         <label class="auto-read-setting">

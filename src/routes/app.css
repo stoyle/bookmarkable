@@ -719,6 +719,13 @@ mark {
 .reader-tools-panel .status {
   margin: 0;
 }
+.reader-downloads {
+  display: grid;
+  gap: 4px;
+}
+.reader-downloads button {
+  justify-content: flex-start;
+}
 .auto-read-setting {
   display: flex;
   align-items: center;
