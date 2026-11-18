@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { readerHighlightInput } from "../src/lib/bookmark-input.ts";
+import {
+  passageNoteInput,
+  readerHighlightInput,
+} from "../src/lib/bookmark-input.ts";
 import { passageRange, selectedPassage } from "../src/lib/passage-range.ts";
 
 Deno.test("passage offsets preserve inline markup and repeated text", () => {
@@ -43,4 +46,16 @@ Deno.test("passage offsets preserve inline markup and repeated text", () => {
   selection.addRange(range);
   assert.equal(selectedPassage(article, selection), null);
   window.close();
+});
+
+Deno.test("passage notes accept blank edits and enforce the storage limit", () => {
+  assert.deepEqual(passageNoteInput.parse({ note: "  Keep this.\n" }), {
+    note: "Keep this.",
+  });
+  assert.deepEqual(passageNoteInput.parse({ note: "" }), { note: "" });
+  assert.equal(passageNoteInput.safeParse({ note: "\0" }).success, false);
+  assert.equal(
+    passageNoteInput.safeParse({ note: "x".repeat(2001) }).success,
+    false,
+  );
 });

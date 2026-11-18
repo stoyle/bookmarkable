@@ -7,6 +7,7 @@ import ThemeToggle from "#lib/ThemeToggle.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
 import {
+  passageNoteInput,
   type ReaderHighlight,
   readerHighlightInput,
 } from "#lib/bookmark-input.ts";
@@ -104,6 +105,11 @@ let passageRoot: HTMLDivElement | undefined = $state();
 let selection = $state<ReaderHighlight | null>(null);
 let passageBusy = $state(false);
 let passageMessage = $state("");
+let editingPassage = $state<string | null>(null);
+let passageNote = $state("");
+let passagesOpen = $state(false);
+let passagesMenu = $state<HTMLDetailsElement>();
+let toolsMenu: HTMLDetailsElement;
 
 $effect(() => {
   if (!passageMessage) return;
@@ -130,6 +136,8 @@ $effect(() => {
 
   const paint = new Highlight();
   paint.type = "highlight";
+  const active = new Highlight();
+  active.priority = 1;
   for (const passage of highlights) {
     if (
       passage.version !== version || passage.start_offset === null ||
@@ -141,38 +149,65 @@ $effect(() => {
       passage.end_offset,
       passage.quote,
     );
-    if (range) paint.add(range);
+    if (range) {
+      paint.add(range);
+      if (passage.id === data.passageId) active.add(range);
+    }
   }
   CSS.highlights.set("bookmarkable-passages", paint);
-  return () => CSS.highlights.delete("bookmarkable-passages");
+  CSS.highlights.set("bookmarkable-active-passage", active);
+  return () => {
+    CSS.highlights.delete("bookmarkable-passages");
+    CSS.highlights.delete("bookmarkable-active-passage");
+  };
 });
 
-async function updatePassage(removeId?: string) {
+async function updatePassage(
+  change: { remove: string } | { note: string } | null = null,
+) {
   if (passageBusy) return;
-  const input = removeId ? null : readerHighlightInput.safeParse(selection);
-  if (input && !input.success) {
+  const input = change && "note" in change
+    ? passageNoteInput.safeParse({ note: passageNote })
+    : change
+    ? null
+    : readerHighlightInput.safeParse(selection);
+  if (input?.error) {
     passageMessage = input.error.issues[0].message;
     return;
   }
   const id = bookmark.id;
-  const endpoint = `/read/${id}/highlights`;
+  const highlightId = change &&
+    ("note" in change ? change.note : change.remove);
+  const endpoint = `/read/${id}/highlights${
+    highlightId ? `?id=${highlightId}` : ""
+  }`;
+  const method = !change ? "POST" : "note" in change ? "PATCH" : "DELETE";
   passageBusy = true;
   passageMessage = "";
   try {
-    const response = removeId
-      ? await fetch(`${endpoint}?id=${removeId}`, { method: "DELETE" })
-      : await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input?.data),
-      });
+    const response = await fetch(endpoint, {
+      method,
+      ...(input?.success
+        ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input.data),
+        }
+        : {}),
+    });
     if (!response.ok) {
       const result = await response.json().catch(() => null);
       throw new Error(result?.error ?? "Could not update the passage.");
     }
     if (bookmark.id === id) {
-      if (!removeId) window.getSelection()?.removeAllRanges();
-      passageMessage = removeId ? "Passage removed." : "Passage highlighted.";
+      if (method === "POST") {
+        window.getSelection()?.removeAllRanges();
+        passageMessage = "Passage highlighted.";
+      } else if (method === "PATCH") {
+        editingPassage = null;
+        passageMessage = "Note saved.";
+      } else {
+        passageMessage = "Passage removed.";
+      }
     }
     await invalidate("app:reader");
   } catch (error) {
@@ -190,15 +225,58 @@ afterNavigate(({ from, to }) => {
   if (from?.url.href !== to?.url.href) {
     selection = null;
     passageMessage = "";
+    editingPassage = null;
+    passagesOpen = data.showPassages;
+    if (passagesOpen) toolsOpen = false;
   }
 });
 
-function highlightVersion(version: number) {
-  return `?${new URLSearchParams({
+function highlightVersion(version: number, passageId?: string) {
+  const params = new URLSearchParams({
     from: data.back,
     style: "reader",
     version: String(version),
-  })}`;
+  });
+  if (passageId) params.set("passage", passageId);
+  return `?${params}`;
+}
+
+function originalPassageLink(quote: string) {
+  const url = new URL(bookmark.url);
+  const text = quote.trim().replace(/\s+/gu, " ");
+  const encoded = encodeURIComponent(text.toWellFormed()).replaceAll(
+    "-",
+    "%2D",
+  );
+  const hash = url.hash.split(":~:")[0];
+  url.hash = `${hash}:~:text=${encoded}`;
+  return url.href;
+}
+
+function scrollToPassage(id: string) {
+  const root = passageRoot;
+  const passage = data.highlights.find((passage) => passage.id === id);
+  if (
+    !root || !passage || passage.version !== data.selected ||
+    passage.start_offset === null || passage.end_offset === null
+  ) return false;
+  const range = passageRange(
+    root,
+    passage.start_offset,
+    passage.end_offset,
+    passage.quote,
+  );
+  const rect = range?.getClientRects()[0];
+  if (!rect) return false;
+  passagesOpen = false;
+  root.focus({ preventScroll: true });
+  const toolbar = readerLayout.querySelector(".reader-bar");
+  window.scrollTo({
+    top: window.scrollY + rect.top -
+      (toolbar?.getBoundingClientRect().bottom ?? 0) - 32,
+    behavior: "instant",
+  });
+  return true;
 }
 
 let layout = $derived<ReaderStyle>(originalView ? "original" : "reader");
@@ -365,13 +443,20 @@ function observeScrollIntent(event: Event) {
   if (
     target instanceof HTMLElement && (
       target.isContentEditable ||
-      target.closest("input, textarea, select, dialog, .reader-tools")
+      target.closest("input, textarea, select, dialog, .reader-popover")
     )
   ) return;
   userScrollUntil = performance.now() + 1800;
 }
 
 function readerKeydown(event: KeyboardEvent) {
+  if (
+    event.key === "Escape" && !event.defaultPrevented && !event.isComposing &&
+    !document.querySelector("dialog[open]") && closeReaderPopover(true)
+  ) {
+    event.preventDefault();
+    return;
+  }
   if (
     event.defaultPrevented || event.isComposing ||
     !["ArrowDown", "PageDown", "End", " "].includes(event.key) ||
@@ -454,7 +539,10 @@ afterNavigate(async () => {
   if (id !== bookmark.id || originalView || view !== lastReaderView) return;
   const extent = windowExtent();
   const offset = restoredOffset(data.resumePosition, extent);
-  if (data.resumePosition) {
+  const passage = data.passageId;
+  const jumped = passage && !data.comparison && scrollToPassage(passage);
+  if (passage && !jumped) passageMessage = "This passage is unavailable here.";
+  if (!jumped && data.resumePosition) {
     window.scrollTo({ top: offset, behavior: "instant" });
   }
   previousScroll = Math.max(0, Math.round(window.scrollY));
@@ -511,13 +599,22 @@ let tagDraft = $derived(
 let newTag = $state("");
 let detailsOpen = $state(false);
 let toolsOpen = $state(false);
-let toolsToggle: HTMLElement;
 let notice = $state<{ text: string; error: boolean }>();
 let backLink: HTMLAnchorElement;
 let originalLink: HTMLAnchorElement;
 let stateButton = $state<HTMLButtonElement>();
 let changingState = $state(false);
 let readerLayout: HTMLDivElement;
+
+function closeReaderPopover(focus = false) {
+  const open = passagesOpen ? passagesMenu : toolsOpen ? toolsMenu : null;
+  if (!open) return false;
+  passagesOpen = false;
+  toolsOpen = false;
+  if (focus) open.querySelector("summary")?.focus();
+  return true;
+}
+
 const shortcuts = {
   m: () => {
     if (!stateButton || stateButton.disabled) return false;
@@ -525,15 +622,7 @@ const shortcuts = {
   },
   o: () => originalLink.click(),
   Escape: () => {
-    const menu = readerLayout.querySelector<HTMLDetailsElement>(
-      ".reader-tools[open]",
-    );
-    if (menu) {
-      menu.open = false;
-      menu.querySelector("summary")?.focus();
-    } else {
-      backLink.click();
-    }
+    if (!closeReaderPopover(true)) backLink.click();
   },
 };
 
@@ -577,7 +666,14 @@ function appendTag() {
   ontouchmove={observeScrollIntent}
   onkeydown={readerKeydown}
   onstorage={syncReadingPreference}
+  onblur={() => {
+    if (frame && document.activeElement === frame) closeReaderPopover();
+  }}
   onpointerdown={(event) => {
+    if (event.target instanceof Node) {
+      if (toolsOpen && !toolsMenu.contains(event.target)) toolsOpen = false;
+      if (passagesOpen && !passagesMenu?.contains(event.target)) passagesOpen = false;
+    }
     if (event.clientX >= document.documentElement.clientWidth) observeScrollIntent(event);
   }}
   onpagehide={() => flushPosition()}
@@ -635,8 +731,21 @@ function appendTag() {
       {/if}
     </form>
     {/if}
-    <details class="reader-tools" bind:open={toolsOpen}>
-      <summary class="button icon-only" title="Article options" aria-label="Article options" bind:this={toolsToggle}>
+    {#if data.highlights.length || article.article_html}
+    <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen}>
+      <summary class="button passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`}
+        onclick={() => toolsOpen = false}>
+        <Icon name="quote" size={16} />
+        {#if data.highlights.length}<span>{data.highlights.length}</span>{/if}
+      </summary>
+      <div class="reader-tools-panel saved-passages">
+        <h2>Passages</h2>
+        {@render passages()}
+      </div>
+    </details>
+    {/if}
+    <details class="reader-tools reader-popover" bind:this={toolsMenu} bind:open={toolsOpen}>
+      <summary class="button icon-only" title="Article options" aria-label="Article options" onclick={() => passagesOpen = false}>
         <Icon name="more" size={18} />
       </summary>
       <div class="reader-tools-panel">
@@ -668,36 +777,6 @@ function appendTag() {
         </label>
         {#if !bookmark.trashed_at}{@render bookmarkDetails()}{/if}
         {@render history()}
-        <details class="bookmark-details saved-passages">
-          <summary>Passages{data.highlights.length ? ` (${data.highlights.length})` : ""}</summary>
-          {#if (originalView || data.comparison) && article.article_html && data.selected}
-            <p><a href={highlightVersion(data.selected)}>Open Reader view</a> to highlight text.</p>
-          {:else if !bookmark.trashed_at && article.article_html}
-            <p>Select article text to highlight a passage.</p>
-          {/if}
-          {#if data.highlights.length}
-            <ul>
-              {#each data.highlights as passage (passage.id)}
-                <li>
-                  <blockquote>{passage.quote}</blockquote>
-                  <div class="passage-actions">
-                    {#if passage.version}
-                      <a href={highlightVersion(passage.version)}>Version {passage.version}</a>
-                    {:else}
-                      <span>From original page</span>
-                    {/if}
-                    {#if !bookmark.trashed_at}
-                      <button type="button" class="button quiet" disabled={passageBusy}
-                        onclick={() => updatePassage(passage.id)}>Remove</button>
-                    {/if}
-                  </div>
-                </li>
-              {/each}
-            </ul>
-          {:else}
-            <p>No passages saved yet.</p>
-          {/if}
-        </details>
       </div>
     </details>
   </div>
@@ -769,7 +848,7 @@ function appendTag() {
   {#if article.article_html}
     <article class="article-body" aria-label={displayTitle}>
       <!-- Article HTML is sanitized by the server before storage. -->
-      <div bind:this={passageRoot}>{@html article.article_html}</div>
+      <div bind:this={passageRoot} tabindex="-1">{@html article.article_html}</div>
     </article>
   {:else}
     <div class="reader-status" role="status">
@@ -786,6 +865,68 @@ function appendTag() {
 {/if}
 </div>
 
+{#snippet passages()}
+  {#if (originalView || data.comparison) && article.article_html && data.selected}
+    <p
+  class="passage-hint"><a href={highlightVersion(data.selected)}>Open Reader view</a> to highlight text.</p>
+  {:else if !bookmark.trashed_at && article.article_html}
+    <p class="passage-hint">Select article text to highlight a passage.</p>
+  {/if}
+  {#if data.highlights.length}
+    <ul>
+      {#each data.highlights as passage (passage.id)}
+        <li>
+          <blockquote>{passage.quote}</blockquote>
+          {#if editingPassage === passage.id}
+            <form class="passage-note-form" onsubmit={(event) => {
+              event.preventDefault();
+              void updatePassage({ note: passage.id });
+            }}>
+              <label for={`note-${passage.id}`}>Passage note</label>
+              <textarea id={`note-${passage.id}`} maxlength="2000" rows="3" bind:value={passageNote}></textarea>
+              <div class="passage-actions">
+                <button class="button primary" disabled={passageBusy}>Save note</button>
+                <button type="button" class="button quiet" disabled={passageBusy}
+                  onclick={() => editingPassage = null}>Cancel</button>
+              </div>
+            </form>
+          {:else if passage.note}
+            <p class="passage-note">{passage.note}</p>
+          {/if}
+          <div class="passage-actions">
+            {#if passage.version}
+              <a href={highlightVersion(passage.version, passage.id)} onclick={(event) => {
+                if (
+                  passage.id === data.passageId && !originalView && !data.comparison &&
+                  !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
+                  scrollToPassage(passage.id)
+                ) event.preventDefault();
+              }}>Jump to passage</a>
+            {:else}
+              <a href={originalPassageLink(passage.quote)} target="_blank" rel="noreferrer">
+                Find on original <Icon name="external" size={13} />
+              </a>
+            {/if}
+            {#if !bookmark.trashed_at && editingPassage !== passage.id}
+              <button type="button" class="button quiet" disabled={passageBusy}
+                onclick={async () => {
+                  editingPassage = passage.id;
+                  passageNote = passage.note;
+                  await tick();
+                  document.getElementById(`note-${passage.id}`)?.focus();
+                }}>{passage.note ? "Edit note" : "Add note"}</button>
+              <button type="button" class="button quiet" disabled={passageBusy}
+                onclick={() => updatePassage({ remove: passage.id })}>Remove</button>
+            {/if}
+          </div>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="passage-hint">No passages saved yet.</p>
+  {/if}
+{/snippet}
+
 {#snippet bookmarkDetails()}
   <details class="bookmark-details" bind:open={detailsOpen}>
   <summary>Title, tags and notes</summary>
@@ -796,7 +937,7 @@ function appendTag() {
           tagOverride = undefined;
           toolsOpen = false;
           detailsOpen = false;
-          toolsToggle.focus();
+          toolsMenu.querySelector("summary")?.focus();
         }
       }}
   >

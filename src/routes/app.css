@@ -454,6 +454,10 @@ textarea,
   font-size: 13px;
   line-height: 1.45;
 }
+.bookmark-passages {
+  color: var(--green);
+  font-weight: 600;
+}
 .bookmark-row h2 {
   margin: 4px 0 0;
   font-size: clamp(18px, 2.4vw, 22px);
@@ -590,13 +594,13 @@ mark {
 .lifecycle-actions {
   flex-wrap: wrap;
 }
-.reader-tools summary {
+.reader-popover summary {
   cursor: pointer;
 }
-.reader-tools > summary {
+.reader-popover > summary {
   list-style: none;
 }
-.reader-tools > summary::-webkit-details-marker {
+.reader-popover > summary::-webkit-details-marker {
   display: none;
 }
 .reader-tools-panel {
@@ -1309,6 +1313,32 @@ mark {
   color: #2d2315;
 }
 
+.article-body ::highlight(bookmarkable-active-passage) {
+  background-color: #ffbf65;
+  color: #2d2315;
+}
+
+.passage-toggle {
+  min-width: 34px;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-popover[open] > summary {
+  background: var(--accent);
+}
+
+.saved-passages h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.passage-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .saved-passages ul {
   list-style: none;
   padding: 0;
@@ -1329,8 +1359,37 @@ mark {
 .passage-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: .5rem;
+  font-size: 13px;
+}
+
+.passage-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.passage-note,
+.passage-note-form {
+  margin: 0 0 .6rem;
+  font-size: 14px;
+}
+
+.passage-note {
+  padding-inline-start: .65rem;
+  border-inline-start: 2px solid var(--line);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.passage-note-form {
+  display: grid;
+  gap: .4rem;
+}
+
+.passage-note-form textarea {
+  width: 100%;
 }
 
 .passage-feedback {

@@ -15,7 +15,7 @@ const sections = {
     WHERE b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours'
     ORDER BY v.bookmark_id, v.version`,
   highlights:
-    `SELECT h.id, h.bookmark_id, h.version, h.start_offset, h.end_offset, h.quote, h.created_at
+    `SELECT h.id, h.bookmark_id, h.version, h.start_offset, h.end_offset, h.quote, h.note, h.created_at
     FROM bookmark_highlights AS h JOIN bookmarks AS b ON b.id = h.bookmark_id
     WHERE b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours'
     ORDER BY h.bookmark_id, h.created_at, h.id`,

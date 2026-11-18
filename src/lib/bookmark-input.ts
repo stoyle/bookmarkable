@@ -94,3 +94,12 @@ export const readerHighlightInput = z.object({
   "The selection no longer matches this passage.",
 );
 export type ReaderHighlight = z.infer<typeof readerHighlightInput>;
+
+export const passageNoteInput = z.object({
+  note: z.string().max(2000, "Use up to 2,000 characters for a note.")
+    .refine(
+      (note) => !note.includes("\0"),
+      "The note contains an invalid character.",
+    )
+    .transform((note) => note.trim()),
+});

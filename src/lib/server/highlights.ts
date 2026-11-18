@@ -8,11 +8,12 @@ interface SavedHighlight {
   start_offset: number | null;
   end_offset: number | null;
   quote: string;
+  note: string;
 }
 
 export async function listHighlights(id: string) {
   const result = await database().query<SavedHighlight>(
-    `SELECT id, version, start_offset, end_offset, quote FROM bookmark_highlights
+    `SELECT id, version, start_offset, end_offset, quote, note FROM bookmark_highlights
      WHERE bookmark_id = $1 ORDER BY created_at, id`,
     [id],
   );
@@ -77,4 +78,20 @@ export async function removeHighlight(id: string, highlightId: string) {
     [highlightId, id],
   );
   return Boolean(result.rowCount);
+}
+
+export async function setHighlightNote(
+  id: string,
+  highlightId: string,
+  note: string,
+) {
+  const result = await database().query(
+    `WITH active AS (
+      SELECT id FROM bookmarks WHERE id = $1 AND trashed_at IS NULL FOR UPDATE
+    )
+    UPDATE bookmark_highlights AS h SET note = $3
+    FROM active WHERE h.bookmark_id = active.id AND h.id = $2`,
+    [id, highlightId, note],
+  );
+  return result.rowCount === 1;
 }

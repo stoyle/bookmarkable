@@ -58,7 +58,9 @@ hosting it on the web.
   Bulk actions apply to explicitly selected bookmarks on the current page.
 - Preserve a Reader highlight's exact range and quote with its saved version.
   Show bookmarklet passages alongside highlights and keep their publisher
-  selection as a quote.
+  selection as a quote. Link Reader highlights to the saved range and show
+  passage counts in the library and reader. Keep passage notes editable and
+  include them in the library export.
 - Keep the versioned JSON export portable. Include bookmark metadata, lifecycle
   and reading state, progress, saved article versions, and passages. Omit
   expired trash and keep original image URLs.
@@ -100,6 +102,8 @@ hosting it on the web.
   self-managed or managed Postgres. Use Postgres full-text search.
 - Use dbmate for versioned SQL migrations in `migrations/`. Test migration
   changes with `mise run test:migrations`.
+- Keep captured HTML in `bookmark_versions`. Keep the current extracted text on
+  `bookmarks` for full-text search.
 - Keep public-page preview and capture on the shared `fetchPublicPage` path in
   `src/lib/server/public-url.ts`. Sanitize stored article HTML and keep original
   layouts in the script-free sandbox. The `/updates` event stream uses Postgres

@@ -123,6 +123,9 @@ export const load: PageServerLoad = async (
     comparison,
     suggestedTags,
     highlights,
+    passageId: bookmarkId.safeParse(url.searchParams.get("passage")).data ??
+      null,
+    showPassages: url.searchParams.get("passages") === "1",
     style,
     back: libraryReturn(url.searchParams.get("from")),
     resumePosition: comparison

@@ -25,6 +25,7 @@ let { name, size = 20 }: {
     | "health"
     | "info"
     | "compare"
+    | "quote"
     | "more";
   size?: number;
 } = $props();
@@ -80,6 +81,8 @@ let { name, size = 20 }: {
     <circle cx="12" cy="12" r="8.5"/><path d="M12 11v5m0-8h.01" />
   {:else if name === "compare"}
     <path d="M4 7h16m-3-3 3 3-3 3M20 17H4m3-3-3 3 3 3" />
+  {:else if name === "quote"}
+    <path d="M10 8H6a2 2 0 0 0-2 2v5h5v-3H6m14-4h-4a2 2 0 0 0-2 2v5h5v-3h-3" />
   {:else if name === "tag"}
     <path d="M3 4h8l10 10-7 7L3 11zM7 8h.01" />
   {:else if name === "health"}

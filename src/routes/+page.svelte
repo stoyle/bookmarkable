@@ -242,8 +242,9 @@ const date = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
-function readUrl(id: string) {
-  return readerUrl(id, activeUrl);
+function readUrl(id: string, passages = false) {
+  const href = readerUrl(id, activeUrl);
+  return passages ? `${href}${href.includes("?") ? "&" : "?"}passages=1` : href;
 }
 
 let hasFilters = $derived(
@@ -593,6 +594,12 @@ function actionUrl(name: string) {
                 <time datetime={bookmark.saved_at.toISOString()}>Added {date.format(bookmark.saved_at)}</time>
                 {#if filters.view === "queue" && bookmark.reading_minutes}
                   <span aria-hidden="true">·</span><span>{bookmark.reading_minutes} min read</span>
+                {/if}
+                {#if bookmark.passage_count}
+                  <span aria-hidden="true">·</span>
+                  <a class="bookmark-passages" href={readUrl(bookmark.id, true)}>
+                    {bookmark.passage_count} {bookmark.passage_count === 1 ? "passage" : "passages"}
+                  </a>
                 {/if}
                 {#if bookmark.trashed_at}
                   <span aria-hidden="true">·</span>

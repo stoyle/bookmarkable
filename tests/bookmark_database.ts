@@ -26,6 +26,7 @@ import {
   listHighlights,
   removeHighlight,
   saveHighlight,
+  setHighlightNote,
 } from "../src/lib/server/highlights.ts";
 import assert from "node:assert/strict";
 import { readLibraryFilters } from "../src/lib/library-url.ts";
@@ -141,6 +142,22 @@ try {
   const passages = await listHighlights(oldest.id);
   assert.equal(passages.length, 2);
   assert.deepEqual(passages.map(({ version }) => version), [1, null]);
+  assert.equal(passages[0].note, "");
+  assert.equal(
+    await setHighlightNote(newer.id, passages[0].id, "Wrong"),
+    false,
+  );
+  assert.equal(
+    await setHighlightNote(oldest.id, passages[0].id, "My note"),
+    true,
+  );
+  assert.equal((await listHighlights(oldest.id))[0].note, "My note");
+  assert.equal(
+    await setHighlightNote(oldest.id, passages[1].id, "Quote note"),
+    true,
+  );
+  assert.equal(await setHighlightNote(oldest.id, passages[1].id, ""), true);
+  assert.equal((await listBookmarks(queue)).bookmarks[0].passage_count, 2);
   let exported = "";
   for await (const chunk of libraryExport()) exported += chunk;
   const backup = JSON.parse(exported);
@@ -154,9 +171,11 @@ try {
     backup.highlights.map(({ quote }: { quote: string }) => quote),
     ["HTML", "Original selection"],
   );
+  assert.equal(backup.highlights[0].note, "My note");
   assert.equal(await removeHighlight(newer.id, passages[0].id), false);
   assert.equal(await removeHighlight(oldest.id, passages[0].id), true);
   assert.equal((await listHighlights(oldest.id)).length, 1);
+  assert.equal((await listBookmarks(queue)).bookmarks[0].passage_count, 1);
 
   await db.query(
     "UPDATE bookmark_versions SET original_html = '<p>Original</p>' WHERE bookmark_id = $1 AND version = 1",

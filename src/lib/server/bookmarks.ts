@@ -24,13 +24,17 @@ interface BookmarkSummary {
   read_at: Date | null;
   capture_state: CaptureState;
   has_reader: boolean;
+  passage_count: number;
   import_capture: boolean;
   archived_at: Date | null;
   trashed_at: Date | null;
 }
 
-interface Bookmark
-  extends Omit<BookmarkSummary, "snippet" | "reading_minutes" | "has_reader"> {
+interface Bookmark extends
+  Omit<
+    BookmarkSummary,
+    "snippet" | "reading_minutes" | "has_reader" | "passage_count"
+  > {
   title_override: string | null;
   byline: string | null;
   notes: string;
@@ -131,6 +135,7 @@ export async function listBookmarks(
          SELECT FROM bookmark_versions AS v
          WHERE v.bookmark_id = m.id AND v.version = m.latest_version AND v.article_html IS NOT NULL
        ) AS has_reader,
+       (SELECT count(*)::int FROM bookmark_highlights AS h WHERE h.bookmark_id = m.id) AS passage_count,
        CASE WHEN $1 = 'queue' AND article_text <> '' THEN
          ceil(cardinality(regexp_split_to_array(article_text, '[[:space:]]+')) / 230.0)::int
        END AS reading_minutes,
