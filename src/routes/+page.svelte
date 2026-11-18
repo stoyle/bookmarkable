@@ -14,7 +14,6 @@ import {
   libraryQuery,
   libraryUrl,
   readerUrl,
-  readLibraryFilters,
   snippetEnd,
   snippetStart,
 } from "#lib/library-url.ts";
@@ -89,6 +88,9 @@ let title = $derived(
 );
 let activeUrl = $derived(libraryUrl(filters));
 let searchDraft = $state<string>();
+type SearchOptions = Pick<LibraryFilters, "tag" | "host" | "status" | "sort">;
+let filterDraft = $state<Partial<SearchOptions>>({});
+let searchOptions = $derived({ ...filters, ...filterDraft });
 let searchValue = $derived(searchDraft ?? filters.query);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchNavigation: { href: string } | undefined;
@@ -110,25 +112,36 @@ beforeNavigate(({ type, to }) => {
 });
 
 afterNavigate(() => {
-  if (!searchNavigation) searchDraft = undefined;
+  if (!searchNavigation) {
+    searchDraft = undefined;
+    filterDraft = {};
+  }
 });
 
 onDestroy(clearSearchTimer);
 
-async function updateSearch(patch: Partial<LibraryFilters> = {}) {
+async function updateSearch(replace = true) {
   clearSearchTimer();
-  const query = libraryQuery(searchValue);
-  const href = libraryUrl({ ...filters, ...patch, query, page: 1 });
+  const href = libraryUrl({
+    ...searchOptions,
+    query: libraryQuery(searchValue),
+    page: 1,
+  });
   if (href === activeUrl && !searchNavigation) return;
   const request = searchNavigation = { href };
   try {
     await goto(request.href, {
-      replace: Object.keys(patch).length === 0,
+      replace,
       reset: false,
     });
   } finally {
     if (searchNavigation === request) searchNavigation = undefined;
   }
+}
+
+function changeFilter(options: Partial<SearchOptions>) {
+  filterDraft = { ...filterDraft, ...options };
+  void updateSearch(false);
 }
 
 function typeSearch(value: string) {
@@ -248,6 +261,9 @@ function actionUrl(name: string) {
         <label for="save-fallback-url">Article URL</label>
         <input id="save-fallback-url" name="url" type="url" maxlength="4096" required
           value={form && "input" in form ? form.input : ""}>
+        <label for="save-fallback-tags">Tags (optional)</label>
+        <input id="save-fallback-tags" name="tags" type="text" maxlength="800"
+          value={form && "tags" in form ? form.tags : ""}>
         <button class="button primary">Save link</button>
       </form>
     </noscript>
@@ -263,12 +279,7 @@ function actionUrl(name: string) {
     <form method="GET" action="/" class="search-form" role="search"
       onsubmit={(event) => {
         event.preventDefault();
-        const params = new URLSearchParams();
-        for (const [key, value] of new FormData(event.currentTarget)) {
-          if (typeof value === "string") params.set(key, value);
-        }
-        const { tag, host, status, sort } = readLibraryFilters(params);
-        void updateSearch({ tag, host, status, sort });
+        void updateSearch();
       }}
     >
       {#if filters.view !== "library"}<input type="hidden" name="view" value={filters.view}>{/if}
@@ -295,8 +306,8 @@ function actionUrl(name: string) {
       <button class="button quiet">Search</button>
       {#if filters.view === "queue"}
         <label class="visually-hidden" for="sort">Queue order</label>
-        <select id="sort" name="sort" value={filters.sort}
-          onchange={(event) => void updateSearch({sort: event.currentTarget.value === "oldest" ? "oldest" : ""})}>
+        <select id="sort" name="sort" value={searchOptions.sort}
+          onchange={(event) => changeFilter({sort: event.currentTarget.value === "oldest" ? "oldest" : ""})}>
           <option value="">{filters.query ? "Best match" : "Newest first"}</option>
           <option value="oldest">Oldest first</option>
         </select>
@@ -305,16 +316,16 @@ function actionUrl(name: string) {
         <summary class="button quiet">Filters{filters.host || filters.tag || filters.status ? " •" : ""}</summary>
         <div class="search-filter-options">
           <label for="host">Website</label>
-          <select id="host" name="host" value={filters.host}
-            onchange={(event) => void updateSearch({ host: event.currentTarget.value })}>
+          <select id="host" name="host" value={searchOptions.host}
+            onchange={(event) => changeFilter({ host: event.currentTarget.value })}>
             <option value="">All websites</option>
             {#if filters.host && !data.hosts.includes(filters.host)}<option value={filters.host}>{filters.host}</option>{/if}
             {#each data.hosts as host (host)}<option value={host}>{host}</option>{/each}
           </select>
           {#if filters.view !== "trash"}
             <label for="tag">Tag</label>
-            <select id="tag" name="tag" value={filters.tag}
-              onchange={(event) => void updateSearch({ tag: event.currentTarget.value })}>
+            <select id="tag" name="tag" value={searchOptions.tag}
+              onchange={(event) => changeFilter({ tag: event.currentTarget.value })}>
               <option value="">All tags</option>
               {#if filters.tag && !data.tags.includes(filters.tag)}<option value={filters.tag}>{filters.tag}</option>{/if}
               {#each data.tags as tag (tag)}<option value={tag}>{tag}</option>{/each}
@@ -322,10 +333,10 @@ function actionUrl(name: string) {
           {/if}
           {#if filters.view !== "queue"}
             <label for="status">Reading status</label>
-            <select id="status" name="status" value={filters.status}
+            <select id="status" name="status" value={searchOptions.status}
               onchange={(event) => {
                 const value = event.currentTarget.value;
-                void updateSearch({ status: value === "read" || value === "unread" ? value : "" });
+                changeFilter({ status: value === "read" || value === "unread" ? value : "" });
               }}>
               <option value="">Any status</option>
               <option value="unread">Unread</option>

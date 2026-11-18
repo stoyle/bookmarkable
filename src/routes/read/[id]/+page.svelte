@@ -18,12 +18,9 @@ let displayTitle = $derived(
   bookmarkTitle(data.historical ? article.title : bookmark.title, bookmark.url),
 );
 let originalView = $derived(
-  article.has_original && !data.cleanView && !data.comparison,
+  article.has_original && data.style === "original" && !data.comparison,
 );
 let viewParams = $derived(readerParams());
-let toggleParams = $derived(
-  readerParams({ clean: originalView, compare: null }),
-);
 let older = $derived(
   data.versions.find(({ version }) =>
     data.selected !== null && version < data.selected
@@ -47,12 +44,10 @@ const dateTime = new Intl.DateTimeFormat("en", {
 function readerParams({
   version = data.historical || data.comparison ? data.selected : null,
   compare = data.comparison?.previous ?? null,
-  clean = data.cleanView,
-}: { version?: number | null; compare?: number | null; clean?: boolean } = {}) {
-  const params = new URLSearchParams({ from: data.back });
+}: { version?: number | null; compare?: number | null } = {}) {
+  const params = new URLSearchParams({ from: data.back, style: data.style });
   if (version !== null) params.set("version", String(version));
   if (compare !== null) params.set("compare", String(compare));
-  if (clean) params.set("style", "reader");
   return params;
 }
 let progressVersion = $derived(
@@ -105,8 +100,19 @@ function trackPosition() {
 }
 
 beforeNavigate(() => flushPosition(true));
-afterNavigate(async () => {
+let lastReaderView = "";
+afterNavigate(async ({ from, to }) => {
   const id = bookmark.id;
+  const view = `${id}:${data.selected}:${
+    data.comparison?.previous ?? ""
+  }:${originalView}`;
+  if (lastReaderView && lastReaderView !== view) {
+    toolsOpen = false;
+    detailsOpen = false;
+    newTag = "";
+  }
+  lastReaderView = view;
+  if (from?.url.href === to?.url.href) return;
   const version = progressVersion;
   const offset = data.resumeOffset;
   if (!offset || !version) return;
@@ -147,6 +153,9 @@ let tagDraft = $derived(
 );
 let newTag = $state("");
 let detailsOpen = $state(false);
+let toolsOpen = $state(false);
+let toolsToggle: HTMLElement;
+let notice = $state<{ text: string; error: boolean }>();
 let backLink: HTMLAnchorElement;
 let originalLink: HTMLAnchorElement;
 let stateButton = $state<HTMLButtonElement>();
@@ -160,7 +169,7 @@ const shortcuts = {
   o: () => originalLink.click(),
   Escape: () => {
     const menu = readerLayout.querySelector<HTMLDetailsElement>(
-      ".bookmark-details[open], .bookmark-actions[open]",
+      ".reader-tools[open]",
     );
     if (menu) {
       menu.open = false;
@@ -172,7 +181,17 @@ const shortcuts = {
 };
 
 $effect(() => {
-  if (form?.error) detailsOpen = true;
+  if (form?.error && "tags" in form) {
+    toolsOpen = true;
+    detailsOpen = true;
+    notice = undefined;
+    return;
+  }
+  const text = form?.error || form?.message;
+  notice = text ? { text, error: Boolean(form?.error) } : undefined;
+  if (!text) return;
+  const timeout = setTimeout(() => notice = undefined, 4200);
+  return () => clearTimeout(timeout);
 });
 
 function appendTag() {
@@ -199,24 +218,21 @@ function appendTag() {
 <div class="reading-layout" class:original-view={originalView}
   bind:this={readerLayout}>
 <div class="reader-bar">
-  <a class="reader-back" href={data.back} bind:this={backLink}>
+  <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}>
     <Icon name="arrow-left" size={18} />
     <span>{backLabel}</span>
   </a>
   <div class="reader-actions">
-    <ThemeToggle compact />
-    <ShortcutHelp actions={shortcuts} />
     {#if article.has_original && !data.comparison}
-      <a class="button quiet" href={`?${toggleParams}`} onclick={() => detailsOpen = false}>
-        {originalView ? "Reader view" : "Original layout"}
-      </a>
+      <form method="POST" action={`?/style&${viewParams}`} use:enhance>
+        <button class="button quiet" name="style" value={originalView ? "reader" : "original"}>
+          {originalView ? "Reader view" : "Original layout"}
+        </button>
+      </form>
     {/if}
-    <a class="button quiet original" bind:this={originalLink} href={bookmark.url} target="_blank" aria-label="Open original"
-      rel="noreferrer">
-      <Icon name="external" size={16} /> <span>Open original</span>
-    </a>
     {#if !bookmark.trashed_at}
     <form
+      class="reading-state"
       method="POST"
       action={`?/state&${viewParams}`}
       use:enhance={() => {
@@ -234,88 +250,44 @@ function appendTag() {
         class="button primary" bind:this={stateButton} disabled={changingState}><Icon name={bookmark.read_at ? "clock" : "check"} size={16} /> {action}</button>
       {#if fromQueue}
         <button name="state" value="next" class="button quiet" disabled={changingState}
-          aria-label="Mark read and open next">Read &amp; next <Icon name="arrow-right" size={15} /></button>
+          aria-label="Mark read and open next" title="Mark read and open next"><span>Read &amp; next</span> <Icon name="arrow-right" size={15} /></button>
       {/if}
     </form>
-    {#if originalView}
-      {@render bookmarkDetails()}
     {/if}
-    {/if}
+    <details class="reader-tools" bind:open={toolsOpen}>
+      <summary class="button icon-only" title="Article options" aria-label="Article options" bind:this={toolsToggle}>
+        <Icon name="more" size={18} />
+      </summary>
+      <div class="reader-tools-panel">
+        <div class="reader-tool-links">
+          <a class="button quiet original" bind:this={originalLink} href={bookmark.url}
+            target="_blank" rel="noreferrer">
+            <Icon name="external" size={16} /> Open original
+          </a>
+          <div class="reader-preferences">
+            <ThemeToggle compact />
+            <ShortcutHelp actions={shortcuts} />
+          </div>
+        </div>
+        {#if !bookmark.trashed_at}{@render bookmarkDetails()}{/if}
+        {@render history()}
+      </div>
+    </details>
   </div>
 </div>
+<p class="reader-notice" class:visually-hidden={!notice} class:failure={notice?.error} role="status">
+  {notice?.text ?? ""}
+</p>
 
-<div class="reader-history">
-  <div class="reader-dates">
-    {#if bookmark.trashed_at}
-      <span>In Trash</span>
-    {:else if bookmark.archived_at}
-      <span>Archived</span>
-    {/if}
-    <span>Added <time datetime={bookmark.saved_at.toISOString()}>{date.format(bookmark.saved_at)}</time></span>
-    {#if bookmark.last_checked_at}
-      <span title={bookmark.last_checked_at.toISOString()}>
-        Checked <time datetime={bookmark.last_checked_at.toISOString()}>{dateTime.format(bookmark.last_checked_at)} UTC</time>
-      </span>
-    {/if}
-    <span class="reader-feedback" role="status">
-      {#if working}Refreshing…
-      {:else if bookmark.capture_state === "unavailable" && data.versions.length}Refresh failed
-      {:else if bookmark.last_check_changed === false}No changes
-      {:else if bookmark.last_check_changed && (bookmark.latest_version ?? 0) > 1}
-        Version {bookmark.latest_version} saved
-      {/if}
-    </span>
-  </div>
-
-  <div class="history-actions">
-    {#if !bookmark.trashed_at}
-      <form method="POST" action={`?/capture&${viewParams}`} use:enhance>
-        <button class="button quiet" disabled={working}>Refresh article</button>
-      </form>
-    {/if}
-    <BookmarkActions id={bookmark.id} archived={Boolean(bookmark.archived_at)}
-      trashed={Boolean(bookmark.trashed_at)} action={`?/lifecycle&${viewParams}`} from={data.back} />
-    {#if data.versions.length > 1}
-      <form class="version-form" method="GET">
-        <input type="hidden" name="from" value={data.back}>
-        {#if data.cleanView}<input type="hidden" name="style" value="reader">{/if}
-        <label for="article-version">Version</label>
-        <select id="article-version" name="version" value={data.historical || data.comparison ? String(data.selected) : ""}>
-          {#each data.versions as version (version.version)}
-            <option value={version.version === bookmark.latest_version && !data.comparison ? "" : String(version.version)}>
-              {version.version === bookmark.latest_version ? `Latest · v${version.version}` : `v${version.version}`}
-              {version.captured_at ? ` · ${dateTime.format(version.captured_at)} UTC` : " · Original capture"}
-            </option>
-          {/each}
-        </select>
-        <button class="button quiet">View</button>
-      </form>
-
-      {#if older && !data.comparison}
-        <a class="button quiet" href={`?${readerParams({ version: data.selected, compare: older.version })}`}>Compare versions</a>
-      {:else if data.comparison}
-        <form class="version-form" method="GET">
-          <input type="hidden" name="from" value={data.back}>
-          <input type="hidden" name="version" value={data.selected}>
-          {#if data.cleanView}<input type="hidden" name="style" value="reader">{/if}
-          <label for="compare-version">Compare with</label>
-          <select id="compare-version" name="compare" value={String(data.comparison.previous)}>
-            {#each data.versions.filter(({ version }) => version < (data.selected ?? 0)) as version (version.version)}
-              <option value={String(version.version)}>v{version.version}</option>
-            {/each}
-          </select>
-          <button class="button quiet">Compare</button>
-        </form>
-        <a class="button quiet" href={`?${readerParams({ compare: null })}`}>Back to article</a>
-      {/if}
-    {/if}
-  </div>
-</div>
+{#if working}
+  <span class="visually-hidden" role="status">Checking the original…</span>
+{/if}
 
 {#if data.comparison}
   <main class="reader" id="article">
     <header class="reader-heading">
       <h1>Version {data.comparison.previous} → {data.selected}</h1>
+      <a class="button quiet" href={`?${readerParams({ compare: null })}`}>Back to article</a>
     </header>
     {#if data.comparison.matches}
       <p>The text matches. These versions differ in formatting or other markup.</p>
@@ -330,7 +302,6 @@ function appendTag() {
 {:else if originalView}
   <main class="original-page" id="article">
     <h1 class="visually-hidden">{displayTitle}</h1>
-    {#if form?.message}<p class="visually-hidden" role="status">{form.message}</p>{/if}
     <iframe
       title={`Original layout of ${displayTitle}`}
       src={`/read/${bookmark.id}/original?version=${data.selected}`}
@@ -340,7 +311,6 @@ function appendTag() {
   </main>
 {:else}
 <main class="reader" id="article">
-  {#if form?.message}<p class="visually-hidden" role="status">{form.message}</p>{/if}
   <header class="reader-heading">
     <p class="bookmark-meta">
       <span>{bookmark.domain}</span>
@@ -372,22 +342,22 @@ function appendTag() {
     </div>
   {/if}
 
-  {#if !bookmark.trashed_at}{@render bookmarkDetails()}{/if}
 </main>
 {/if}
 </div>
 
 {#snippet bookmarkDetails()}
   <details class="bookmark-details" bind:open={detailsOpen}>
-  <summary class:button={originalView} class:quiet={originalView}
-    title={originalView ? "Tags and notes" : undefined}>
-      {#if originalView}<Icon name="bookmark" size={15} />{/if}
-      <span>Tags and notes</span>
-    </summary>
+  <summary>Title, tags and notes</summary>
   <form method="POST" action={`?/details&${viewParams}`}
     use:enhance={() => async ({ result, update }) => {
         await update({ reset: false });
-        if (result.type === "success") tagOverride = undefined;
+        if (result.type === "success") {
+          tagOverride = undefined;
+          toolsOpen = false;
+          detailsOpen = false;
+          toolsToggle.focus();
+        }
       }}
   >
       {#if form?.error}
@@ -434,4 +404,71 @@ function appendTag() {
       <button class="button primary">Save details</button>
     </form>
 </details>
+{/snippet}
+
+{#snippet history()}
+  <div class="reader-dates">
+    {#if bookmark.trashed_at}
+      <span>In Trash</span>
+    {:else if bookmark.archived_at}
+      <span>Archived</span>
+    {/if}
+    <span>Added <time datetime={bookmark.saved_at.toISOString()}>{date.format(bookmark.saved_at)}</time></span>
+    {#if bookmark.last_checked_at}
+      <span title={bookmark.last_checked_at.toISOString()}>
+        Checked <time datetime={bookmark.last_checked_at.toISOString()}>{dateTime.format(bookmark.last_checked_at)} UTC</time>
+      </span>
+    {/if}
+    <span class="reader-feedback" role="status">
+      {#if working}Refreshing…
+      {:else if bookmark.capture_state === "unavailable" && data.versions.length}Refresh failed
+      {:else if bookmark.last_check_changed === false}No changes
+      {:else if bookmark.last_check_changed && (bookmark.latest_version ?? 0) > 1}
+        Version {bookmark.latest_version} saved
+      {/if}
+    </span>
+  </div>
+
+  <div class="history-actions">
+    {#if !bookmark.trashed_at}
+      <form method="POST" action={`?/capture&${viewParams}`} use:enhance>
+        <button class="button quiet" disabled={working}>Refresh article</button>
+      </form>
+    {/if}
+    <BookmarkActions inline id={bookmark.id} archived={Boolean(bookmark.archived_at)}
+      trashed={Boolean(bookmark.trashed_at)} action={`?/lifecycle&${viewParams}`} from={data.back} />
+    {#if data.versions.length > 1}
+      <form class="version-form" method="GET">
+        <input type="hidden" name="from" value={data.back}>
+        <input type="hidden" name="style" value={data.style}>
+        <label for="article-version">Version</label>
+        <select id="article-version" name="version" value={data.historical || data.comparison ? String(data.selected) : ""}>
+          {#each data.versions as version (version.version)}
+            <option value={version.version === bookmark.latest_version && !data.comparison ? "" : String(version.version)}>
+              {version.version === bookmark.latest_version ? `Latest · v${version.version}` : `v${version.version}`}
+              {version.captured_at ? ` · ${dateTime.format(version.captured_at)} UTC` : " · Original capture"}
+            </option>
+          {/each}
+        </select>
+        <button class="button quiet">View</button>
+      </form>
+
+      {#if older && !data.comparison}
+        <a class="button quiet" href={`?${readerParams({ version: data.selected, compare: older.version })}`}>Compare versions</a>
+      {:else if data.comparison}
+        <form class="version-form" method="GET">
+          <input type="hidden" name="from" value={data.back}>
+          <input type="hidden" name="version" value={data.selected}>
+          <input type="hidden" name="style" value={data.style}>
+          <label for="compare-version">Compare with</label>
+          <select id="compare-version" name="compare" value={String(data.comparison.previous)}>
+            {#each data.versions.filter(({ version }) => version < (data.selected ?? 0)) as version (version.version)}
+              <option value={String(version.version)}>v{version.version}</option>
+            {/each}
+          </select>
+          <button class="button quiet">Compare</button>
+        </form>
+      {/if}
+    {/if}
+  </div>
 {/snippet}

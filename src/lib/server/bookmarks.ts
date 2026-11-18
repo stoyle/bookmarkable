@@ -120,7 +120,7 @@ export async function listBookmarks(
      )
      SELECT m.id, url, domain, coalesce(title_override, title) AS title, excerpt, thumbnail_url, tags,
        saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, archived_at, trashed_at,
-       CASE WHEN article_text <> '' THEN
+       CASE WHEN $1 = 'queue' AND article_text <> '' THEN
          ceil(cardinality(regexp_split_to_array(article_text, '[[:space:]]+')) / 230.0)::int
        END AS reading_minutes,
        CASE

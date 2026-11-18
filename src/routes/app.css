@@ -273,8 +273,8 @@ textarea,
   color: var(--ink);
   background: var(--surface);
 }
-.search-form select {
-  max-width: min(27%, 160px);
+.search-form > select {
+  max-width: 160px;
 }
 .button {
   display: inline-flex;
@@ -495,10 +495,9 @@ mark {
 
 .reader-bar {
   position: sticky;
-  z-index: 2;
+  z-index: 4;
   top: 0;
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
@@ -517,10 +516,66 @@ mark {
 .reader-back:hover {
   text-decoration: underline;
 }
-.reader-actions {
+.reader-actions,
+.reading-state,
+.reader-preferences,
+.reader-tool-links,
+.lifecycle-actions {
   display: flex;
-  gap: 8px;
   align-items: center;
+  gap: 5px;
+}
+.reader-tool-links {
+  justify-content: space-between;
+}
+.lifecycle-actions {
+  flex-wrap: wrap;
+}
+.reader-tools summary {
+  cursor: pointer;
+}
+.reader-tools > summary {
+  list-style: none;
+}
+.reader-tools > summary::-webkit-details-marker {
+  display: none;
+}
+.reader-tools-panel {
+  position: absolute;
+  top: calc(100% + 5px);
+  inset-inline-end: clamp(12px, 3vw, 40px);
+  width: min(370px, calc(100% - 24px));
+  max-height: calc(100dvh - 64px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+.reader-tools-panel .status {
+  margin: 0;
+}
+.reader-notice:not(.visually-hidden) {
+  position: fixed;
+  z-index: 5;
+  inset-inline-end: 16px;
+  inset-block-end: 16px;
+  max-width: min(350px, calc(100vw - 32px));
+  margin: 0;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--green);
+  background: var(--surface);
+  box-shadow: 0 6px 18px var(--shadow);
+  font-size: 14px;
+  pointer-events: none;
+}
+.reader-notice.failure {
+  color: var(--error);
 }
 .reader {
   width: min(100%, 780px);
@@ -610,9 +665,9 @@ mark {
   font-size: 15px;
 }
 .bookmark-details {
-  margin-top: 42px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+  font-size: 14px;
 }
 .bookmark-details summary {
   cursor: pointer;
@@ -621,7 +676,11 @@ mark {
 .bookmark-details form {
   display: grid;
   gap: 9px;
-  margin: 20px 0 0;
+  margin: 10px 0 0;
+}
+.bookmark-details input,
+.bookmark-details textarea {
+  min-width: 0;
 }
 .bookmark-details label {
   font-weight: 650;
@@ -713,7 +772,8 @@ mark {
   .reader-actions .button {
     padding-inline: 8px;
   }
-  .original-view :is(.reader-back, .original, .bookmark-details summary) span {
+  .reader-back span,
+  .reading-state button[value="next"] span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -727,8 +787,8 @@ mark {
   .search-form .input-group {
     flex-basis: 100%;
   }
-  .search-form select {
-    max-width: 60%;
+  .search-form > select {
+    max-width: 152px;
   }
 }
 
@@ -752,47 +812,6 @@ mark {
   width: 100%;
   height: 100%;
   border: 0;
-  background: var(--paper);
-}
-
-.reader-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 5px;
-}
-
-.reader-actions .bookmark-details {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.reader-actions .bookmark-details summary {
-  padding: 6px 7px;
-  font-size: 13px;
-}
-
-.reader-actions .bookmark-details[open] form {
-  position: absolute;
-  top: 100%;
-  right: 10px;
-  background: var(--surface);
-  margin: 0;
-  padding: 12px;
-  width: min(340px, calc(100vw - 20px));
-  border: 1px solid var(--line);
-  box-shadow: 0 6px 18px var(--shadow);
-  border-radius: 8px;
-}
-
-.reader-history {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 5px 12px;
-  padding: 5px clamp(12px, 3vw, 40px);
-  border-bottom: 1px solid var(--line);
   background: var(--paper);
 }
 
@@ -1150,9 +1169,13 @@ mark {
 }
 
 @media (max-width: 420px) {
+  .search-form {
+    position: relative;
+  }
+  .search-filters {
+    position: static;
+  }
   .search-filter-options {
-    inset-inline-end: auto;
-    inset-inline-start: 0;
-    width: min(180px, calc(100vw - 140px));
+    width: min(244px, 100%);
   }
 }

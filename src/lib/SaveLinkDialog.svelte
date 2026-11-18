@@ -138,7 +138,9 @@ async function loadPreview() {
         <p class="status failure">{previewError}</p>
       {/if}
     </div>
-    {#if preview}<input type="hidden" name="title" value={preview.title}>{/if}
+    {#if preview && preview.title !== preview.domain}
+      <input type="hidden" name="title" value={preview.title}>
+    {/if}
     <label for="save-tags">Tags <span class="optional">(optional)</span></label>
     <div class="input-group">
       <input id="save-tags" name="tags" type="text" bind:value={tags}

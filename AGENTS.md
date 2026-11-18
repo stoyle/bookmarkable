@@ -33,13 +33,16 @@ hosting it on the web.
   way back to the library or queue. Keep **Open original** and the reading-state
   action easy to reach. Let users clear items from the queue without opening
   them. Provide reader shortcuts for returning to the list, opening the
-  original, and changing the reading state.
+  original, and changing the reading state. Read later has an oldest-first sort,
+  reading-time estimates, and a read-and-advance action. Keep one resumable
+  position for the latest version of an unread article in the clean Reader view.
 - Store sanitized article HTML that preserves the structure of headings,
   paragraphs, lists, code blocks, figures, and captions. Images load from their
   original URLs. Keep the reader usable when an image is unavailable.
-- Open the original layout when available. Render the publisher's sanitized HTML
-  and styles in a sandboxed frame without scripts. Keep the extracted Reader
-  view available from the toolbar.
+- Default to the original layout when available and remember the browser's
+  layout preference. Render the publisher's sanitized HTML and styles in a
+  sandboxed frame without scripts. Keep the layout switch in the reader toolbar
+  and bookmark details and history in the same menu in both layouts.
 - Make tags optional at capture and editable from the library. Search should
   update as the user types, with a debounce and shareable filter URLs. Match
   titles, URLs, notes, and extracted article text, with tag filters and excerpts

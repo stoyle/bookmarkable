@@ -44,7 +44,7 @@ depends = ["install"]
 run = "deno task test"
 
 [tasks."test:migrations"]
-description = "Test a clean dbmate install and adoption of a legacy database"
+description = "Test dbmate install, legacy adoption, and bookmark behavior in Postgres"
 run = "sh tests/migrations.sh"
 
 [tasks."backfill:thumbnails"]

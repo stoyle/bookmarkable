@@ -30,13 +30,19 @@ one-click capture, expand the sidebar, open **Browser bookmarklet**, and drag
 **Save to Bookmarkable** to the browser's bookmarks bar. Click it while viewing
 a public page. The app prepares the reader after saving.
 
-The library updates search results as you type. Open **Keyboard shortcuts** or
-press **?** for the full list of shortcuts and the single-key setting.
+The library updates search results as you type. Use **Filters** to narrow
+results by website, tag, and reading status. **Read later** shows estimated
+reading time and has an **Oldest first** sort. Open an article from that queue
+to use **Read & next**. **Continue reading** returns to the last saved position
+in the clean Reader view. Open **Keyboard shortcuts** or press **?** for the
+full list of shortcuts and the single-key setting.
 
 New articles open in **Original layout**, which keeps the publisher's article
 styling and loads its stylesheets, images, and fonts in a sandboxed frame.
 Bookmarkable hides the publisher's site menu and footer. **Reader view** opens
-the extracted article.
+the extracted article. Switching layouts saves your preference for that browser.
+The **Article options** menu keeps title, tags, notes, refresh, versions, and
+bookmark management in the same place in both layouts.
 
 **Refresh article** checks the source again. A changed article gets a new
 version and the existing captures remain available in **Version**. **Compare

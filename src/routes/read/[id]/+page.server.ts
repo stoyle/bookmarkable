@@ -1,4 +1,9 @@
 import { diffWordsWithSpace } from "diff";
+import {
+  preferredReaderStyle,
+  readerStyle,
+  readerStyleCookie,
+} from "#lib/reader-style.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
 import {
@@ -33,7 +38,9 @@ function validId(value: string) {
   return id.data;
 }
 
-export const load: PageServerLoad = async ({ params, url, depends }) => {
+export const load: PageServerLoad = async (
+  { params, url, depends, cookies },
+) => {
   depends("app:reader");
   const id = validId(params.id);
   const [bookmark, suggestedTags, progress] = await Promise.all([
@@ -94,6 +101,10 @@ export const load: PageServerLoad = async ({ params, url, depends }) => {
     };
   }
 
+  const style = preferredReaderStyle(
+    url.searchParams.get("style"),
+    cookies.get(readerStyleCookie),
+  );
   return {
     bookmark,
     article: article ?? bookmark,
@@ -102,7 +113,7 @@ export const load: PageServerLoad = async ({ params, url, depends }) => {
     historical: requested !== null && selected !== bookmark.latest_version,
     comparison,
     suggestedTags,
-    cleanView: url.searchParams.get("style") === "reader",
+    style,
     back: libraryReturn(url.searchParams.get("from")),
     resumeOffset: requested === null && !comparison
       ? progress?.offset_px ?? null
@@ -111,6 +122,24 @@ export const load: PageServerLoad = async ({ params, url, depends }) => {
 };
 
 export const actions: Actions = {
+  style: async ({ request, url, cookies }) => {
+    const form = await request.formData();
+    const style = readerStyle(form.get("style"));
+    if (!style) return fail(400, { error: "Choose a valid article layout." });
+    cookies.set(readerStyleCookie, style, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: "lax",
+    });
+    const params = new URLSearchParams({
+      from: libraryReturn(url.searchParams.get("from")),
+      style,
+    });
+    const version = versionNumber(url.searchParams.get("version"));
+    if (version) params.set("version", String(version));
+    redirect(303, `?${params}`);
+  },
+
   lifecycle: async ({ params, request }) => {
     const form = await request.formData();
     const action = lifecycleAction.safeParse(form.get("action"));

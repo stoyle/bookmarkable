@@ -60,6 +60,7 @@ export const actions: Actions = {
       return fail(400, {
         error: result.error.issues[0].message,
         input: String(form.get("url") || "").slice(0, 4096),
+        tags: String(form.get("tags") || "").slice(0, 800),
       });
     }
 

@@ -51,7 +51,7 @@ export async function captureNext() {
         [
           job.id,
           job.claim_id,
-          preview?.title ?? null,
+          preview && preview.title !== preview.domain ? preview.title : null,
           preview?.description || null,
           preview?.thumbnailUrl ?? null,
         ],
