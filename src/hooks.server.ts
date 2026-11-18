@@ -10,16 +10,26 @@ function cleanupTrash() {
   );
 }
 
+// Vite can reload the server module graph without disposing the old hooks.
+const runtime = globalThis as typeof globalThis & {
+  bookmarkableStopWorkers?: () => void;
+};
+
 export function init() {
-  if (!building && env.DATABASE_URL) {
-    const timer = setInterval(captureNext, 3000);
-    cleanupTrash();
-    const trashTimer = setInterval(cleanupTrash, 60_000);
-    import.meta.hot?.dispose(() => {
-      clearInterval(timer);
-      clearInterval(trashTimer);
-    });
+  if (building || !env.DATABASE_URL) return;
+  runtime.bookmarkableStopWorkers?.();
+  const captureTimer = setInterval(captureNext, 3000);
+  cleanupTrash();
+  const trashTimer = setInterval(cleanupTrash, 60_000);
+  function stop() {
+    clearInterval(captureTimer);
+    clearInterval(trashTimer);
+    if (runtime.bookmarkableStopWorkers === stop) {
+      delete runtime.bookmarkableStopWorkers;
+    }
   }
+  runtime.bookmarkableStopWorkers = stop;
+  import.meta.hot?.dispose(stop);
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
