@@ -12,13 +12,17 @@ hosting it on the web.
   bookmark read removes it from the queue and keeps it in the library. Make it
   easy to mark it unread and put it back in the queue.
 - Desktop capture starts with a bookmarklet that saves the current page and
-  shows a brief confirmation. Keep a paste-URL form in the app. The initial
-  extraction flow covers public articles. A failed extraction should still leave
-  a usable bookmark.
+  shows a brief confirmation. Keep a paste-URL dialog with a preview that lets
+  the user decide whether to save. A failed preview or extraction should still
+  leave a way to save and revisit the link.
+- Keep the library sidebar collapsible and remember its state. Provide keyboard
+  navigation and a visible shortcuts guide with a setting for single-key
+  shortcuts.
 - Give the article a full-page reader with comfortable typography and a clear
   way back to the library or queue. Keep **Open original** and the reading-state
   action easy to reach. Let users clear items from the queue without opening
-  them. Add keyboard shortcuts for reading actions in a later iteration.
+  them. Provide reader shortcuts for returning to the list, opening the
+  original, and changing the reading state.
 - Store sanitized article HTML that preserves the structure of headings,
   paragraphs, lists, code blocks, figures, and captions. Images load from their
   original URLs. Keep the reader usable when an image is unavailable.
@@ -26,8 +30,9 @@ hosting it on the web.
   and styles in a sandboxed frame without scripts. Keep the extracted Reader
   view available from the toolbar.
 - Make tags optional at capture and editable from the library. Search should
-  match titles, URLs, notes, and extracted article text, with tag filters and
-  excerpts that show why a result matched.
+  update as the user types, with a debounce and shareable filter URLs. Match
+  titles, URLs, notes, and extracted article text, with tag filters and excerpts
+  that show why a result matched.
 
 ## Stack and local development
 

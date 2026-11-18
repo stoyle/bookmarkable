@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { LifecycleAction } from "../bookmark-input.ts";
 import { type LibraryView, snippetEnd, snippetStart } from "../library-url.ts";
+import { canPrefixSearch } from "./search-query.ts";
 import { database } from "./db.ts";
 
 type CaptureState = "pending" | "fetching" | "ready" | "unavailable";
@@ -91,7 +92,12 @@ export async function listBookmarks(
   { view, query, tag, page }: LibraryFilters,
 ) {
   const results = await database().query<BookmarkSummary>(
-    `WITH search AS (SELECT websearch_to_tsquery('simple', $2) AS terms)
+    `WITH search AS (
+       SELECT CASE WHEN $6
+         THEN (NULLIF(plainto_tsquery('simple', $2)::text, '') || ':*')::tsquery
+         ELSE websearch_to_tsquery('simple', $2)
+       END AS terms
+     )
      SELECT id, url, domain, title, excerpt, thumbnail_url, tags, saved_at, read_at, capture_state, archived_at, trashed_at,
        CASE
          WHEN $2 = '' THEN NULL
@@ -118,6 +124,7 @@ export async function listBookmarks(
       tag,
       (page - 1) * pageSize,
       `StartSel=${snippetStart}, StopSel=${snippetEnd}, MaxFragments=1, MinWords=12, MaxWords=28`,
+      canPrefixSearch(query),
     ],
   );
   return {

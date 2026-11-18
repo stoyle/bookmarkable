@@ -88,7 +88,6 @@ let searchDraft = $state<string>();
 let searchValue = $derived(searchDraft ?? filters.query);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchNavigation: { href: string } | undefined;
-let searchRevision = 0;
 
 function clearSearchTimer() {
   clearTimeout(searchTimer);
@@ -118,7 +117,6 @@ async function updateSearch(tag = filters.tag) {
   if (query === filters.query && tag === filters.tag && !searchNavigation) {
     return;
   }
-  const revision = searchRevision;
   const request = searchNavigation = {
     href: libraryUrl({ view: filters.view, query, tag }),
   };
@@ -127,10 +125,6 @@ async function updateSearch(tag = filters.tag) {
       replace: tag === filters.tag,
       reset: false,
     });
-    if (
-      searchNavigation === request && searchRevision === revision &&
-      filters.query === query && filters.tag === tag
-    ) searchDraft = undefined;
   } finally {
     if (searchNavigation === request) searchNavigation = undefined;
   }
@@ -138,7 +132,6 @@ async function updateSearch(tag = filters.tag) {
 
 function typeSearch(value: string) {
   searchDraft = value;
-  searchRevision += 1;
   clearSearchTimer();
   searchTimer = setTimeout(() => void updateSearch(), 280);
 }
