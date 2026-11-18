@@ -25,6 +25,9 @@ let saveDialog: SaveLinkDialog;
 let searchInput: HTMLInputElement;
 let bookmarkList = $state<HTMLUListElement>();
 let sidebarCollapsed = $state(false);
+let mobileMenuOpen = $state(false);
+let mobileMenu: HTMLDivElement;
+let mobileMenuToggle: HTMLButtonElement;
 
 onMount(() => {
   try {
@@ -149,6 +152,7 @@ beforeNavigate(({ type, to }) => {
 });
 
 afterNavigate(() => {
+  mobileMenuOpen = false;
   if (!searchNavigation) {
     searchDraft = undefined;
     filterDraft = {};
@@ -179,19 +183,33 @@ async function updateSearch(replace = true) {
 let filterPanel: HTMLDetailsElement;
 let filterToggle: HTMLElement;
 
-function closeFiltersOnOutsideClick(event: PointerEvent) {
-  if (filterPanel?.open && !event.composedPath().includes(filterPanel)) {
+function closePopoversOnOutsideClick(event: PointerEvent) {
+  const path = event.composedPath();
+  if (
+    mobileMenuOpen && !path.includes(mobileMenu) &&
+    !path.includes(mobileMenuToggle)
+  ) {
+    mobileMenuOpen = false;
+  }
+  if (filterPanel?.open && !path.includes(filterPanel)) {
     filterPanel.open = false;
   }
 }
 
-function closeFiltersOnEscape(event: KeyboardEvent) {
-  if (event.key !== "Escape" || event.defaultPrevented || !filterPanel?.open) {
-    return;
+function closePopoversOnEscape(event: KeyboardEvent) {
+  if (
+    event.key !== "Escape" || event.defaultPrevented ||
+    document.querySelector("dialog[open]")
+  ) return;
+  if (filterPanel?.open) {
+    event.preventDefault();
+    filterPanel.open = false;
+    filterToggle.focus();
+  } else if (mobileMenuOpen) {
+    event.preventDefault();
+    mobileMenuOpen = false;
+    mobileMenuToggle.focus();
   }
-  event.preventDefault();
-  filterPanel.open = false;
-  filterToggle.focus();
 }
 
 function changeFilter(options: Partial<SearchOptions>) {
@@ -272,8 +290,8 @@ function actionUrl(name: string) {
 }
 </script>
 
-<svelte:document onpointerdown={closeFiltersOnOutsideClick}
-  onkeydown={closeFiltersOnEscape} />
+<svelte:document onpointerdown={closePopoversOnOutsideClick}
+  onkeydown={closePopoversOnEscape} />
 
 <svelte:head>
   <title>{title} · Bookmarkable</title>
@@ -288,13 +306,19 @@ function actionUrl(name: string) {
       <a class="brand" href="/" title="Bookmarkable">
         <span class="brand-icon"><Icon name="bookmark" size={18} /></span>
         <span class="brand-name"
-          class:visually-hidden={sidebarCollapsed}>Bookmarkable</span>
+          class:desktop-sidebar-label-hidden={sidebarCollapsed}>Bookmarkable</span>
       </a>
       <button type="button" class="button icon-only sidebar-toggle"
         aria-expanded={!sidebarCollapsed} aria-controls="library-navigation"
         aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         onclick={toggleSidebar}><Icon name="sidebar" size={17} /></button>
+      <button type="button" class="button quiet mobile-menu-toggle"
+        bind:this={mobileMenuToggle}
+        aria-expanded={mobileMenuOpen} aria-controls="sidebar-secondary"
+        onclick={() => mobileMenuOpen = !mobileMenuOpen}>
+        <Icon name={mobileMenuOpen ? "close" : "menu"} size={18} /> Menu
+      </button>
     </div>
 
     <nav id="library-navigation" aria-label="Library" class="nav">
@@ -306,18 +330,20 @@ function actionUrl(name: string) {
             ? { ...filters, view: item.view, page: 1 }
             : { view: item.view })}>
           <Icon name={item.icon} size={17} />
-          <span class:visually-hidden={sidebarCollapsed}>{item.label}</span>
+          <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
         </a>
       {/each}
     </nav>
 
+    <div id="sidebar-secondary" class="sidebar-secondary"
+      class:mobile-open={mobileMenuOpen} bind:this={mobileMenu}>
     {#each sidebarGroups as group (group.label)}
       <nav class="nav sidebar-group" aria-label={group.label}>
         {#each group.items as item (item.href)}
           <a href={item.href} title={sidebarCollapsed ? item.label : undefined}
             download={"download" in item ? "" : undefined}>
             <Icon name={item.icon} size={17} />
-            <span class:visually-hidden={sidebarCollapsed}>{item.label}</span>
+            <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
           </a>
         {/each}
       </nav>
@@ -337,16 +363,17 @@ function actionUrl(name: string) {
       <nav class="nav" aria-label="Account">
         <a href="/account" title={sidebarCollapsed ? "Account" : undefined}>
           <Icon name="account" size={17} />
-          <span class:visually-hidden={sidebarCollapsed}>Account</span>
+          <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Account</span>
         </a>
         {#if data.isAdmin}
           <a href="/admin" title={sidebarCollapsed ? "Invitations" : undefined}>
             <Icon name="invite" size={17} />
-            <span class:visually-hidden={sidebarCollapsed}>Invitations</span>
+            <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Invitations</span>
           </a>
         {/if}
       </nav>
       <ThemePicker compact={sidebarCollapsed} />
+    </div>
     </div>
   </aside>
 
@@ -408,6 +435,7 @@ function actionUrl(name: string) {
           bind:this={searchInput}
           name="q"
           type="search"
+          enterkeyhint="search"
           maxlength="300"
           value={searchValue}
           oninput={(event) => {
@@ -417,10 +445,10 @@ function actionUrl(name: string) {
           }}
           oncompositionstart={clearSearchTimer}
           oncompositionend={(event) => typeSearch(event.currentTarget.value)}
-          placeholder="Search titles, notes, and article text"
+          placeholder="Search bookmarks"
         >
       </div>
-      <button class="button quiet">Search</button>
+      <button class="button quiet search-submit">Search</button>
       {#if filters.view === "queue"}
         <label class="visually-hidden" for="sort">Queue order</label>
         <select id="sort" name="sort" value={searchOptions.sort}

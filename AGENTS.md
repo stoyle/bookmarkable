@@ -33,6 +33,9 @@ hosting it on the web.
 - Keep the library sidebar collapsible and remember its state. Provide keyboard
   navigation and a visible shortcuts guide with a setting for single-key
   shortcuts.
+- On phones, keep the four library views in a compact header and place secondary
+  links in a dismissible menu. Give bookmark titles two lines and keep their
+  actions accessible below the text.
 - Give the article a full-page reader with comfortable typography and a clear
   way back to the library or queue. Keep **Open original** and the reading-state
   action easy to reach. Let users clear items from the queue without opening

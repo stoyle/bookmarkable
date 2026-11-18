@@ -22,6 +22,7 @@ let { name, size = 20 }: {
     | "palette"
     | "account"
     | "invite"
+    | "menu"
     | "tag"
     | "health"
     | "info"
@@ -97,6 +98,8 @@ let { name, size = 20 }: {
     <circle cx="12" cy="8" r="3.3" /><path d="M5 20v-2a7 7 0 0 1 14 0v2" />
   {:else if name === "invite"}
     <rect x="3" y="6" width="18" height="12" rx="2" /><path d="m4 8 8 5 8-5" />
+  {:else if name === "menu"}
+    <path d="M4 6h16M4 12h16M4 18h16" />
   {:else if name === "link"}
     <path d="M10 13a4 4 0 0 0 6 .3l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5m.2 4.9a4 4 0 0 0-6-.3l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" />
   {/if}

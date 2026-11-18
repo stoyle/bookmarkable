@@ -705,8 +705,10 @@ function appendTag() {
   <div class="reader-actions">
     {#if article.has_original && !data.comparison}
       <form method="POST" action={`?/style&${viewParams}`} use:enhance>
-        <button class="button quiet" name="style" value={originalView ? "reader" : "original"}>
-          {originalView ? "Reader view" : "Original layout"}
+        <button class="button quiet reader-layout-toggle" name="style" value={originalView ? "reader" : "original"}
+          aria-label={originalView ? "Reader view" : "Original layout"} title={originalView ? "Reader view" : "Original layout"}>
+          <span class="reader-layout-icon"><Icon name={originalView ? "book" : "sidebar"} size={17} /></span>
+          <span class="reader-layout-label">{originalView ? "Reader view" : "Original layout"}</span>
         </button>
       </form>
     {/if}
@@ -727,7 +729,8 @@ function appendTag() {
       }}
     >
       <button name="state" value={bookmark.read_at ? "unread" : "read"}
-        class="button primary" bind:this={stateButton} disabled={changingState}><Icon name={bookmark.read_at ? "clock" : "check"} size={16} /> {action}</button>
+        class="button primary" bind:this={stateButton} disabled={changingState}
+        aria-label={action} title={action}><Icon name={bookmark.read_at ? "clock" : "check"} size={16} /> <span>{action}</span></button>
       {#if fromQueue}
         <button name="state" value="next" class="button quiet" disabled={changingState}
           aria-label="Mark read and open next" title="Mark read and open next"><span>Read &amp; next</span> <Icon name="arrow-right" size={15} /></button>
