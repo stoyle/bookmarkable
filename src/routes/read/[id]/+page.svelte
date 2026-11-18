@@ -1,10 +1,13 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
+import { afterNavigate, beforeNavigate, invalidate } from "$app/navigation";
+import { tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ThemeToggle from "#lib/ThemeToggle.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
+import { minimumReadingOffset, readingOffset } from "#lib/reading-progress.ts";
 import { libraryUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
@@ -52,6 +55,70 @@ function readerParams({
   if (clean) params.set("style", "reader");
   return params;
 }
+let progressVersion = $derived(
+  !originalView && !data.historical && !data.comparison &&
+    article.article_html &&
+    !bookmark.read_at && !bookmark.archived_at && !bookmark.trashed_at
+    ? data.selected
+    : null,
+);
+let pendingPosition:
+  | { id: string; version: number; offset: number }
+  | undefined;
+let positionTimer: ReturnType<typeof setTimeout> | undefined;
+let lastPosition = "";
+
+function flushPosition(refresh = false) {
+  clearTimeout(positionTimer);
+  const position = pendingPosition;
+  pendingPosition = undefined;
+  if (!position) return;
+  void fetch(`/read/${position.id}/progress`, {
+    method: "POST",
+    body: new URLSearchParams({
+      version: String(position.version),
+      offset: String(position.offset),
+    }),
+    keepalive: true,
+  }).then((response) => {
+    if (response.ok && refresh) return invalidate("app:library");
+  }).catch(() => {});
+}
+
+function trackPosition() {
+  if (!progressVersion) return;
+  const offset = readingOffset(Math.round(window.scrollY));
+  if (offset === null) {
+    if (window.scrollY < minimumReadingOffset) {
+      clearTimeout(positionTimer);
+      pendingPosition = undefined;
+      lastPosition = "";
+    }
+    return;
+  }
+  const key = `${bookmark.id}:${progressVersion}:${offset}`;
+  if (lastPosition === key) return;
+  lastPosition = key;
+  pendingPosition = { id: bookmark.id, version: progressVersion, offset };
+  clearTimeout(positionTimer);
+  positionTimer = setTimeout(() => flushPosition(), 400);
+}
+
+beforeNavigate(() => flushPosition(true));
+afterNavigate(async () => {
+  const id = bookmark.id;
+  const version = progressVersion;
+  const offset = data.resumeOffset;
+  if (!offset || !version) return;
+  await tick();
+  if (
+    id !== bookmark.id || version !== progressVersion ||
+    offset !== data.resumeOffset
+  ) return;
+  window.scrollTo(0, offset);
+  lastPosition = `${id}:${version}:${Math.round(window.scrollY)}`;
+});
+
 let working = $derived(
   !bookmark.trashed_at &&
     (bookmark.capture_state === "pending" ||
@@ -67,6 +134,9 @@ let backLabel = $derived(
     "Library",
 );
 let action = $derived(bookmark.read_at ? "Mark unread" : "Mark read");
+let fromQueue = $derived(
+  backLabel === "Read later" && !bookmark.read_at && !bookmark.archived_at,
+);
 let tagOverride = $state<{ id: string; value: string } | undefined>();
 let tagDraft = $derived(
   tagOverride?.id === bookmark.id
@@ -119,6 +189,8 @@ function appendTag() {
 }
 </script>
 
+<svelte:window onscroll={trackPosition} onpagehide={() => flushPosition()} />
+
 <svelte:head>
   <title>{displayTitle} · Bookmarkable</title>
 </svelte:head>
@@ -158,10 +230,12 @@ function appendTag() {
         };
       }}
     >
-      <input type="hidden" name="state"
-        value={bookmark.read_at ? "unread" : "read"}>
-      <button
+      <button name="state" value={bookmark.read_at ? "unread" : "read"}
         class="button primary" bind:this={stateButton} disabled={changingState}><Icon name={bookmark.read_at ? "clock" : "check"} size={16} /> {action}</button>
+      {#if fromQueue}
+        <button name="state" value="next" class="button quiet" disabled={changingState}
+          aria-label="Mark read and open next">Read &amp; next <Icon name="arrow-right" size={15} /></button>
+      {/if}
     </form>
     {#if originalView}
       {@render bookmarkDetails()}

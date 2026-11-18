@@ -1,39 +1,33 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId, lifecycleAction, saveInput } from "#lib/bookmark-input.ts";
 import {
-  libraryQuery,
   libraryReturn,
   libraryUrl,
-  libraryView,
+  readLibraryFilters,
 } from "#lib/library-url.ts";
 import {
   changeBookmarkLifecycle,
   emptyTrash,
   listBookmarks,
+  listHosts,
   listTags,
   saveBookmark,
   setRead,
 } from "#lib/server/bookmarks.ts";
+import { findReadingProgress } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ url, depends }) => {
   depends("app:library");
-  const query = libraryQuery(url.searchParams.get("q") || "");
-  const tag = (url.searchParams.get("tag") || "").replaceAll("\0", "").trim()
-    .toLowerCase().slice(0, 40);
-  const view = libraryView(url.searchParams.get("view"));
-  const requested = Number(url.searchParams.get("page"));
-  const page =
-    Number.isSafeInteger(requested) && requested > 0 && requested <= 10_000
-      ? requested
-      : 1;
-  const filters = { view, query, tag, page };
-  const [library, tags] = await Promise.all([
+  const filters = readLibraryFilters(url.searchParams);
+  const [library, tags, hosts, resume] = await Promise.all([
     listBookmarks(filters),
     listTags(),
+    listHosts(filters.view),
+    findReadingProgress(),
   ]);
-  return { ...library, tags, filters, origin: url.origin };
+  return { ...library, tags, hosts, filters, resume, origin: url.origin };
 };
 
 export const actions: Actions = {

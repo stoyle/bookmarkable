@@ -6,17 +6,24 @@ import {
   detailsInput,
   lifecycleAction,
 } from "#lib/bookmark-input.ts";
-import { libraryReturn, libraryUrl } from "#lib/library-url.ts";
+import {
+  libraryReturn,
+  libraryUrl,
+  readerUrl,
+  readLibraryFilters,
+} from "#lib/library-url.ts";
 import {
   changeBookmarkLifecycle,
   findBookmark,
   findVersion,
+  listBookmarks,
   listTags,
   listVersions,
   queueCapture,
   setRead,
   updateDetails,
 } from "#lib/server/bookmarks.ts";
+import { findReadingProgress } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -28,9 +35,11 @@ function validId(value: string) {
 
 export const load: PageServerLoad = async ({ params, url, depends }) => {
   depends("app:reader");
-  const [bookmark, suggestedTags] = await Promise.all([
-    findBookmark(validId(params.id)),
+  const id = validId(params.id);
+  const [bookmark, suggestedTags, progress] = await Promise.all([
+    findBookmark(id),
     listTags(),
+    url.searchParams.get("resume") === "1" ? findReadingProgress(id) : null,
   ]);
   if (!bookmark) error(404, "Bookmark not found");
   const requested = url.searchParams.get("version") || null;
@@ -95,6 +104,9 @@ export const load: PageServerLoad = async ({ params, url, depends }) => {
     suggestedTags,
     cleanView: url.searchParams.get("style") === "reader",
     back: libraryReturn(url.searchParams.get("from")),
+    resumeOffset: requested === null && !comparison
+      ? progress?.offset_px ?? null
+      : null,
   };
 };
 
@@ -117,17 +129,30 @@ export const actions: Actions = {
     return {};
   },
 
-  state: async ({ params, request }) => {
+  state: async ({ params, request, url }) => {
     const form = await request.formData();
     const state = form.get("state");
-    if (state !== "read" && state !== "unread") {
+    if (state !== "read" && state !== "unread" && state !== "next") {
       return fail(400, { error: "Invalid reading state." });
     }
-    if (!await setRead(validId(params.id), state === "read")) {
+    const id = validId(params.id);
+    const back = libraryReturn(url.searchParams.get("from"));
+    const filters = readLibraryFilters(new URL(back, url).searchParams);
+    const queue = state === "next" && filters.view === "queue"
+      ? await listBookmarks(filters, id)
+      : null;
+    if (!await setRead(id, state !== "unread")) {
       error(404, "Bookmark not found");
     }
+    if (queue) {
+      const next = queue.bookmarks[0];
+      redirect(
+        303,
+        next ? readerUrl(next.id, back) : libraryUrl({ ...filters, page: 1 }),
+      );
+    }
     return {
-      message: state === "read" ? "Marked read." : "Added to Read later.",
+      message: state === "unread" ? "Added to Read later." : "Marked read.",
     };
   },
 

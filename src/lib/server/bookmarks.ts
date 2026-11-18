@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import type { LifecycleAction } from "../bookmark-input.ts";
-import { type LibraryView, snippetEnd, snippetStart } from "../library-url.ts";
+import {
+  type LibraryFilters,
+  snippetEnd,
+  snippetStart,
+} from "../library-url.ts";
 import { canPrefixSearch } from "./search-query.ts";
 import { database } from "./db.ts";
 
@@ -14,6 +18,7 @@ interface BookmarkSummary {
   excerpt: string | null;
   thumbnail_url: string | null;
   snippet: string | null;
+  reading_minutes: number | null;
   tags: string[];
   saved_at: Date;
   read_at: Date | null;
@@ -23,7 +28,8 @@ interface BookmarkSummary {
   trashed_at: Date | null;
 }
 
-interface Bookmark extends Omit<BookmarkSummary, "snippet"> {
+interface Bookmark
+  extends Omit<BookmarkSummary, "snippet" | "reading_minutes"> {
   title_override: string | null;
   byline: string | null;
   article_html: string | null;
@@ -32,13 +38,6 @@ interface Bookmark extends Omit<BookmarkSummary, "snippet"> {
   latest_version: number | null;
   last_checked_at: Date | null;
   last_check_changed: boolean | null;
-}
-
-export interface LibraryFilters {
-  view: LibraryView;
-  query: string;
-  tag: string;
-  page: number;
 }
 
 const pageSize = 24;
@@ -91,16 +90,39 @@ export async function saveBookmark(
 }
 
 export async function listBookmarks(
-  { view, query, tag, page }: LibraryFilters,
+  { view, query, tag, host, status, sort, page }: LibraryFilters,
+  afterId?: string,
 ) {
+  const oldest = sort === "oldest";
   const results = await database().query<BookmarkSummary>(
     `WITH search AS (
        SELECT CASE WHEN $6
          THEN (NULLIF(plainto_tsquery('simple', $2)::text, '') || ':*')::tsquery
          ELSE websearch_to_tsquery('simple', $2)
        END AS terms
+     ), matches AS NOT MATERIALIZED (
+       SELECT b.*,
+         CASE WHEN $2 <> '' AND NOT $9 THEN ts_rank(search_vector, search.terms) ELSE 0 END AS rank,
+         CASE WHEN $1 = 'trash' THEN trashed_at WHEN $1 = 'archive' THEN archived_at ELSE saved_at END AS sort_date
+       FROM bookmarks AS b CROSS JOIN search
+       WHERE CASE $1
+         WHEN 'queue' THEN trashed_at IS NULL AND archived_at IS NULL AND read_at IS NULL
+         WHEN 'archive' THEN trashed_at IS NULL AND archived_at IS NOT NULL
+         WHEN 'trash' THEN trashed_at > now() - interval '24 hours'
+         ELSE trashed_at IS NULL AND (archived_at IS NULL OR $2 <> '' OR $3 <> '' OR $7 <> '' OR $8 <> '')
+       END
+         AND ($2 = '' OR search_vector @@ search.terms)
+         AND ($3 = '' OR tags @> ARRAY[$3])
+         AND ($7 = '' OR domain = $7)
+         AND ($8 = '' OR (read_at IS NOT NULL) = ($8 = 'read'))
+     ), cursor_row AS (
+       SELECT rank, sort_date, id FROM matches WHERE id = $10
      )
-     SELECT id, url, domain, coalesce(title_override, title) AS title, excerpt, thumbnail_url, tags, saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, archived_at, trashed_at,
+     SELECT m.id, url, domain, coalesce(title_override, title) AS title, excerpt, thumbnail_url, tags,
+       saved_at, read_at, capture_state, article_html IS NOT NULL AS has_reader, archived_at, trashed_at,
+       CASE WHEN article_text <> '' THEN
+         ceil(cardinality(regexp_split_to_array(article_text, '[[:space:]]+')) / 230.0)::int
+       END AS reading_minutes,
        CASE
          WHEN $2 = '' THEN NULL
          WHEN to_tsvector('simple', notes) @@ search.terms
@@ -108,31 +130,42 @@ export async function listBookmarks(
          WHEN to_tsvector('simple', coalesce(article_text, '')) @@ search.terms
            THEN ts_headline('simple', article_text, search.terms, $5)
        END AS snippet
-     FROM bookmarks CROSS JOIN search
-     WHERE CASE $1
-       WHEN 'queue' THEN trashed_at IS NULL AND archived_at IS NULL AND read_at IS NULL
-       WHEN 'archive' THEN trashed_at IS NULL AND archived_at IS NOT NULL
-       WHEN 'trash' THEN trashed_at > now() - interval '24 hours'
-       ELSE trashed_at IS NULL AND (archived_at IS NULL OR $2 <> '' OR $3 <> '')
-     END
-       AND ($2 = '' OR search_vector @@ search.terms)
-       AND ($3 = '' OR tags @> ARRAY[$3])
-     ORDER BY CASE WHEN $2 <> '' THEN ts_rank(search_vector, search.terms) END DESC,
-       CASE WHEN $1 = 'trash' THEN trashed_at WHEN $1 = 'archive' THEN archived_at ELSE saved_at END DESC, id
-     LIMIT ${pageSize + 1} OFFSET $4`,
+     FROM matches AS m CROSS JOIN search LEFT JOIN cursor_row AS c ON true
+     WHERE $10::uuid IS NULL OR m.rank < c.rank OR
+       (m.rank = c.rank AND (
+         m.sort_date ${oldest ? ">" : "<"} c.sort_date OR
+         (m.sort_date = c.sort_date AND m.id > c.id)
+       ))
+     ORDER BY m.rank DESC, m.sort_date ${oldest ? "ASC" : "DESC"}, m.id
+     LIMIT $11 OFFSET $4`,
     [
       view,
       query,
       tag,
-      (page - 1) * pageSize,
+      afterId ? 0 : (page - 1) * pageSize,
       `StartSel=${snippetStart}, StopSel=${snippetEnd}, MaxFragments=1, MinWords=12, MaxWords=28`,
       canPrefixSearch(query),
+      host,
+      status,
+      oldest,
+      afterId ?? null,
+      afterId ? 1 : pageSize + 1,
     ],
   );
   return {
     bookmarks: results.rows.slice(0, pageSize),
     hasNext: results.rows.length > pageSize,
   };
+}
+
+export async function listHosts(view: LibraryFilters["view"]) {
+  const result = await database().query<{ domain: string }>(
+    `SELECT DISTINCT domain FROM bookmarks WHERE
+      CASE WHEN $1 = 'trash' THEN trashed_at > now() - interval '24 hours' ELSE trashed_at IS NULL END
+      ORDER BY domain`,
+    [view],
+  );
+  return result.rows.map(({ domain }) => domain);
 }
 
 export async function listTags() {
@@ -157,7 +190,7 @@ export async function findBookmark(id: string) {
 export async function setRead(id: string, read: boolean) {
   const result = await database().query(
     `UPDATE bookmarks SET read_at = CASE
-      WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END WHERE id = $1`,
+      WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END WHERE id = $1 AND trashed_at IS NULL`,
     [id, read],
   );
   return result.rowCount === 1;

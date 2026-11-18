@@ -27,6 +27,8 @@ migrate_database() {
 
 migrate_database "$fresh"
 test "$(psql_in_container -d "$fresh" -c "SELECT to_regclass('bookmark_versions')")" = bookmark_versions
+DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
+  deno run --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules --no-prompt tests/bookmark_database.ts
 
 psql_in_container -d "$legacy" -c "CREATE TABLE schema_migrations (name text PRIMARY KEY)"
 for file in migrations/00[1-4]_*.sql; do

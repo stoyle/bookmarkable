@@ -1069,3 +1069,60 @@ mark {
   color: var(--muted);
   font-weight: 400;
 }
+
+.search-filters {
+  position: relative;
+}
+.search-filters summary {
+  list-style: none;
+}
+.search-filters summary::-webkit-details-marker {
+  display: none;
+}
+.search-filter-options {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 0;
+  top: calc(100% + 5px);
+  display: grid;
+  gap: 5px;
+  width: min(244px, calc(100vw - 28px));
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 5px 16px var(--shadow);
+  font-size: 13px;
+}
+.search-filter-options select {
+  max-width: 100%;
+  margin-bottom: 4px;
+}
+.continue-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-block: 16px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--accent);
+  text-decoration: none;
+  font-size: 14px;
+}
+.continue-reading strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .search-filter-options {
+    inset-inline-end: auto;
+    inset-inline-start: 0;
+    width: min(180px, calc(100vw - 140px));
+  }
+}

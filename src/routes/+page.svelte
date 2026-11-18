@@ -10,8 +10,11 @@ import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { adjacentIndex } from "#lib/shortcuts.ts";
 import Icon from "#lib/Icon.svelte";
 import {
+  type LibraryFilters,
   libraryQuery,
   libraryUrl,
+  readerUrl,
+  readLibraryFilters,
   snippetEnd,
   snippetStart,
 } from "#lib/library-url.ts";
@@ -112,18 +115,15 @@ afterNavigate(() => {
 
 onDestroy(clearSearchTimer);
 
-async function updateSearch(tag = filters.tag) {
+async function updateSearch(patch: Partial<LibraryFilters> = {}) {
   clearSearchTimer();
   const query = libraryQuery(searchValue);
-  if (query === filters.query && tag === filters.tag && !searchNavigation) {
-    return;
-  }
-  const request = searchNavigation = {
-    href: libraryUrl({ view: filters.view, query, tag }),
-  };
+  const href = libraryUrl({ ...filters, ...patch, query, page: 1 });
+  if (href === activeUrl && !searchNavigation) return;
+  const request = searchNavigation = { href };
   try {
     await goto(request.href, {
-      replace: tag === filters.tag,
+      replace: Object.keys(patch).length === 0,
       reset: false,
     });
   } finally {
@@ -151,10 +151,24 @@ const date = new Intl.DateTimeFormat("en", {
 });
 
 function readUrl(id: string) {
-  return `/read/${id}${
-    activeUrl === "/" ? "" : `?${new URLSearchParams({ from: activeUrl })}`
-  }`;
+  return readerUrl(id, activeUrl);
 }
+
+let hasFilters = $derived(
+  Boolean(filters.query || filters.tag || filters.host || filters.status),
+);
+let filterLabel = $derived(
+  [
+    filters.query ? `“${filters.query}”` : "",
+    filters.host,
+    filters.tag,
+    filters.status === "unread"
+      ? "Unread"
+      : filters.status === "read"
+      ? "Read"
+      : "",
+  ].filter(Boolean).join(" · "),
+);
 
 function actionUrl(name: string) {
   return `?/${name}${
@@ -249,8 +263,12 @@ function actionUrl(name: string) {
     <form method="GET" action="/" class="search-form" role="search"
       onsubmit={(event) => {
         event.preventDefault();
-        const tag = new FormData(event.currentTarget).get("tag");
-        void updateSearch(typeof tag === "string" ? tag : "");
+        const params = new URLSearchParams();
+        for (const [key, value] of new FormData(event.currentTarget)) {
+          if (typeof value === "string") params.set(key, value);
+        }
+        const { tag, host, status, sort } = readLibraryFilters(params);
+        void updateSearch({ tag, host, status, sort });
       }}
     >
       {#if filters.view !== "library"}<input type="hidden" name="view" value={filters.view}>{/if}
@@ -274,29 +292,70 @@ function actionUrl(name: string) {
           placeholder="Search titles, notes, and article text"
         >
       </div>
-      {#if data.tags.length > 0 && filters.view !== "trash"}
-        <label class="visually-hidden" for="tag">Filter by tag</label>
-        <select id="tag" name="tag" value={filters.tag}
-          onchange={(event) => void updateSearch(event.currentTarget.value)}>
-          <option value="">All tags</option>
-          {#each data.tags as tag (tag)}<option value={tag}>{tag}</option>{/each}
+      <button class="button quiet">Search</button>
+      {#if filters.view === "queue"}
+        <label class="visually-hidden" for="sort">Queue order</label>
+        <select id="sort" name="sort" value={filters.sort}
+          onchange={(event) => void updateSearch({sort: event.currentTarget.value === "oldest" ? "oldest" : ""})}>
+          <option value="">{filters.query ? "Best match" : "Newest first"}</option>
+          <option value="oldest">Oldest first</option>
         </select>
       {/if}
-      <button class="button quiet">Search</button>
+      <details class="search-filters">
+        <summary class="button quiet">Filters{filters.host || filters.tag || filters.status ? " •" : ""}</summary>
+        <div class="search-filter-options">
+          <label for="host">Website</label>
+          <select id="host" name="host" value={filters.host}
+            onchange={(event) => void updateSearch({ host: event.currentTarget.value })}>
+            <option value="">All websites</option>
+            {#if filters.host && !data.hosts.includes(filters.host)}<option value={filters.host}>{filters.host}</option>{/if}
+            {#each data.hosts as host (host)}<option value={host}>{host}</option>{/each}
+          </select>
+          {#if filters.view !== "trash"}
+            <label for="tag">Tag</label>
+            <select id="tag" name="tag" value={filters.tag}
+              onchange={(event) => void updateSearch({ tag: event.currentTarget.value })}>
+              <option value="">All tags</option>
+              {#if filters.tag && !data.tags.includes(filters.tag)}<option value={filters.tag}>{filters.tag}</option>{/if}
+              {#each data.tags as tag (tag)}<option value={tag}>{tag}</option>{/each}
+            </select>
+          {/if}
+          {#if filters.view !== "queue"}
+            <label for="status">Reading status</label>
+            <select id="status" name="status" value={filters.status}
+              onchange={(event) => {
+                const value = event.currentTarget.value;
+                void updateSearch({ status: value === "read" || value === "unread" ? value : "" });
+              }}>
+              <option value="">Any status</option>
+              <option value="unread">Unread</option>
+              <option value="read">Read</option>
+            </select>
+          {/if}
+        </div>
+      </details>
     </form>
 
+    {#if data.resume && (filters.view === "queue" || filters.view === "library") && !hasFilters}
+      <a class="continue-reading" href={readerUrl(data.resume.id, activeUrl, true)}>
+        <span>Continue reading</span>
+        <strong>{bookmarkTitle(data.resume.title, data.resume.url)}</strong>
+        <Icon name="arrow-right" size={16} />
+      </a>
+    {/if}
+
     <p class="visually-hidden" role="status">
-      {#if filters.query || filters.tag}
+      {#if hasFilters}
         {data.bookmarks.length
           ? `Showing ${data.bookmarks.length} ${data.bookmarks.length === 1 ? "bookmark" : "bookmarks"}`
           : "No matching bookmarks"}
-        {filters.query ? ` for “${filters.query}”` : ""}{filters.tag ? ` in ${filters.tag}` : ""}.
+        for {filterLabel}.
       {/if}
     </p>
-    {#if filters.query || filters.tag}
+    {#if hasFilters}
       <div class="filter-summary">
-        <span>Results{filters.query ? ` for “${filters.query}”` : ""}{filters.tag ? ` in ${filters.tag}` : ""}</span>
-        <a href={libraryUrl({ view: filters.view })}>Clear filters</a>
+        <span>Results for {filterLabel}</span>
+        <a href={libraryUrl({ view: filters.view, sort: filters.sort })}>Clear filters</a>
       </div>
     {/if}
 
@@ -317,6 +376,9 @@ function actionUrl(name: string) {
                 <span>{bookmark.domain}</span>
                 <span aria-hidden="true">·</span>
                 <time datetime={bookmark.saved_at.toISOString()}>Added {date.format(bookmark.saved_at)}</time>
+                {#if filters.view === "queue" && bookmark.reading_minutes}
+                  <span aria-hidden="true">·</span><span>{bookmark.reading_minutes} min read</span>
+                {/if}
                 {#if bookmark.trashed_at}
                   <span aria-hidden="true">·</span>
                   <time datetime={bookmark.trashed_at.toISOString()}>Trashed {date.format(bookmark.trashed_at)}</time>
@@ -371,10 +433,10 @@ function actionUrl(name: string) {
     {:else}
       <section class="empty" aria-label="Library status">
         <span class="empty-icon">
-          <Icon name={filters.query || filters.tag ? "search" : filters.view === "queue" ? "clock" : "bookmark"} size={24} />
+          <Icon name={hasFilters ? "search" : filters.view === "queue" ? "clock" : "bookmark"} size={24} />
         </span>
         <h2>
-          {filters.query || filters.tag
+          {hasFilters
             ? "No matching bookmarks"
             : filters.view === "queue"
             ? "You’re all caught up"
@@ -384,7 +446,7 @@ function actionUrl(name: string) {
             ? "Trash is empty"
             : "No bookmarks yet"}
         </h2>
-        {#if filters.query || filters.tag}
+        {#if hasFilters}
           <p>Try a different search or clear your filters.</p>
         {:else if filters.view === "queue"}
           <a href="/">Browse the library <Icon name="arrow-right" size={15} /></a>
