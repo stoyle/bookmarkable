@@ -1354,3 +1354,80 @@ mark {
   margin-inline-start: .5rem;
   font-size: .9rem;
 }
+
+.import-shell {
+  align-items: start;
+  padding-block: clamp(24px, 7vh, 70px);
+}
+
+.import-card {
+  width: min(100%, 520px);
+}
+
+.import-card form {
+  display: grid;
+  justify-items: start;
+  gap: .9rem;
+  margin-top: 1.3rem;
+}
+
+.import-file {
+  display: grid;
+  gap: .35rem;
+  width: 100%;
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  background: var(--surface);
+}
+
+.import-file input {
+  width: 100%;
+}
+
+.import-file small,
+.import-hint {
+  color: var(--muted);
+}
+
+.import-option {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .92rem;
+}
+
+.import-preview {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.import-preview h2 {
+  margin: 0;
+}
+
+.import-skipped {
+  padding-inline-start: 1.3rem;
+}
+
+.import-sample {
+  list-style: none;
+  padding: 0;
+}
+
+.import-sample li {
+  padding-block: .45rem;
+  border-top: 1px solid var(--line);
+}
+
+.import-sample :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-sample small {
+  color: var(--muted);
+}

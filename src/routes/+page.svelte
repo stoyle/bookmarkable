@@ -262,6 +262,11 @@ function actionUrl(name: string) {
     </details>
     <ThemeToggle compact={sidebarCollapsed} />
     <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
+      href="/import" title="Import bookmarks">
+      <Icon name="upload" size={16} />
+      <span class:visually-hidden={sidebarCollapsed}>Import bookmarks</span>
+    </a>
+    <a class="button quiet sidebar-utility" class:icon-only={sidebarCollapsed}
       href="/export" download title="Export library">
       <Icon name="download" size={16} />
       <span class:visually-hidden={sidebarCollapsed}>Export library</span>

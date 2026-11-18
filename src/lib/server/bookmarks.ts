@@ -42,12 +42,16 @@ interface Bookmark
 
 const pageSize = 24;
 
+export function bookmarkDigest(url: string) {
+  return createHash("sha256").update(url).digest();
+}
+
 export async function saveBookmark(
   { url, title, tags = [] }: { url: string; title?: string; tags?: string[] },
 ) {
   const domain = new URL(url).hostname;
   const db = database();
-  const digest = createHash("sha256").update(url).digest();
+  const digest = bookmarkDigest(url);
   await db.query(
     "DELETE FROM bookmarks WHERE url_digest = $1 AND trashed_at <= now() - interval '24 hours'",
     [digest],

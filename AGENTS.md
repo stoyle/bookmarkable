@@ -59,6 +59,10 @@ hosting it on the web.
 - Keep the versioned JSON export portable. Include bookmark metadata, lifecycle
   and reading state, progress, saved article versions, and passages. Omit
   expired trash and keep original image URLs.
+- Preview bookmark imports before writing. Accept Pinboard JSON/XML, browser
+  bookmark HTML, and plain URL lists. Keep existing bookmarks in place on
+  conflicts. Preserve available metadata and import links without automatically
+  fetching articles.
 
 ## Stack and local development
 

@@ -1,3 +1,8 @@
+import { parseImportFile } from "../src/lib/server/import-file.ts";
+import {
+  findImportDuplicates,
+  importBookmarks,
+} from "../src/lib/server/library-import.ts";
 import {
   listHighlights,
   removeHighlight,
@@ -163,6 +168,50 @@ try {
       id
     ),
     [latest.id],
+  );
+  const imported = parseImportFile(
+    JSON.stringify([
+      {
+        href: "https://example.org/first",
+        description: "Do not overwrite",
+        toread: "yes",
+      },
+      {
+        href: "https://example.org/imported",
+        description: "Imported article",
+        extended: "Important notes",
+        time: "2012-04-01T20:10:00Z",
+        toread: "yes",
+        tags: "research norsk",
+      },
+      { href: "https://example.com/already-read", toread: "no" },
+    ]),
+    true,
+  ).bookmarks;
+  assert.deepEqual(
+    await findImportDuplicates(imported),
+    new Set(["https://example.org/first"]),
+  );
+  const counts = await Promise.all([
+    importBookmarks(imported),
+    importBookmarks(imported),
+  ]);
+  assert.equal(counts[0] + counts[1], 2);
+  assert.equal((await findImportDuplicates(imported)).size, 3);
+  assert.equal((await findBookmark(oldest.id))?.title, "Norske skogsbær");
+  const results = await listBookmarks(
+    filters("view=queue&q=important&tag=research"),
+  );
+  assert.equal(results.bookmarks.length, 1);
+  assert.equal(
+    results.bookmarks[0].saved_at.toISOString(),
+    "2012-04-01T20:10:00.000Z",
+  );
+  assert.equal(results.bookmarks[0].capture_state, "unavailable");
+  assert.equal(
+    (await listBookmarks(filters("status=read&host=example.com"))).bookmarks
+      .length,
+    1,
   );
 } finally {
   await db.end();

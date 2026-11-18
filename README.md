@@ -75,6 +75,14 @@ copy for 24 hours. The app removes expired entries while running and on startup.
 state and progress, saved article HTML, and passages. It includes archived
 bookmarks and items still in Trash. Publisher assets are referenced by URL.
 
+**Import bookmarks** previews Pinboard JSON or XML, browser bookmark HTML, and
+plain URL lists. In Pinboard, choose **Settings → Backup → JSON** to preserve
+titles, notes, tags, saved dates, and the Read later flag. HTML contributes
+bookmark titles and any supported metadata in the file. Links without a reading
+status go straight to the library by default. An import adds new links and
+leaves existing bookmarks alone. Imported links start as link-only. Choose
+**Refresh article** in **Article options** to capture one.
+
 The bookmark list uses the publisher preview image when available, then looks
 for a prominent image in the article. `mise run backfill:thumbnails` can fill in
 thumbnails from previously saved reader copies without refetching.
