@@ -66,6 +66,10 @@ historical layout can change as those assets change. The library and reader
 update live as saves and refreshes finish. Live updates use PostgreSQL
 `LISTEN`/`NOTIFY` and require a session connection.
 
+In **Article options**, **Keep offline copy** downloads the selected version as
+a standalone HTML file. The file embeds available publisher styles and raster
+images within a download budget, with fallback fonts and static article content.
+
 **Archive** removes a bookmark from the library and Read later. Search results
 still show it with an **Archived** label. **Move to Trash** keeps a recoverable
 copy for 24 hours. The app removes expired entries while running and on startup.

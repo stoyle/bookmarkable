@@ -262,3 +262,17 @@ export async function fetchPublicRaster(
   }
   return { source, type };
 }
+
+export async function fetchPublicStylesheet(
+  input: string,
+  signal?: AbortSignal,
+) {
+  const { source, url } = await downloadPublicUrl(input, {
+    accept: "text/css",
+    acceptEncoding: "br, gzip",
+    acceptsType: (type) => mimeType(type) === "text/css",
+    maxBytes: 256 * 1024,
+    timeoutMs: 4500,
+  }, signal);
+  return { css: source.toString("utf8"), url };
+}
