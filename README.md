@@ -166,9 +166,12 @@ dependencies, with no write, subprocess, or native-addon permissions.
 The server tasks bind to loopback. By default, `mise run dev` with the provided
 local database opens the owner library without a sign-in prompt. Use
 `BOOKMARKABLE_DEV_USER=demo mise run dev` for an isolated local library, or
-`BOOKMARKABLE_DEV_USER=off mise run dev` to exercise real passkey sign-in. Use a
-consistent local origin for passkey testing. An explicit `DATABASE_URL` leaves
-the shortcut disabled unless you opt in.
+`BOOKMARKABLE_DEV_USER=off mise run dev` to exercise sign-out and signed-out
+navigation. Invite links open on `localhost` so you can test registration from a
+regular development server. A real passkey session takes precedence over the
+development user. Keep your owner library open on `127.0.0.1` while testing
+invites on `localhost`, or use a private browser window. An explicit
+`DATABASE_URL` leaves the shortcut disabled unless you opt in.
 
 ## Invite-only deployment
 

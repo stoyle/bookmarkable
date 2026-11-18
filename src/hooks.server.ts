@@ -8,8 +8,8 @@ import {
   accountFromSession,
   authOrigin,
   developmentAccount,
+  developmentUserForRequest,
   expireAuthData,
-  loopbackHosts,
   registerSetupInvite,
   sessionCookie,
 } from "#lib/server/accounts.ts";
@@ -58,13 +58,16 @@ export async function init() {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const selection = env.BOOKMARKABLE_DEV_USER;
-  const account = dev && selection && selection !== "off" &&
-      loopbackHosts.includes(event.url.hostname)
-    ? await developmentAccount(selection)
-    : await accountFromSession(
-      event.cookies.get(sessionCookie(event.url.protocol === "https:")),
-    );
+  const session = await accountFromSession(
+    event.cookies.get(sessionCookie(event.url.protocol === "https:")),
+  );
+  const selection = developmentUserForRequest(
+    dev,
+    event.url,
+    env.BOOKMARKABLE_DEV_USER,
+  );
+  const account = session ??
+    (selection ? await developmentAccount(selection) : undefined);
   event.locals.account = account;
   const path = event.url.pathname;
   const publicPage = path === "/login" || path === "/auth" ||

@@ -1,8 +1,10 @@
 import { error, fail } from "@sveltejs/kit";
+import { dev } from "$app/env";
 import { z } from "zod";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import {
   type Account,
+  passkeyOrigin,
   secretToken,
   tokenHash,
   tokenPattern,
@@ -66,7 +68,9 @@ export const actions: Actions = {
         error: "Add a backup passkey before creating invitations.",
       });
     }
-    return { link: new URL(`/login#invite=${token}`, url.origin).href };
+    return {
+      link: new URL(`/login#invite=${token}`, passkeyOrigin(dev, url)).href,
+    };
   },
   revoke: async ({ locals, request }) => {
     requireAdmin(locals.account);

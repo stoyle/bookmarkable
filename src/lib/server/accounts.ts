@@ -46,6 +46,27 @@ export function authOrigin(development: boolean, requestUrl?: URL) {
   return url.origin;
 }
 
+export function passkeyOrigin(development: boolean, requestUrl: URL) {
+  const origin = new URL(authOrigin(development, requestUrl));
+  if (development && loopbackHosts.includes(origin.hostname)) {
+    origin.hostname = "localhost";
+  }
+  return origin.origin;
+}
+
+export function developmentUserForRequest(
+  development: boolean,
+  url: URL,
+  selection: string | undefined,
+) {
+  // Auth routes must exercise the real session and passkey flow.
+  return development && selection && selection !== "off" &&
+      loopbackHosts.includes(url.hostname) &&
+      url.pathname !== "/auth" && url.pathname !== "/login"
+    ? selection
+    : undefined;
+}
+
 export async function accountFromSession(token?: string) {
   if (!token || !tokenPattern.test(token)) return undefined;
   const { rows } = await database().query<Account>(

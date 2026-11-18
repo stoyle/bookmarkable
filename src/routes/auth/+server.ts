@@ -5,8 +5,8 @@ import type {
 import { dev } from "$app/env";
 import { z } from "zod";
 import {
-  authOrigin,
   ceremonyCookie,
+  passkeyOrigin,
   sessionCookie,
   sessionDays,
   tokenHash,
@@ -46,8 +46,8 @@ function failure(status: number, error: string) {
 export const POST: RequestHandler = async (
   { cookies, getClientAddress, locals, request, url },
 ) => {
-  const origin = authOrigin(dev, url);
-  if (request.headers.get("origin") !== origin) {
+  const origin = passkeyOrigin(dev, url);
+  if (url.origin !== origin || request.headers.get("origin") !== origin) {
     return failure(403, "Open Bookmarkable to sign in.");
   }
 
@@ -77,6 +77,9 @@ export const POST: RequestHandler = async (
     sameSite: "lax" as const,
   };
   const action = input.data.action;
+  if (action === "invite" && locals.account) {
+    return failure(409, "Sign out or open this invite in a private window.");
+  }
   if (action === "verify") {
     const ceremony = cookies.get(ceremonyName);
     cookies.delete(ceremonyName, cookieSettings);

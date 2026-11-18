@@ -258,7 +258,7 @@ try {
     notifications.push("member");
     signal();
   });
-  async function received(count: number) {
+  const received = async (count: number) => {
     if (notifications.length >= count) return;
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(
@@ -271,7 +271,7 @@ try {
         resolve();
       };
     });
-  }
+  };
   try {
     await received(2);
     notifications.length = 0;
