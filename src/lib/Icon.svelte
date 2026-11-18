@@ -19,8 +19,7 @@ let { name, size = 20 }: {
     | "clock"
     | "book"
     | "link"
-    | "moon"
-    | "sun"
+    | "palette"
     | "tag"
     | "health"
     | "info"
@@ -89,10 +88,9 @@ let { name, size = 20 }: {
     <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />
   {:else if name === "more"}
     <circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" />
-  {:else if name === "sun"}
-    <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19" />
-  {:else if name === "moon"}
-    <path d="M20.9 13.2A9 9 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z" />
+  {:else if name === "palette"}
+    <path d="M12 3a9 9 0 0 0 0 18h1.5a1.6 1.6 0 0 0 1.2-2.7l-.3-.4a1.4 1.4 0 0 1 1.1-2.3H18a3 3 0 0 0 3-3V12a9 9 0 0 0-9-9Z" />
+    <path d="M7.5 12h.01M9 8h.01M13 7.3h.01M17 10h.01" stroke-width="2.3" />
   {:else if name === "link"}
     <path d="M10 13a4 4 0 0 0 6 .3l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5m.2 4.9a4 4 0 0 0-6-.3l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" />
   {/if}

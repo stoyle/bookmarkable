@@ -3,7 +3,7 @@ import { enhance } from "$app/forms";
 import { afterNavigate, beforeNavigate, invalidate } from "$app/navigation";
 import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
-import ThemeToggle from "#lib/ThemeToggle.svelte";
+import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
 import {
@@ -755,7 +755,7 @@ function appendTag() {
             <Icon name="external" size={16} /> Open original
           </a>
           <div class="reader-preferences">
-            <ThemeToggle compact />
+            <ThemePicker compact />
             <ShortcutHelp actions={shortcuts} />
           </div>
         </div>

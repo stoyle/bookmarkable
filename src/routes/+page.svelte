@@ -5,7 +5,7 @@ import { onDestroy, onMount } from "svelte";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import SaveLinkDialog from "#lib/SaveLinkDialog.svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
-import ThemeToggle from "#lib/ThemeToggle.svelte";
+import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { savedSearchPath } from "#lib/saved-search.ts";
 import { adjacentIndex } from "#lib/shortcuts.ts";
@@ -332,7 +332,9 @@ function actionUrl(name: string) {
           <Icon name="bookmark" size={15} /> Save to Bookmarkable
         </a>
       </details>
-      <ThemeToggle compact={sidebarCollapsed} />
+    </div>
+    <div class="sidebar-appearance">
+      <ThemePicker compact={sidebarCollapsed} />
     </div>
   </aside>
 
