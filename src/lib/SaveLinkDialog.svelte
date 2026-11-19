@@ -4,8 +4,12 @@ import { onDestroy } from "svelte";
 import { saveInput } from "./bookmark-input.ts";
 import type { LinkPreview } from "./link-preview.ts";
 import Icon from "./Icon.svelte";
+import TagInput from "./TagInput.svelte";
 
-let { action }: { action: string } = $props();
+let { action, existingTags }: {
+  action: string;
+  existingTags: readonly string[];
+} = $props();
 let dialog: HTMLDialogElement;
 let input: HTMLInputElement;
 let url = $state("");
@@ -142,11 +146,8 @@ async function loadPreview() {
       <input type="hidden" name="title" value={preview.title}>
     {/if}
     <label for="save-tags">Tags <span class="optional">(optional)</span></label>
-    <div class="input-group">
-      <input id="save-tags" name="tags" type="text" bind:value={tags}
-        placeholder="Separate tags with commas" maxlength="800" readonly={saving}
-        oninput={() => saveError = ""}>
-    </div>
+    <TagInput id="save-tags" tags={existingTags} bind:value={tags}
+      placeholder="Separate tags with commas" readonly={saving} onedit={() => saveError = ""} inline />
     {#if saveError}<p class="status failure" role="alert">{saveError}</p>{/if}
     <footer class="dialog-actions">
       <button type="button" class="button quiet" disabled={loading || saving || !url.trim()}

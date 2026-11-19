@@ -972,15 +972,6 @@ mark {
 .bookmark-details .primary {
   justify-self: start;
 }
-.tag-suggest {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.tag-suggest input {
-  flex: 1;
-  min-width: 0;
-}
 
 .capture-shell {
   display: grid;
@@ -1018,8 +1009,40 @@ mark {
 }
 
 .original-page {
+  position: relative;
   flex: 1;
   min-height: 0;
+}
+.reader-asset-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  color: var(--muted);
+  background: var(--paper);
+  font-size: 14px;
+}
+.reader-asset-spinner {
+  width: 17px;
+  height: 17px;
+  border: 2px solid var(--line);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: reader-asset-spin .8s linear infinite;
+}
+@keyframes reader-asset-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-asset-spinner {
+    animation: none;
+  }
 }
 
 .original-page iframe {
@@ -1373,7 +1396,8 @@ mark {
   background: var(--accent);
   color: var(--green);
 }
-.bookmark-row:has(.bookmark-title:focus-visible) {
+.bookmark-row:has(.bookmark-title:focus-visible),
+.bookmark-row.restored-focus {
   background: var(--nav-active);
 }
 .shortcut-group {
@@ -1490,12 +1514,8 @@ mark {
 .bulk-form {
   font-size: 13px;
 }
-.bulk-form #bulk-tags {
-  padding: 7px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
+.bulk-tags-field {
+  width: min(210px, 100%);
 }
 .bookmark-leading {
   flex-direction: column;

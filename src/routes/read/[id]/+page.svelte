@@ -5,6 +5,7 @@ import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
+import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
@@ -39,6 +40,7 @@ let frameKey = $derived(
   `${bookmark.id}:${data.selected}:${data.originalDirect ?? ""}`,
 );
 let missingAssetsFrame = $state<HTMLIFrameElement>();
+let loadedFrame = $state<HTMLIFrameElement>();
 let originalSrc = $derived(
   `/read/${bookmark.id}/original?version=${data.selected}${
     data.originalDirect ? `&${originalDirectParam}=${data.originalDirect}` : ""
@@ -390,6 +392,11 @@ function requestFramePosition() {
   frame?.contentWindow?.postMessage({ type: "bookmarkable-measure" }, "*");
 }
 
+function originalLoaded() {
+  loadedFrame = frame;
+  requestFramePosition();
+}
+
 function framePosition(event: MessageEvent) {
   if (
     !originalView || !frame?.contentWindow ||
@@ -558,7 +565,6 @@ afterNavigate(async () => {
   if (lastReaderView && lastReaderView !== view) {
     toolsOpen = false;
     detailsOpen = false;
-    newTag = "";
     completionMessage = "";
   }
   lastReaderView = view;
@@ -630,7 +636,6 @@ let tagDraft = $derived(
     ? form.tags ?? bookmark.tags.join(", ")
     : bookmark.tags.join(", "),
 );
-let newTag = $state("");
 let detailsOpen = $state(false);
 let toolsOpen = $state(false);
 let notice = $state<{ text: string; error: boolean }>();
@@ -676,19 +681,6 @@ $effect(() => {
   }, 4200);
   return () => clearTimeout(timeout);
 });
-
-function appendTag() {
-  const tag = newTag.trim();
-  if (!tag) return;
-  const tags = tagDraft.split(",").map((value) => value.trim().toLowerCase());
-  if (!tags.includes(tag.toLowerCase())) {
-    tagOverride = {
-      id: bookmark.id,
-      value: tagDraft ? `${tagDraft}, ${tag}` : tag,
-    };
-  }
-  newTag = "";
-}
 </script>
 
 <svelte:window
@@ -893,10 +885,16 @@ function appendTag() {
 {:else if originalView}
   <main class="original-page" id="article">
     <h1 class="visually-hidden">{displayTitle}</h1>
+    {#if !frame || loadedFrame !== frame}
+      <div class="reader-asset-loading" role="status">
+        <span class="reader-asset-spinner" aria-hidden="true"></span>
+        Preparing original layout…
+      </div>
+    {/if}
     {#key frameKey}
       <iframe
         bind:this={frame}
-        onload={requestFramePosition}
+        onload={originalLoaded}
         title={`Original layout of ${displayTitle}`}
         src={originalSrc}
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
@@ -1025,31 +1023,8 @@ function appendTag() {
         placeholder={article.title === bookmark.url ? displayTitle : article.title}
         value={form && "title" in form ? form.title : bookmark.title_override ?? ""}>
       <label for="tags">Tags <span>Separate tags with commas</span></label>
-      <input id="tags" name="tags" value={tagDraft}
-        oninput={(event) => tagOverride = { id: bookmark.id, value: event.currentTarget.value }}
-        maxlength="800">
-      {#if data.suggestedTags.length}
-        <div class="tag-suggest">
-          <label class="visually-hidden" for="existing-tag">Find an existing tag</label>
-          <input
-            id="existing-tag"
-            list="existing-tags"
-            bind:value={newTag}
-            maxlength="40"
-            placeholder="Find an existing tag"
-            onkeydown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                appendTag();
-              }
-            }}
-          >
-          <datalist id="existing-tags">
-            {#each data.suggestedTags as tag (tag)}<option value={tag}></option>{/each}
-          </datalist>
-          <button type="button" class="button quiet" onclick={appendTag}>Add tag</button>
-        </div>
-      {/if}
+      <TagInput id="tags" tags={data.suggestedTags} value={tagDraft} inline
+        onedit={(value) => tagOverride = { id: bookmark.id, value }} />
       <label for="notes">Notes</label>
       <textarea
         id="notes"

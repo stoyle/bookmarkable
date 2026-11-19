@@ -1,15 +1,22 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
-import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
-import { onDestroy } from "svelte";
+import {
+  afterNavigate,
+  beforeNavigate,
+  disableScrollHandling,
+  goto,
+} from "$app/navigation";
+import { onDestroy, tick } from "svelte";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import SaveLinkDialog from "#lib/SaveLinkDialog.svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
+import TagInput from "#lib/TagInput.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { savedSearchPath } from "#lib/saved-search.ts";
 import { adjacentIndex } from "#lib/shortcuts.ts";
+import { returnBookmark } from "#lib/library-return.ts";
 import Icon from "#lib/Icon.svelte";
 import {
   type LibraryFilters,
@@ -25,15 +32,92 @@ let { data, form }: PageProps = $props();
 let saveDialog: SaveLinkDialog;
 let searchInput: HTMLInputElement;
 let bookmarkList = $state<HTMLUListElement>();
-function moveBookmark(step: 1 | -1, arrow = false) {
-  const links = Array.from(
+let keyboardInput = false;
+let restoredFocus = $state("");
+const returnKey = "bookmarkable-library-return";
+interface ReadingReturn {
+  path: string;
+  opened: string;
+  order: string[];
+  offset: number;
+  keyboardTop: number | null;
+}
+
+function bookmarkLinks() {
+  return Array.from(
     bookmarkList?.querySelectorAll<HTMLAnchorElement>(".bookmark-title") ?? [],
   );
+}
+
+function rememberReadingReturn(opened: string) {
+  const links = bookmarkLinks();
+  const selected = links.find((link) => link.dataset.bookmarkId === opened);
+  const keyboardTop =
+    keyboardInput && document.activeElement?.closest(".bookmark-row")
+      ? selected?.getBoundingClientRect().top ?? null
+      : null;
+  const snapshot: ReadingReturn = {
+    path: activeUrl,
+    opened,
+    order: links.map((link) => link.dataset.bookmarkId ?? ""),
+    offset: window.scrollY,
+    keyboardTop,
+  };
+  try {
+    sessionStorage.setItem(returnKey, JSON.stringify(snapshot));
+  } catch {
+    // The page is still usable when session storage is unavailable.
+  }
+}
+
+function takeReadingReturn() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(returnKey) ?? "null") as
+      | ReadingReturn
+      | null;
+    if (
+      saved?.path !== activeUrl || !Number.isFinite(saved.offset) ||
+      !Array.isArray(saved.order)
+    ) return null;
+    sessionStorage.removeItem(returnKey);
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+async function restoreReadingReturn(saved: ReadingReturn) {
+  await tick();
+  if (activeUrl !== saved.path) return;
+  window.scrollTo({ top: saved.offset, behavior: "instant" });
+  if (saved.keyboardTop === null || !Number.isFinite(saved.keyboardTop)) return;
+  const links = bookmarkLinks();
+  const target = returnBookmark(
+    saved.opened,
+    saved.order,
+    links.map((link) => link.dataset.bookmarkId ?? ""),
+  );
+  const link = links.find((item) => item.dataset.bookmarkId === target);
+  if (!link) return;
+  const row = link.getBoundingClientRect();
+  if (
+    target !== saved.opened || row.top < 0 || row.bottom > window.innerHeight
+  ) {
+    window.scrollBy({ top: row.top - saved.keyboardTop, behavior: "instant" });
+  }
+  link.focus({ preventScroll: true });
+  restoredFocus = target ?? "";
+  keyboardInput = true;
+}
+
+function moveBookmark(step: 1 | -1, arrow = false) {
+  const links = bookmarkLinks();
   const active = document.activeElement;
   const current = links.findIndex((link) => link === active);
   if (arrow && current < 0 && active !== document.body) return false;
   const next = links[adjacentIndex(current, links.length, step)];
   if (!next) return false;
+  keyboardInput = true;
   next.focus();
   return true;
 }
@@ -106,6 +190,9 @@ function clearSearchTimer() {
 }
 
 beforeNavigate(({ type, to }) => {
+  if (to?.route.id === "/read/[id]" && to.params?.id) {
+    rememberReadingReturn(to.params.id);
+  }
   if (
     type === "goto" && to &&
     `${to.url.pathname}${to.url.search}` === searchNavigation?.href
@@ -116,11 +203,21 @@ beforeNavigate(({ type, to }) => {
   clearSearchTimer();
 });
 
-afterNavigate(() => {
+afterNavigate(({ from, type }) => {
   if (!searchNavigation) {
     searchDraft = undefined;
     filterDraft = {};
   }
+  const fromArticle = from?.route.id === "/read/[id]";
+  const browserBack = type === "enter" &&
+    (performance.getEntriesByType("navigation")[0] as
+        | PerformanceNavigationTiming
+        | undefined)?.type === "back_forward";
+  if (!fromArticle && !browserBack) return;
+  const saved = takeReadingReturn();
+  if (!saved) return;
+  if (fromArticle) disableScrollHandling();
+  void restoreReadingReturn(saved);
 });
 
 onDestroy(clearSearchTimer);
@@ -148,12 +245,15 @@ let filterPanel: HTMLDetailsElement;
 let filterToggle: HTMLElement;
 
 function closeFiltersOnOutsideClick(event: PointerEvent) {
+  keyboardInput = false;
+  restoredFocus = "";
   if (filterPanel?.open && !event.composedPath().includes(filterPanel)) {
     filterPanel.open = false;
   }
 }
 
 function closeFiltersOnEscape(event: KeyboardEvent) {
+  keyboardInput = true;
   if (
     event.key === "Escape" && !event.defaultPrevented && filterPanel?.open &&
     !document.querySelector("dialog[open]")
@@ -275,7 +375,7 @@ function actionUrl(name: string) {
       {/if}
     </header>
 
-    <SaveLinkDialog bind:this={saveDialog} action={actionUrl("save")} />
+    <SaveLinkDialog bind:this={saveDialog} action={actionUrl("save")} existingTags={data.tags} />
     <noscript>
       <form method="POST" action={actionUrl("save")} class="save-fallback">
         <label for="save-fallback-url">Article URL</label>
@@ -465,8 +565,10 @@ function actionUrl(name: string) {
                 bind:value={bulkCommand} disabled={applyingBulk} />
               {#if editingTags}
                 <label class="visually-hidden" for="bulk-tags">Tags</label>
-                <input id="bulk-tags" name="tags" maxlength="800" placeholder="Tags, separated by commas"
-                  bind:value={bulkTags} readonly={applyingBulk} required>
+                <div class="bulk-tags-field">
+                  <TagInput id="bulk-tags" tags={data.tags} placeholder="Tags, separated by commas"
+                    bind:value={bulkTags} readonly={applyingBulk} required />
+                </div>
               {/if}
               <button class="button primary" disabled={!selectedIds.length || applyingBulk}>
                 {applyingBulk ? "Applying…" : "Apply"}
@@ -478,7 +580,7 @@ function actionUrl(name: string) {
       <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList}>
         {#each data.bookmarks as bookmark (bookmark.id)}
           {@const label = bookmarkTitle(bookmark.title, bookmark.url)}
-          <li class="bookmark-row">
+          <li class="bookmark-row" class:restored-focus={restoredFocus === bookmark.id}>
             <div class="bookmark-leading">
               {#if selecting && filters.view !== "trash"}
                 <input class="bookmark-selection" type="checkbox" form="bulk-bookmarks"
@@ -525,7 +627,8 @@ function actionUrl(name: string) {
                   <span aria-hidden="true">·</span><span>Link only</span>
                 {/if}
               </div>
-              <h2><a class="bookmark-title" href={readUrl(bookmark.id)} title={label}>{label}</a></h2>
+              <h2><a class="bookmark-title" data-bookmark-id={bookmark.id} href={readUrl(bookmark.id)} title={label}
+                onblur={() => { if (restoredFocus === bookmark.id) restoredFocus = ""; }}>{label}</a></h2>
               {#if bookmark.snippet}
                 <p class="excerpt search-match">
                   {#each bookmark.snippet.split(new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g")) as part}
