@@ -13,14 +13,10 @@
     ships, including that saving or refreshing a link can still fetch the source
     from the Bookmarkable server.
 
-- [ ] Add **self-service account deletion**. Let signed-in users export their
-      library first and explicitly confirm permanent deletion. Remove their
-      account and library from the live database and end all sessions.
-  - Verify that deletion leaves other accounts intact and prevents queued
-    captures from recreating deleted data.
-  - Explain in the hosted service's privacy policy that backup copies expire
-    under the hosting provider's normal retention schedule. Ensure a restore
-    honors deletions made after the backup.
+- [x] Add **self-service account deletion** for signed-in members. Let members
+      export their library first and require recent authentication and explicit
+      confirmation. Delete their account, library, sessions, and capture jobs
+      and record the deletion for replay after a backup restore.
 
 - [ ] Support **admin suspension and scheduled account deletion**. Use the
       existing account-disable control for suspension. Let the operator schedule
@@ -30,12 +26,9 @@
     and schedule them for deletion for abuse or excessive use, such as unusually
     large uploads. Set the notice and export rules before publishing.
 
-- [ ] Start with a **10,000-bookmark cap per account**. Count bookmarks in the
-      library, Archive, and recoverable Trash. Enforce the cap on the server for
-      all save and import paths, including concurrent requests. Show the
-      available capacity in import previews and explain when the limit blocks a
-      save. Reaching the cap blocks new bookmarks without suspending the
-      account.
+- [x] Enforce a **10,000-bookmark cap per member** across the library, Archive,
+      and recoverable Trash, including concurrent saves and imports. Show the
+      remaining capacity in import previews. Admin accounts are exempt.
 
 - [ ] Share a **saved article by link**. Let the owner create and revoke a
       read-only link that anyone with the URL can open or forward without

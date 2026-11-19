@@ -113,6 +113,9 @@ erDiagram
   Row-level security scopes bookmarks, saved searches, jobs, and queue controls
   by owner. Versions, passages, and positions inherit access through their
   bookmark. Admins have the same library visibility as members.
+- **Member bookmark limit.** An insert trigger serializes inserts for each
+  member and enforces a 10,000-bookmark cap that includes archived bookmarks and
+  Trash still within its 24-hour recovery window. Admins are exempt.
 - **Jobs.** `article_capture` jobs require a bookmark. The composite foreign key
   `(bookmark_id, owner_id)` ties a job to a bookmark owned by the same account.
   Each import batch groups individual attempts. The per-owner pause setting
@@ -162,6 +165,10 @@ erDiagram
         uuid user_id
         timestamptz expires_at
     }
+    account_deletions {
+        uuid user_id PK
+        timestamptz deleted_at
+    }
 ```
 
 The setup invite binds to the existing owner. Member invites have no
@@ -169,6 +176,14 @@ The setup invite binds to the existing owner. Member invites have no
 stores short-lived WebAuthn challenges. Its optional `user_id` is application
 context. The independent `app_auth_limits` table tracks counters and reset times
 by rate-limit key. dbmate tracks applied versions in `schema_migrations`.
+
+Deleting a member account cascades to its passkeys, sessions, bookmarks, saved
+searches, capture jobs, and queue controls. The app records the member ID and
+deletion time in `account_deletions` in the same transaction. The ledger has no
+foreign key to `app_users` so it can record accounts that have been removed.
+Operators can use the
+[deletion replay script](../scripts/replay-account-deletions.sql) to honor those
+deletions after restoring an older backup.
 
 See [Invite-only accounts](decisions/0002-invite-only-accounts.md) for the
 account design and [Invite-only deployment](../README.md#invite-only-deployment)
