@@ -2,6 +2,7 @@ import {
   importCaptureStatus,
   setImportCapturePaused,
 } from "#lib/server/capture-queue.ts";
+import { captureNext } from "#lib/server/capture.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ depends }) => {
@@ -15,5 +16,6 @@ export const actions: Actions = {
   },
   resume: async () => {
     await setImportCapturePaused(false);
+    void captureNext();
   },
 };

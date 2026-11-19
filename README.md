@@ -133,7 +133,14 @@ Article capture uses the `article_capture` type. New imports have a batch ID,
 and manual refresh creates a separate job. Multiple instances can share the same
 database. Set `CAPTURE_WORKERS` per instance to a number from 0 to 4, default 4.
 Use 0 to disable article capture on a web replica. The four-capture shared limit
-applies regardless of replica count.
+applies regardless of replica count. The worker checks every second while
+capturing and backs off to five seconds when idle. Saving a link, importing,
+retrying, or resuming the queue can wake it immediately.
+
+Each app process uses a PostgreSQL connection pool of up to five connections and
+one separate connection for live updates while subscribed browsers are
+connected. When running multiple replicas, budget for these connections per
+replica.
 
 When upgrading from the old capture queue, stop the old backend processes before
 applying the jobs migrations. Then start the upgraded processes against the same

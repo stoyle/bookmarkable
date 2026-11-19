@@ -1,8 +1,13 @@
 import { building, dev } from "$app/env";
 import process, { env } from "node:process";
-import { clearInterval, setInterval } from "node:timers";
+import {
+  clearInterval,
+  clearTimeout,
+  setInterval,
+  setTimeout,
+} from "node:timers";
 import { purgeExpiredTrash } from "#lib/server/bookmarks.ts";
-import { captureNext } from "#lib/server/capture.ts";
+import { captureNext, captureWorkerLimit } from "#lib/server/capture.ts";
 import type { Handle } from "@sveltejs/kit/hooks";
 import {
   accountFromSession,
@@ -47,14 +52,23 @@ export async function init() {
   }
   await registerSetupInvite();
   runtime.bookmarkableStopWorkers?.();
-  const captureTimer = setInterval(captureNext, 1000);
+  let stopped = false;
+  let captureTimer: ReturnType<typeof setTimeout> | undefined;
+  async function pollCapture() {
+    const working = await captureNext();
+    if (!stopped) {
+      captureTimer = setTimeout(pollCapture, working ? 1000 : 5000);
+      captureTimer.unref();
+    }
+  }
+  if (captureWorkerLimit() > 0) void pollCapture();
   cleanupExpiredData();
   const cleanupTimer = setInterval(cleanupExpiredData, 60_000);
-  captureTimer.unref();
   cleanupTimer.unref();
   function stop() {
     process.removeListener("sveltekit:shutdown", stop);
-    clearInterval(captureTimer);
+    stopped = true;
+    clearTimeout(captureTimer);
     clearInterval(cleanupTimer);
     if (runtime.bookmarkableStopWorkers === stop) {
       delete runtime.bookmarkableStopWorkers;

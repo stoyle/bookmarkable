@@ -308,6 +308,7 @@ interface ArticleVersion {
   byline: string | null;
   article_html: string | null;
   article_text: string | null;
+  has_reader: boolean;
   has_original: boolean;
   metadata: ArticleMetadata | null;
 }
@@ -323,14 +324,39 @@ export async function listVersions(id: string, latest: number) {
   return result.rows;
 }
 
-export async function findVersion(id: string, version: number) {
+export async function findVersion(
+  id: string,
+  version: number,
+  html: "reader" | "unless-original" | "omit" = "reader",
+) {
   const result = await libraryQuery<ArticleVersion>(
-    `SELECT version, captured_at, title, byline, article_html, article_text, metadata,
+    `SELECT version, captured_at, title, byline, article_text, metadata,
+       CASE WHEN $3 = 'reader' OR ($3 = 'unless-original' AND original_html IS NULL)
+         THEN article_html END AS article_html,
+       article_html IS NOT NULL AS has_reader,
        original_html IS NOT NULL AS has_original
      FROM bookmark_versions WHERE bookmark_id = $1 AND version = $2`,
-    [id, version],
+    [id, version, html],
   );
   return result.rows[0];
+}
+
+export async function findReaderImage(
+  id: string,
+  version: number,
+  index: number,
+) {
+  const { rows } = await libraryQuery<
+    { source: string | null; legacy_html: string | null }
+  >(
+    `SELECT v.reader_images[$3::int + 1] AS source,
+       CASE WHEN v.reader_images IS NULL THEN v.article_html END AS legacy_html
+     FROM bookmark_versions AS v JOIN bookmarks AS b ON b.id = v.bookmark_id
+     WHERE v.bookmark_id = $1 AND v.version = $2
+       AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')`,
+    [id, version, index],
+  );
+  return rows[0];
 }
 
 export async function findOriginalSnapshot(id: string, version: number | null) {
@@ -348,7 +374,7 @@ export async function findOriginalSnapshot(id: string, version: number | null) {
 // timestamp so a bulk action skips bookmarks rechecked by a concurrent worker.
 const captureSelection = `(
   b.id = $1 OR ($1::uuid IS NULL AND b.capture_state = 'unavailable' AND EXISTS (
-    SELECT FROM jobs AS j WHERE j.bookmark_id = b.id AND j.type = 'article_capture'
+    SELECT FROM jobs AS j WHERE j.owner_id = b.owner_id AND j.bookmark_id = b.id AND j.type = 'article_capture'
       AND j.state = 'failed' AND j.finished_at = b.last_checked_at AND j.error_code = ANY($2::text[])
   ))
 )`;

@@ -649,7 +649,9 @@ $effect(() => {
   if (!working) return;
   // Event streams can be buffered. Keep a queued article's status current
   // until the capture settles even when live notifications arrive late.
-  const timer = window.setInterval(() => void invalidate("app:reader"), 2000);
+  const timer = window.setInterval(() => {
+    if (!document.hidden) void invalidate("app:reader");
+  }, 2000);
   return () => window.clearInterval(timer);
 });
 const backLabels: Record<string, string> = {
@@ -813,7 +815,8 @@ $effect(() => {
       <nav class="reader-neighbors" aria-label="Browse articles">
         {#each articleNeighbors as { label, previous, href } (label)}
           {#if href}
-            <a class="button icon-only" {href} aria-label={label} title={label}>
+            <a class="button icon-only" {href} aria-label={label} title={label}
+              data-sveltekit-preload-data="tap">
               <span class="reader-chevron" class:previous aria-hidden="true"></span>
             </a>
           {/if}
@@ -822,7 +825,7 @@ $effect(() => {
     {/if}
     </div>
     {/if}
-    {#if data.highlights.length || article.article_html}
+    {#if data.highlights.length || article.has_reader}
     <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen}>
       <summary class="button passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`}
         onclick={() => toolsOpen = false}>
@@ -860,9 +863,9 @@ $effect(() => {
           </div>
         </div>
         <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={data.assetMode} inline />
-        {#if data.selected && !bookmark.trashed_at && (article.article_html || article.has_original)}
+        {#if data.selected && !bookmark.trashed_at && (article.has_reader || article.has_original)}
           <div class="reader-downloads">
-            {#if article.article_html}
+            {#if article.has_reader}
               <button type="button" class="button quiet" disabled={savingOffline} onclick={() => downloadOffline("reader")}>
                 <Icon name="download" size={16} /> Download Reader HTML
               </button>
@@ -1016,7 +1019,7 @@ $effect(() => {
 </div>
 
 {#snippet passages()}
-  {#if (originalView || data.comparison) && article.article_html && data.selected}
+  {#if (originalView || data.comparison) && article.has_reader && data.selected}
     <p
   class="passage-hint"><a href={highlightVersion(data.selected)}>Open Reader view</a> to highlight text.</p>
   {:else if !bookmark.trashed_at && article.article_html}

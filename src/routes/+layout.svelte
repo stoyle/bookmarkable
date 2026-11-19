@@ -21,10 +21,10 @@ onMount(() => {
 
 $effect(() => {
   if (!data.signedIn) return;
-  const stream = new EventSource("/updates");
+  let stream: EventSource | undefined;
   let timer: number | undefined;
   function refresh() {
-    if (timer !== undefined) return;
+    if (timer !== undefined || document.hidden) return;
     timer = window.setTimeout(() => {
       timer = undefined;
       void invalidate((url) =>
@@ -36,15 +36,30 @@ $effect(() => {
     }, 75);
   }
 
-  stream.onopen = refresh;
-  stream.onmessage = refresh;
-  window.addEventListener("pageshow", refresh);
-  document.addEventListener("visibilitychange", refresh);
+  function syncStream() {
+    if (document.hidden) {
+      stream?.close();
+      stream = undefined;
+      window.clearTimeout(timer);
+      timer = undefined;
+    } else if (!stream) {
+      stream = new EventSource("/updates");
+      stream.onopen = refresh;
+      stream.onmessage = refresh;
+    }
+  }
+  function resume() {
+    syncStream();
+    refresh();
+  }
+  syncStream();
+  window.addEventListener("pageshow", resume);
+  document.addEventListener("visibilitychange", resume);
   return () => {
-    stream.close();
+    stream?.close();
     window.clearTimeout(timer);
-    window.removeEventListener("pageshow", refresh);
-    document.removeEventListener("visibilitychange", refresh);
+    window.removeEventListener("pageshow", resume);
+    document.removeEventListener("visibilitychange", resume);
   };
 });
 </script>

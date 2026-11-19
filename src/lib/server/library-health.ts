@@ -12,16 +12,17 @@ export async function libraryHealth() {
     has_copy: boolean;
     checked_at: Date | null;
     error_code: string | null;
-  }>(`WITH recent AS (
-         SELECT DISTINCT ON (bookmark_id) bookmark_id, error_code
-         FROM jobs WHERE type = 'article_capture' AND state = 'failed'
-         ORDER BY bookmark_id, finished_at DESC NULLS LAST, created_at DESC, id
-       )
-       SELECT b.id, b.url, coalesce(b.title_override, b.title) AS title,
+  }>(`SELECT b.id, b.url, coalesce(b.title_override, b.title) AS title,
          b.archived_at IS NOT NULL AS archived, b.capture_state = 'unavailable' AS unavailable,
          b.capture_state IN ('pending', 'fetching') AS busy, b.latest_version IS NOT NULL AS has_copy,
          b.last_checked_at AS checked_at, recent.error_code
-       FROM bookmarks AS b LEFT JOIN recent ON recent.bookmark_id = b.id
+       FROM bookmarks AS b LEFT JOIN LATERAL (
+         SELECT j.error_code FROM jobs AS j
+         WHERE b.capture_state = 'unavailable' AND j.owner_id = b.owner_id AND j.bookmark_id = b.id
+           AND j.type = 'article_capture' AND j.state = 'failed'
+         ORDER BY j.finished_at DESC NULLS LAST, j.created_at DESC, j.id
+         LIMIT 1
+       ) AS recent ON true
        WHERE b.trashed_at IS NULL ORDER BY b.saved_at DESC, b.id`);
   type Entry = typeof rows[number];
   const issues: Record<ReturnType<typeof captureIssue>, Entry[]> = {

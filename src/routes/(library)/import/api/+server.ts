@@ -4,6 +4,7 @@ import {
   remainingBookmarkCapacity,
 } from "#lib/server/bookmark-cap.ts";
 import { importMaxBytes, importSizeError } from "#lib/import-file.ts";
+import { captureNext } from "#lib/server/capture.ts";
 import { ImportFileError, parseImportFile } from "#lib/server/import-file.ts";
 import {
   findImportDuplicates,
@@ -36,6 +37,7 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
     );
     if (operation === "import") {
       const added = await importBookmarks(bookmarks);
+      if (added > 0) void captureNext();
       return Response.json({
         ...summary,
         added,

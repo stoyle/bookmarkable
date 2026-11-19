@@ -1,16 +1,18 @@
 import { JSDOM } from "jsdom";
 import { cachedPublicRaster } from "./public-url.ts";
 
-const imageLimit = 128;
+export const readerImageLimit = 128;
+const legacyImageLists = new Map<string, (string | null)[]>();
 const pendingRasters = new Map<string, ReturnType<typeof cachedPublicRaster>>();
 
 export function renderReaderImages(
   html: string,
   localUrl: (index: number) => string,
 ) {
+  if (!/<img\b/i.test(html)) return html;
   const fragment = JSDOM.fragment(html);
   fragment.querySelectorAll("img").forEach((image, index) => {
-    if (index < imageLimit && image.getAttribute("src")) {
+    if (index < readerImageLimit && image.getAttribute("src")) {
       image.setAttribute("src", localUrl(index));
     } else {
       image.removeAttribute("src");
@@ -23,10 +25,27 @@ export function renderReaderImages(
 }
 
 export function savedReaderImage(html: string, index: number) {
-  if (!Number.isInteger(index) || index < 0 || index >= imageLimit) return null;
-  return JSDOM.fragment(html).querySelectorAll("img").item(index)?.getAttribute(
-    "src",
-  ) ?? null;
+  if (!Number.isInteger(index) || index < 0 || index >= readerImageLimit) {
+    return null;
+  }
+  let images = legacyImageLists.get(html);
+  if (!images) {
+    images = readerImageSources(JSDOM.fragment(html));
+    if (legacyImageLists.size >= 4) {
+      const oldest = legacyImageLists.keys().next().value;
+      if (oldest !== undefined) legacyImageLists.delete(oldest);
+    }
+    if (html.length <= 128 * 1024) legacyImageLists.set(html, images);
+  }
+  return images[index] ?? null;
+}
+
+export function readerImageSources(root: ParentNode) {
+  const images = root.querySelectorAll("img");
+  return Array.from(
+    { length: Math.min(images.length, readerImageLimit) },
+    (_, index) => images[index].getAttribute("src"),
+  );
 }
 
 export function readCachedRaster(url: string) {

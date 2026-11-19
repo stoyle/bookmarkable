@@ -4,6 +4,7 @@ import { JSDOM } from "jsdom";
 import { articleThumbnail } from "./thumbnail.ts";
 import { articleMetadata } from "./article-metadata.ts";
 import { originalArticle } from "./original-article.ts";
+import { readerImageSources } from "./reader-images.ts";
 
 const readerTags = [
   "a",
@@ -165,6 +166,7 @@ export function extractArticle(
       byline: article.byline?.trim().slice(0, 300) || null,
       excerpt: (excerpt && excerpt !== title ? excerpt : text).slice(0, 300),
       html,
+      readerImages: readerImageSources(body),
       originalHtml,
       thumbnailUrl,
       text,

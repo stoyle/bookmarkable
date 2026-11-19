@@ -8,13 +8,16 @@ import { readLinkPreview } from "./link-preview.ts";
 let filling = false;
 let active = 0;
 
-export async function captureNext() {
+export function captureWorkerLimit() {
   const configured = Number(env.CAPTURE_WORKERS ?? captureConcurrency);
-  const limit = Number.isInteger(configured) && configured >= 0
+  return Number.isInteger(configured) && configured >= 0
     ? Math.min(configured, captureConcurrency)
     : captureConcurrency;
+}
 
-  if (filling || active >= limit) return;
+export async function captureNext() {
+  const limit = captureWorkerLimit();
+  if (filling || active >= limit) return active > 0 || filling;
   filling = true;
   try {
     while (active < limit) {
@@ -28,6 +31,7 @@ export async function captureNext() {
   } finally {
     filling = false;
   }
+  return active > 0;
 }
 
 function logQueueError(error: unknown) {
@@ -93,10 +97,10 @@ export async function runArticleCapture(
         FROM bookmarks WHERE id = $1 AND claim_id = $2 FOR UPDATE
       ), new_version AS (
         INSERT INTO bookmark_versions (
-          bookmark_id, version, captured_at, title, byline, article_html, article_text, original_html, metadata
+          bookmark_id, version, captured_at, title, byline, article_html, article_text, original_html, metadata, reader_images
         )
         SELECT b.id, coalesce(b.latest_version, 0) + 1, now(),
-          coalesce(nullif($3, ''), b.title), $4, $6, $7, $8, $11
+          coalesce(nullif($3, ''), b.title), $4, $6, $7, $8, $11, $12
         FROM current_capture AS b
         LEFT JOIN bookmark_versions AS v ON v.bookmark_id = b.id AND v.version = b.latest_version
         WHERE b.latest_version IS NULL OR
@@ -104,10 +108,10 @@ export async function runArticleCapture(
           IS DISTINCT FROM (coalesce(nullif($3, ''), b.title), $4, $6, $7)
         RETURNING version
       ), updated_version AS (
-        UPDATE bookmark_versions AS v SET original_html = coalesce(v.original_html, $8), metadata = $11
+        UPDATE bookmark_versions AS v SET original_html = coalesce(v.original_html, $8), metadata = $11, reader_images = $12
         FROM current_capture AS b
         WHERE v.bookmark_id = b.id AND v.version = b.latest_version
-          AND (v.metadata IS DISTINCT FROM $11 OR (v.original_html IS NULL AND $8 IS NOT NULL))
+          AND (v.metadata IS DISTINCT FROM $11 OR v.reader_images IS NULL OR (v.original_html IS NULL AND $8 IS NOT NULL))
           AND NOT EXISTS (SELECT 1 FROM new_version)
       ), captured AS (
       UPDATE bookmarks AS b SET capture_state = 'ready', claimed_at = NULL, claim_id = NULL,
@@ -131,6 +135,7 @@ export async function runArticleCapture(
       article.thumbnailUrl,
       job.job_id,
       article.metadata,
+      article.readerImages,
     ],
   );
 }

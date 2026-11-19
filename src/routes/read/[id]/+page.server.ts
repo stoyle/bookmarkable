@@ -39,6 +39,7 @@ import {
 } from "#lib/reading-progress.ts";
 import { readingPositions } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
+import { withLibraryRead } from "#lib/server/library-db.ts";
 import { privateReaderHtml } from "#lib/server/article.ts";
 import {
   allowOriginalAssets,
@@ -63,39 +64,65 @@ export const load: PageServerLoad = async (
   const id = validId(params.id);
   const assetMode = preferredReaderAssets(cookies);
   const privateReader = assetMode === "private";
+  const style = privateReader ? "reader" : preferredReaderStyle(
+    url.searchParams.get("style"),
+    cookies.get(readerStyleCookie),
+  );
   const back = libraryReturn(url.searchParams.get("from"));
   const filters = readLibraryFilters(new URL(back, url).searchParams);
-  const [bookmark, suggestedTags, highlights, unread, neighbors] = await Promise
-    .all([
-      findBookmark(id),
-      listTags(),
-      listHighlights(id),
-      unreadCount(),
-      bookmarkNeighbors(filters, id),
-    ]);
-  if (!bookmark) error(404, "Bookmark not found");
   const requested = url.searchParams.get("version") || null;
-  const selected = requested === null
-    ? bookmark.latest_version
-    : versionNumber(requested);
-  if (
-    requested !== null &&
-    (!selected || selected > (bookmark.latest_version ?? 0))
-  ) {
-    error(404, "Version not found");
-  }
   const compared = versionNumber(url.searchParams.get("compare"));
-  const [versions, article, previous, positions] = await Promise.all([
-    bookmark.latest_version
-      ? listVersions(bookmark.id, bookmark.latest_version)
-      : [],
-    selected ? findVersion(bookmark.id, selected) : null,
-    selected && compared && compared < selected
-      ? findVersion(bookmark.id, compared)
-      : null,
-    selected && !bookmark.trashed_at ? readingPositions(id, selected) : [],
-  ]);
-  if (selected && !article) error(404, "Version not found");
+  const {
+    bookmark,
+    selected,
+    article,
+    previous,
+    versions,
+    positions,
+    suggestedTags,
+    highlights,
+    unread,
+    neighbors,
+  } = await withLibraryRead(async () => {
+    const bookmark = await findBookmark(id);
+    if (!bookmark) error(404, "Bookmark not found");
+    const selected = requested === null
+      ? bookmark.latest_version
+      : versionNumber(requested);
+    if (
+      requested !== null &&
+      (!selected || selected > (bookmark.latest_version ?? 0))
+    ) {
+      error(404, "Version not found");
+    }
+    const article = selected
+      ? await findVersion(
+        id,
+        selected,
+        style === "original" ? "unless-original" : "reader",
+      )
+      : null;
+    if (selected && !article) error(404, "Version not found");
+    const previous = selected && compared && compared < selected
+      ? await findVersion(id, compared, "omit")
+      : null;
+    return {
+      bookmark,
+      selected,
+      article,
+      previous,
+      versions: bookmark.latest_version
+        ? await listVersions(id, bookmark.latest_version)
+        : [],
+      positions: selected && !bookmark.trashed_at && !previous
+        ? await readingPositions(id, selected)
+        : [],
+      suggestedTags: await listTags(),
+      highlights: await listHighlights(id),
+      unread: await unreadCount(),
+      neighbors: await bookmarkNeighbors(filters, id),
+    };
+  });
 
   let comparison = null;
   if (previous && article) {
@@ -127,11 +154,7 @@ export const load: PageServerLoad = async (
     };
   }
 
-  const style = privateReader ? "reader" : preferredReaderStyle(
-    url.searchParams.get("style"),
-    cookies.get(readerStyleCookie),
-  );
-  let readerHtml = article?.article_html ?? null;
+  let readerHtml = comparison ? null : article?.article_html ?? null;
   if (readerHtml && privateReader) readerHtml = privateReaderHtml(readerHtml);
   else if (readerHtml && assetMode === "proxied") {
     readerHtml = renderReaderImages(
@@ -143,14 +166,19 @@ export const load: PageServerLoad = async (
     bookmark,
     article: article
       ? {
-        ...article,
+        title: article.title,
+        byline: article.byline,
+        captured_at: article.captured_at,
+        metadata: article.metadata,
         article_html: readerHtml,
+        has_reader: article.has_reader,
         has_original: !privateReader && article.has_original,
       }
       : {
         title: bookmark.title,
         byline: bookmark.byline,
         article_html: null,
+        has_reader: false,
         has_original: false,
         captured_at: null,
         metadata: null,

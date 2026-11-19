@@ -58,6 +58,9 @@ Deno.test("article extraction preserves readable structure and strips active con
   });
   assert.equal(article.title, "Making a reader");
   assert.equal(article.byline, "Ada Reader");
+  assert.deepEqual(article.readerImages, [
+    "https://example.org/articles/figures/diagram.png",
+  ]);
   assert.deepEqual(article.metadata, {
     publisher: "The Reader Journal",
     publishedOn: "2026-09-14",

@@ -1,10 +1,11 @@
 import { versionNumber } from "#lib/article-version.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
-import { findVersion } from "#lib/server/bookmarks.ts";
+import { findReaderImage } from "#lib/server/bookmarks.ts";
 import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
 import { publisherRasterResponse } from "#lib/server/publisher-cache.ts";
 import {
   readCachedRaster,
+  readerImageLimit,
   savedReaderImage,
 } from "#lib/server/reader-images.ts";
 import type { RequestHandler } from "./$types";
@@ -23,9 +24,11 @@ export const GET: RequestHandler = async (
   if (!id.success || !version || !/^\d{1,3}$/.test(params.index)) {
     return missing();
   }
-  const article = await findVersion(id.data, version);
-  const sourceUrl = article?.article_html &&
-    savedReaderImage(article.article_html, Number(params.index));
+  const index = Number(params.index);
+  if (index >= readerImageLimit) return missing();
+  const image = await findReaderImage(id.data, version, index);
+  const sourceUrl = image?.source ??
+    (image?.legacy_html && savedReaderImage(image.legacy_html, index));
   if (!sourceUrl) return missing();
   try {
     return publisherRasterResponse(request, await readCachedRaster(sourceUrl));

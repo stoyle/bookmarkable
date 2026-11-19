@@ -36,6 +36,7 @@ erDiagram
         text article_html
         text original_html
         jsonb metadata
+        text_array reader_images
     }
     bookmark_highlights {
         uuid id PK

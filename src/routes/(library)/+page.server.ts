@@ -31,6 +31,7 @@ import {
 } from "#lib/server/bookmarks.ts";
 import { findReadingProgress } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
+import { withLibraryRead } from "#lib/server/library-db.ts";
 import { hasImportCaptureWork } from "#lib/server/capture-queue.ts";
 import { savedSearchName, savedSearchPath } from "#lib/saved-search.ts";
 import {
@@ -50,23 +51,18 @@ export const load: PageServerLoad = async (
   }
   depends("app:library");
   const filters = readLibraryFilters(url.searchParams);
-  const [library, tags, hosts, resume, captureQueued, savedSearches] =
-    await Promise.all([
-      listBookmarks(filters),
-      listTags(),
-      listHosts(filters.view),
-      findReadingProgress(),
-      hasImportCaptureWork(),
-      listSavedSearches(6),
-    ]);
+  const { library, ...libraryDetails } = await withLibraryRead(async () => ({
+    library: await listBookmarks(filters),
+    tags: await listTags(),
+    hosts: await listHosts(filters.view),
+    resume: await findReadingProgress(),
+    captureQueued: await hasImportCaptureWork(),
+    savedSearches: await listSavedSearches(6),
+  }));
   return {
     ...library,
-    tags,
-    hosts,
+    ...libraryDetails,
     filters,
-    resume,
-    captureQueued,
-    savedSearches,
     assetMode: preferredReaderAssets(cookies),
   };
 };

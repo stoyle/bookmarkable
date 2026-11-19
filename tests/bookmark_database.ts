@@ -31,6 +31,7 @@ import {
 import assert from "node:assert/strict";
 import { readLibraryFilters } from "../src/lib/library-url.ts";
 import { libraryExport } from "../src/lib/server/library-export.ts";
+import { withLibraryRead } from "../src/lib/server/library-db.ts";
 import { database } from "../src/lib/server/db.ts";
 import {
   bookmarkNeighbors,
@@ -38,6 +39,7 @@ import {
   changeBookmarkLifecycle,
   findBookmark,
   findOriginalSnapshot,
+  findReaderImage,
   findVersion,
   listBookmarks,
   queueCapture,
@@ -94,6 +96,21 @@ try {
   );
 
   const queue = filters("view=queue&sort=oldest");
+  assert.deepEqual(
+    await withLibraryRead(async () => ({
+      first: (await listBookmarks(queue)).bookmarks[0]?.id,
+      last: (await findBookmark(latest.id))?.id,
+    })),
+    { first: oldest.id, last: latest.id },
+  );
+  await assert.rejects(withLibraryRead(() => setRead(oldest.id, true)), {
+    code: "25006",
+  });
+  assert.equal((await findBookmark(oldest.id))?.read_at, null);
+  assert.match(
+    (await findReaderImage(oldest.id, 1, 0))?.legacy_html ?? "",
+    /Saved HTML/,
+  );
   assert.deepEqual((await listBookmarks(queue)).bookmarks.map(({ id }) => id), [
     oldest.id,
     newer.id,
@@ -437,6 +454,13 @@ https://example.dev/parallel`,
   assert.equal(firstVersion.metadata?.publisher, "Example");
   const originalLayout = (await findOriginalSnapshot(firstImport, null))?.html;
   assert.ok(originalLayout);
+  const originalVersion = await findVersion(firstImport, 1, "unless-original");
+  assert.equal(originalVersion?.has_reader, true);
+  assert.equal(originalVersion?.article_html, null);
+  assert.deepEqual(await findReaderImage(firstImport, 1, 0), {
+    source: null,
+    legacy_html: null,
+  });
 
   await db.query(
     "UPDATE bookmark_versions SET original_html = NULL WHERE bookmark_id = $1 AND version = 1",
