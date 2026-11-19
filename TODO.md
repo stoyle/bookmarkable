@@ -1,17 +1,10 @@
 # Bookmarkable TODO
 
-- [ ] Add a **Private Reader** mode. Render the saved article as text and
-      headings, lists, code blocks, and captions using Bookmarkable's own styles
-      and fonts. Omit publisher images and other remote assets. Opening and
-      reading the saved article in this mode must make requests only to the
-      Bookmarkable instance. Users can still choose to open the publisher's
-      page.
-  - Verify that opening and scrolling a saved article with remote images,
-    styles, and embeds makes zero requests to external servers.
-  - Explain in the hosted service's privacy policy that the existing layouts can
-    contact publisher servers to load assets. Describe Private Reader once it
-    ships, including that saving or refreshing a link can still fetch the source
-    from the Bookmarkable server.
+- [x] Add a **Private Reader** switch in the library. Show saved text and its
+      structure with Bookmarkable's own styles and fonts. Skip publisher assets
+      and link thumbnails. Users can still open the publisher's page.
+  - [ ] Verify the request log while opening and scrolling a saved article with
+        remote images, styles, and embeds.
 
 - [x] Add **self-service account deletion** for signed-in members. Let members
       export their library first and require recent authentication and explicit

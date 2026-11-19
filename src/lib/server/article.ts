@@ -4,6 +4,73 @@ import { JSDOM } from "jsdom";
 import { articleThumbnail } from "./thumbnail.ts";
 import { originalArticle } from "./original-article.ts";
 
+const readerTags = [
+  "a",
+  "p",
+  "div",
+  "span",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "ul",
+  "ol",
+  "li",
+  "dl",
+  "dt",
+  "dd",
+  "blockquote",
+  "pre",
+  "code",
+  "kbd",
+  "em",
+  "strong",
+  "b",
+  "i",
+  "del",
+  "s",
+  "sub",
+  "sup",
+  "hr",
+  "br",
+  "figure",
+  "figcaption",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "details",
+  "summary",
+];
+const readerAttributes = ["href", "colspan", "rowspan", "scope", "start"];
+
+export function privateReaderHtml(html: string) {
+  const dom = new JSDOM();
+  try {
+    const fragment = createDOMPurify(dom.window).sanitize(html, {
+      ALLOWED_TAGS: readerTags,
+      ALLOWED_ATTR: readerAttributes,
+      ALLOW_DATA_ATTR: false,
+      ALLOW_ARIA_ATTR: false,
+      RETURN_DOM_FRAGMENT: true,
+    });
+    for (const link of fragment.querySelectorAll("a[href]")) {
+      link.setAttribute("rel", "noreferrer noopener");
+      link.setAttribute("target", "_blank");
+    }
+    const body = dom.window.document.createElement("div");
+    body.append(fragment);
+    return body.innerHTML;
+  } finally {
+    dom.window.close();
+  }
+}
+
 export function extractArticle(
   { source, url, contentType }: {
     source: Uint8Array;
@@ -28,59 +95,8 @@ export function extractArticle(
     const thumbnailUrl = articleThumbnail(thumbnailBody.content, url, metadata);
 
     const fragment = purifier.sanitize(article.content, {
-      ALLOWED_TAGS: [
-        "a",
-        "p",
-        "div",
-        "span",
-        "h1",
-        "h2",
-        "h3",
-        "h4",
-        "h5",
-        "h6",
-        "ul",
-        "ol",
-        "li",
-        "dl",
-        "dt",
-        "dd",
-        "blockquote",
-        "pre",
-        "code",
-        "kbd",
-        "em",
-        "strong",
-        "b",
-        "i",
-        "del",
-        "s",
-        "sub",
-        "sup",
-        "hr",
-        "br",
-        "figure",
-        "figcaption",
-        "img",
-        "table",
-        "thead",
-        "tbody",
-        "tfoot",
-        "tr",
-        "th",
-        "td",
-        "details",
-        "summary",
-      ],
-      ALLOWED_ATTR: [
-        "href",
-        "src",
-        "alt",
-        "colspan",
-        "rowspan",
-        "scope",
-        "start",
-      ],
+      ALLOWED_TAGS: [...readerTags, "img"],
+      ALLOWED_ATTR: [...readerAttributes, "src", "alt"],
       ALLOW_DATA_ATTR: false,
       ALLOW_ARIA_ATTR: false,
       RETURN_DOM_FRAGMENT: true,

@@ -4,6 +4,7 @@ import { versionNumber } from "#lib/article-version.ts";
 import { styleOriginalSnapshot } from "#lib/server/original-article.ts";
 import { attachReaderFrameTracking } from "#lib/server/reader-frame.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
+import { privateReaderCookie } from "#lib/reader-style.ts";
 import { findOriginalArticle } from "#lib/server/bookmarks.ts";
 import type { RequestHandler } from "./$types";
 
@@ -17,9 +18,11 @@ const snapshotPolicy = [
   "frame-ancestors 'self'",
 ].join("; ");
 
-export const GET: RequestHandler = async ({ params, url }) => {
+export const GET: RequestHandler = async ({ params, url, cookies }) => {
   const id = bookmarkId.safeParse(params.id);
-  if (!id.success) error(404, "Original layout unavailable");
+  if (!id.success || cookies.get(privateReaderCookie) === "on") {
+    error(404, "Original layout unavailable");
+  }
   const requested = url.searchParams.get("version");
   const version = versionNumber(requested);
   if (requested !== null && version === null) error(404, "Version not found");

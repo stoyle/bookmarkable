@@ -45,6 +45,14 @@ interface Bookmark extends
 }
 
 const pageSize = 24;
+const queued = "trashed_at IS NULL AND archived_at IS NULL AND read_at IS NULL";
+
+export async function unreadCount() {
+  const { rows: [result] } = await libraryQuery<{ count: number }>(
+    `SELECT count(*)::int AS count FROM bookmarks WHERE ${queued}`,
+  );
+  return result.count;
+}
 
 export function bookmarkDigest(url: string) {
   return createHash("sha256").update(url).digest();
@@ -117,7 +125,7 @@ export async function listBookmarks(
          CASE WHEN $1 = 'trash' THEN trashed_at WHEN $1 = 'archive' THEN archived_at ELSE saved_at END AS sort_date
        FROM bookmarks AS b CROSS JOIN search
        WHERE CASE $1
-         WHEN 'queue' THEN trashed_at IS NULL AND archived_at IS NULL AND read_at IS NULL
+         WHEN 'queue' THEN ${queued}
          WHEN 'archive' THEN trashed_at IS NULL AND archived_at IS NOT NULL
          WHEN 'trash' THEN trashed_at > now() - interval '24 hours'
          ELSE trashed_at IS NULL AND (archived_at IS NULL OR $2 <> '' OR cardinality($3::text[]) > 0 OR $7 <> '' OR $8 <> '')

@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { Readable } from "node:stream";
 import { brotliCompressSync, gzipSync } from "node:zlib";
-import { extractArticle } from "../src/lib/server/article.ts";
+import {
+  extractArticle,
+  privateReaderHtml,
+} from "../src/lib/server/article.ts";
 import { styleOriginalSnapshot } from "../src/lib/server/original-article.ts";
 import {
   fetchPublicPage,
@@ -79,6 +82,28 @@ Deno.test("article extraction preserves readable structure and strips active con
     article.html,
     /javascript:|onerror|<script|<p>Making a reader<|Empty table of contents/,
   );
+});
+
+Deno.test("Private Reader preserves article text and removes publisher assets from stored HTML", () => {
+  const html = privateReaderHtml(`
+    <link rel="stylesheet" href="https://example.org/remote.css">
+    <style>@import "https://example.org/remote.css";</style>
+    <h2>Heading</h2><p style="background: url(https://example.org/remote.png)">Text</p>
+    <ol start="3"><li>Item</li></ol><pre><code>Code</code></pre>
+    <figure><img src="https://example.org/remote.png" srcset="https://example.org/remote2.png">
+    <figcaption>Caption</figcaption></figure>
+    <iframe src="https://example.org/embed"></iframe>
+    <a href="https://example.org/source" ping="https://example.org/track">Source</a>
+  `);
+  assert.match(html, /<h2>Heading<\/h2><p>Text<\/p>/);
+  assert.match(html, /<ol start="3"><li>Item<\/li><\/ol>/);
+  assert.match(html, /<pre><code>Code<\/code><\/pre>/);
+  assert.match(html, /<figcaption>Caption<\/figcaption>/);
+  assert.match(
+    html,
+    /<a href="https:\/\/example\.org\/source" rel="noreferrer noopener" target="_blank">Source<\/a>/,
+  );
+  assert.doesNotMatch(html, /remote|<img|<iframe|embed|track|<style/);
 });
 
 Deno.test("article fetching rejects non-public address ranges", async () => {

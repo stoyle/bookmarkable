@@ -1,6 +1,7 @@
 import { diffWordsWithSpace } from "diff";
 import {
   preferredReaderStyle,
+  privateReaderCookie,
   readerProgressCookie,
   readerStyle,
   readerStyleCookie,
@@ -27,12 +28,14 @@ import {
   listVersions,
   queueCapture,
   setRead,
+  unreadCount,
   updateDetails,
 } from "#lib/server/bookmarks.ts";
 import { listHighlights } from "#lib/server/highlights.ts";
 import { estimatedReadingMinutes } from "#lib/reading-progress.ts";
 import { readingPositions } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
+import { privateReaderHtml } from "#lib/server/article.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 function validId(value: string) {
@@ -46,10 +49,12 @@ export const load: PageServerLoad = async (
 ) => {
   depends("app:reader");
   const id = validId(params.id);
-  const [bookmark, suggestedTags, highlights] = await Promise.all([
+  const privateReader = cookies.get(privateReaderCookie) === "on";
+  const [bookmark, suggestedTags, highlights, unread] = await Promise.all([
     findBookmark(id),
     listTags(),
     listHighlights(id),
+    unreadCount(),
   ]);
   if (!bookmark) error(404, "Bookmark not found");
   const requested = url.searchParams.get("version") || null;
@@ -105,18 +110,26 @@ export const load: PageServerLoad = async (
     };
   }
 
-  const style = preferredReaderStyle(
+  const style = privateReader ? "reader" : preferredReaderStyle(
     url.searchParams.get("style"),
     cookies.get(readerStyleCookie),
   );
   return {
     bookmark,
-    article: article ?? {
-      title: bookmark.title,
-      byline: bookmark.byline,
-      article_html: null,
-      has_original: false,
-    },
+    article: article
+      ? {
+        ...article,
+        article_html: privateReader && article.article_html
+          ? privateReaderHtml(article.article_html)
+          : article.article_html,
+        has_original: !privateReader && article.has_original,
+      }
+      : {
+        title: bookmark.title,
+        byline: bookmark.byline,
+        article_html: null,
+        has_original: false,
+      },
     versions,
     selected,
     historical: requested !== null && selected !== bookmark.latest_version,
@@ -127,6 +140,8 @@ export const load: PageServerLoad = async (
       null,
     showPassages: url.searchParams.get("passages") === "1",
     style,
+    privateReader,
+    unread,
     back: libraryReturn(url.searchParams.get("from")),
     resumePosition: comparison
       ? null

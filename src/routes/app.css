@@ -318,6 +318,19 @@ button {
   flex-shrink: 0;
 }
 
+.unread-badge {
+  min-width: 1.55em;
+  margin-inline-start: auto;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--nav-active);
+  color: var(--green);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-align: center;
+}
+
 .account-page .save-form {
   max-width: 34rem;
 }
@@ -749,6 +762,9 @@ mark {
 }
 .reader-tools-panel .status {
   margin: 0;
+}
+.reader-queue-link {
+  justify-content: flex-start;
 }
 .reader-downloads {
   display: grid;
@@ -1266,6 +1282,12 @@ mark {
   .sidebar-collapsed .bookmarklet {
     display: none;
   }
+  .sidebar-collapsed .nav a:has(.unread-badge) {
+    gap: 3px;
+  }
+  .sidebar-collapsed .unread-badge {
+    margin-inline-start: 0;
+  }
   .desktop-sidebar-label-hidden {
     position: absolute;
     width: 1px;
@@ -1281,9 +1303,32 @@ mark {
   flex-wrap: wrap;
   gap: 7px;
 }
-.library-tools > .button {
+.library-tools > .button,
+.private-reader-switch {
   min-height: 36px;
   border-radius: 5px;
+}
+.switch-track {
+  display: inline-flex;
+  align-items: center;
+  width: 25px;
+  height: 14px;
+  padding: 2px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+.switch-track::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.private-reader-switch[aria-checked="true"] .switch-track {
+  justify-content: flex-end;
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--primary-ink);
 }
 .library-tools > .save-trigger {
   padding-inline: 11px 13px;
@@ -1922,6 +1967,9 @@ mark {
     width: 15px;
     height: 15px;
   }
+  #library-navigation a:has(.unread-badge) svg {
+    display: none;
+  }
   .sidebar-secondary {
     display: none;
     position: absolute;
@@ -1970,7 +2018,8 @@ mark {
   .library h1 {
     font-size: clamp(34px, 8.7vw, 46px);
   }
-  .library-tools > .button {
+  .library-tools > .button,
+  .private-reader-switch {
     min-height: 44px;
   }
   .reader {
@@ -2155,6 +2204,9 @@ mark {
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
+  }
+  #library-navigation .unread-badge {
+    margin-inline-start: 0;
   }
   .reader-layout-icon {
     display: inline-flex;

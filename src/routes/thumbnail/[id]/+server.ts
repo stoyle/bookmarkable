@@ -1,4 +1,5 @@
 import { bookmarkId } from "#lib/bookmark-input.ts";
+import { privateReaderCookie } from "#lib/reader-style.ts";
 import { findThumbnailUrl } from "#lib/server/bookmarks.ts";
 import { fetchPublicRaster } from "#lib/server/public-url.ts";
 import type { RequestHandler } from "./$types";
@@ -27,9 +28,12 @@ function readThumbnail(url: string) {
   return image;
 }
 
-export const GET: RequestHandler = async ({ params, request }) => {
+export const GET: RequestHandler = async ({ params, request, cookies }) => {
   const site = request.headers.get("sec-fetch-site");
-  if (site && site !== "same-origin" && site !== "none") {
+  if (
+    cookies.get(privateReaderCookie) === "on" ||
+    (site && site !== "same-origin" && site !== "none")
+  ) {
     return new Response(null, { status: 404 });
   }
   const id = bookmarkId.safeParse(params.id);

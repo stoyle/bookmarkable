@@ -17,6 +17,7 @@
 <section>
   <h2>Read and preserve</h2>
   <p><strong>Original layout</strong> keeps the publisher’s styling where available. It runs without publisher scripts and can load images, fonts, and stylesheets from the publisher. Switch to <strong>Reader view</strong> for a clean article and to highlight text. Saved highlights and bookmarklet quotes appear under <strong>Passages</strong>.</p>
+  <p>Turn on <strong>Private Reader</strong> in the library to read saved text without loading publisher assets or link thumbnails. Previewing, saving, or refreshing a link can still contact the source through Bookmarkable. Use <strong>Open original</strong> to visit the publisher yourself.</p>
   <p><strong>Continue reading</strong> reopens the most recent unfinished article. Bookmarkable remembers your position for each version and layout. Use <strong>Read &amp; next</strong> to finish an article and move on from the <strong>Read later</strong> queue.</p>
   <p>Use <strong>Article options</strong> to open the publisher’s page, refresh the capture, or compare versions. A changed article gets a new version, and highlights stay attached to the version you selected.</p>
   <p>Choose <strong>Download Reader HTML</strong> for a standalone reading copy or <strong>Download original layout</strong> to keep available publisher styles. The file embeds available images and opens without contacting the publisher.</p>

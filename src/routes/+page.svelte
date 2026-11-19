@@ -331,6 +331,9 @@ function actionUrl(name: string) {
             : { view: item.view })}>
           <Icon name={item.icon} size={17} />
           <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
+          {#if item.view === "queue"}
+            <span class="unread-badge">{data.unread}<span class="visually-hidden"> unread</span></span>
+          {/if}
         </a>
       {/each}
     </nav>
@@ -382,6 +385,14 @@ function actionUrl(name: string) {
       <div class="library-title">
         <h1>{title}</h1>
         <div class="library-tools">
+          <form method="POST" action={actionUrl("privateReader")} use:enhance>
+            <button class="button quiet private-reader-switch" name="enabled"
+              value={data.privateReader ? "off" : "on"} role="switch"
+              aria-checked={data.privateReader}
+              title="Read without loading publisher assets or preview images">
+              <span class="switch-track" aria-hidden="true"></span> Private Reader
+            </button>
+          </form>
           {#if data.captureQueued}
             <a class="button quiet" href="/capture/queue"><Icon name="clock" size={16} /> Capture queue</a>
           {/if}
@@ -617,7 +628,7 @@ function actionUrl(name: string) {
               {/if}
             <div class="thumbnail-slot" aria-hidden="true">
               <Icon name={bookmark.has_reader ? "book" : "link"} size={18} />
-              {#if bookmark.thumbnail_key}
+              {#if bookmark.thumbnail_key && !data.privateReader}
                 {#key bookmark.thumbnail_key}
                 <img class="bookmark-thumbnail" src={`/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}`} alt="" width="64" height="48"
                   loading="lazy" decoding="async" referrerpolicy="no-referrer"

@@ -3,6 +3,7 @@ import {
   isBookmarkCapError,
 } from "#lib/server/bookmark-cap.ts";
 import { fail, redirect } from "@sveltejs/kit";
+import { privateReaderCookie } from "#lib/reader-style.ts";
 import {
   bookmarkId,
   bulkInput,
@@ -23,6 +24,7 @@ import {
   listTags,
   saveBookmark,
   setRead,
+  unreadCount,
 } from "#lib/server/bookmarks.ts";
 import { findReadingProgress } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
@@ -34,10 +36,10 @@ import {
 } from "#lib/server/saved-searches.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ url, depends }) => {
+export const load: PageServerLoad = async ({ url, depends, cookies }) => {
   depends("app:library");
   const filters = readLibraryFilters(url.searchParams);
-  const [library, tags, hosts, resume, captureQueued, savedSearches] =
+  const [library, tags, hosts, resume, captureQueued, savedSearches, unread] =
     await Promise.all([
       listBookmarks(filters),
       listTags(),
@@ -45,6 +47,7 @@ export const load: PageServerLoad = async ({ url, depends }) => {
       findReadingProgress(),
       hasImportCaptureWork(),
       listSavedSearches(6),
+      unreadCount(),
     ]);
   return {
     ...library,
@@ -54,11 +57,30 @@ export const load: PageServerLoad = async ({ url, depends }) => {
     resume,
     captureQueued,
     savedSearches,
+    unread,
+    privateReader: cookies.get(privateReaderCookie) === "on",
     origin: url.origin,
   };
 };
 
 export const actions: Actions = {
+  privateReader: async ({ request, url, cookies }) => {
+    const enabled = (await request.formData()).get("enabled");
+    if (enabled !== "on" && enabled !== "off") {
+      return fail(400, { error: "Choose whether to enable Private Reader." });
+    }
+    if (enabled === "on") {
+      cookies.set(privateReaderCookie, enabled, {
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+        sameSite: "lax",
+      });
+    } else {
+      cookies.delete(privateReaderCookie, { path: "/" });
+    }
+    redirect(303, libraryUrl(readLibraryFilters(url.searchParams)));
+  },
+
   saveSearch: async ({ request }) => {
     const form = await request.formData();
     const name = savedSearchName.safeParse(form.get("name"));

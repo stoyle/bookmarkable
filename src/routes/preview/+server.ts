@@ -1,10 +1,11 @@
 import { json } from "@sveltejs/kit";
 import { saveInput } from "#lib/bookmark-input.ts";
+import { privateReaderCookie } from "#lib/reader-style.ts";
 import { readLinkPreview } from "#lib/server/link-preview.ts";
 import { fetchPublicPage, fetchPublicRaster } from "#lib/server/public-url.ts";
 import type { RequestHandler } from "./$types";
 
-export const POST: RequestHandler = async ({ request, url }) => {
+export const POST: RequestHandler = async ({ request, url, cookies }) => {
   if (request.headers.get("origin") !== url.origin) {
     return json(
       { error: "This preview request must come from Bookmarkable." },
@@ -20,14 +21,15 @@ export const POST: RequestHandler = async ({ request, url }) => {
     const preview = readLinkPreview(
       await fetchPublicPage(result.data.url, request.signal),
     );
-    const raster = preview.thumbnailUrl
-      ? await fetchPublicRaster(
-        preview.thumbnailUrl,
-        384 * 1024,
-        request.signal,
-      )
-        .catch(() => null)
-      : null;
+    const raster =
+      preview.thumbnailUrl && cookies.get(privateReaderCookie) !== "on"
+        ? await fetchPublicRaster(
+          preview.thumbnailUrl,
+          384 * 1024,
+          request.signal,
+        )
+          .catch(() => null)
+        : null;
     return json({
       preview: {
         ...preview,
