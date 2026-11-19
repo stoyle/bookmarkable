@@ -7,6 +7,7 @@ import {
   snippetStart,
 } from "../library-url.ts";
 import { canPrefixSearch } from "./search-query.ts";
+import type { ArticleMetadata } from "./article-metadata.ts";
 import { libraryQuery } from "./library-db.ts";
 import { database } from "./db.ts";
 
@@ -289,6 +290,7 @@ interface ArticleVersion {
   article_html: string | null;
   article_text: string | null;
   has_original: boolean;
+  metadata: ArticleMetadata | null;
 }
 
 export async function listVersions(id: string, latest: number) {
@@ -304,7 +306,7 @@ export async function listVersions(id: string, latest: number) {
 
 export async function findVersion(id: string, version: number) {
   const result = await libraryQuery<ArticleVersion>(
-    `SELECT version, captured_at, title, byline, article_html, article_text,
+    `SELECT version, captured_at, title, byline, article_html, article_text, metadata,
        original_html IS NOT NULL AS has_original
      FROM bookmark_versions WHERE bookmark_id = $1 AND version = $2`,
     [id, version],

@@ -37,8 +37,12 @@ export function progressPercent(offset: number, extent: number) {
   return Math.max(0, Math.min(100, Math.round(offset / extent * 100)));
 }
 
+export function readingWordCount(text: string | null | undefined) {
+  return text?.match(/\S+/g)?.length ?? 0;
+}
+
 export function estimatedReadingMinutes(text: string | null | undefined) {
-  const words = text?.trim().match(/\S+/g)?.length ?? 0;
+  const words = readingWordCount(text);
   return words ? Math.ceil(words / 230) : null;
 }
 

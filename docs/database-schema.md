@@ -35,6 +35,7 @@ erDiagram
         text article_text
         text article_html
         text original_html
+        jsonb metadata
     }
     bookmark_highlights {
         uuid id PK
@@ -66,9 +67,11 @@ erDiagram
 - **Bookmarks and search.** URL deduplication uses `(owner_id, url_digest)`.
   Tags live in `bookmarks.tags`. The current extracted text feeds the indexed
   full-text search vector alongside the bookmark title, URL, and notes.
-- **Versions and passages.** Saved HTML lives in `bookmark_versions`. A Reader
-  highlight references `(bookmark_id, version)` and stores its offsets and
-  quote. A bookmarklet passage stores the quote with no version or offsets.
+- **Versions and passages.** Saved HTML and publisher metadata live in
+  `bookmark_versions`. A successful refresh can update metadata on the latest
+  version without creating a new article revision. A Reader highlight references
+  `(bookmark_id, version)` and stores its offsets and quote. A bookmarklet
+  passage stores the quote with no version or offsets.
 - **Reading positions.** The key includes the bookmark, version number and
   layout. `reading_progress.version` and `bookmarks.latest_version` are version
   numbers maintained by the app. The foreign key for a position points to the

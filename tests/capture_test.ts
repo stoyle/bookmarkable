@@ -15,8 +15,18 @@ import {
 
 Deno.test("article extraction preserves readable structure and strips active content", () => {
   const source = new TextEncoder().encode(`
-    <html><head>
+    <html lang="en-GB"><head>
       <title>Making a reader</title>
+      <meta name="author" content="Ada Reader">
+      <meta property="og:site_name" content="The Reader Journal">
+      <meta property="article:section" content="Technology">
+      <meta property="article:published_time" content="2026-09-14T23:30:00-05:00">
+      <meta name="description" content="A guide to making a reader.">
+      <link rel="canonical" href="/articles/making-a-reader">
+      <script type="application/ld+json">
+        {"@graph":[{"@type":"Organization","dateModified":"1999-01-01"},
+          {"@type":"NewsArticle","dateModified":"2026-10-01"}]}
+      </script>
       <link rel="stylesheet" href="/article.css">
       <link rel="preload" as="script" href="/tracking.js">
       <meta http-equiv="refresh" content="1;url=/redirect">
@@ -47,6 +57,17 @@ Deno.test("article extraction preserves readable structure and strips active con
     contentType: "text/html; charset=utf-8",
   });
   assert.equal(article.title, "Making a reader");
+  assert.equal(article.byline, "Ada Reader");
+  assert.deepEqual(article.metadata, {
+    publisher: "The Reader Journal",
+    publishedOn: "2026-09-14",
+    updatedOn: "2026-10-01",
+    language: "en-GB",
+    section: "Technology",
+    description: "A guide to making a reader.",
+    canonicalUrl: "https://example.org/articles/making-a-reader",
+    capturedUrl: "https://example.org/articles/readers",
+  });
   assert.ok(article.originalHtml);
   assert.match(
     article.originalHtml,

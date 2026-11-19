@@ -80,7 +80,11 @@ version and the existing captures remain available in **Version**. **Compare
 versions** shows added and removed text. Publisher assets stay live, so
 historical layout can change as those assets change.
 
-In **Article options**, **Download Reader HTML** saves the selected version in a
+In **Article options**, expand **Article information** to see the selected
+version's byline, publisher, publication dates, and other details when
+available. Refresh an older article to collect publisher metadata.
+
+**Download Reader HTML** in the same menu saves the selected version in a
 standalone reading layout with the source, byline, capture date, and available
 images. Use **Download original layout** to save available publisher styles.
 Both files embed raster images within a download budget.
@@ -93,12 +97,14 @@ copy for 24 hours. The app removes expired entries while running and on startup.
 **Empty trash** immediately deletes the trash and its saved versions.
 
 **Library health** groups failed captures by recorded outcome and suggests
-duplicates that differ only in common tracking parameters. Open an existing copy
-or the original while reviewing. The report makes no new fetches.
+duplicates that differ only in common tracking parameters. Each failure includes
+the recorded reason. Retry or move individual bookmarks to Trash, retry all
+timed-out captures, or move all gone bookmarks to Trash together.
 
 **Export library** downloads versioned JSON with bookmarks, tags, notes, reading
-state and progress, saved article HTML, and passages. It includes archived
-bookmarks and items still in Trash. Publisher assets are referenced by URL.
+state and progress, saved article HTML and metadata, and passages. It includes
+archived bookmarks and items still in Trash. Publisher assets are referenced by
+URL.
 
 **Import bookmarks** previews Pinboard JSON or XML, browser bookmark HTML, and
 plain URL lists. In Pinboard, choose **Settings → Backup → JSON** to preserve

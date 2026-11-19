@@ -2,6 +2,7 @@ import { Readability } from "@mozilla/readability";
 import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import { articleThumbnail } from "./thumbnail.ts";
+import { articleMetadata } from "./article-metadata.ts";
 import { originalArticle } from "./original-article.ts";
 
 const readerTags = [
@@ -167,6 +168,7 @@ export function extractArticle(
       originalHtml,
       thumbnailUrl,
       text,
+      metadata: articleMetadata(metadata, url, article),
     };
   } finally {
     dom.window.close();

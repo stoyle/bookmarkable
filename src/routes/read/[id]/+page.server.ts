@@ -33,7 +33,10 @@ import {
   updateDetails,
 } from "#lib/server/bookmarks.ts";
 import { listHighlights } from "#lib/server/highlights.ts";
-import { estimatedReadingMinutes } from "#lib/reading-progress.ts";
+import {
+  estimatedReadingMinutes,
+  readingWordCount,
+} from "#lib/reading-progress.ts";
 import { readingPositions } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import { privateReaderHtml } from "#lib/server/article.ts";
@@ -145,6 +148,8 @@ export const load: PageServerLoad = async (
         byline: bookmark.byline,
         article_html: null,
         has_original: false,
+        captured_at: null,
+        metadata: null,
       },
     versions,
     selected,
@@ -172,6 +177,7 @@ export const load: PageServerLoad = async (
           : "reader")
       ) ?? null,
     showProgress: cookies.get(readerProgressCookie) !== "off",
+    wordCount: readingWordCount(article?.article_text),
     estimatedMinutes: comparison
       ? null
       : estimatedReadingMinutes(article?.article_text),

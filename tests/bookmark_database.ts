@@ -396,10 +396,10 @@ https://example.dev/parallel`,
   assert.equal((await findBookmark(firstImport))?.import_capture, false);
   const paragraph = "This article has a long enough paragraph for the reader. "
     .repeat(30);
-  const downloadArticle = (url: string, body: string) =>
+  const downloadArticle = (url: string, body: string, publisher = "Example") =>
     Promise.resolve({
       source: Buffer.from(
-        `<html><head><title>Captured article</title></head><body><main><p>${body}</p></main></body></html>`,
+        `<html><head><title>Captured article</title><meta property="og:site_name" content="${publisher}"></head><body><main><p>${body}</p></main></body></html>`,
       ),
       url,
       contentType: "text/html; charset=utf-8",
@@ -414,6 +414,7 @@ https://example.dev/parallel`,
   assert.ok(success.rows[0].finished_at);
   const firstVersion = (await findVersion(firstImport, 1))!;
   assert.ok(firstVersion.article_html?.includes(paragraph.trim()));
+  assert.equal(firstVersion.metadata?.publisher, "Example");
   const originalLayout = (await findOriginalSnapshot(firstImport, null))?.html;
   assert.ok(originalLayout);
 
@@ -424,10 +425,14 @@ https://example.dev/parallel`,
   assert.equal(await queueCapture(firstImport), true);
   await runArticleCapture(
     (await claimCapture())!,
-    (url) => downloadArticle(url, paragraph),
+    (url) => downloadArticle(url, paragraph, "Example Weekly"),
   );
   assert.equal((await findBookmark(firstImport))?.latest_version, 1);
   assert.equal((await findBookmark(firstImport))?.last_check_changed, false);
+  assert.equal(
+    (await findVersion(firstImport, 1))?.metadata?.publisher,
+    "Example Weekly",
+  );
   assert.equal(
     (await findOriginalSnapshot(firstImport, null))?.html,
     originalLayout,
@@ -440,6 +445,14 @@ https://example.dev/parallel`,
   );
   assert.equal((await findBookmark(firstImport))?.latest_version, 2);
   assert.equal((await findBookmark(firstImport))?.last_check_changed, true);
+  assert.equal(
+    (await findVersion(firstImport, 2))?.metadata?.publisher,
+    "Example",
+  );
+  assert.equal(
+    (await findVersion(firstImport, 1))?.metadata?.publisher,
+    "Example Weekly",
+  );
   assert.ok(
     (await findVersion(firstImport, 2))?.article_html?.includes(
       "An additional sentence.",

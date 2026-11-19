@@ -93,21 +93,21 @@ export async function runArticleCapture(
         FROM bookmarks WHERE id = $1 AND claim_id = $2 FOR UPDATE
       ), new_version AS (
         INSERT INTO bookmark_versions (
-          bookmark_id, version, captured_at, title, byline, article_html, article_text, original_html
+          bookmark_id, version, captured_at, title, byline, article_html, article_text, original_html, metadata
         )
         SELECT b.id, coalesce(b.latest_version, 0) + 1, now(),
-          coalesce(nullif($3, ''), b.title), $4, $6, $7, $8
+          coalesce(nullif($3, ''), b.title), $4, $6, $7, $8, $11
         FROM current_capture AS b
         LEFT JOIN bookmark_versions AS v ON v.bookmark_id = b.id AND v.version = b.latest_version
         WHERE b.latest_version IS NULL OR
           (b.title, b.byline, v.article_html, b.article_text)
           IS DISTINCT FROM (coalesce(nullif($3, ''), b.title), $4, $6, $7)
         RETURNING version
-      ), filled_layout AS (
-        UPDATE bookmark_versions AS v SET original_html = $8
+      ), updated_version AS (
+        UPDATE bookmark_versions AS v SET original_html = coalesce(v.original_html, $8), metadata = $11
         FROM current_capture AS b
         WHERE v.bookmark_id = b.id AND v.version = b.latest_version
-          AND v.original_html IS NULL AND $8 IS NOT NULL
+          AND (v.metadata IS DISTINCT FROM $11 OR (v.original_html IS NULL AND $8 IS NOT NULL))
           AND NOT EXISTS (SELECT 1 FROM new_version)
       ), captured AS (
       UPDATE bookmarks AS b SET capture_state = 'ready', claimed_at = NULL, claim_id = NULL,
@@ -130,6 +130,7 @@ export async function runArticleCapture(
       article.originalHtml,
       article.thumbnailUrl,
       job.job_id,
+      article.metadata,
     ],
   );
 }

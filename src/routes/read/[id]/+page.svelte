@@ -66,6 +66,43 @@ const dateTime = new Intl.DateTimeFormat("en", {
   minute: "2-digit",
   timeZone: "UTC",
 });
+const number = new Intl.NumberFormat("en");
+
+function formatPublicationDay(value: string | undefined) {
+  return value && date.format(new Date(`${value}T00:00:00Z`));
+}
+
+let articleFacts = $derived([
+  ["Publisher", article.metadata?.publisher],
+  ["Byline", article.byline],
+  ["Published", formatPublicationDay(article.metadata?.publishedOn)],
+  ["Publisher updated", formatPublicationDay(article.metadata?.updatedOn)],
+  ["Section", article.metadata?.section],
+  ["Language", article.metadata?.language],
+  [
+    "Saved text",
+    data.wordCount ? `About ${number.format(data.wordCount)} words` : null,
+  ],
+  [
+    "Captured",
+    article.captured_at ? `${dateTime.format(article.captured_at)} UTC` : null,
+  ],
+  ["Source", bookmark.url],
+  [
+    "Captured from",
+    article.metadata?.capturedUrl !== bookmark.url
+      ? article.metadata?.capturedUrl
+      : null,
+  ],
+  [
+    "Canonical URL",
+    article.metadata?.canonicalUrl !== bookmark.url &&
+      article.metadata?.canonicalUrl !== article.metadata?.capturedUrl
+      ? article.metadata?.canonicalUrl
+      : null,
+  ],
+]);
+
 let versionOptions = $derived(data.versions.map((entry) => ({
   value: entry.version === bookmark.latest_version && !data.comparison
     ? ""
@@ -824,6 +861,20 @@ $effect(() => {
           <span>Mark read at the end <small>Reader view</small></span>
         </label>
         {#if !bookmark.trashed_at}{@render bookmarkDetails()}{/if}
+        <details class="article-information">
+          <summary>Article information</summary>
+          {#if article.metadata?.description}
+            <p>{article.metadata.description}</p>
+          {/if}
+          <dl>
+            {#each articleFacts as [label, value] (label)}
+              {#if value}
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              {/if}
+            {/each}
+          </dl>
+        </details>
         {@render history()}
       </div>
     </details>
@@ -1000,6 +1051,35 @@ $effect(() => {
     <p class="passage-hint">No passages saved yet.</p>
   {/if}
 {/snippet}
+
+<style>
+.article-information {
+  padding-block-end: 9px;
+  border-block-end: 1px solid var(--line);
+  font-size: 14px;
+}
+.article-information summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.article-information p {
+  margin: .55rem 0;
+}
+.article-information dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .35rem .65rem;
+  margin: .55rem 0 0;
+  font-size: 13px;
+}
+.article-information dt {
+  color: var(--muted);
+}
+.article-information dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+</style>
 
 {#snippet bookmarkDetails()}
   <details class="bookmark-details" bind:open={detailsOpen}>
