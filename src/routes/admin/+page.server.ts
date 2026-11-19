@@ -9,6 +9,7 @@ import {
   tokenHash,
   tokenPattern,
 } from "#lib/server/accounts.ts";
+import { accountUsage } from "#lib/server/account-usage.ts";
 import { database } from "#lib/server/db.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -20,7 +21,7 @@ function requireAdmin(account?: Account) {
 export const load: PageServerLoad = async ({ locals }) => {
   const admin = requireAdmin(locals.account);
   const db = database();
-  const [invites, members, keys] = await Promise.all([
+  const [invites, accounts, keys] = await Promise.all([
     db.query<
       {
         token_hash: string;
@@ -33,14 +34,12 @@ export const load: PageServerLoad = async ({ locals }) => {
       `SELECT token_hash, label, expires_at, used_at, revoked_at FROM app_invites
        WHERE setup_user_id IS NULL ORDER BY expires_at DESC LIMIT 100`,
     ),
-    db.query<{ id: string; name: string; disabled_at: Date | null }>(
-      "SELECT id, name, disabled_at FROM app_users WHERE role = 'member' ORDER BY name, id",
-    ),
+    accountUsage(),
     db.query("SELECT id FROM app_passkeys WHERE user_id = $1", [admin.id]),
   ]);
   return {
     invitations: invites.rows,
-    members: members.rows,
+    accounts,
     ready: admin.development || keys.rows.length >= 2,
     now: new Date(),
   };

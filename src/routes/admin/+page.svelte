@@ -4,6 +4,15 @@ import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let copied = $state("");
+const countFormat = new Intl.NumberFormat();
+const sizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+
+function formatStorage(bytes: number) {
+  if (bytes < 1000) return `${bytes} B`;
+  if (bytes < 1_000_000) return `${sizeFormat.format(bytes / 1000)} kB`;
+  if (bytes < 1_000_000_000) return `${sizeFormat.format(bytes / 1_000_000)} MB`;
+  return `${sizeFormat.format(bytes / 1_000_000_000)} GB`;
+}
 async function copyInvitation(link: string) {
   try {
     await navigator.clipboard.writeText(link);
@@ -60,21 +69,26 @@ async function copyInvitation(link: string) {
     {:else}<p>No invitations yet.</p>{/if}
   </section>
   <section class="account-section">
-    <h2>Members</h2>
-    {#if data.members.length}
-      <ul class="account-list">
-        {#each data.members as member (member.id)}
-          <li>
-            <span>{member.name}{member.disabled_at ? " · Disabled" : ""}</span>
+    <h2>Accounts and storage</h2>
+    <p>Storage estimates cover saved content, including archived bookmarks and recoverable Trash.</p>
+    <ul class="account-list">
+      {#each data.accounts as account (account.id)}
+        <li>
+          <div>
+            <strong>{account.name}</strong>{account.role === "admin" ? " · Admin" : ""}{account.disabled_at ? " · Disabled" : ""}
+            <br>
+            <span>{countFormat.format(account.bookmarks)} {account.bookmarks === 1 ? "bookmark" : "bookmarks"} · {formatStorage(account.bytes)}</span>
+          </div>
+          {#if account.role === "member"}
             <form method="POST" action="?/access" use:enhance>
-              <input type="hidden" name="id" value={member.id}>
-              <button class="button quiet" name="access" value={member.disabled_at ? "enable" : "disable"}>
-                {member.disabled_at ? "Enable account" : "Disable account"}
+              <input type="hidden" name="id" value={account.id}>
+              <button class="button quiet" name="access" value={account.disabled_at ? "enable" : "disable"}>
+                {account.disabled_at ? "Enable account" : "Disable account"}
               </button>
             </form>
-          </li>
-        {/each}
-      </ul>
-    {:else}<p>No members yet.</p>{/if}
+          {/if}
+        </li>
+      {/each}
+    </ul>
   </section>
 </main>
