@@ -24,7 +24,6 @@ import {
   listTags,
   saveBookmark,
   setRead,
-  unreadCount,
 } from "#lib/server/bookmarks.ts";
 import { findReadingProgress } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
@@ -39,7 +38,7 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ url, depends, cookies }) => {
   depends("app:library");
   const filters = readLibraryFilters(url.searchParams);
-  const [library, tags, hosts, resume, captureQueued, savedSearches, unread] =
+  const [library, tags, hosts, resume, captureQueued, savedSearches] =
     await Promise.all([
       listBookmarks(filters),
       listTags(),
@@ -47,7 +46,6 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
       findReadingProgress(),
       hasImportCaptureWork(),
       listSavedSearches(6),
-      unreadCount(),
     ]);
   return {
     ...library,
@@ -57,9 +55,7 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     resume,
     captureQueued,
     savedSearches,
-    unread,
     privateReader: cookies.get(privateReaderCookie) === "on",
-    origin: url.origin,
   };
 };
 

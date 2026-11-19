@@ -1,11 +1,17 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
+import ChoicePicker from "#lib/ChoicePicker.svelte";
 import SharedBookmark from "#lib/SharedBookmark.svelte";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let copyNotice = $state<{ id: string; message: string }>();
 const shareDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const shareOptions = [
+  { value: "private", label: "Keep private" },
+  { value: "quote", label: "Share quote" },
+  { value: "quote-note", label: "Share quote and note" },
+] as const;
 
 async function copyShare(id: string) {
   try {
@@ -55,12 +61,11 @@ async function copyShare(id: string) {
                 <blockquote>{passage.quote}</blockquote>
                 {#if passage.note}<p class="passage-note">{passage.note}</p>{/if}
               </div>
-              <select name={`passage-${passage.id}`} aria-label={`Sharing for passage ${index + 1}`}
-                value={form?.choices?.[passage.id] ?? "private"}>
-                <option value="private">Keep private</option>
-                <option value="quote">Share quote</option>
-                {#if passage.note}<option value="quote-note">Share quote and note</option>{/if}
-              </select>
+              <div class="share-choice">
+                <ChoicePicker name={`passage-${passage.id}`} label={`Sharing for passage ${index + 1}`}
+                  options={passage.note ? shareOptions : shareOptions.slice(0, 2)}
+                  value={form?.choices?.[passage.id] ?? "private"} />
+              </div>
             </li>
           {/each}
         </ul>
@@ -111,7 +116,7 @@ async function copyShare(id: string) {
   align-items: flex-start;
   overflow-wrap: anywhere;
 }
-.share-choices select {
+.share-choice {
   flex-shrink: 0;
 }
 .share-actions {

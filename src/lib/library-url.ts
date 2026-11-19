@@ -24,7 +24,9 @@ export function libraryQuery(value: string) {
   return value.replaceAll("\0", "").trim().slice(0, 300);
 }
 
-export function readLibraryFilters(params: URLSearchParams): LibraryFilters {
+export function readLibraryFilters(
+  params: Pick<URLSearchParams, "get" | "getAll">,
+): LibraryFilters {
   const view = libraryView(params.get("view"));
   const status = params.get("status");
   const page = Number(params.get("page"));

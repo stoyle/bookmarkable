@@ -224,6 +224,25 @@ button {
   min-height: 100svh;
 }
 
+.app-content {
+  min-width: 0;
+}
+
+.app-content > :is(.utility-page, .account-page, .capture-shell) {
+  margin-inline: 0;
+  padding: 35px clamp(20px, 5vw, 70px) 52px;
+}
+
+.app-content > .capture-shell {
+  min-height: 0;
+  place-items: start;
+}
+
+.app-content > .utility-page h1:first-child,
+.app-content .capture-card h1:first-child {
+  margin-block-start: 0;
+}
+
 .sidebar {
   align-self: start;
   position: sticky;
@@ -473,9 +492,6 @@ textarea,
   border-radius: 8px;
   color: var(--ink);
   background: var(--surface);
-}
-.search-form > select {
-  max-width: 160px;
 }
 .button {
   display: inline-flex;
@@ -1002,11 +1018,6 @@ mark {
   font-size: 12px;
 }
 
-.version-form select {
-  max-width: 100%;
-  padding: 4px 6px;
-}
-
 .article-diff {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1400,10 +1411,10 @@ mark {
 .search-filters {
   position: relative;
 }
-.search-filters summary {
+.search-filters > summary {
   list-style: none;
 }
-.search-filters summary::-webkit-details-marker {
+.search-filters > summary::-webkit-details-marker {
   display: none;
 }
 .search-filter-options {
@@ -1413,8 +1424,11 @@ mark {
   top: calc(100% + 5px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 5px;
-  width: min(244px, calc(100vw - 28px));
+  gap: 12px;
+  width: min(310px, calc(100vw - 28px));
+  max-height: min(32rem, 62dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1422,10 +1436,10 @@ mark {
   box-shadow: 0 5px 16px var(--shadow);
   font-size: 13px;
 }
-.search-filter-options select {
-  width: 100%;
+.filter-choice {
+  display: grid;
+  gap: 4px;
   min-width: 0;
-  margin-bottom: 4px;
 }
 .continue-reading {
   display: flex;
@@ -1463,7 +1477,7 @@ mark {
 .bulk-form {
   font-size: 13px;
 }
-.bulk-form input:not([type="checkbox"]) {
+.bulk-form #bulk-tags {
   padding: 7px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -1480,16 +1494,32 @@ mark {
 }
 .tag-filter {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
-  max-height: 9rem;
-  margin: 0 0 4px;
+  margin: 0;
   padding: 4px 0;
-  overflow: auto;
   border: 0;
 }
 .tag-filter legend {
   padding: 0;
+}
+
+.tag-filter-options {
+  display: grid;
+  gap: 4px;
+  max-height: min(9rem, 25dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.tag-lookup {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--ink);
+  background: var(--paper);
 }
 
 .tag-filter label {
@@ -2013,7 +2043,8 @@ mark {
   .sidebar-secondary .bookmarklet summary {
     padding-inline-end: 23px;
   }
-  .library {
+  .library,
+  .app-content > :is(.utility-page, .account-page, .capture-shell) {
     padding: 18px 14px 36px;
   }
   .library h1 {
@@ -2057,12 +2088,10 @@ mark {
     padding-top: 10px;
   }
   .search-form .input-group,
-  .search-filters summary,
-  .search-form > select {
+  .search-filters > summary {
     min-height: 44px;
   }
   .search-form input,
-  .search-form select,
   .save-form input,
   .passage-note-form textarea {
     font-size: 16px;
@@ -2075,11 +2104,9 @@ mark {
     grid-column: 2;
     grid-row: 1;
   }
-  .search-filter-options {
-    width: min(300px, 100%);
-    max-height: 60dvh;
-    overflow: auto;
-    overscroll-behavior: contain;
+  .queue-sort {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
   .tag-filter label {
     min-height: 27px;

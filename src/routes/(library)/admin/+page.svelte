@@ -40,7 +40,6 @@ async function copyInvitation(link: string) {
 
 <main class="reader account-page">
   <header class="reader-heading">
-    <p><a href="/">Library</a> · <a href="/account">Account</a></p>
     <h1>Invitations</h1>
   </header>
   {#if data.ready}

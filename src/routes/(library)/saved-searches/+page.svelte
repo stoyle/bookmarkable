@@ -1,6 +1,5 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
-import Icon from "#lib/Icon.svelte";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
@@ -11,7 +10,6 @@ let { data, form }: PageProps = $props();
 </svelte:head>
 
 <main class="utility-page">
-  <a class="capture-back" href="/"><Icon name="arrow-left" size={16} /> Library</a>
   <h1>Saved searches</h1>
   <p class="status" role="status">{form?.message ?? ""}</p>
   {#if form?.error}<p class="status failure" role="alert">{form.error}</p>{/if}

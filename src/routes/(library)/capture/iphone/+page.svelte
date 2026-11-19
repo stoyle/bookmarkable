@@ -1,5 +1,4 @@
 <script lang="ts">
-import Icon from "#lib/Icon.svelte";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
@@ -21,7 +20,6 @@ async function copyPrefix() {
 
 <main class="capture-shell">
   <div class="capture-card share-setup">
-    <a class="capture-back" href="/"><Icon name="arrow-left" size={16} /> Library</a>
     <h1>Save from iPhone</h1>
     {#if data.loopback}
       <p class="share-setup-note">This address is local to this device. Open these instructions from a Bookmarkable address your iPhone can reach before setting up the shortcut.</p>

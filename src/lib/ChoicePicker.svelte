@@ -1,0 +1,252 @@
+<script lang="ts" generics="Value extends string">
+import Icon from "./Icon.svelte";
+import { type Choice, searchChoices } from "./choice-picker.ts";
+
+let {
+  name,
+  label,
+  options,
+  value = $bindable(),
+  onchange,
+  searchPlaceholder,
+  inline = false,
+  disabled = false,
+}: {
+  name: string;
+  label: string;
+  options: readonly Choice<Value>[];
+  value: Value;
+  onchange?: (value: Value) => void;
+  searchPlaceholder?: string;
+  inline?: boolean;
+  disabled?: boolean;
+} = $props();
+
+let picker: HTMLDetailsElement;
+let trigger: HTMLElement;
+let searchField: HTMLInputElement | undefined = $state();
+let open = $state(false);
+let query = $state("");
+let { selected, matches, hiddenSelection } = $derived(
+  searchChoices(options, value, query),
+);
+
+$effect(() => {
+  if (!open) return;
+  function dismiss(event: PointerEvent) {
+    if (!event.composedPath().includes(picker)) picker.open = false;
+  }
+  document.addEventListener("pointerdown", dismiss);
+  picker.addEventListener("keydown", handleKey);
+  return () => {
+    document.removeEventListener("pointerdown", dismiss);
+    picker.removeEventListener("keydown", handleKey);
+  };
+});
+
+function close() {
+  picker.open = false;
+  trigger.focus();
+}
+
+function choose(next: Value) {
+  value = next;
+  onchange?.(next);
+}
+
+function handleKey(event: KeyboardEvent) {
+  if (!open) return;
+  const input = event.target instanceof HTMLInputElement ? event.target : null;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  } else if (input === searchField && event.key === "ArrowDown") {
+    event.preventDefault();
+    picker.querySelector<HTMLInputElement>(".choice-option input")?.focus();
+  } else if (event.key === "Enter" && input) {
+    event.preventDefault();
+    if (event.isComposing) return;
+    const option = input === searchField
+      ? matches[0]
+      : matches.find(({ value }) => value === input.value);
+    if (!option) return;
+    choose(option.value);
+    close();
+  }
+}
+</script>
+
+<details class="choice-picker" class:inline bind:this={picker} bind:open
+  onfocusout={(event) => {
+    if (event.relatedTarget && !picker.contains(event.relatedTarget as Node)) picker.open = false;
+  }}
+  ontoggle={() => {
+    if (picker.open) searchField?.focus();
+    else query = "";
+  }}>
+  <summary class="button quiet choice-trigger" bind:this={trigger}
+    aria-label={selected ? `${label}: ${selected.label}` : label}
+    aria-disabled={disabled}
+    tabindex={disabled ? -1 : undefined} onclick={(event) => {
+      if (disabled) event.preventDefault();
+    }}>
+    <span>{selected?.label ?? label}</span>
+    <Icon name="chevron-down" size={14} />
+  </summary>
+  <fieldset class="choice-panel" {disabled}>
+    <legend class="visually-hidden">{label}</legend>
+    {#if searchPlaceholder}
+      <input class="choice-search" type="search" bind:this={searchField} bind:value={query}
+        aria-label={searchPlaceholder} placeholder={searchPlaceholder} autocomplete="off">
+    {/if}
+    {#if hiddenSelection}
+      <input type="radio" {name} value={hiddenSelection.value} checked hidden>
+    {/if}
+    <div class="choice-options">
+      {#each matches as option (option.value)}
+        <div class="choice-option">
+          <input type="radio" {name} value={option.value} aria-label={option.label}
+            checked={option.value === selected?.value}
+            onchange={() => choose(option.value)} onclick={(event) => {
+              if (event.detail > 0) {
+                requestAnimationFrame(() => {
+                  if (picker?.open) close();
+                });
+              }
+            }}>
+          <span aria-hidden="true">{option.label}<Icon name="check" size={15} /></span>
+        </div>
+      {:else}
+        <p class="choice-empty" role="status">No matches</p>
+      {/each}
+    </div>
+  </fieldset>
+</details>
+
+<style>
+.choice-picker {
+  position: relative;
+  min-width: 0;
+}
+.choice-trigger {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  list-style: none;
+  cursor: pointer;
+}
+.choice-trigger::-webkit-details-marker {
+  display: none;
+}
+.choice-trigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.choice-trigger > :global(svg) {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.choice-trigger[aria-disabled="true"] {
+  opacity: .6;
+  cursor: default;
+}
+.choice-panel {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: calc(100% + 5px);
+  inset-inline-end: 0;
+  display: grid;
+  gap: 5px;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(24rem, calc(100vw - 32px));
+  margin: 0;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 5px 16px var(--shadow);
+}
+.inline .choice-panel {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  margin-block-start: 5px;
+  box-shadow: none;
+}
+.choice-search {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.choice-options {
+  max-height: min(12rem, 32dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.choice-option {
+  display: block;
+  position: relative;
+}
+.choice-option > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choice-option > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.choice-option span :global(svg) {
+  flex-shrink: 0;
+  visibility: hidden;
+}
+.choice-option:hover > span,
+.choice-option input:checked + span {
+  color: var(--green);
+  background: var(--nav-active);
+}
+.choice-option input:checked + span :global(svg) {
+  visibility: visible;
+}
+.choice-option input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.choice-empty {
+  margin: 6px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 550px) {
+  .choice-trigger {
+    min-height: 44px;
+  }
+  .choice-option > span {
+    min-height: 36px;
+  }
+  .choice-search {
+    font-size: 16px;
+  }
+  .choice-picker:not(.inline) .choice-panel {
+    inset-inline: 0 auto;
+  }
+}
+</style>

@@ -31,7 +31,7 @@ $effect(() => {
         url.protocol === "app:" &&
         (url.pathname === "library" || url.pathname === "reader" ||
           url.pathname === "capture-queue" || url.pathname === "health" ||
-          url.pathname === "tags")
+          url.pathname === "tags" || url.pathname === "unread")
       );
     }, 75);
   }

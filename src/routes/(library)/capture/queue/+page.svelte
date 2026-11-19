@@ -2,7 +2,6 @@
 import { enhance } from "$app/forms";
 import { invalidate } from "$app/navigation";
 import { onMount } from "svelte";
-import Icon from "#lib/Icon.svelte";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
@@ -26,7 +25,6 @@ onMount(() => {
 
 <main class="capture-shell queue-shell">
   <div class="capture-card queue-card">
-    <a class="capture-back" href="/"><Icon name="arrow-left" size={16} /> Library</a>
     <header class="queue-heading">
       <h1>Capture queue</h1>
       <form method="POST" action={queue.paused ? "?/resume" : "?/pause"}

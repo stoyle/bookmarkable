@@ -3,6 +3,7 @@ import { enhance } from "$app/forms";
 import { afterNavigate, beforeNavigate, invalidate } from "$app/navigation";
 import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
+import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
@@ -52,6 +53,23 @@ const dateTime = new Intl.DateTimeFormat("en", {
   minute: "2-digit",
   timeZone: "UTC",
 });
+let versionOptions = $derived(data.versions.map((entry) => ({
+  value: entry.version === bookmark.latest_version && !data.comparison
+    ? ""
+    : String(entry.version),
+  label: `${
+    entry.version === bookmark.latest_version ? "Latest · " : ""
+  }v${entry.version}${
+    entry.captured_at
+      ? ` · ${dateTime.format(entry.captured_at)} UTC`
+      : " · Original capture"
+  }`,
+})));
+let comparisonOptions = $derived(
+  data.versions
+    .filter(({ version }) => version < (data.selected ?? 0))
+    .map(({ version }) => ({ value: String(version), label: `v${version}` })),
+);
 
 function readerParams({
   version = data.historical || data.comparison ? data.selected : null,
@@ -1048,15 +1066,9 @@ function appendTag() {
       <form class="version-form" method="GET">
         <input type="hidden" name="from" value={data.back}>
         <input type="hidden" name="style" value={data.style}>
-        <label for="article-version">Version</label>
-        <select id="article-version" name="version" value={data.historical || data.comparison ? String(data.selected) : ""}>
-          {#each data.versions as version (version.version)}
-            <option value={version.version === bookmark.latest_version && !data.comparison ? "" : String(version.version)}>
-              {version.version === bookmark.latest_version ? `Latest · v${version.version}` : `v${version.version}`}
-              {version.captured_at ? ` · ${dateTime.format(version.captured_at)} UTC` : " · Original capture"}
-            </option>
-          {/each}
-        </select>
+        <span>Version</span>
+        <ChoicePicker name="version" label="Article version" options={versionOptions}
+          value={data.historical || data.comparison ? String(data.selected) : ""} inline />
         <button class="button quiet">View</button>
       </form>
 
@@ -1067,12 +1079,9 @@ function appendTag() {
           <input type="hidden" name="from" value={data.back}>
           <input type="hidden" name="version" value={data.selected}>
           <input type="hidden" name="style" value={data.style}>
-          <label for="compare-version">Compare with</label>
-          <select id="compare-version" name="compare" value={String(data.comparison.previous)}>
-            {#each data.versions.filter(({ version }) => version < (data.selected ?? 0)) as version (version.version)}
-              <option value={String(version.version)}>v{version.version}</option>
-            {/each}
-          </select>
+          <span>Compare with</span>
+          <ChoicePicker name="compare" label="Compare with" options={comparisonOptions}
+            value={String(data.comparison.previous)} inline />
           <button class="button quiet">Compare</button>
         </form>
       {/if}

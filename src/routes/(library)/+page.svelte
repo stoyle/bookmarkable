@@ -1,11 +1,11 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
-import { onDestroy, onMount } from "svelte";
+import { onDestroy } from "svelte";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import SaveLinkDialog from "#lib/SaveLinkDialog.svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
-import ThemePicker from "#lib/ThemePicker.svelte";
+import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { savedSearchPath } from "#lib/saved-search.ts";
 import { adjacentIndex } from "#lib/shortcuts.ts";
@@ -24,32 +24,6 @@ let { data, form }: PageProps = $props();
 let saveDialog: SaveLinkDialog;
 let searchInput: HTMLInputElement;
 let bookmarkList = $state<HTMLUListElement>();
-let sidebarCollapsed = $state(false);
-let mobileMenuOpen = $state(false);
-let mobileMenu: HTMLDivElement;
-let mobileMenuToggle: HTMLButtonElement;
-
-onMount(() => {
-  try {
-    sidebarCollapsed =
-      localStorage.getItem("bookmarkable-sidebar") === "collapsed";
-  } catch {
-    // The sidebar can still be toggled when storage is unavailable.
-  }
-});
-
-function toggleSidebar() {
-  sidebarCollapsed = !sidebarCollapsed;
-  try {
-    localStorage.setItem(
-      "bookmarkable-sidebar",
-      sidebarCollapsed ? "collapsed" : "expanded",
-    );
-  } catch {
-    // The chosen state still applies to the current page.
-  }
-}
-
 function moveBookmark(step: 1 | -1, arrow = false) {
   const links = Array.from(
     bookmarkList?.querySelectorAll<HTMLAnchorElement>(".bookmark-title") ?? [],
@@ -75,42 +49,6 @@ const shortcuts = {
   ArrowUp: () => moveBookmark(-1, true),
 };
 
-const navigation = [
-  { view: "library", label: "Library", icon: "book" },
-  { view: "queue", label: "Read later", icon: "clock" },
-  { view: "archive", label: "Archived", icon: "archive" },
-  { view: "trash", label: "Trash", icon: "trash" },
-] as const;
-const sidebarGroups = [
-  {
-    label: "Library tools",
-    items: [
-      { href: "/saved-searches", label: "Saved searches", icon: "search" },
-      { href: "/tags", label: "Tags", icon: "tag" },
-      { href: "/health", label: "Library health", icon: "health" },
-      { href: "/import", label: "Import bookmarks", icon: "upload" },
-      {
-        href: "/export",
-        label: "Export library",
-        icon: "download",
-        download: true,
-      },
-      { href: "/capture/iphone", label: "Save from iPhone", icon: "phone" },
-    ],
-  },
-  {
-    label: "About Bookmarkable",
-    items: [
-      { href: "/about/how-it-works", label: "How this works", icon: "info" },
-      {
-        href: "/about/comparison",
-        label: "How this compares",
-        icon: "compare",
-      },
-    ],
-  },
-] as const;
-
 let filters = $derived(data.filters);
 let title = $derived(
   {
@@ -126,6 +64,32 @@ type SearchOptions = Pick<LibraryFilters, "tags" | "host" | "status" | "sort">;
 let filterDraft = $state<Partial<SearchOptions>>({});
 let searchOptions = $derived({ ...filters, ...filterDraft });
 let searchValue = $derived(searchDraft ?? filters.query);
+const readingStatuses = [
+  { value: "", label: "Any status" },
+  { value: "unread", label: "Unread" },
+  { value: "read", label: "Read" },
+] as const;
+let queueOrders = $derived(
+  [
+    { value: "", label: filters.query ? "Best match" : "Newest first" },
+    { value: "oldest", label: "Oldest first" },
+  ] as const,
+);
+let websites = $derived([
+  { value: "", label: "All websites" },
+  ...[...new Set([searchOptions.host, ...data.hosts])].filter(Boolean)
+    .map((host) => ({ value: host, label: host })),
+]);
+let tagLookup = $state("");
+let availableTags = $derived([
+  ...new Set([...searchOptions.tags, ...data.tags]),
+]);
+let matchingTags = $derived(
+  availableTags.filter((tag) =>
+    searchOptions.tags.includes(tag) ||
+    tag.includes(tagLookup.trim().toLowerCase())
+  ),
+);
 let activeSearch = $derived(
   savedSearchPath(
     libraryUrl({ ...searchOptions, query: searchValue, page: 1 }),
@@ -152,7 +116,6 @@ beforeNavigate(({ type, to }) => {
 });
 
 afterNavigate(() => {
-  mobileMenuOpen = false;
   if (!searchNavigation) {
     searchDraft = undefined;
     filterDraft = {};
@@ -183,32 +146,20 @@ async function updateSearch(replace = true) {
 let filterPanel: HTMLDetailsElement;
 let filterToggle: HTMLElement;
 
-function closePopoversOnOutsideClick(event: PointerEvent) {
-  const path = event.composedPath();
-  if (
-    mobileMenuOpen && !path.includes(mobileMenu) &&
-    !path.includes(mobileMenuToggle)
-  ) {
-    mobileMenuOpen = false;
-  }
-  if (filterPanel?.open && !path.includes(filterPanel)) {
+function closeFiltersOnOutsideClick(event: PointerEvent) {
+  if (filterPanel?.open && !event.composedPath().includes(filterPanel)) {
     filterPanel.open = false;
   }
 }
 
-function closePopoversOnEscape(event: KeyboardEvent) {
+function closeFiltersOnEscape(event: KeyboardEvent) {
   if (
-    event.key !== "Escape" || event.defaultPrevented ||
-    document.querySelector("dialog[open]")
-  ) return;
-  if (filterPanel?.open) {
+    event.key === "Escape" && !event.defaultPrevented && filterPanel?.open &&
+    !document.querySelector("dialog[open]")
+  ) {
     event.preventDefault();
     filterPanel.open = false;
     filterToggle.focus();
-  } else if (mobileMenuOpen) {
-    event.preventDefault();
-    mobileMenuOpen = false;
-    mobileMenuToggle.focus();
   }
 }
 
@@ -226,7 +177,14 @@ function typeSearch(value: string) {
 let selecting = $state(false);
 let selection = $state<string[]>([]);
 let selectionUrl = "";
-let bulkCommand = $state("archive");
+const bulkActions = [
+  { value: "archive", label: "Archive" },
+  { value: "read", label: "Mark read" },
+  { value: "unread", label: "Mark unread" },
+  { value: "add-tags", label: "Add tags" },
+  { value: "remove-tags", label: "Remove tags" },
+] as const;
+let bulkCommand = $state<(typeof bulkActions)[number]["value"]>("archive");
 let bulkTags = $state("");
 let applyingBulk = $state(false);
 let selectedIds = $derived(
@@ -247,12 +205,6 @@ $effect(() => {
     selection = [];
   }
 });
-let bookmarklet = $derived(
-  `javascript:(()=>{const p=new URLSearchParams({url:location.href,title:document.title.slice(0,500)});const q=String(window.getSelection()||"").trim().slice(0,2000);if(q)p.set("quote",q);window.open(${
-    JSON.stringify(data.origin + "/capture#")
-  }+p,"bookmarkable-capture","popup,noopener,noreferrer,width=460,height=260")})()`,
-);
-
 const date = new Intl.DateTimeFormat("en", {
   day: "numeric",
   month: "short",
@@ -290,8 +242,8 @@ function actionUrl(name: string) {
 }
 </script>
 
-<svelte:document onpointerdown={closePopoversOnOutsideClick}
-  onkeydown={closePopoversOnEscape} />
+<svelte:document onpointerdown={closeFiltersOnOutsideClick}
+  onkeydown={closeFiltersOnEscape} />
 
 <svelte:head>
   <title>{title} · Bookmarkable</title>
@@ -299,88 +251,7 @@ function actionUrl(name: string) {
     content="Your private library for bookmarks and saved articles.">
 </svelte:head>
 
-<a class="skip-link" href="#library">Skip to content</a>
-<div class="app-shell" class:sidebar-collapsed={sidebarCollapsed}>
-  <aside class="sidebar">
-    <div class="sidebar-heading">
-      <a class="brand" href="/" title="Bookmarkable">
-        <span class="brand-icon"><Icon name="bookmark" size={18} /></span>
-        <span class="brand-name"
-          class:desktop-sidebar-label-hidden={sidebarCollapsed}>Bookmarkable</span>
-      </a>
-      <button type="button" class="button icon-only sidebar-toggle"
-        aria-expanded={!sidebarCollapsed} aria-controls="library-navigation"
-        aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        onclick={toggleSidebar}><Icon name="sidebar" size={17} /></button>
-      <button type="button" class="button quiet mobile-menu-toggle"
-        bind:this={mobileMenuToggle}
-        aria-expanded={mobileMenuOpen} aria-controls="sidebar-secondary"
-        onclick={() => mobileMenuOpen = !mobileMenuOpen}>
-        <Icon name={mobileMenuOpen ? "close" : "menu"} size={18} /> Menu
-      </button>
-    </div>
-
-    <nav id="library-navigation" aria-label="Library" class="nav">
-      {#each navigation as item (item.view)}
-        <a class:active={filters.view === item.view}
-          aria-current={filters.view === item.view ? "page" : undefined}
-          title={sidebarCollapsed ? item.label : undefined}
-          href={libraryUrl(item.view === "library" || item.view === "queue"
-            ? { ...filters, view: item.view, page: 1 }
-            : { view: item.view })}>
-          <Icon name={item.icon} size={17} />
-          <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
-          {#if item.view === "queue"}
-            <span class="unread-badge">{data.unread}<span class="visually-hidden"> unread</span></span>
-          {/if}
-        </a>
-      {/each}
-    </nav>
-
-    <div id="sidebar-secondary" class="sidebar-secondary"
-      class:mobile-open={mobileMenuOpen} bind:this={mobileMenu}>
-    {#each sidebarGroups as group (group.label)}
-      <nav class="nav sidebar-group" aria-label={group.label}>
-        {#each group.items as item (item.href)}
-          <a href={item.href} title={sidebarCollapsed ? item.label : undefined}
-            download={"download" in item ? "" : undefined}>
-            <Icon name={item.icon} size={17} />
-            <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
-          </a>
-        {/each}
-      </nav>
-    {/each}
-
-    <div class="sidebar-group sidebar-actions">
-      <details class="bookmarklet">
-        <summary><Icon name="link" size={17} /> Browser bookmarklet</summary>
-        <p>Drag this link to your bookmarks bar. Click it on a page to save it. Select text first to save a passage, too.</p>
-        <a class="button quiet" href={bookmarklet}
-          onclick={(event) => event.preventDefault()}>
-          <Icon name="bookmark" size={15} /> Save to Bookmarkable
-        </a>
-      </details>
-    </div>
-    <div class="sidebar-appearance">
-      <nav class="nav" aria-label="Account">
-        <a href="/account" title={sidebarCollapsed ? "Account" : undefined}>
-          <Icon name="account" size={17} />
-          <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Account</span>
-        </a>
-        {#if data.isAdmin}
-          <a href="/admin" title={sidebarCollapsed ? "Invitations" : undefined}>
-            <Icon name="invite" size={17} />
-            <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Invitations</span>
-          </a>
-        {/if}
-      </nav>
-      <ThemePicker compact={sidebarCollapsed} />
-    </div>
-    </div>
-  </aside>
-
-  <main class="library" id="library">
+<main class="library">
     <header class="library-heading">
       <div class="library-title">
         <h1>{title}</h1>
@@ -461,52 +332,52 @@ function actionUrl(name: string) {
       </div>
       <button class="button quiet search-submit">Search</button>
       {#if filters.view === "queue"}
-        <label class="visually-hidden" for="sort">Queue order</label>
-        <select id="sort" name="sort" value={searchOptions.sort}
-          onchange={(event) => changeFilter({sort: event.currentTarget.value === "oldest" ? "oldest" : ""})}>
-          <option value="">{filters.query ? "Best match" : "Newest first"}</option>
-          <option value="oldest">Oldest first</option>
-        </select>
+        <div class="queue-sort">
+          <ChoicePicker name="sort" label="Queue order" options={queueOrders}
+            value={searchOptions.sort} onchange={(sort) => changeFilter({ sort })} />
+        </div>
       {/if}
-      <details class="search-filters" bind:this={filterPanel}>
+      <details class="search-filters" bind:this={filterPanel}
+        ontoggle={() => { if (!filterPanel.open) tagLookup = ""; }}>
         <summary class="button quiet" bind:this={filterToggle}>Filters{filters.host || filters.tags.length || filters.status ? " •" : ""}</summary>
         <div class="search-filter-options">
-          <label for="host">Website</label>
-          <select id="host" name="host" value={searchOptions.host}
-            onchange={(event) => changeFilter({ host: event.currentTarget.value })}>
-            <option value="">All websites</option>
-            {#if filters.host && !data.hosts.includes(filters.host)}<option value={filters.host}>{filters.host}</option>{/if}
-            {#each data.hosts as host (host)}<option value={host}>{host}</option>{/each}
-          </select>
+          <div class="filter-choice">
+            <span>Website</span>
+            <ChoicePicker name="host" label="Website" options={websites} value={searchOptions.host}
+              onchange={(host) => changeFilter({ host })} searchPlaceholder="Find a website" inline />
+          </div>
           {#if filters.view !== "trash"}
             <fieldset class="tag-filter">
               <legend>Tags</legend>
-              {#each [...new Set([...searchOptions.tags, ...data.tags])] as tag (tag)}
-                <label>
-                  <input type="checkbox" name="tag" value={tag}
-                    checked={searchOptions.tags.includes(tag)}
-                    disabled={searchOptions.tags.length >= 20 && !searchOptions.tags.includes(tag)}
-                    onchange={(event) => changeFilter({ tags: event.currentTarget.checked
-                      ? [...searchOptions.tags, tag]
-                      : searchOptions.tags.filter((value) => value !== tag) })}>
-                  <span>{tag}</span>
-                </label>
-              {:else}
-                <span>No tags yet</span>
-              {/each}
+              {#if availableTags.length > 8}
+                <input class="tag-lookup" type="search" bind:value={tagLookup} aria-label="Find a tag"
+                  placeholder="Find a tag" onkeydown={(event) => {
+                    if (event.key === "Enter") event.preventDefault();
+                  }}>
+              {/if}
+              <div class="tag-filter-options">
+                {#each matchingTags as tag (tag)}
+                  <label>
+                    <input type="checkbox" name="tag" value={tag}
+                      checked={searchOptions.tags.includes(tag)}
+                      disabled={searchOptions.tags.length >= 20 && !searchOptions.tags.includes(tag)}
+                      onchange={(event) => changeFilter({ tags: event.currentTarget.checked
+                        ? [...searchOptions.tags, tag]
+                        : searchOptions.tags.filter((value) => value !== tag) })}>
+                    <span>{tag}</span>
+                  </label>
+                {:else}
+                  <span role="status">{availableTags.length ? "No matching tags" : "No tags yet"}</span>
+                {/each}
+              </div>
             </fieldset>
           {/if}
           {#if filters.view !== "queue"}
-            <label for="status">Reading status</label>
-            <select id="status" name="status" value={searchOptions.status}
-              onchange={(event) => {
-                const value = event.currentTarget.value;
-                changeFilter({ status: value === "read" || value === "unread" ? value : "" });
-              }}>
-              <option value="">Any status</option>
-              <option value="unread">Unread</option>
-              <option value="read">Read</option>
-            </select>
+            <div class="filter-choice">
+              <span>Reading status</span>
+              <ChoicePicker name="status" label="Reading status" options={readingStatuses}
+                value={searchOptions.status} onchange={(status) => changeFilter({ status })} inline />
+            </div>
           {/if}
         </div>
       </details>
@@ -596,14 +467,8 @@ function actionUrl(name: string) {
                 <span>Select this page</span>
               </label>
               <span role="status">{selectedIds.length} selected</span>
-              <label class="visually-hidden" for="bulk-action">Bulk action</label>
-              <select id="bulk-action" name="action" bind:value={bulkCommand} disabled={applyingBulk}>
-                <option value="archive">Archive</option>
-                <option value="read">Mark read</option>
-                <option value="unread">Mark unread</option>
-                <option value="add-tags">Add tags</option>
-                <option value="remove-tags">Remove tags</option>
-              </select>
+              <ChoicePicker name="action" label="Bulk action" options={bulkActions}
+                bind:value={bulkCommand} disabled={applyingBulk} />
               {#if editingTags}
                 <label class="visually-hidden" for="bulk-tags">Tags</label>
                 <input id="bulk-tags" name="tags" maxlength="800" placeholder="Tags, separated by commas"
@@ -750,4 +615,3 @@ function actionUrl(name: string) {
       </nav>
     {/if}
   </main>
-</div>

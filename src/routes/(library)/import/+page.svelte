@@ -1,5 +1,4 @@
 <script lang="ts">
-import Icon from "#lib/Icon.svelte";
 import { importMaxBytes, importSizeError } from "#lib/import-file.ts";
 
 interface Summary {
@@ -77,7 +76,6 @@ async function run(operation: "preview" | "import") {
 <main class="capture-shell import-shell">
   <div class="capture-card import-card">
     <nav class="capture-links" aria-label="Import navigation">
-      <a class="capture-back" href="/"><Icon name="arrow-left" size={16} /> Library</a>
       {#if !imported}<a href="/capture/queue">Capture queue</a>{/if}
     </nav>
     <h1>Import bookmarks</h1>

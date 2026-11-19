@@ -30,7 +30,6 @@ async function addPasskey() {
 
 <main class="reader account-page">
   <header class="reader-heading">
-    <p><a href="/">Library</a>{#if data.account.role === "admin"} · <a href="/admin">Invitations</a>{/if}</p>
     <h1>Account</h1>
   </header>
   <p>Signed in as {data.account.name}.</p>

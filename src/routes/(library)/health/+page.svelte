@@ -1,5 +1,4 @@
 <script lang="ts">
-import Icon from "#lib/Icon.svelte";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import { healthViews, issueLabel } from "#lib/library-health.ts";
 import type { PageProps } from "./$types";
@@ -27,7 +26,6 @@ const descriptions = {
 </svelte:head>
 
 <main class="utility-page">
-  <a class="capture-back" href="/"><Icon name="arrow-left" size={16} /> Library</a>
   <h1>Library health</h1>
   <nav class="utility-nav" aria-label="Library health categories">
     {#each healthViews as item (item.id)}
