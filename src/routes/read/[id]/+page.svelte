@@ -669,10 +669,10 @@ let articleNeighbors = $derived(
   [
     {
       label: "Previous article",
-      icon: "chevron-left",
+      previous: true,
       href: data.previousArticle,
     },
-    { label: "Next article", icon: "chevron-right", href: data.nextArticle },
+    { label: "Next article", previous: false, href: data.nextArticle },
   ] as const,
 );
 let tagOverride = $state<{ id: string; value: string } | undefined>();
@@ -811,10 +811,10 @@ $effect(() => {
     {/if}
     {#if data.previousArticle || data.nextArticle}
       <nav class="reader-neighbors" aria-label="Browse articles">
-        {#each articleNeighbors as { label, icon, href } (label)}
+        {#each articleNeighbors as { label, previous, href } (label)}
           {#if href}
             <a class="button icon-only" {href} aria-label={label} title={label}>
-              <Icon name={icon} size={17} />
+              <span class="reader-chevron" class:previous aria-hidden="true"></span>
             </a>
           {/if}
         {/each}

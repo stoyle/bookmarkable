@@ -11,8 +11,6 @@ let { name, size = 20 }: {
     | "keyboard"
     | "arrow-left"
     | "arrow-right"
-    | "chevron-left"
-    | "chevron-right"
     | "chevron-down"
     | "external"
     | "download"
@@ -68,10 +66,6 @@ let { name, size = 20 }: {
     <path d="m11 6-6 6 6 6M5 12h14" />
   {:else if name === "arrow-right"}
     <path d="m13 6 6 6-6 6M5 12h14" />
-  {:else if name === "chevron-left"}
-    <path d="m15 6-6 6 6 6" />
-  {:else if name === "chevron-right"}
-    <path d="m9 6 6 6-6 6" />
   {:else if name === "chevron-down"}
     <path d="m6 9 6 6 6-6" />
   {:else if name === "phone"}

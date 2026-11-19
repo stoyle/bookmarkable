@@ -787,6 +787,18 @@ mark {
 .reader-tool-links {
   justify-content: space-between;
 }
+.reader-chevron {
+  display: block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: translateX(-1px) rotate(45deg);
+}
+.reader-chevron.previous {
+  transform: translateX(1px) rotate(-135deg);
+}
 .lifecycle-actions {
   flex-wrap: wrap;
 }
