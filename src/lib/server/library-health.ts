@@ -8,6 +8,8 @@ export async function libraryHealth() {
     title: string;
     archived: boolean;
     unavailable: boolean;
+    busy: boolean;
+    has_copy: boolean;
     checked_at: Date | null;
     error_code: string | null;
   }>(`WITH recent AS (
@@ -17,6 +19,7 @@ export async function libraryHealth() {
        )
        SELECT b.id, b.url, coalesce(b.title_override, b.title) AS title,
          b.archived_at IS NOT NULL AS archived, b.capture_state = 'unavailable' AS unavailable,
+         b.capture_state IN ('pending', 'fetching') AS busy, b.latest_version IS NOT NULL AS has_copy,
          b.last_checked_at AS checked_at, recent.error_code
        FROM bookmarks AS b LEFT JOIN recent ON recent.bookmark_id = b.id
        WHERE b.trashed_at IS NULL ORDER BY b.saved_at DESC, b.id`);

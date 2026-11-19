@@ -1,9 +1,30 @@
 <script lang="ts">
+import { enhance } from "$app/forms";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
-import { healthViews, issueLabel } from "#lib/library-health.ts";
+import {
+  healthViews,
+  issueExplanation,
+  issueLabel,
+} from "#lib/library-health.ts";
 import type { PageProps } from "./$types";
 
-let { data }: PageProps = $props();
+let { data, form }: PageProps = $props();
+let submitting = $state(false);
+const submit: NonNullable<Parameters<typeof enhance>[1]> = () => {
+  submitting = true;
+  return async ({ update }) => {
+    try {
+      await update();
+    } finally {
+      submitting = false;
+    }
+  };
+};
+
+function actionUrl(action: "retry" | "trash" | "retryTimeouts" | "trashGone") {
+  return `?/${action}&view=${data.view}&page=${data.page}`;
+}
+
 const date = new Intl.DateTimeFormat("en", {
   dateStyle: "medium",
   timeZone: "UTC",
@@ -13,7 +34,7 @@ const descriptions = {
     "The publisher returned HTTP 404 or 410 on the last failed capture. Any previously saved copy is still in your library.",
   blocked:
     "The publisher required access, rejected the request, or limited it.",
-  timeout: "The publisher took too long to respond during capture.",
+  timeout: "The request timed out in Bookmarkable or at the publisher.",
   other:
     "These links could not be downloaded or converted to a readable article.",
   duplicates:
@@ -35,13 +56,37 @@ const descriptions = {
     {/each}
   </nav>
   <p>{descriptions[data.view]}</p>
+  {#if data.view === "gone" && data.counts.gone}
+    <details class="bulk-trash">
+      <summary class="button quiet">Move all to Trash</summary>
+      <form method="POST" action={actionUrl("trashGone")} use:enhance={submit}>
+        <p>This moves all {data.counts.gone} gone bookmarks, including any saved copies, to Trash. You can restore them within 24 hours.</p>
+        <button class="button quiet" disabled={submitting}>Confirm move to Trash</button>
+      </form>
+    </details>
+  {:else if data.view === "timeout" && data.counts.timeout}
+    <form class="health-actions" method="POST" action={actionUrl("retryTimeouts")} use:enhance={submit}>
+      <button class="button quiet" disabled={submitting}>Retry all timed-out captures</button>
+    </form>
+  {/if}
+  <div aria-live="polite">
+    {#if form?.error}
+      <p class="status failure">{form.error}</p>
+    {:else if form?.message}
+      <p class="status success">{form.message}</p>
+    {/if}
+  </div>
   {#if data.view === "duplicates"}
     {#each data.duplicates as group (group.url)}
       <section class="utility-row">
         <h2>{group.url}</h2>
         <ul>
           {#each group.entries as item (item.id)}
-            <li>{@render entry(item)}</li>
+            <li>
+              {@render entry(item)}
+              {#if item.unavailable}{@render issue(item)}{/if}
+              {@render actions(item)}
+            </li>
           {/each}
         </ul>
       </section>
@@ -52,7 +97,8 @@ const descriptions = {
     {#each data.issues as item (item.id)}
       <div class="utility-row">
         {@render entry(item)}
-        <p>{issueLabel(item.error_code)}{item.checked_at ? ` · Checked ${date.format(item.checked_at)}` : ""}</p>
+        {@render issue(item)}
+        {@render actions(item)}
       </div>
     {:else}
       <p>No bookmarks in this category.</p>
@@ -73,3 +119,40 @@ const descriptions = {
   <a class="utility-url" href={item.url} target="_blank"
   rel="noreferrer">{item.url}</a>
 {/snippet}
+
+{#snippet issue(item: (typeof data.issues)[number])}
+  <p><strong>{issueLabel(item.error_code)}</strong>{item.checked_at ? ` · Checked ${date.format(item.checked_at)}` : ""}{item.has_copy ? " · Saved copy available" : ""}</p>
+  <p>{issueExplanation(item.error_code)}</p>
+{/snippet}
+
+{#snippet actions(item: { id: string; title: string; url: string; busy: boolean })}
+  {@const title = bookmarkTitle(item.title, item.url)}
+  <form class="health-actions" method="POST" use:enhance={submit}>
+    <input type="hidden" name="id" value={item.id}>
+    {#if item.busy}
+      <small>Capture in progress</small>
+    {:else}
+      <button class="button quiet" formaction={actionUrl("retry")} disabled={submitting} aria-label={`Retry capture for ${title}`}>Retry capture</button>
+    {/if}
+    <button class="button quiet" formaction={actionUrl("trash")} disabled={submitting} aria-label={`Move ${title} to Trash`}>Move to Trash</button>
+  </form>
+{/snippet}
+
+<style>
+.bulk-trash,
+.health-actions {
+  margin-block: .55rem;
+}
+.bulk-trash form {
+  margin-block-end: 1rem;
+}
+.health-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+.health-actions .button {
+  min-height: 32px;
+}
+</style>

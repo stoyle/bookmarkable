@@ -40,8 +40,10 @@ import {
   findVersion,
   listBookmarks,
   queueCapture,
+  retryTimedOutCaptures,
   saveBookmark,
   setRead,
+  trashGoneBookmarks,
   updateDetails,
 } from "../src/lib/server/bookmarks.ts";
 import {
@@ -489,6 +491,37 @@ https://example.dev/parallel`,
     ),
     false,
   );
+
+  const failedCapture = async (code: string) => {
+    const { id } = await saveBookmark({ url: `https://example.net/${code}` });
+    const job = await claimCapture();
+    assert.equal(job?.id, id);
+    await runArticleCapture(
+      job!,
+      () => Promise.reject(new PublicDownloadError(code, code)),
+    );
+    return id;
+  };
+  const missing = await failedCapture("http_404");
+  const removed = await failedCapture("http_410");
+  const slow = await failedCapture("timeout");
+  assert.equal(await changeBookmarkLifecycle(removed, "archive"), true);
+  assert.equal(await retryTimedOutCaptures(), 1);
+  assert.equal(await retryTimedOutCaptures(), 0);
+  assert.equal((await findBookmark(slow))?.capture_state, "pending");
+  assert.equal(await trashGoneBookmarks(), 2);
+  assert.equal(await trashGoneBookmarks(), 0);
+  assert.ok((await findBookmark(missing))?.trashed_at);
+  assert.ok((await findBookmark(removed))?.trashed_at);
+  assert.equal((await findBookmark(firstImport))?.trashed_at, null);
+  assert.equal((await findBookmark(slow))?.trashed_at, null);
+  assert.equal(await changeBookmarkLifecycle(removed, "restore"), true);
+  assert.ok((await findBookmark(removed))?.archived_at);
+  const retried = await claimCapture();
+  assert.equal(retried?.id, slow);
+  await runArticleCapture(retried!, (url) => downloadArticle(url, paragraph));
+  assert.equal((await findBookmark(slow))?.capture_state, "ready");
+
   const path = savedSearchPath(
     "/?view=queue&q=typescript&tag=norsk&tag=books&sort=oldest&page=4",
   );

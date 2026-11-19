@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { BulkAction, LifecycleAction } from "../bookmark-input.ts";
+import { goneCaptureCodes, timeoutCaptureCodes } from "../library-health.ts";
 import {
   type LibraryFilters,
   snippetEnd,
@@ -322,18 +323,63 @@ export async function findOriginalSnapshot(id: string, version: number | null) {
   return result.rows[0];
 }
 
+// The bookmark and its failed job record the same completion time. Match that
+// timestamp so a bulk action skips bookmarks rechecked by a concurrent worker.
+const captureSelection = `(
+  b.id = $1 OR ($1::uuid IS NULL AND b.capture_state = 'unavailable' AND EXISTS (
+    SELECT FROM jobs AS j WHERE j.bookmark_id = b.id AND j.type = 'article_capture'
+      AND j.state = 'failed' AND j.finished_at = b.last_checked_at AND j.error_code = ANY($2::text[])
+  ))
+)`;
+
 export async function queueCapture(id: string) {
+  return await queueCaptures(id, []) === 1;
+}
+
+export function retryTimedOutCaptures() {
+  return queueCaptures(null, timeoutCaptureCodes);
+}
+
+async function queueCaptures(id: string | null, failureCodes: string[]) {
   const result = await libraryQuery(
     `WITH queued AS (
-       UPDATE bookmarks SET capture_state = 'pending', import_capture = false
-       WHERE id = $1 AND trashed_at IS NULL AND capture_state IN ('ready', 'unavailable')
+       UPDATE bookmarks AS b SET capture_state = 'pending', import_capture = false
+       WHERE ${captureSelection} AND trashed_at IS NULL AND capture_state IN ('ready', 'unavailable')
        RETURNING id
      )
      INSERT INTO jobs (type, bookmark_id, source)
      SELECT 'article_capture', id, 'refresh' FROM queued`,
-    [id],
+    [id, failureCodes],
   );
-  return result.rowCount === 1;
+  return result.rowCount ?? 0;
+}
+
+export function trashGoneBookmarks() {
+  return trashBookmarks(null, goneCaptureCodes);
+}
+
+async function trashBookmarks(id: string | null, failureCodes: string[]) {
+  const result = await libraryQuery(
+    `WITH changed AS (
+       UPDATE bookmarks AS b SET trashed_at = now(), claim_id = NULL, claimed_at = NULL,
+         last_checked_at = CASE WHEN import_capture AND capture_state = 'fetching' THEN import_attempted_at ELSE last_checked_at END,
+         capture_state = CASE
+           WHEN capture_state = 'fetching' AND import_capture THEN 'unavailable'
+           WHEN capture_state = 'fetching' THEN 'pending'
+           ELSE capture_state END
+       WHERE ${captureSelection} AND trashed_at IS NULL RETURNING id
+     ), stopped AS (
+       UPDATE jobs AS j SET
+         state = CASE WHEN j.source = 'import' THEN 'failed' ELSE 'queued' END,
+         finished_at = CASE WHEN j.source = 'import' THEN now() END,
+         started_at = CASE WHEN j.source = 'import' THEN j.started_at END,
+         error_code = CASE WHEN j.source = 'import' THEN 'interrupted' END,
+         claim_id = NULL
+       FROM changed WHERE j.bookmark_id = changed.id AND j.type = 'article_capture' AND j.state = 'running'
+     ) SELECT id FROM changed`,
+    [id, failureCodes],
+  );
+  return result.rowCount ?? 0;
 }
 
 const lifecycleUpdates = {
@@ -341,34 +387,17 @@ const lifecycleUpdates = {
     "SET archived_at = now() WHERE id = $1 AND archived_at IS NULL AND trashed_at IS NULL",
   unarchive:
     "SET archived_at = NULL WHERE id = $1 AND archived_at IS NOT NULL AND trashed_at IS NULL",
-  trash: `SET trashed_at = now(), claim_id = NULL, claimed_at = NULL,
-    last_checked_at = CASE WHEN import_capture AND capture_state = 'fetching' THEN import_attempted_at ELSE last_checked_at END,
-    capture_state = CASE
-      WHEN capture_state = 'fetching' AND import_capture THEN 'unavailable'
-      WHEN capture_state = 'fetching' THEN 'pending'
-      ELSE capture_state END
-    WHERE id = $1 AND trashed_at IS NULL`,
   restore:
     "SET trashed_at = NULL WHERE id = $1 AND trashed_at > now() - interval '24 hours'",
-} satisfies Record<LifecycleAction, string>;
+} satisfies Record<Exclude<LifecycleAction, "trash">, string>;
 
 export async function changeBookmarkLifecycle(
   id: string,
-  action: keyof typeof lifecycleUpdates,
+  action: LifecycleAction,
 ) {
-  const change = `UPDATE bookmarks ${lifecycleUpdates[action]} RETURNING id`;
+  if (action === "trash") return await trashBookmarks(id, []) === 1;
   const result = await libraryQuery(
-    action === "trash"
-      ? `WITH changed AS (${change}), stopped AS (
-           UPDATE jobs AS j SET
-             state = CASE WHEN j.source = 'import' THEN 'failed' ELSE 'queued' END,
-             finished_at = CASE WHEN j.source = 'import' THEN now() END,
-             started_at = CASE WHEN j.source = 'import' THEN j.started_at END,
-             error_code = CASE WHEN j.source = 'import' THEN 'interrupted' END,
-             claim_id = NULL
-           FROM changed WHERE j.bookmark_id = changed.id AND j.type = 'article_capture' AND j.state = 'running'
-         ) SELECT id FROM changed`
-      : change,
+    `UPDATE bookmarks ${lifecycleUpdates[action]}`,
     [id],
   );
   return result.rowCount === 1;

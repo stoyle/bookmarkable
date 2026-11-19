@@ -1,13 +1,30 @@
 import assert from "node:assert/strict";
-import { captureIssue, duplicateKey } from "../src/lib/library-health.ts";
+import {
+  captureIssue,
+  duplicateKey,
+  issueExplanation,
+  issueLabel,
+} from "../src/lib/library-health.ts";
 
 Deno.test("health separates missing, blocked, timed-out and unknown captures", () => {
   assert.equal(captureIssue("http_410"), "gone");
   assert.equal(captureIssue("http_401"), "blocked");
   assert.equal(captureIssue("http_429"), "blocked");
   assert.equal(captureIssue("timeout"), "timeout");
+  assert.equal(captureIssue("http_504"), "timeout");
   assert.equal(captureIssue(null), "other");
   assert.equal(captureIssue("http_500"), "other");
+});
+
+Deno.test("capture explanations distinguish download, parsing, and publisher failures", () => {
+  assert.match(issueExplanation("extraction_failed"), /page downloaded/);
+  assert.match(issueExplanation("too_many_redirects"), /destination URL/);
+  assert.match(
+    issueExplanation("http_503"),
+    /publisher reported a server error/,
+  );
+  assert.match(issueExplanation("unavailable"), /No specific reason/);
+  assert.equal(issueLabel("content_too_large"), "Page too large");
 });
 
 Deno.test("likely duplicates only strip common tracking params", () => {

@@ -9,15 +9,18 @@ export const healthViews = [
 export type HealthView = typeof healthViews[number]["id"];
 type CaptureIssue = Exclude<HealthView, "duplicates">;
 
+export const goneCaptureCodes = ["http_404", "http_410"];
+export const timeoutCaptureCodes = ["timeout", "http_408", "http_504"];
+
 export function captureIssue(code: string | null): CaptureIssue {
-  if (code === "http_404" || code === "http_410") return "gone";
+  if (code && goneCaptureCodes.includes(code)) return "gone";
   if (
     code === "http_401" || code === "http_403" || code === "http_429" ||
     code === "http_451"
   ) {
     return "blocked";
   }
-  return code === "timeout" ? "timeout" : "other";
+  return code && timeoutCaptureCodes.includes(code) ? "timeout" : "other";
 }
 
 export function issueLabel(code: string | null) {
@@ -35,9 +38,66 @@ export function issueLabel(code: string | null) {
       return "Unsupported content";
     case "nonpublic_address":
       return "Non-public address";
+    case "unsupported_address":
+      return "Unsupported address";
+    case "too_many_redirects":
+      return "Too many redirects";
+    case "unsupported_encoding":
+      return "Unsupported compression";
+    case "content_too_large":
+      return "Page too large";
     default:
       return "No readable copy captured";
   }
+}
+
+const explanations: Record<string, string> = {
+  http_401: "The publisher requires you to sign in.",
+  http_403:
+    "The publisher refused the request. You may still be able to open the page in your browser.",
+  http_404:
+    "The publisher could not find this page. It may have moved or been deleted.",
+  http_408:
+    "The publisher timed out while handling the request. A retry may succeed.",
+  http_410: "The publisher says this page has been removed.",
+  http_429: "The publisher is limiting requests. Try again later.",
+  http_451:
+    "The publisher reports that the page is unavailable for legal reasons.",
+  http_502:
+    "The publisher's gateway received an invalid response. Try again later.",
+  http_503:
+    "The publisher reported a server error because its service is temporarily unavailable. Try again later.",
+  http_504:
+    "The publisher's gateway timed out waiting for a response. A retry may succeed.",
+  timeout: "The page took too long to download. A retry may succeed.",
+  interrupted: "The capture stopped before it could finish. You can retry it.",
+  download_failed:
+    "Bookmarkable could not complete the connection or download. Try opening the original or retrying later.",
+  extraction_failed:
+    "The page downloaded, but Bookmarkable could not find readable article text. This can happen with JavaScript-only pages or sign-in screens.",
+  unsupported_content:
+    "The publisher returned a response Bookmarkable could not read as a web page. This can include PDFs, media files, or older captures that exceeded the size limit.",
+  nonpublic_address:
+    "The link or a redirect points to a private network address. Bookmarkable captures publicly reachable pages.",
+  unsupported_address:
+    "The link or a redirect uses an unsupported URL scheme, port, or embedded credentials.",
+  too_many_redirects:
+    "The publisher sent too many redirects. Try saving the destination URL from your browser.",
+  unsupported_encoding:
+    "The publisher compressed the response in a format Bookmarkable does not support.",
+  content_too_large:
+    "The page exceeded the capture size limit. You can still open the link directly.",
+};
+
+export function issueExplanation(code: string | null) {
+  if (code && Object.hasOwn(explanations, code)) return explanations[code];
+  if (code && /^http_5\d{2}$/.test(code)) {
+    return "The publisher reported a server error. Try again later.";
+  }
+  if (code && /^http_\d{3}$/.test(code)) {
+    return "The publisher returned this HTTP status during capture.";
+  }
+  return "No specific reason was recorded for this capture. You can retry or open the original.";
 }
 
 export function duplicateKey(url: string) {

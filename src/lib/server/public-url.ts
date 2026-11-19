@@ -139,7 +139,11 @@ async function downloadPublicUrl(
     ) {
       response.destroy();
       throw new PublicDownloadError(
-        status === 200 ? "unsupported_content" : `http_${status}`,
+        status !== 200
+          ? `http_${status}`
+          : !acceptsType(contentType)
+          ? "unsupported_content"
+          : "content_too_large",
         "The site did not return supported content.",
       );
     }
