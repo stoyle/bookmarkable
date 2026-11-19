@@ -1,12 +1,8 @@
 import { JSDOM } from "jsdom";
-import { fetchPublicRaster } from "./public-url.ts";
+import { cachedPublicRaster } from "./public-url.ts";
 
 const imageLimit = 128;
-const rasterCache = new Map<
-  string,
-  { expires: number; image: ReturnType<typeof fetchPublicRaster> }
->();
-let downloads = 0;
+const pendingRasters = new Map<string, ReturnType<typeof cachedPublicRaster>>();
 
 export function renderReaderImages(
   html: string,
@@ -34,21 +30,14 @@ export function savedReaderImage(html: string, index: number) {
 }
 
 export function readCachedRaster(url: string) {
-  const now = Date.now();
-  const cached = rasterCache.get(url);
-  if (cached && cached.expires > now) return cached.image;
-  if (downloads >= 8) {
+  const pending = pendingRasters.get(url);
+  if (pending) return pending;
+  if (pendingRasters.size >= 8) {
     return Promise.reject(new Error("Image downloads are busy."));
   }
-  rasterCache.delete(url);
-  if (rasterCache.size >= 32) {
-    const first = rasterCache.keys().next().value;
-    if (first !== undefined) rasterCache.delete(first);
-  }
-  downloads++;
-  const image = fetchPublicRaster(url, 1024 * 1024).finally(() => downloads--);
-  const entry = { image, expires: now + 5 * 60_000 };
-  rasterCache.set(url, entry);
-  void image.catch(() => entry.expires = Date.now() + 30_000);
+  const image = cachedPublicRaster(url, 1024 * 1024).finally(() =>
+    pendingRasters.delete(url)
+  );
+  pendingRasters.set(url, image);
   return image;
 }

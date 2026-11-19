@@ -4,19 +4,21 @@ import { JSDOM } from "jsdom";
 import { styleOriginalSnapshot } from "./original-article.ts";
 import { type CssAssets, proxyCss } from "./proxied-css.ts";
 import {
-  fetchPublicFont,
-  fetchPublicRaster,
-  fetchPublicStylesheet,
+  cachedPublicFont,
+  cachedPublicRaster,
+  cachedPublicStylesheet,
   matchesRasterType,
 } from "./public-url.ts";
+import { type PublisherCache, publisherExpiry } from "./publisher-cache.ts";
 
 const defaultLoaders = {
-  image: fetchPublicRaster,
-  font: fetchPublicFont,
-  stylesheet: fetchPublicStylesheet,
+  image: cachedPublicRaster,
+  font: cachedPublicFont,
+  stylesheet: cachedPublicStylesheet,
 };
 const imageLimit = 1024 * 1024;
 const bundleLimit = 4 * 1024 * 1024;
+const downloadConcurrency = 8;
 
 export async function proxyOriginalSnapshot(
   html: string,
@@ -70,34 +72,65 @@ export async function proxyOriginalSnapshot(
     let used = 0;
     let attempts = 0;
     let omitted = false;
-    const binaries = new Map<string, string | null>();
+    let noStore = false;
+    let freshUntil = Date.now() + 120_000;
+    const trackCache = (cache?: PublisherCache) => {
+      noStore ||= Boolean(cache?.noStore);
+      freshUntil = publisherExpiry(cache, freshUntil);
+    };
+    const binaries = new Map<string, Promise<string | null>>();
     const stylesheets = new Map<
       string,
-      Awaited<ReturnType<typeof fetchPublicStylesheet>> | null
+      Promise<Awaited<ReturnType<typeof cachedPublicStylesheet>> | null>
     >();
     const available = () =>
       !signal.aborted && attempts < 32 && used < bundleLimit;
+    let active = 0;
+    const waitingStyles: (() => void)[] = [];
+    const waitingAssets: (() => void)[] = [];
+    // A stylesheet can discover more work. Reserve slots only for downloads,
+    // then let imports enter ahead of queued images.
+    const download = async <T>(
+      load: () => Promise<T>,
+      stylesheet = false,
+    ): Promise<T | null> => {
+      if (!available()) return null;
+      if (active >= downloadConcurrency) {
+        const queue = stylesheet ? waitingStyles : waitingAssets;
+        if (queue.length >= 128) return null;
+        await new Promise<void>((resolve) => queue.push(resolve));
+      } else active++;
+      try {
+        if (!available()) return null;
+        attempts++;
+        return await load();
+      } catch {
+        return null;
+      } finally {
+        const next = waitingStyles.shift() ?? waitingAssets.shift();
+        if (next) next();
+        else active--;
+      }
+    };
     const assets: CssAssets = {
       async embed(value, base, kind) {
         const url = publisherUrl(value, base);
         let encoded: string | null = null;
         if (url) {
           const key = `${kind}:${url}`;
-          if (!binaries.has(key) && available()) {
-            attempts++;
-            try {
-              const { source, type } = kind === "font"
-                ? await loaders.font(url, signal)
-                : await loaders.image(url, imageLimit, signal);
-              binaries.set(
-                key,
-                `data:${type};base64,${source.toString("base64")}`,
-              );
-            } catch {
-              binaries.set(key, null);
-            }
+          if (!binaries.has(key)) {
+            binaries.set(
+              key,
+              download(async () => {
+                const { source, type, cache } = kind === "font"
+                  ? await loaders.font(url, signal)
+                  : await loaders.image(url, imageLimit, signal);
+                trackCache(cache);
+                return `data:${type};base64,${source.toString("base64")}`;
+              }),
+            );
           }
-          encoded = binaries.get(key) ?? null;
+          encoded = await binaries.get(key) ?? null;
         } else if (kind === "image") {
           const data =
             /^data:(image\/(?:jpeg|png|gif|webp|avif));base64,([A-Za-z\d+/=]+)$/i
@@ -121,15 +154,17 @@ export async function proxyOriginalSnapshot(
       },
       async stylesheet(value, base) {
         const url = publisherUrl(value, base);
-        if (url && !stylesheets.has(url) && available()) {
-          attempts++;
-          try {
-            stylesheets.set(url, await loaders.stylesheet(url, signal));
-          } catch {
-            stylesheets.set(url, null);
-          }
+        if (url && !stylesheets.has(url)) {
+          stylesheets.set(
+            url,
+            download(async () => {
+              const sheet = await loaders.stylesheet(url, signal);
+              trackCache(sheet.cache);
+              return sheet;
+            }, true),
+          );
         }
-        const sheet = url ? stylesheets.get(url) : undefined;
+        const sheet = url ? await stylesheets.get(url) : undefined;
         if (sheet && used + sheet.css.length <= bundleLimit) {
           used += sheet.css.length;
           return sheet;
@@ -139,58 +174,112 @@ export async function proxyOriginalSnapshot(
       },
     };
 
-    // Work in document order to keep stylesheet precedence and bound downloads.
-    for (const element of root.querySelectorAll("link, style")) {
-      if (element.tagName === "LINK") {
-        const sheet =
-          element.getAttribute("rel")?.toLowerCase() === "stylesheet"
-            ? await assets.stylesheet(element.getAttribute("href") ?? "", base)
-            : null;
-        if (!sheet) {
-          element.remove();
-          continue;
+    const styleWork = Array.from(
+      root.querySelectorAll("link, style"),
+      async (element) => {
+        if (element.tagName === "LINK") {
+          const sheet =
+            element.getAttribute("rel")?.toLowerCase() === "stylesheet"
+              ? await assets.stylesheet(
+                element.getAttribute("href") ?? "",
+                base,
+              )
+              : null;
+          if (!sheet) {
+            element.remove();
+            return;
+          }
+          const style = document.createElement("style");
+          const media = element.getAttribute("media");
+          if (media) style.media = media;
+          style.textContent = await proxyCss(
+            sheet.css,
+            sheet.url,
+            assets,
+            false,
+            new Set([sheet.url]),
+          );
+          element.replaceWith(style);
+        } else {
+          element.textContent = await proxyCss(
+            element.textContent ?? "",
+            base,
+            assets,
+          );
         }
-        const style = document.createElement("style");
-        const media = element.getAttribute("media");
-        if (media) style.media = media;
-        style.textContent = await proxyCss(
-          sheet.css,
-          sheet.url,
-          assets,
-          false,
-          new Set([sheet.url]),
-        );
-        element.replaceWith(style);
-      } else {
-        element.textContent = await proxyCss(
-          element.textContent ?? "",
-          base,
-          assets,
-        );
-      }
-    }
-    for (const image of root.querySelectorAll("img")) {
-      const src = image.getAttribute("src") ||
-        firstCandidate(image.getAttribute("srcset")) ||
-        firstCandidate(
-          image.parentElement?.querySelector("source[srcset]")?.getAttribute(
-            "srcset",
+      },
+    );
+    const embeddedSources = new Set<Element>();
+    const images = Array.from(
+      root.querySelectorAll("img"),
+      async (image, index) => {
+        const candidates = imageCandidates(image);
+        image.removeAttribute("src");
+        const alternates =
+          index < 128 && image.parentElement?.tagName === "PICTURE"
+            ? [...image.parentElement.querySelectorAll("source[media][srcset]")]
+              .slice(0, 2).map(async (source) => {
+                const set = source.getAttribute("srcset");
+                const candidate = closestWidth([set]) ?? firstCandidate(set);
+                if (!candidate) return;
+                const embedded = await assets.embed(candidate, base, "image");
+                if (!embedded) return;
+                source.setAttribute("srcset", embedded);
+                source.removeAttribute("src");
+                source.removeAttribute("type");
+                embeddedSources.add(source);
+              })
+            : [];
+        let fallback = false;
+        for (const src of index < 128 ? candidates : []) {
+          const embedded = await assets.embed(src, base, "image");
+          if (!embedded) continue;
+          image.setAttribute("src", embedded);
+          fallback = true;
+          break;
+        }
+        await Promise.all(alternates);
+        if (!fallback && candidates.length) omitted = true;
+        if (
+          (fallback || alternates.length) && image.closest("figure") &&
+          !image.hasAttribute("height") &&
+          !image.closest("[data-background-id]") &&
+          !image.hasAttribute("data-layer-animation")
+        ) image.setAttribute("data-bookmarkable-photo", "");
+      },
+    );
+    const inlineStyles = Array.from(
+      root.querySelectorAll("[style]"),
+      async (element) => {
+        element.setAttribute(
+          "style",
+          await proxyCss(
+            element.getAttribute("style") ?? "",
+            base,
+            assets,
+            true,
           ),
         );
-      image.removeAttribute("src");
-      if (src) {
-        const embedded = await assets.embed(src, base, "image");
-        if (embedded) image.setAttribute("src", embedded);
-      }
-    }
+      },
+    );
+    await Promise.all([...styleWork, ...images, ...inlineStyles]);
     for (const element of root.querySelectorAll("[srcset]")) {
-      element.removeAttribute("srcset");
+      if (!embeddedSources.has(element)) element.removeAttribute("srcset");
     }
-    for (const element of root.querySelectorAll("source")) element.remove();
-    for (const element of root.querySelectorAll("[style]")) {
-      element.setAttribute(
+    for (const element of root.querySelectorAll("source")) {
+      if (!embeddedSources.has(element)) element.remove();
+    }
+    for (
+      const photo of root.querySelectorAll<HTMLImageElement>(
+        "img[data-bookmarkable-photo]",
+      )
+    ) {
+      // Size containment can use a placeholder's height instead of the photo's intrinsic ratio.
+      photo.setAttribute(
         "style",
-        await proxyCss(element.getAttribute("style") ?? "", base, assets, true),
+        `${
+          photo.getAttribute("style") ?? ""
+        };contain: none !important;height: auto !important;max-width: 100%`,
       );
     }
     for (const element of root.querySelectorAll("a[href], area[href]")) {
@@ -208,6 +297,8 @@ export async function proxyOriginalSnapshot(
     return {
       html: "<!doctype html>\n" + styleOriginalSnapshot(root.outerHTML),
       missingAssets: omitted,
+      noStore,
+      freshUntil,
     };
   } finally {
     dom.window.close();
@@ -227,6 +318,35 @@ function publisherUrl(value: string | null | undefined, base: string) {
   }
 }
 
-function firstCandidate(srcset?: string | null) {
-  return srcset?.trim().split(/\s+/, 1)[0]?.replace(/,+$/, "");
+function imageCandidates(image: HTMLImageElement) {
+  const sources = image.parentElement?.tagName === "PICTURE"
+    ? Array.from(
+      image.parentElement.querySelectorAll("source[srcset]:not([media])"),
+    )
+    : [];
+  const sets = [
+    image.getAttribute("srcset"),
+    ...sources.map((source) => source.getAttribute("srcset")),
+  ];
+  return [
+    ...new Set([
+      closestWidth(sets),
+      image.getAttribute("src"),
+      ...sets.map(firstCandidate),
+    ].filter((source): source is string => Boolean(source))),
+  ].slice(0, 2);
+}
+
+function closestWidth(sets: (string | null)[]) {
+  return sets.flatMap((set) =>
+    [...(set ?? "").matchAll(/(?:^|,\s*)(\S+)\s+(\d+)w(?=\s*(?:,|$))/g)]
+      .map(([, url, width]) => ({
+        url,
+        distance: Math.abs(Number(width) - 1200),
+      }))
+  ).sort((left, right) => left.distance - right.distance)[0]?.url;
+}
+
+function firstCandidate(set: string | null) {
+  return set?.trim().split(/\s+/, 1)[0]?.replace(/,+$/, "");
 }

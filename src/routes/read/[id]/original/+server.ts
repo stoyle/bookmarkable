@@ -5,8 +5,9 @@ import { styleOriginalSnapshot } from "#lib/server/original-article.ts";
 import { attachReaderFrameTracking } from "#lib/server/reader-frame.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { originalDirectParam } from "#lib/reader-assets.ts";
-import { findBookmark, findOriginalArticle } from "#lib/server/bookmarks.ts";
+import { findOriginalSnapshot } from "#lib/server/bookmarks.ts";
 import { proxyOriginalSnapshot } from "#lib/server/proxied-snapshot.ts";
+import { revalidatePrivate } from "#lib/server/publisher-cache.ts";
 import {
   preferredReaderAssets,
   snapshotAssetPolicy,
@@ -14,41 +15,44 @@ import {
 } from "#lib/server/reader-assets.ts";
 import type { RequestHandler } from "./$types";
 
-let activeBundles = 0;
 type Snapshot = Awaited<ReturnType<typeof proxyOriginalSnapshot>>;
 const bundles = new Map<string, { snapshot: Snapshot; expires: number }>();
+const pending = new Map<string, Promise<Snapshot>>();
 
-async function readBundle(
+function readBundle(
   html: string,
   source: string,
-  requestSignal: AbortSignal,
 ) {
   const key = createHash("sha256").update(source).update("\0").update(html)
     .digest("hex");
   const cached = bundles.get(key);
   if (cached && cached.expires > Date.now()) return cached.snapshot;
   bundles.delete(key);
-  if (activeBundles >= 3) {
+  const inProgress = pending.get(key);
+  if (inProgress) return inProgress;
+  if (pending.size >= 3) {
     return proxyOriginalSnapshot(html, source, AbortSignal.abort());
   }
-  const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(8000)]);
-  activeBundles++;
-  try {
-    const snapshot = await proxyOriginalSnapshot(html, source, signal);
-    if (!requestSignal.aborted) {
+  const signal = AbortSignal.timeout(8000);
+  const work = proxyOriginalSnapshot(html, source, signal).then((snapshot) => {
+    const expires = Math.min(
+      snapshot.freshUntil,
+      Date.now() + (signal.aborted ? 30_000 : 120_000),
+    );
+    if (!snapshot.noStore && expires > Date.now()) {
       if (bundles.size >= 4) {
         const oldest = bundles.keys().next().value;
         if (oldest !== undefined) bundles.delete(oldest);
       }
       bundles.set(key, {
         snapshot,
-        expires: Date.now() + (signal.aborted ? 30_000 : 120_000),
+        expires,
       });
     }
     return snapshot;
-  } finally {
-    activeBundles--;
-  }
+  }).finally(() => pending.delete(key));
+  pending.set(key, work);
+  return work;
 }
 
 export const GET: RequestHandler = async (
@@ -65,30 +69,47 @@ export const GET: RequestHandler = async (
   const requested = url.searchParams.get("version");
   const version = versionNumber(requested);
   if (requested !== null && version === null) error(404, "Version not found");
-  const html = await findOriginalArticle(id.data, version);
-  if (!html) error(404, "Original layout unavailable");
+  const original = await findOriginalSnapshot(id.data, version);
+  if (!original) error(404, "Original layout unavailable");
 
   let snapshot: Snapshot;
   if (mode === "direct") {
-    snapshot = { html: styleOriginalSnapshot(html), missingAssets: false };
+    snapshot = {
+      html: styleOriginalSnapshot(original.html),
+      missingAssets: false,
+      noStore: true,
+      freshUntil: 0,
+    };
   } else {
-    const bookmark = await findBookmark(id.data);
-    if (!bookmark) error(404, "Original layout unavailable");
-    snapshot = await readBundle(html, bookmark.url, request.signal);
+    snapshot = await readBundle(original.html, original.url);
+  }
+  let headers = new Headers({ "Cache-Control": "private, no-store" });
+  if (!snapshot.noStore) {
+    const bridge = attachReaderFrameTracking(
+      "</body></html>",
+      url.origin,
+      "",
+      snapshot.missingAssets,
+      true,
+    );
+    const etag = createHash("sha256").update(snapshot.html).update(bridge)
+      .digest("hex");
+    const result = revalidatePrivate(request, `W/"${etag}"`);
+    headers = result.headers;
+    // The cached body must keep the CSP nonce it was rendered with.
+    if (result.unmodified) return new Response(null, { status: 304, headers });
   }
   const nonce = randomBytes(18).toString("base64");
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Content-Security-Policy", snapshotAssetPolicy(mode, nonce));
   return new Response(
     attachReaderFrameTracking(
       snapshot.html,
       url.origin,
       nonce,
       snapshot.missingAssets,
+      mode === "proxied",
     ),
-    {
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": snapshotAssetPolicy(mode, nonce),
-      },
-    },
+    { headers },
   );
 };

@@ -36,7 +36,7 @@ import {
   bulkUpdateBookmarks,
   changeBookmarkLifecycle,
   findBookmark,
-  findOriginalArticle,
+  findOriginalSnapshot,
   findVersion,
   listBookmarks,
   queueCapture,
@@ -181,9 +181,15 @@ try {
     "UPDATE bookmark_versions SET original_html = '<p>Original</p>' WHERE bookmark_id = $1 AND version = 1",
     [oldest.id],
   );
-  assert.equal(await findOriginalArticle(oldest.id, null), "<p>Original</p>");
-  assert.equal(await findOriginalArticle(oldest.id, 1), "<p>Original</p>");
-  assert.equal(await findOriginalArticle(newer.id, null), undefined);
+  assert.deepEqual(await findOriginalSnapshot(oldest.id, null), {
+    html: "<p>Original</p>",
+    url: oldest.url,
+  });
+  assert.equal(
+    (await findOriginalSnapshot(oldest.id, 1))?.html,
+    "<p>Original</p>",
+  );
+  assert.equal(await findOriginalSnapshot(newer.id, null), undefined);
   await saveReadingProgress(oldest.id, 1, 450);
   assert.equal((await findReadingProgress())?.offset_px, 450);
   await saveReadingProgress(oldest.id, 2, 600);
@@ -405,7 +411,7 @@ https://example.dev/parallel`,
   assert.ok(success.rows[0].finished_at);
   const firstVersion = (await findVersion(firstImport, 1))!;
   assert.ok(firstVersion.article_html?.includes(paragraph.trim()));
-  const originalLayout = await findOriginalArticle(firstImport, null);
+  const originalLayout = (await findOriginalSnapshot(firstImport, null))?.html;
   assert.ok(originalLayout);
 
   await db.query(
@@ -419,7 +425,10 @@ https://example.dev/parallel`,
   );
   assert.equal((await findBookmark(firstImport))?.latest_version, 1);
   assert.equal((await findBookmark(firstImport))?.last_check_changed, false);
-  assert.equal(await findOriginalArticle(firstImport, null), originalLayout);
+  assert.equal(
+    (await findOriginalSnapshot(firstImport, null))?.html,
+    originalLayout,
+  );
 
   assert.equal(await queueCapture(firstImport), true);
   await runArticleCapture(
@@ -434,10 +443,13 @@ https://example.dev/parallel`,
     ),
   );
   assert.match(
-    (await findOriginalArticle(firstImport, null)) ?? "",
+    (await findOriginalSnapshot(firstImport, null))?.html ?? "",
     /An additional sentence/,
   );
-  assert.equal(await findOriginalArticle(firstImport, 1), originalLayout);
+  assert.equal(
+    (await findOriginalSnapshot(firstImport, 1))?.html,
+    originalLayout,
+  );
 
   await queueCapture(firstImport);
   const failedManual = await claimCapture();

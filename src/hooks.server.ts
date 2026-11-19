@@ -108,7 +108,12 @@ export const handle: Handle = async ({ event, resolve }) => {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
   response.headers.set("X-DNS-Prefetch-Control", "off");
-  response.headers.set("Cache-Control", "private, no-store");
+  const cachedReaderResource = event.route.id === "/read/[id]/original" ||
+    event.route.id === "/read/[id]/image/[index]" ||
+    event.route.id === "/thumbnail/[id]";
+  if (!cachedReaderResource || !response.headers.has("Cache-Control")) {
+    response.headers.set("Cache-Control", "private, no-store");
+  }
   if (
     event.route.id !== "/read/[id]/original" &&
     response.headers.get("content-type")?.startsWith("text/html")

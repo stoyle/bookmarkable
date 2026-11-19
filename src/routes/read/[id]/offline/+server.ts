@@ -7,7 +7,7 @@ import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
 import { privateReaderHtml } from "#lib/server/article.ts";
 import {
   findBookmark,
-  findOriginalArticle,
+  findOriginalSnapshot,
   findVersion,
 } from "#lib/server/bookmarks.ts";
 import { makeOfflineCopy, offlinePolicy } from "#lib/server/offline-copy.ts";
@@ -42,7 +42,7 @@ export const POST: RequestHandler = async (
     }
     const original = !privateReader && article.has_original &&
         (layout === "original" || !article.article_html)
-      ? await findOriginalArticle(id.data, version)
+      ? (await findOriginalSnapshot(id.data, version))?.html
       : null;
     if (!article.article_html && !original) {
       error(404, "Saved article unavailable.");

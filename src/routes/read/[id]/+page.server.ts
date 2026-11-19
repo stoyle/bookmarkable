@@ -22,7 +22,7 @@ import {
 import {
   changeBookmarkLifecycle,
   findBookmark,
-  findOriginalArticle,
+  findOriginalSnapshot,
   findVersion,
   listBookmarks,
   listTags,
@@ -192,7 +192,7 @@ export const actions: Actions = {
       if (preferredReaderAssets(cookies) !== "proxied") {
         return fail(409, { error: "This view is no longer using the proxy." });
       }
-      if (!await findOriginalArticle(id, version)) {
+      if (!await findOriginalSnapshot(id, version)) {
         error(404, "Original layout unavailable");
       }
       query.set(originalDirectParam, allowOriginalAssets(cookies, id));

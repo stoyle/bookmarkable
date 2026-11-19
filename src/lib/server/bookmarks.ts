@@ -311,14 +311,15 @@ export async function findVersion(id: string, version: number) {
   return result.rows[0];
 }
 
-export async function findOriginalArticle(id: string, version: number | null) {
-  const result = await libraryQuery<{ original_html: string | null }>(
-    `SELECT v.original_html FROM bookmarks AS b
+export async function findOriginalSnapshot(id: string, version: number | null) {
+  const result = await libraryQuery<{ html: string; url: string }>(
+    `SELECT v.original_html AS html, b.url FROM bookmarks AS b
      JOIN bookmark_versions AS v ON v.bookmark_id = b.id AND v.version = coalesce($2::int, b.latest_version)
-     WHERE b.id = $1 AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')`,
+     WHERE b.id = $1 AND v.original_html IS NOT NULL
+       AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')`,
     [id, version],
   );
-  return result.rows[0]?.original_html;
+  return result.rows[0];
 }
 
 export async function queueCapture(id: string) {

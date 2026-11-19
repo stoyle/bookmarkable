@@ -3,10 +3,22 @@ export function attachReaderFrameTracking(
   origin: string,
   nonce: string,
   missingAssets = false,
+  fitProxiedPhotos = false,
 ) {
   const source = JSON.stringify(origin).replaceAll("<", "\\u003c");
   const script = `<script nonce="${nonce}">(() => {
     const origin = ${source};
+    if (${fitProxiedPhotos}) {
+      for (const photo of document.querySelectorAll("img[data-bookmarkable-photo]")) {
+        const fit = () => {
+          if (photo.naturalWidth && photo.naturalHeight) {
+            photo.style.setProperty("aspect-ratio", photo.naturalWidth + " / " + photo.naturalHeight, "important");
+          }
+        };
+        photo.addEventListener("load", fit);
+        fit();
+      }
+    }
     let previousExtent = -1;
     function measure(kind) {
       const root = document.scrollingElement;

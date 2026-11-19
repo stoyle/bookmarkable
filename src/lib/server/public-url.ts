@@ -7,6 +7,11 @@ import { type Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createBrotliDecompress, createGunzip } from "node:zlib";
 import ipaddr from "ipaddr.js";
+import {
+  cachePublisherAsset,
+  type PublisherCache,
+  publisherCache,
+} from "./publisher-cache.ts";
 
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 
@@ -147,7 +152,14 @@ async function downloadPublicUrl(
       maxBytes,
       signal,
     );
-    return { source, url: url.href, contentType, encoding, transferredBytes };
+    return {
+      source,
+      url: url.href,
+      contentType,
+      encoding,
+      transferredBytes,
+      headers: response.headers,
+    };
   }
 
   throw new PublicDownloadError(
@@ -263,8 +275,8 @@ export async function fetchPublicRaster(
   input: string,
   maxBytes: number,
   signal?: AbortSignal,
-) {
-  const { source, contentType } = await downloadPublicUrl(input, {
+): Promise<{ source: Buffer; type: string; cache?: PublisherCache }> {
+  const { source, contentType, headers } = await downloadPublicUrl(input, {
     accept: rasterTypes.join(","),
     acceptsType: (type) => rasterTypes.includes(mimeType(type)),
     maxBytes,
@@ -274,25 +286,32 @@ export async function fetchPublicRaster(
   if (!matchesRasterType(source, type)) {
     throw new Error("Invalid raster image.");
   }
-  return { source, type };
+  return { source, type, cache: publisherCache(headers) };
 }
 
 export async function fetchPublicStylesheet(
   input: string,
   signal?: AbortSignal,
-) {
-  const { source, url } = await downloadPublicUrl(input, {
+): Promise<{ css: string; url: string; cache?: PublisherCache }> {
+  const { source, url, headers } = await downloadPublicUrl(input, {
     accept: "text/css",
     acceptEncoding: "br, gzip",
     acceptsType: (type) => mimeType(type) === "text/css",
     maxBytes: 256 * 1024,
     timeoutMs: 4500,
   }, signal);
-  return { css: source.toString("utf8"), url };
+  return { css: source.toString("utf8"), url, cache: publisherCache(headers) };
 }
 
-export async function fetchPublicFont(input: string, signal?: AbortSignal) {
-  const { source } = await downloadPublicUrl(input, {
+export async function fetchPublicFont(
+  input: string,
+  signal?: AbortSignal,
+): Promise<{
+  source: Buffer;
+  type: string;
+  cache?: PublisherCache;
+}> {
+  const { source, headers } = await downloadPublicUrl(input, {
     accept:
       "font/woff2,font/woff,application/font-woff,application/octet-stream",
     acceptsType: (type) =>
@@ -304,7 +323,34 @@ export async function fetchPublicFont(input: string, signal?: AbortSignal) {
     timeoutMs: 4500,
   }, signal);
   const signature = source.toString("latin1", 0, 4);
-  if (signature === "wOF2") return { source, type: "font/woff2" };
-  if (signature === "wOFF") return { source, type: "font/woff" };
+  const cache = publisherCache(headers);
+  if (signature === "wOF2") return { source, type: "font/woff2", cache };
+  if (signature === "wOFF") return { source, type: "font/woff", cache };
   throw new Error("Invalid web font.");
 }
+
+const rasterCache = cachePublisherAsset<
+  Awaited<ReturnType<typeof fetchPublicRaster>>
+>(32);
+const stylesheetCache = cachePublisherAsset<
+  Awaited<ReturnType<typeof fetchPublicStylesheet>>
+>(24);
+const fontCache = cachePublisherAsset<
+  Awaited<ReturnType<typeof fetchPublicFont>>
+>(16);
+
+export const cachedPublicRaster: typeof fetchPublicRaster = (
+  url,
+  maxBytes,
+  signal,
+) =>
+  rasterCache(
+    `${maxBytes}:${url}`,
+    () => fetchPublicRaster(url, maxBytes, signal),
+  );
+export const cachedPublicStylesheet: typeof fetchPublicStylesheet = (
+  url,
+  signal,
+) => stylesheetCache(url, () => fetchPublicStylesheet(url, signal));
+export const cachedPublicFont: typeof fetchPublicFont = (url, signal) =>
+  fontCache(url, () => fetchPublicFont(url, signal));

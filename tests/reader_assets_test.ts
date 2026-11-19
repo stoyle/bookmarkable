@@ -19,6 +19,11 @@ import {
   savedReaderImage,
 } from "../src/lib/server/reader-images.ts";
 import { proxyOriginalSnapshot } from "../src/lib/server/proxied-snapshot.ts";
+import {
+  cachePublisherAsset,
+  publisherCache,
+  publisherRasterResponse,
+} from "../src/lib/server/publisher-cache.ts";
 
 Deno.test("publisher proxying is the default and preserves an existing Private Reader preference", () => {
   const cookies = new Map<string, string>();
@@ -83,6 +88,116 @@ Deno.test("Reader image paths resolve only indexed images from the saved version
   assert.equal(savedReaderImage(source, 0), "https://example.org/one");
   assert.equal(savedReaderImage(source, 3), null);
   assert.equal(savedReaderImage(source, 128), null);
+});
+
+Deno.test("proxied assets honour publisher freshness and revalidate privately in the browser", async () => {
+  const now = Date.parse("2026-11-19T10:00:00Z");
+  const cache = publisherCache({
+    "cache-control": "public, max-age=120",
+    age: "95",
+    etag: '"publisher-v1"',
+    "last-modified": "Thu, 19 Nov 2026 09:00:00 GMT",
+  }, now);
+  assert.equal(cache.freshUntil, now + 25_000);
+  assert.equal(
+    publisherCache({ "cache-control": "no-cache" }, now).freshUntil,
+    now,
+  );
+  assert.equal(
+    publisherCache({ "cache-control": "private" }, now).shared,
+    false,
+  );
+  const asset = { source: new Uint8Array([1]), type: "image/png", cache };
+  const request = (headers: HeadersInit = {}) =>
+    new Request("https://bookmarkable.test/image", { headers });
+  const full = publisherRasterResponse(request(), asset);
+  assert.equal(full.headers.get("Cache-Control"), "private, no-cache");
+  assert.equal(full.headers.get("ETag"), '"publisher-v1"');
+  assert.equal(
+    full.headers.get("Last-Modified"),
+    "Thu, 19 Nov 2026 09:00:00 GMT",
+  );
+  assert.equal(full.headers.get("Vary"), "Cookie");
+  const unchanged = publisherRasterResponse(
+    request({ "If-None-Match": 'W/"publisher-v1"' }),
+    asset,
+  );
+  assert.equal(unchanged.status, 304);
+  assert.equal(unchanged.body, null);
+  const restricted = {
+    ...asset,
+    cache: publisherCache({
+      "cache-control": "no-store",
+      etag: '"publisher-v1"',
+    }),
+  };
+  const noStore = publisherRasterResponse(
+    request({ "If-None-Match": '"publisher-v1"' }),
+    restricted,
+  );
+  assert.equal(noStore.status, 200);
+  assert.equal(noStore.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(noStore.headers.get("ETag"), null);
+  let downloads = 0;
+  const fromCache = cachePublisherAsset<typeof asset>(2);
+  for (let i = 0; i < 2; i++) {
+    await fromCache(
+      "allowed",
+      () =>
+        Promise.resolve({
+          ...asset,
+          cache: publisherCache({ "cache-control": "max-age=60" }),
+          source: new Uint8Array([++downloads]),
+        }),
+    );
+    await fromCache(
+      "restricted",
+      () =>
+        Promise.resolve({
+          ...restricted,
+          source: new Uint8Array([++downloads]),
+        }),
+    );
+  }
+  assert.equal(downloads, 3);
+});
+
+Deno.test("Original fetches assets concurrently, deduplicates URLs, and prefers a larger photo", async () => {
+  const requests: string[] = [];
+  let active = 0;
+  let peak = 0;
+  const image = async (url: string) => {
+    requests.push(url);
+    peak = Math.max(peak, ++active);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    active--;
+    return {
+      source: Buffer.from("image"),
+      type: "image/png",
+      cache: publisherCache({ "cache-control": "no-store" }),
+    };
+  };
+  const images = Array.from(
+    { length: 45 },
+    (_, index) => `<img src="/image-${index}.png">`,
+  ).join("");
+  const snapshot = await proxyOriginalSnapshot(
+    `<html><body><figure><picture><source media="(min-width: 900px)" srcset="/large.png 1200w"><source srcset="/small.png 450w, /large.png 1200w"><img src="/small.png"></picture></figure><img src="/large.png">${images}</body></html>`,
+    "https://example.org/story",
+    new AbortController().signal,
+    { image, stylesheet: () => Promise.reject(), font: () => Promise.reject() },
+  );
+  assert.equal(peak, 8);
+  assert.equal(requests.length, 32);
+  assert.equal(requests.filter((url) => url.endsWith("/large.png")).length, 1);
+  assert.ok(!requests.some((url) => url.endsWith("/small.png")));
+  assert.match(snapshot.html, /data-bookmarkable-photo/);
+  assert.match(snapshot.html, /height: auto !important/);
+  const alternate = JSDOM.fragment(snapshot.html).querySelector("source");
+  assert.equal(alternate?.getAttribute("media"), "(min-width: 900px)");
+  assert.match(alternate?.getAttribute("srcset") ?? "", /^data:image\/png/);
+  assert.equal(snapshot.noStore, true);
+  assert.equal(snapshot.freshUntil, 0);
 });
 
 Deno.test("Proxied Original embeds stylesheet imports, images, and fonts and drops unavailable assets", async () => {

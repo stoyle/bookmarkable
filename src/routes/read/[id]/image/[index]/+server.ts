@@ -2,6 +2,7 @@ import { versionNumber } from "#lib/article-version.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { findVersion } from "#lib/server/bookmarks.ts";
 import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
+import { publisherRasterResponse } from "#lib/server/publisher-cache.ts";
 import {
   readCachedRaster,
   savedReaderImage,
@@ -27,13 +28,7 @@ export const GET: RequestHandler = async (
     savedReaderImage(article.article_html, Number(params.index));
   if (!sourceUrl) return missing();
   try {
-    const { source, type } = await readCachedRaster(sourceUrl);
-    return new Response(new Uint8Array(source), {
-      headers: {
-        "Content-Type": type,
-        "Cross-Origin-Resource-Policy": "same-origin",
-      },
-    });
+    return publisherRasterResponse(request, await readCachedRaster(sourceUrl));
   } catch {
     return missing();
   }
