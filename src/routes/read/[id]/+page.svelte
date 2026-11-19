@@ -667,8 +667,12 @@ let fromQueue = $derived(
 );
 let articleNeighbors = $derived(
   [
-    { label: "Previous", icon: "arrow-left", href: data.previousArticle },
-    { label: "Next", icon: "arrow-right", href: data.nextArticle },
+    {
+      label: "Previous article",
+      icon: "chevron-left",
+      href: data.previousArticle,
+    },
+    { label: "Next article", icon: "chevron-right", href: data.nextArticle },
   ] as const,
 );
 let tagOverride = $state<{ id: string; value: string } | undefined>();
@@ -758,31 +762,10 @@ $effect(() => {
 <div class="reading-layout" class:original-view={originalView}
   bind:this={readerLayout}>
 <div class="reader-bar">
-  <div class="reader-navigation">
-    <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}>
-      <Icon name="arrow-left" size={18} />
-      <span>{backLabel}</span>
-    </a>
-    {#if data.previousArticle || data.nextArticle}
-      <nav class="reader-neighbors" aria-label="Browse articles">
-        {#each articleNeighbors as { label, icon, href } (label)}
-          {#if href}
-            <a class="button quiet" {href} aria-label={`${label} article`}>
-              {#if label === "Previous"}<Icon name={icon} size={15} />{/if}
-              {label}
-              {#if label === "Next"}<Icon name={icon} size={15} />{/if}
-            </a>
-          {:else}
-            <button type="button" class="button quiet" aria-label={`${label} article`} disabled>
-              {#if label === "Previous"}<Icon name={icon} size={15} />{/if}
-              {label}
-              {#if label === "Next"}<Icon name={icon} size={15} />{/if}
-            </button>
-          {/if}
-        {/each}
-      </nav>
-    {/if}
-  </div>
+  <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}>
+    <Icon name="arrow-left" size={18} />
+    <span>{backLabel}</span>
+  </a>
   {#if showProgress && progressVersion}
     <span class="reader-progress" aria-label={`${percentage}% read${minutesLeft === null ? "" : `, approximately ${minutesLeft} minutes left`}`}>
       {#if minutesLeft !== null}<span>{minutesLeft} min left</span><span aria-hidden="true">·</span>{/if}
@@ -799,6 +782,8 @@ $effect(() => {
         </button>
       </form>
     {/if}
+    {#if !bookmark.trashed_at || data.previousArticle || data.nextArticle}
+    <div class="reader-reading-actions">
     {#if !bookmark.trashed_at}
     <form
       class="reading-state"
@@ -823,6 +808,19 @@ $effect(() => {
           aria-label="Mark read and open next" title="Mark read and open next"><span>Read &amp; next</span> <Icon name="arrow-right" size={15} /></button>
       {/if}
     </form>
+    {/if}
+    {#if data.previousArticle || data.nextArticle}
+      <nav class="reader-neighbors" aria-label="Browse articles">
+        {#each articleNeighbors as { label, icon, href } (label)}
+          {#if href}
+            <a class="button icon-only" {href} aria-label={label} title={label}>
+              <Icon name={icon} size={17} />
+            </a>
+          {/if}
+        {/each}
+      </nav>
+    {/if}
+    </div>
     {/if}
     {#if data.highlights.length || article.article_html}
     <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen}>
