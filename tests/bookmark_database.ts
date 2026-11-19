@@ -56,8 +56,9 @@ function filters(params: string) {
 
 const db = database();
 try {
+  const oldestUrl = "https://example.org/first";
   const oldest = await saveBookmark({
-    url: "https://example.org/first",
+    url: oldestUrl,
     title: "Blåbær i skogen",
     tags: ["norsk"],
   });
@@ -183,7 +184,7 @@ try {
   );
   assert.deepEqual(await findOriginalSnapshot(oldest.id, null), {
     html: "<p>Original</p>",
-    url: oldest.url,
+    url: oldestUrl,
   });
   assert.equal(
     (await findOriginalSnapshot(oldest.id, 1))?.html,
