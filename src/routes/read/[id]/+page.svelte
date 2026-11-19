@@ -756,10 +756,15 @@ function appendTag() {
         <Icon name="more" size={18} />
       </summary>
       <div class="reader-tools-panel">
-        <a class="button quiet reader-queue-link" href={libraryUrl({ view: "queue" })}>
+        <a class="button quiet reader-tools-link" href={libraryUrl({ view: "queue" })}>
           <Icon name="clock" size={16} /> Read later
           <span class="unread-badge">{data.unread}<span class="visually-hidden"> unread</span></span>
         </a>
+        {#if !bookmark.trashed_at}
+          <a class="button quiet reader-tools-link" href={`/read/${bookmark.id}/share?${viewParams}`}>
+            <Icon name="link" size={16} /> Share passages
+          </a>
+        {/if}
         <div class="reader-tool-links">
           <a class="button quiet original" bind:this={originalLink} href={bookmark.url}
             target="_blank" rel="noreferrer">
@@ -770,7 +775,7 @@ function appendTag() {
             <ShortcutHelp actions={shortcuts} />
           </div>
         </div>
-        {#if !data.privateReader && data.selected && !bookmark.trashed_at && (article.article_html || article.has_original)}
+        {#if data.selected && !bookmark.trashed_at && (article.article_html || article.has_original)}
           <div class="reader-downloads">
             {#if article.article_html}
               <button type="button" class="button quiet" disabled={savingOffline} onclick={() => downloadOffline("reader")}>

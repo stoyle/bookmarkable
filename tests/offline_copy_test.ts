@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { JSDOM } from "jsdom";
+import { privateReaderHtml } from "../src/lib/server/article.ts";
 import {
   makeOfflineCopy,
   offlinePolicy,
@@ -10,6 +11,29 @@ const raster = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aBXsAAAAASUVORK5CYII=",
   "base64",
 );
+
+Deno.test("Private Reader downloads never fetch publisher assets", async () => {
+  const requested: string[] = [];
+  const unexpected = (url: string) => {
+    requested.push(url);
+    return Promise.reject(new Error("Unexpected asset request"));
+  };
+  const html = await makeOfflineCopy(
+    {
+      title: "Private copy",
+      url: "https://example.org/article",
+      original: null,
+      reader: privateReaderHtml(`<p>Saved article</p>
+        <figure><img src="https://example.org/asset.png"><figcaption>Caption</figcaption></figure>
+        <link rel="stylesheet" href="https://example.org/asset.css">`),
+    },
+    new AbortController().signal,
+    { image: unexpected, stylesheet: unexpected },
+  );
+  assert.match(html, /<p>Saved article<\/p>/);
+  assert.match(html, /<figcaption>Caption<\/figcaption>/);
+  assert.deepEqual(requested, []);
+});
 
 Deno.test("offline snapshots embed publisher styles and assets and block remote content", async () => {
   const images: string[] = [];

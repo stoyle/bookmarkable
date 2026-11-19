@@ -62,19 +62,24 @@ export async function init() {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const session = await accountFromSession(
-    event.cookies.get(sessionCookie(event.url.protocol === "https:")),
-  );
-  const selection = developmentUserForRequest(
-    dev,
-    event.url,
-    env.BOOKMARKABLE_DEV_USER,
-  );
-  const account = session ??
-    (selection ? await developmentAccount(selection) : undefined);
+  const sharedPage = event.route.id === "/share/[token]" &&
+    (event.request.method === "GET" || event.request.method === "HEAD");
+  let account;
+  if (!sharedPage) {
+    const session = await accountFromSession(
+      event.cookies.get(sessionCookie(event.url.protocol === "https:")),
+    );
+    const selection = developmentUserForRequest(
+      dev,
+      event.url,
+      env.BOOKMARKABLE_DEV_USER,
+    );
+    account = session ??
+      (selection ? await developmentAccount(selection) : undefined);
+  }
   event.locals.account = account;
   const path = event.url.pathname;
-  const publicPage = path === "/login" || path === "/auth" ||
+  const publicPage = sharedPage || path === "/login" || path === "/auth" ||
     (path === "/capture" && event.request.method === "GET");
   let response: Response;
   if (account) {
@@ -98,6 +103,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   response.headers.set("Referrer-Policy", "no-referrer");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  response.headers.set("X-DNS-Prefetch-Control", "off");
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 };

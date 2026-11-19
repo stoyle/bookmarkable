@@ -2,7 +2,8 @@ import { error } from "@sveltejs/kit";
 import { versionNumber } from "#lib/article-version.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
-import { readerStyle } from "#lib/reader-style.ts";
+import { privateReaderCookie, readerStyle } from "#lib/reader-style.ts";
+import { privateReaderHtml } from "#lib/server/article.ts";
 import {
   findBookmark,
   findOriginalArticle,
@@ -13,7 +14,9 @@ import type { RequestHandler } from "./$types";
 
 let active = 0;
 
-export const POST: RequestHandler = async ({ params, request, url }) => {
+export const POST: RequestHandler = async (
+  { params, request, url, cookies },
+) => {
   if (request.headers.get("origin") !== url.origin) {
     error(403, "Open Bookmarkable to save an offline copy.");
   }
@@ -22,6 +25,10 @@ export const POST: RequestHandler = async ({ params, request, url }) => {
   const layoutParam = url.searchParams.get("layout");
   const layout = layoutParam === null ? "reader" : readerStyle(layoutParam);
   if (!layout) error(400, "Choose a valid offline layout.");
+  const privateReader = cookies.get(privateReaderCookie) === "on";
+  if (privateReader && layout === "original") {
+    error(400, "Turn off Private Reader to download the original layout.");
+  }
   if (!id.success || !version) error(404, "Article version unavailable.");
   if (active >= 2) error(429, "Offline copies are busy. Try again shortly.");
   active++;
@@ -32,7 +39,7 @@ export const POST: RequestHandler = async ({ params, request, url }) => {
     if (!article || (!article.article_html && !article.has_original)) {
       error(404, "Saved article unavailable.");
     }
-    const original = article.has_original &&
+    const original = !privateReader && article.has_original &&
         (layout === "original" || !article.article_html)
       ? await findOriginalArticle(id.data, version)
       : null;
@@ -44,7 +51,9 @@ export const POST: RequestHandler = async ({ params, request, url }) => {
       title: bookmarkTitle(article.title, bookmark.url),
       url: bookmark.url,
       original: original ?? null,
-      reader: article.article_html,
+      reader: privateReader && article.article_html
+        ? privateReaderHtml(article.article_html)
+        : article.article_html,
       byline: article.byline,
       capturedAt: article.captured_at,
     }, AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]));

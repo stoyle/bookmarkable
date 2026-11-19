@@ -19,13 +19,9 @@
       and recoverable Trash, including concurrent saves and imports. Show the
       remaining capacity in import previews. Admin accounts are exempt.
 
-- [ ] Share a **saved article by link**. Let the owner create and revoke a
-      read-only link that anyone with the URL can open or forward without
-      signing in. Start with the source link and selected highlights and notes.
-      Revisit sharing the full saved article separately.
-  - Let owners choose which highlights and notes to include and preview the
-    exact shared page. Save a snapshot so later private edits stay private.
-  - Disable access when the link is revoked, the bookmark goes to Trash, or the
-    owner's account is suspended or deleted.
-  - Use the Private Reader approach so loading the shared page makes no requests
-    to external servers.
+- [x] Share a **source link and selected passages**. Owners can preview the
+      exact snapshot before creating a link that anyone can open without signing
+      in. Public pages load no publisher assets. Revoking a link, trashing its
+      bookmark, or suspending or deleting its owner removes access.
+
+- [ ] Revisit whether to support sharing a full saved article.

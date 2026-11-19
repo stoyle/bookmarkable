@@ -763,7 +763,7 @@ mark {
 .reader-tools-panel .status {
   margin: 0;
 }
-.reader-queue-link {
+.reader-tools-link {
   justify-content: flex-start;
 }
 .reader-downloads {
@@ -1283,7 +1283,8 @@ mark {
     display: none;
   }
   .sidebar-collapsed .nav a:has(.unread-badge) {
-    gap: 3px;
+    flex-direction: column;
+    gap: 2px;
   }
   .sidebar-collapsed .unread-badge {
     margin-inline-start: 0;
@@ -2197,6 +2198,13 @@ mark {
   .reading-state .primary > span {
     display: none;
   }
+  #library-navigation a:has(.unread-badge) {
+    flex-direction: column;
+    gap: 2px;
+  }
+  #library-navigation .unread-badge {
+    margin-inline-start: 0;
+  }
 }
 
 @media (max-width: 360px) {
@@ -2204,9 +2212,6 @@ mark {
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
-  }
-  #library-navigation .unread-badge {
-    margin-inline-start: 0;
   }
   .reader-layout-icon {
     display: inline-flex;
