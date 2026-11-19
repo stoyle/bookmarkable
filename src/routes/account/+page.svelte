@@ -3,7 +3,7 @@ import { invalidateAll } from "$app/navigation";
 import { usePasskey } from "#lib/passkey-client.ts";
 import type { PageProps } from "./$types";
 
-let { data }: PageProps = $props();
+let { data, form }: PageProps = $props();
 let notice = $state("");
 let busy = $state(false);
 
@@ -47,6 +47,22 @@ async function addPasskey() {
       {/if}
       <p role="status">{notice}</p>
     </section>
+    {#if data.account.role === "member"}
+      <section class="account-section">
+        <h2>Delete account</h2>
+        <p>Delete your account and saved library and sign out on every device. <a href="/export">Export your library</a> first if you want a copy.</p>
+        {#if form?.error}<p role="alert">{form.error}</p>{/if}
+        {#if data.account.recent}
+          <form class="save-form" method="POST" action="?/delete">
+            <label for="confirm-delete">Type DELETE to confirm</label>
+            <input id="confirm-delete" name="confirmation" required autocomplete="off">
+            <button class="button quiet">Permanently delete account</button>
+          </form>
+        {:else}
+          <a href="/login?next=%2Faccount">Sign in again to delete your account</a>
+        {/if}
+      </section>
+    {/if}
     <form action="/logout" method="POST"><button class="button quiet">Sign out</button></form>
   {/if}
 </main>

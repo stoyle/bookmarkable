@@ -1,4 +1,7 @@
-import { bookmarkCapMessage, isBookmarkCapError } from "#lib/server/bookmark-cap.ts";
+import {
+  bookmarkCapMessage,
+  isBookmarkCapError,
+} from "#lib/server/bookmark-cap.ts";
 import { captureInput } from "#lib/bookmark-input.ts";
 import { saveBookmark } from "#lib/server/bookmarks.ts";
 import { saveHighlight } from "#lib/server/highlights.ts";

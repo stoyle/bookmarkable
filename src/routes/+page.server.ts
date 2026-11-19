@@ -1,4 +1,7 @@
-import { bookmarkCapMessage, isBookmarkCapError } from "#lib/server/bookmark-cap.ts";
+import {
+  bookmarkCapMessage,
+  isBookmarkCapError,
+} from "#lib/server/bookmark-cap.ts";
 import { fail, redirect } from "@sveltejs/kit";
 import {
   bookmarkId,
