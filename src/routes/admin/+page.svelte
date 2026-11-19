@@ -5,12 +5,16 @@ import type { PageProps } from "./$types";
 let { data, form }: PageProps = $props();
 let copied = $state("");
 const countFormat = new Intl.NumberFormat();
-const sizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const sizeFormat = new Intl.NumberFormat(undefined, {
+  maximumFractionDigits: 1,
+});
 
 function formatStorage(bytes: number) {
   if (bytes < 1000) return `${bytes} B`;
   if (bytes < 1_000_000) return `${sizeFormat.format(bytes / 1000)} kB`;
-  if (bytes < 1_000_000_000) return `${sizeFormat.format(bytes / 1_000_000)} MB`;
+  if (bytes < 1_000_000_000) {
+    return `${sizeFormat.format(bytes / 1_000_000)} MB`;
+  }
   return `${sizeFormat.format(bytes / 1_000_000_000)} GB`;
 }
 async function copyInvitation(link: string) {
