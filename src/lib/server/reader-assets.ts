@@ -1,10 +1,13 @@
 import type { Cookies } from "@sveltejs/kit";
+import { randomBytes } from "node:crypto";
 import {
   legacyPrivateReaderCookie,
   type ReaderAssets,
   readerAssets,
   readerAssetsCookie,
 } from "../reader-assets.ts";
+
+const originalDirectCookie = "bookmarkable-original-direct";
 
 export function preferredReaderAssets(cookies: Pick<Cookies, "get">) {
   return readerAssets(cookies.get(readerAssetsCookie)) ??
@@ -18,6 +21,35 @@ export function saveReaderAssets(cookies: Cookies, value: ReaderAssets) {
     sameSite: "lax",
   });
   cookies.delete(legacyPrivateReaderCookie, { path: "/" });
+}
+
+export function temporaryOriginalToken(
+  cookies: Pick<Cookies, "get">,
+  token: string | null,
+) {
+  return token && /^[a-f0-9]{48}$/.test(token) &&
+      token === cookies.get(originalDirectCookie) &&
+      preferredReaderAssets(cookies) === "proxied"
+    ? token
+    : null;
+}
+
+export function allowOriginalAssets(cookies: Pick<Cookies, "set">, id: string) {
+  const token = randomBytes(24).toString("hex");
+  cookies.set(originalDirectCookie, token, {
+    path: `/read/${id}`,
+    maxAge: 15 * 60,
+    httpOnly: true,
+    sameSite: "strict",
+  });
+  return token;
+}
+
+export function restoreOriginalProxy(
+  cookies: Pick<Cookies, "delete">,
+  id: string,
+) {
+  cookies.delete(originalDirectCookie, { path: `/read/${id}` });
 }
 
 export function appAssetPolicy(mode: ReaderAssets) {

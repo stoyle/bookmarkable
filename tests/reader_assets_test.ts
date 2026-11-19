@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { JSDOM } from "jsdom";
+import type { Cookies } from "@sveltejs/kit";
 import {
   legacyPrivateReaderCookie,
   readerAssetsCookie,
 } from "../src/lib/reader-assets.ts";
 import {
+  allowOriginalAssets,
   appAssetPolicy,
   preferredReaderAssets,
+  restoreOriginalProxy,
   snapshotAssetPolicy,
+  temporaryOriginalToken,
 } from "../src/lib/server/reader-assets.ts";
 import {
   renderReaderImages,
@@ -40,6 +44,35 @@ Deno.test("publisher proxying is the default and preserves an existing Private R
   );
 });
 
+Deno.test("a temporary Original grant requires a matching browser token and is scoped to the article", () => {
+  const values = new Map<string, string>();
+  const id = "bookmark-id";
+  const cookies: Pick<Cookies, "get" | "set" | "delete"> = {
+    get: (name: string) => values.get(name),
+    set(name, value, options) {
+      assert.equal(options?.path, `/read/${id}`);
+      assert.equal(options?.maxAge, 900);
+      assert.equal(options?.httpOnly, true);
+      assert.equal(options?.sameSite, "strict");
+      values.set(name, value);
+    },
+    delete(name, options) {
+      assert.equal(options?.path, `/read/${id}`);
+      values.delete(name);
+    },
+  };
+  const token = allowOriginalAssets(cookies, id);
+  assert.equal(temporaryOriginalToken(cookies, token), token);
+  assert.equal(temporaryOriginalToken(cookies, "a".repeat(48)), null);
+  assert.equal(temporaryOriginalToken(cookies, null), null);
+  values.set(readerAssetsCookie, "private");
+  assert.equal(temporaryOriginalToken(cookies, token), null);
+  values.delete(readerAssetsCookie);
+  restoreOriginalProxy(cookies, id);
+  assert.equal(temporaryOriginalToken(cookies, token), null);
+  assert.equal(preferredReaderAssets(cookies), "proxied");
+});
+
 Deno.test("Reader image paths resolve only indexed images from the saved version", () => {
   const source =
     '<p>Text <img src="https://example.org/one" srcset="https://example.org/large 2x"> end</p>';
@@ -54,7 +87,7 @@ Deno.test("Reader image paths resolve only indexed images from the saved version
 
 Deno.test("Proxied Original embeds stylesheet imports, images, and fonts and drops unavailable assets", async () => {
   const requests: string[] = [];
-  const html = await proxyOriginalSnapshot(
+  const { html, missingAssets } = await proxyOriginalSnapshot(
     `<!doctype html><html><head>
       <base href="https://example.org/articles/story">
       <link rel="stylesheet" href="/layout.css" media="screen">
@@ -103,6 +136,8 @@ Deno.test("Proxied Original embeds stylesheet imports, images, and fonts and dro
       },
     },
   );
+  assert.equal(missingAssets, true);
+  assert.doesNotMatch(html, /Some publisher assets/);
   for (
     const url of [
       "https://example.org/layout.css",

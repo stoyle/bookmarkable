@@ -5,7 +5,7 @@ import {
   readerStyle,
   readerStyleCookie,
 } from "#lib/reader-style.ts";
-import { readerAssets } from "#lib/reader-assets.ts";
+import { originalDirectParam, readerAssets } from "#lib/reader-assets.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
 import {
@@ -22,6 +22,7 @@ import {
 import {
   changeBookmarkLifecycle,
   findBookmark,
+  findOriginalArticle,
   findVersion,
   listBookmarks,
   listTags,
@@ -37,8 +38,11 @@ import { readingPositions } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import { privateReaderHtml } from "#lib/server/article.ts";
 import {
+  allowOriginalAssets,
   preferredReaderAssets,
+  restoreOriginalProxy,
   saveReaderAssets,
+  temporaryOriginalToken,
 } from "#lib/server/reader-assets.ts";
 import { renderReaderImages } from "#lib/server/reader-images.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -154,6 +158,10 @@ export const load: PageServerLoad = async (
     style,
     privateReader,
     assetMode,
+    originalDirect: temporaryOriginalToken(
+      cookies,
+      url.searchParams.get(originalDirectParam),
+    ),
     unread,
     back: libraryReturn(url.searchParams.get("from")),
     resumePosition: comparison
@@ -171,6 +179,31 @@ export const load: PageServerLoad = async (
 };
 
 export const actions: Actions = {
+  originalAssets: async ({ cookies, params, request, url }) => {
+    const id = validId(params.id);
+    const command = (await request.formData()).get("mode");
+    const query = new URLSearchParams({
+      from: libraryReturn(url.searchParams.get("from")),
+      style: "original",
+    });
+    const version = versionNumber(url.searchParams.get("version"));
+    if (version) query.set("version", String(version));
+    if (command === "direct") {
+      if (preferredReaderAssets(cookies) !== "proxied") {
+        return fail(409, { error: "This view is no longer using the proxy." });
+      }
+      if (!await findOriginalArticle(id, version)) {
+        error(404, "Original layout unavailable");
+      }
+      query.set(originalDirectParam, allowOriginalAssets(cookies, id));
+    } else if (command === "proxied") {
+      restoreOriginalProxy(cookies, id);
+    } else {
+      return fail(400, { error: "Choose how to load publisher assets." });
+    }
+    redirect(303, `?${query}`);
+  },
+
   readerAssets: async ({ cookies, request, url }) => {
     const mode = readerAssets((await request.formData()).get("mode"));
     if (!mode) return fail(400, { error: "Choose a reader privacy mode." });

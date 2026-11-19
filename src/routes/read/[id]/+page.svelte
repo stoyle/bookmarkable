@@ -22,6 +22,7 @@ import {
   scrolledToEnd,
 } from "#lib/reading-progress.ts";
 import { readerProgressCookie, type ReaderStyle } from "#lib/reader-style.ts";
+import { originalDirectParam } from "#lib/reader-assets.ts";
 import { libraryUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
@@ -33,6 +34,15 @@ let displayTitle = $derived(
 );
 let originalView = $derived(
   article.has_original && data.style === "original" && !data.comparison,
+);
+let frameKey = $derived(
+  `${bookmark.id}:${data.selected}:${data.originalDirect ?? ""}`,
+);
+let missingAssetsFrame = $state<HTMLIFrameElement>();
+let originalSrc = $derived(
+  `/read/${bookmark.id}/original?version=${data.selected}${
+    data.originalDirect ? `&${originalDirectParam}=${data.originalDirect}` : ""
+  }`,
 );
 let viewParams = $derived(readerParams());
 let older = $derived(
@@ -390,6 +400,7 @@ function framePosition(event: MessageEvent) {
   const offset = readingOffset(event.data.offset);
   if (extent === null || offset === null) return;
   if (event.data.kind === "initial") {
+    missingAssetsFrame = event.data.missingAssets === true ? frame : undefined;
     const target = restoredOffset(data.resumePosition, extent);
     lastPosition = target;
     frame.contentWindow.postMessage({
@@ -826,6 +837,26 @@ function appendTag() {
     </details>
   </div>
 </div>
+{#if originalView && data.assetMode === "proxied" && (data.originalDirect || (frame && missingAssetsFrame === frame))}
+  <div class="reader-asset-notice">
+    <div class="reader-asset-message" role="status">
+      <Icon name="info" size={18} />
+      <div>
+        {#if data.originalDirect}
+          <strong>Publisher assets are loading directly</strong>
+        {:else}
+          <strong>Some publisher assets are missing</strong>
+          <span>You can load them directly from the publisher for this view.</span>
+        {/if}
+      </div>
+    </div>
+    <form method="POST" action={`?/originalAssets&${viewParams}`}>
+      <button class="button quiet" name="mode" value={data.originalDirect ? "proxied" : "direct"}>
+        {data.originalDirect ? "Use proxy" : "Allow for this view"}
+      </button>
+    </form>
+  </div>
+{/if}
 <p class="reader-notice" class:visually-hidden={!notice} class:failure={notice?.error} role="status">
   {notice?.text ?? ""}
 </p>
@@ -862,12 +893,12 @@ function appendTag() {
 {:else if originalView}
   <main class="original-page" id="article">
     <h1 class="visually-hidden">{displayTitle}</h1>
-    {#key `${bookmark.id}:${data.selected}`}
+    {#key frameKey}
       <iframe
         bind:this={frame}
         onload={requestFramePosition}
         title={`Original layout of ${displayTitle}`}
-        src={`/read/${bookmark.id}/original?version=${data.selected}`}
+        src={originalSrc}
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
         referrerpolicy="no-referrer"
       ></iframe>

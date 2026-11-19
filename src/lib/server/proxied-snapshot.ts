@@ -205,15 +205,10 @@ export async function proxyOriginalSnapshot(
       element.setAttribute("target", "_blank");
       element.setAttribute("rel", "noreferrer noopener");
     }
-    if (omitted) {
-      const notice = document.createElement("p");
-      notice.style.cssText =
-        "position:relative;z-index:1;padding:8px 12px;background:#edf3ea;color:#254130;font:14px/1.4 system-ui";
-      notice.textContent =
-        "Some publisher assets could not be loaded through Bookmarkable.";
-      root.querySelector("body")?.prepend(notice);
-    }
-    return "<!doctype html>\n" + styleOriginalSnapshot(root.outerHTML);
+    return {
+      html: "<!doctype html>\n" + styleOriginalSnapshot(root.outerHTML),
+      missingAssets: omitted,
+    };
   } finally {
     dom.window.close();
   }

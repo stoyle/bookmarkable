@@ -4,16 +4,19 @@ import { versionNumber } from "#lib/article-version.ts";
 import { styleOriginalSnapshot } from "#lib/server/original-article.ts";
 import { attachReaderFrameTracking } from "#lib/server/reader-frame.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
+import { originalDirectParam } from "#lib/reader-assets.ts";
 import { findBookmark, findOriginalArticle } from "#lib/server/bookmarks.ts";
 import { proxyOriginalSnapshot } from "#lib/server/proxied-snapshot.ts";
 import {
   preferredReaderAssets,
   snapshotAssetPolicy,
+  temporaryOriginalToken,
 } from "#lib/server/reader-assets.ts";
 import type { RequestHandler } from "./$types";
 
 let activeBundles = 0;
-const bundles = new Map<string, { html: string; expires: number }>();
+type Snapshot = Awaited<ReturnType<typeof proxyOriginalSnapshot>>;
+const bundles = new Map<string, { snapshot: Snapshot; expires: number }>();
 
 async function readBundle(
   html: string,
@@ -23,7 +26,7 @@ async function readBundle(
   const key = createHash("sha256").update(source).update("\0").update(html)
     .digest("hex");
   const cached = bundles.get(key);
-  if (cached && cached.expires > Date.now()) return cached.html;
+  if (cached && cached.expires > Date.now()) return cached.snapshot;
   bundles.delete(key);
   if (activeBundles >= 3) {
     return proxyOriginalSnapshot(html, source, AbortSignal.abort());
@@ -38,7 +41,7 @@ async function readBundle(
         if (oldest !== undefined) bundles.delete(oldest);
       }
       bundles.set(key, {
-        html: snapshot,
+        snapshot,
         expires: Date.now() + (signal.aborted ? 30_000 : 120_000),
       });
     }
@@ -52,7 +55,10 @@ export const GET: RequestHandler = async (
   { params, url, cookies, request },
 ) => {
   const id = bookmarkId.safeParse(params.id);
-  const mode = preferredReaderAssets(cookies);
+  const mode =
+    temporaryOriginalToken(cookies, url.searchParams.get(originalDirectParam))
+      ? "direct"
+      : preferredReaderAssets(cookies);
   if (!id.success || mode === "private") {
     error(404, "Original layout unavailable");
   }
@@ -62,9 +68,9 @@ export const GET: RequestHandler = async (
   const html = await findOriginalArticle(id.data, version);
   if (!html) error(404, "Original layout unavailable");
 
-  let snapshot;
+  let snapshot: Snapshot;
   if (mode === "direct") {
-    snapshot = styleOriginalSnapshot(html);
+    snapshot = { html: styleOriginalSnapshot(html), missingAssets: false };
   } else {
     const bookmark = await findBookmark(id.data);
     if (!bookmark) error(404, "Original layout unavailable");
@@ -72,7 +78,12 @@ export const GET: RequestHandler = async (
   }
   const nonce = randomBytes(18).toString("base64");
   return new Response(
-    attachReaderFrameTracking(snapshot, url.origin, nonce),
+    attachReaderFrameTracking(
+      snapshot.html,
+      url.origin,
+      nonce,
+      snapshot.missingAssets,
+    ),
     {
       headers: {
         "Content-Type": "text/html; charset=utf-8",

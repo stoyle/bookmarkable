@@ -2,6 +2,7 @@ export function attachReaderFrameTracking(
   html: string,
   origin: string,
   nonce: string,
+  missingAssets = false,
 ) {
   const source = JSON.stringify(origin).replaceAll("<", "\\u003c");
   const script = `<script nonce="${nonce}">(() => {
@@ -15,7 +16,8 @@ export function attachReaderFrameTracking(
       previousExtent = extent;
       parent.postMessage({
         type: "bookmarkable-position", kind,
-        offset: Math.max(0, Math.round(root.scrollTop)), extent
+        offset: Math.max(0, Math.round(root.scrollTop)), extent,
+        ...(kind === "initial" ? { missingAssets: ${missingAssets} } : {})
       }, origin);
     }
     addEventListener("message", event => {

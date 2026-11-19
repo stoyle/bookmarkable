@@ -1,5 +1,6 @@
 export const readerAssetsCookie = "bookmarkable-reader-assets";
 export const legacyPrivateReaderCookie = "bookmarkable-private-reader";
+export const originalDirectParam = "direct";
 
 export const assetModes = [
   {
