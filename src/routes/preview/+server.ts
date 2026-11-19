@@ -1,6 +1,6 @@
 import { json } from "@sveltejs/kit";
 import { saveInput } from "#lib/bookmark-input.ts";
-import { privateReaderCookie } from "#lib/reader-style.ts";
+import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
 import { readLinkPreview } from "#lib/server/link-preview.ts";
 import { fetchPublicPage, fetchPublicRaster } from "#lib/server/public-url.ts";
 import type { RequestHandler } from "./$types";
@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ request, url, cookies }) => {
       await fetchPublicPage(result.data.url, request.signal),
     );
     const raster =
-      preview.thumbnailUrl && cookies.get(privateReaderCookie) !== "on"
+      preview.thumbnailUrl && preferredReaderAssets(cookies) !== "private"
         ? await fetchPublicRaster(
           preview.thumbnailUrl,
           384 * 1024,

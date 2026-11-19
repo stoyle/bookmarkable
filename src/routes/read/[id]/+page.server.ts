@@ -1,11 +1,11 @@
 import { diffWordsWithSpace } from "diff";
 import {
   preferredReaderStyle,
-  privateReaderCookie,
   readerProgressCookie,
   readerStyle,
   readerStyleCookie,
 } from "#lib/reader-style.ts";
+import { readerAssets } from "#lib/reader-assets.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
 import {
@@ -36,6 +36,11 @@ import { estimatedReadingMinutes } from "#lib/reading-progress.ts";
 import { readingPositions } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import { privateReaderHtml } from "#lib/server/article.ts";
+import {
+  preferredReaderAssets,
+  saveReaderAssets,
+} from "#lib/server/reader-assets.ts";
+import { renderReaderImages } from "#lib/server/reader-images.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 function validId(value: string) {
@@ -49,7 +54,8 @@ export const load: PageServerLoad = async (
 ) => {
   depends("app:reader");
   const id = validId(params.id);
-  const privateReader = cookies.get(privateReaderCookie) === "on";
+  const assetMode = preferredReaderAssets(cookies);
+  const privateReader = assetMode === "private";
   const [bookmark, suggestedTags, highlights, unread] = await Promise.all([
     findBookmark(id),
     listTags(),
@@ -114,14 +120,20 @@ export const load: PageServerLoad = async (
     url.searchParams.get("style"),
     cookies.get(readerStyleCookie),
   );
+  let readerHtml = article?.article_html ?? null;
+  if (readerHtml && privateReader) readerHtml = privateReaderHtml(readerHtml);
+  else if (readerHtml && assetMode === "proxied") {
+    readerHtml = renderReaderImages(
+      readerHtml,
+      (index) => `/read/${id}/image/${index}?version=${selected}`,
+    );
+  }
   return {
     bookmark,
     article: article
       ? {
         ...article,
-        article_html: privateReader && article.article_html
-          ? privateReaderHtml(article.article_html)
-          : article.article_html,
+        article_html: readerHtml,
         has_original: !privateReader && article.has_original,
       }
       : {
@@ -141,6 +153,7 @@ export const load: PageServerLoad = async (
     showPassages: url.searchParams.get("passages") === "1",
     style,
     privateReader,
+    assetMode,
     unread,
     back: libraryReturn(url.searchParams.get("from")),
     resumePosition: comparison
@@ -158,6 +171,15 @@ export const load: PageServerLoad = async (
 };
 
 export const actions: Actions = {
+  readerAssets: async ({ cookies, request, url }) => {
+    const mode = readerAssets((await request.formData()).get("mode"));
+    if (!mode) return fail(400, { error: "Choose a reader privacy mode." });
+    saveReaderAssets(cookies, mode);
+    const params = new URLSearchParams(url.searchParams);
+    params.delete("/readerAssets");
+    redirect(303, `${url.pathname}?${params}`);
+  },
+
   style: async ({ request, url, cookies }) => {
     const form = await request.formData();
     const style = readerStyle(form.get("style"));

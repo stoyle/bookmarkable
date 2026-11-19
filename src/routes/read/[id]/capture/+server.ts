@@ -1,5 +1,5 @@
 import { bookmarkId } from "#lib/bookmark-input.ts";
-import { privateReaderCookie } from "#lib/reader-style.ts";
+import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
 import { prioritizeCapture } from "#lib/server/capture-queue.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import type { RequestHandler } from "./$types";
@@ -13,7 +13,7 @@ export const POST: RequestHandler = async (
   const id = bookmarkId.safeParse(params.id);
   if (!id.success) return new Response(null, { status: 404 });
   if (
-    cookies.get(privateReaderCookie) !== "on" &&
+    preferredReaderAssets(cookies) !== "private" &&
     await prioritizeCapture(id.data)
   ) {
     void captureNext();

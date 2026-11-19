@@ -3,7 +3,11 @@ import {
   isBookmarkCapError,
 } from "#lib/server/bookmark-cap.ts";
 import { fail, redirect } from "@sveltejs/kit";
-import { privateReaderCookie } from "#lib/reader-style.ts";
+import { readerAssets } from "#lib/reader-assets.ts";
+import {
+  preferredReaderAssets,
+  saveReaderAssets,
+} from "#lib/server/reader-assets.ts";
 import {
   bookmarkId,
   bulkInput,
@@ -55,25 +59,15 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     resume,
     captureQueued,
     savedSearches,
-    privateReader: cookies.get(privateReaderCookie) === "on",
+    assetMode: preferredReaderAssets(cookies),
   };
 };
 
 export const actions: Actions = {
-  privateReader: async ({ request, url, cookies }) => {
-    const enabled = (await request.formData()).get("enabled");
-    if (enabled !== "on" && enabled !== "off") {
-      return fail(400, { error: "Choose whether to enable Private Reader." });
-    }
-    if (enabled === "on") {
-      cookies.set(privateReaderCookie, enabled, {
-        path: "/",
-        maxAge: 60 * 60 * 24 * 365,
-        sameSite: "lax",
-      });
-    } else {
-      cookies.delete(privateReaderCookie, { path: "/" });
-    }
+  readerAssets: async ({ request, url, cookies }) => {
+    const mode = readerAssets((await request.formData()).get("mode"));
+    if (!mode) return fail(400, { error: "Choose a reader privacy mode." });
+    saveReaderAssets(cookies, mode);
     redirect(303, libraryUrl(readLibraryFilters(url.searchParams)));
   },
 

@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
 import { Buffer } from "node:buffer";
+import { addAbortListener } from "node:events";
 import { type Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createBrotliDecompress, createGunzip } from "node:zlib";
@@ -82,7 +83,20 @@ async function downloadPublicUrl(
       );
     }
     const hostname = url.hostname.replace(/^\[|\]$/g, "");
-    const addresses = await lookup(hostname, { all: true });
+    const aborted = Promise.withResolvers<never>();
+    const listener = addAbortListener(
+      signal,
+      () => aborted.reject(signal.reason),
+    );
+    let addresses;
+    try {
+      addresses = await Promise.race([
+        lookup(hostname, { all: true }),
+        aborted.promise,
+      ]);
+    } finally {
+      listener[Symbol.dispose]();
+    }
     if (
       !addresses.length ||
       addresses.some(({ address }) => !isPublicAddress(address))
@@ -275,4 +289,22 @@ export async function fetchPublicStylesheet(
     timeoutMs: 4500,
   }, signal);
   return { css: source.toString("utf8"), url };
+}
+
+export async function fetchPublicFont(input: string, signal?: AbortSignal) {
+  const { source } = await downloadPublicUrl(input, {
+    accept:
+      "font/woff2,font/woff,application/font-woff,application/octet-stream",
+    acceptsType: (type) =>
+      /^(?:font\/woff2?|application\/(?:font-woff2?|x-font-woff|octet-stream))$/
+        .test(
+          mimeType(type),
+        ),
+    maxBytes: 512 * 1024,
+    timeoutMs: 4500,
+  }, signal);
+  const signature = source.toString("latin1", 0, 4);
+  if (signature === "wOF2") return { source, type: "font/woff2" };
+  if (signature === "wOFF") return { source, type: "font/woff" };
+  throw new Error("Invalid web font.");
 }

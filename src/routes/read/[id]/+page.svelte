@@ -4,6 +4,7 @@ import { afterNavigate, beforeNavigate, invalidate } from "$app/navigation";
 import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
+import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
@@ -793,6 +794,7 @@ function appendTag() {
             <ShortcutHelp actions={shortcuts} />
           </div>
         </div>
+        <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={data.assetMode} inline />
         {#if data.selected && !bookmark.trashed_at && (article.article_html || article.has_original)}
           <div class="reader-downloads">
             {#if article.article_html}

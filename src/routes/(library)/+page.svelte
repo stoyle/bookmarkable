@@ -6,6 +6,7 @@ import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import SaveLinkDialog from "#lib/SaveLinkDialog.svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
+import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { savedSearchPath } from "#lib/saved-search.ts";
 import { adjacentIndex } from "#lib/shortcuts.ts";
@@ -256,14 +257,7 @@ function actionUrl(name: string) {
       <div class="library-title">
         <h1>{title}</h1>
         <div class="library-tools">
-          <form method="POST" action={actionUrl("privateReader")} use:enhance>
-            <button class="button quiet private-reader-switch" name="enabled"
-              value={data.privateReader ? "off" : "on"} role="switch"
-              aria-checked={data.privateReader}
-              title="Read without loading publisher assets or preview images">
-              <span class="switch-track" aria-hidden="true"></span> Private Reader
-            </button>
-          </form>
+          <ReaderAssetsPicker action={actionUrl("readerAssets")} mode={data.assetMode} />
           {#if data.captureQueued}
             <a class="button quiet" href="/capture/queue"><Icon name="clock" size={16} /> Capture queue</a>
           {/if}
@@ -493,7 +487,7 @@ function actionUrl(name: string) {
               {/if}
             <div class="thumbnail-slot" aria-hidden="true">
               <Icon name={bookmark.has_reader ? "book" : "link"} size={18} />
-              {#if bookmark.thumbnail_key && !data.privateReader}
+              {#if bookmark.thumbnail_key && data.assetMode !== "private"}
                 {#key bookmark.thumbnail_key}
                 <img class="bookmark-thumbnail" src={`/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}`} alt="" width="64" height="48"
                   loading="lazy" decoding="async" referrerpolicy="no-referrer"

@@ -1315,32 +1315,9 @@ mark {
   flex-wrap: wrap;
   gap: 7px;
 }
-.library-tools > .button,
-.private-reader-switch {
+.library-tools > .button {
   min-height: 36px;
   border-radius: 5px;
-}
-.switch-track {
-  display: inline-flex;
-  align-items: center;
-  width: 25px;
-  height: 14px;
-  padding: 2px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-}
-.switch-track::after {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.private-reader-switch[aria-checked="true"] .switch-track {
-  justify-content: flex-end;
-  border-color: var(--green);
-  background: var(--green);
-  color: var(--primary-ink);
 }
 .library-tools > .save-trigger {
   padding-inline: 11px 13px;
@@ -2050,8 +2027,7 @@ mark {
   .library h1 {
     font-size: clamp(34px, 8.7vw, 46px);
   }
-  .library-tools > .button,
-  .private-reader-switch {
+  .library-tools > .button {
     min-height: 44px;
   }
   .reader {

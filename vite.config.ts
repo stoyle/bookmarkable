@@ -72,7 +72,7 @@ export default defineConfig(({ command }) => ({
           "base-uri": ["none"],
           "frame-ancestors": ["none"],
           "form-action": ["self"],
-          // The same document also renders the extracted Reader view.
+          // Direct Reader needs publisher images. The server adds a narrower policy for the other modes.
           "img-src": ["self", "data:", "https:", "http:"],
         },
       },

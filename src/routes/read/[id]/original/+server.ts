@@ -1,26 +1,59 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { error } from "@sveltejs/kit";
 import { versionNumber } from "#lib/article-version.ts";
 import { styleOriginalSnapshot } from "#lib/server/original-article.ts";
 import { attachReaderFrameTracking } from "#lib/server/reader-frame.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
-import { privateReaderCookie } from "#lib/reader-style.ts";
-import { findOriginalArticle } from "#lib/server/bookmarks.ts";
+import { findBookmark, findOriginalArticle } from "#lib/server/bookmarks.ts";
+import { proxyOriginalSnapshot } from "#lib/server/proxied-snapshot.ts";
+import {
+  preferredReaderAssets,
+  snapshotAssetPolicy,
+} from "#lib/server/reader-assets.ts";
 import type { RequestHandler } from "./$types";
 
-const snapshotPolicy = [
-  "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox",
-  "default-src 'none'",
-  "style-src 'unsafe-inline' https: http:",
-  "img-src https: http: data:",
-  "font-src https: http: data:",
-  "base-uri https: http:",
-  "frame-ancestors 'self'",
-].join("; ");
+let activeBundles = 0;
+const bundles = new Map<string, { html: string; expires: number }>();
 
-export const GET: RequestHandler = async ({ params, url, cookies }) => {
+async function readBundle(
+  html: string,
+  source: string,
+  requestSignal: AbortSignal,
+) {
+  const key = createHash("sha256").update(source).update("\0").update(html)
+    .digest("hex");
+  const cached = bundles.get(key);
+  if (cached && cached.expires > Date.now()) return cached.html;
+  bundles.delete(key);
+  if (activeBundles >= 3) {
+    return proxyOriginalSnapshot(html, source, AbortSignal.abort());
+  }
+  const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(8000)]);
+  activeBundles++;
+  try {
+    const snapshot = await proxyOriginalSnapshot(html, source, signal);
+    if (!requestSignal.aborted) {
+      if (bundles.size >= 4) {
+        const oldest = bundles.keys().next().value;
+        if (oldest !== undefined) bundles.delete(oldest);
+      }
+      bundles.set(key, {
+        html: snapshot,
+        expires: Date.now() + (signal.aborted ? 30_000 : 120_000),
+      });
+    }
+    return snapshot;
+  } finally {
+    activeBundles--;
+  }
+}
+
+export const GET: RequestHandler = async (
+  { params, url, cookies, request },
+) => {
   const id = bookmarkId.safeParse(params.id);
-  if (!id.success || cookies.get(privateReaderCookie) === "on") {
+  const mode = preferredReaderAssets(cookies);
+  if (!id.success || mode === "private") {
     error(404, "Original layout unavailable");
   }
   const requested = url.searchParams.get("version");
@@ -29,15 +62,21 @@ export const GET: RequestHandler = async ({ params, url, cookies }) => {
   const html = await findOriginalArticle(id.data, version);
   if (!html) error(404, "Original layout unavailable");
 
-  // Apply the fallbacks at serve time so existing captures benefit as well.
+  let snapshot;
+  if (mode === "direct") {
+    snapshot = styleOriginalSnapshot(html);
+  } else {
+    const bookmark = await findBookmark(id.data);
+    if (!bookmark) error(404, "Original layout unavailable");
+    snapshot = await readBundle(html, bookmark.url, request.signal);
+  }
   const nonce = randomBytes(18).toString("base64");
   return new Response(
-    attachReaderFrameTracking(styleOriginalSnapshot(html), url.origin, nonce),
+    attachReaderFrameTracking(snapshot, url.origin, nonce),
     {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy":
-          `${snapshotPolicy}; script-src 'nonce-${nonce}'`,
+        "Content-Security-Policy": snapshotAssetPolicy(mode, nonce),
       },
     },
   );

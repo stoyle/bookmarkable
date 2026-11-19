@@ -2,7 +2,8 @@ import { error } from "@sveltejs/kit";
 import { versionNumber } from "#lib/article-version.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
-import { privateReaderCookie, readerStyle } from "#lib/reader-style.ts";
+import { readerStyle } from "#lib/reader-style.ts";
+import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
 import { privateReaderHtml } from "#lib/server/article.ts";
 import {
   findBookmark,
@@ -25,7 +26,7 @@ export const POST: RequestHandler = async (
   const layoutParam = url.searchParams.get("layout");
   const layout = layoutParam === null ? "reader" : readerStyle(layoutParam);
   if (!layout) error(400, "Choose a valid offline layout.");
-  const privateReader = cookies.get(privateReaderCookie) === "on";
+  const privateReader = preferredReaderAssets(cookies) === "private";
   if (privateReader && layout === "original") {
     error(400, "Turn off Private Reader to download the original layout.");
   }

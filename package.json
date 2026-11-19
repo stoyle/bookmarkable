@@ -9,6 +9,7 @@
     "@mozilla/readability": "^0.6.0",
     "@simplewebauthn/browser": "14.0.0",
     "@simplewebauthn/server": "14.1.0",
+    "css-tree": "3.2.1",
     "diff": "^9.0.0",
     "dompurify": "^3.3.0",
     "ipaddr.js": "^2.2.0",

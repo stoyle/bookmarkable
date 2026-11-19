@@ -15,6 +15,10 @@ import {
 } from "#lib/server/accounts.ts";
 import { withLibrary } from "#lib/server/library-db.ts";
 import { deleteDueMemberAccounts } from "#lib/server/account-deletion.ts";
+import {
+  appAssetPolicy,
+  preferredReaderAssets,
+} from "#lib/server/reader-assets.ts";
 
 function cleanupExpiredData() {
   void purgeExpiredTrash().catch((error) =>
@@ -105,5 +109,14 @@ export const handle: Handle = async ({ event, resolve }) => {
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
   response.headers.set("X-DNS-Prefetch-Control", "off");
   response.headers.set("Cache-Control", "private, no-store");
+  if (
+    event.route.id !== "/read/[id]/original" &&
+    response.headers.get("content-type")?.startsWith("text/html")
+  ) {
+    const policy = appAssetPolicy(
+      sharedPage ? "private" : preferredReaderAssets(event.cookies),
+    );
+    if (policy) response.headers.append("Content-Security-Policy", policy);
+  }
   return response;
 };
