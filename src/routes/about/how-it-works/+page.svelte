@@ -16,9 +16,10 @@
 
 <section>
   <h2>Read and preserve</h2>
-  <p><strong>Original layout</strong> keeps the publisher’s styling where available. It runs without publisher scripts and can load images, fonts, and stylesheets from the publisher. <strong>Reader view</strong> gives you a clean article and lets you highlight passages.</p>
-  <p><strong>Refresh article</strong> checks the source for changes. A changed article gets a new version, and you can compare the text across versions. Highlights stay attached to the version you selected.</p>
-  <p>Choose <strong>Keep offline copy</strong> in Article options to download the selected version as a standalone HTML file. It embeds available images and styles. The file uses fallback fonts and opens without contacting the publisher.</p>
+  <p><strong>Original layout</strong> keeps the publisher’s styling where available. It runs without publisher scripts and can load images, fonts, and stylesheets from the publisher. Switch to <strong>Reader view</strong> for a clean article and to highlight text. Saved highlights and bookmarklet quotes appear under <strong>Passages</strong>.</p>
+  <p><strong>Continue reading</strong> reopens the most recent unfinished article. Bookmarkable remembers your position for each version and layout. Use <strong>Read &amp; next</strong> to finish an article and move on from the <strong>Read later</strong> queue.</p>
+  <p>Use <strong>Article options</strong> to open the publisher’s page, refresh the capture, or compare versions. A changed article gets a new version, and highlights stay attached to the version you selected.</p>
+  <p>Choose <strong>Download Reader HTML</strong> for a standalone reading copy or <strong>Download original layout</strong> to keep available publisher styles. The file embeds available images and opens without contacting the publisher.</p>
 </section>
 
 <section>

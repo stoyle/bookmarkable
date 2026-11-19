@@ -5,6 +5,10 @@ them again. The library links to **How this works** and **How this compares**
 for readers who want to understand what is saved and how other tools approach
 the same job.
 
+- [Reading and saving articles](#reading-and-saving-articles)
+- [PostgreSQL schema diagrams](docs/database-schema.md)
+- [Invite-only deployment](#invite-only-deployment)
+
 ## Run locally
 
 Install [mise](https://mise.jdx.dev/) and
@@ -42,39 +46,46 @@ works on the development Mac.
 The library updates search results as you type. Use **Filters** to narrow
 results by website, tags, and reading status. Select several tags to match
 bookmarks that have all of them. **Select bookmarks** lets you mark, archive, or
-edit tags on several bookmarks from the current page. **Read later** shows
-estimated reading time and has an **Oldest first** sort. Open an article from
-that queue to use **Read & next**. Reopening an article restores its saved
-position for that version and layout. **Continue reading** opens the most recent
-unfinished article. The reader toolbar shows estimated minutes left and scroll
-progress. Turn off **Show reading progress** under **Article options** if you
-prefer. Open **Keyboard shortcuts** or press **?** for the shortcut list.
-**Tags** lists the library's tags and lets you remove a tag from all bookmarks.
+edit tags on several bookmarks from the current page. **Tags** lists the
+library's tags and lets you remove a tag from all bookmarks.
+
+## Reading and saving articles
+
+**Read later** shows estimated reading time and offers an **Oldest first** sort.
+Open an unread article from that queue to use **Read & next**, or use **Mark
+read** to remove it from the queue. **Mark unread** puts an active bookmark back
+in the queue. The back arrow returns you to the list you came from.
 
 New articles open in **Original layout**, which keeps the publisher's article
 styling and loads its stylesheets, images, and fonts in a sandboxed frame.
 Bookmarkable hides the publisher's site menu and footer. **Reader view** opens
 the extracted article. Switching layouts saves your preference for that browser.
-The **Article options** menu keeps title, tags, notes, refresh, versions, and
-bookmark management in the same place in both layouts. Turn on **Mark read at
-the end** there to mark an unread article when you scroll to the bottom in the
-clean Reader view. The setting is stored per browser and starts off.
+On phones the layout switch uses an icon. Both layouts have **Open original**
+and **Keyboard shortcuts** under **Article options**. On a keyboard, press **?**
+to open the shortcuts guide.
+
+Reopening an article restores its position for that saved version and layout.
+**Continue reading** opens the most recent unfinished article. Use **Show
+reading progress** in **Article options** to control the toolbar's progress
+display. Turn on **Mark read at the end** there to mark the current version read
+when you scroll to the bottom in **Reader view**. Both preferences are stored
+per browser. Automatic marking starts off.
 
 Select text in **Reader view** and choose **Highlight selection**. Highlights
-stay attached to the article version you selected. Open the **Passages** button
-to jump to highlights, edit their notes, or remove them.
+stay attached to the selected article version. Open **Passages** to jump to a
+highlight, find quotes saved with the bookmarklet, and edit passage notes.
 
 **Refresh article** checks the source again. A changed article gets a new
 version and the existing captures remain available in **Version**. **Compare
 versions** shows added and removed text. Publisher assets stay live, so
-historical layout can change as those assets change. The library and reader
-update live as saves and refreshes finish. Live updates use PostgreSQL
-`LISTEN`/`NOTIFY` and require a session connection.
+historical layout can change as those assets change.
 
 In **Article options**, **Download Reader HTML** saves the selected version in a
 standalone reading layout with the source, byline, capture date, and available
 images. Use **Download original layout** to save available publisher styles.
 Both files embed raster images within a download budget.
+
+## Manage your library
 
 **Archive** removes a bookmark from the library and Read later. Search results
 still show it with an **Archived** label. **Move to Trash** keeps a recoverable
@@ -138,6 +149,10 @@ the local container, get the connection URL with `./scripts/db url`.
 disposable databases inside the local Postgres container.
 
 ## Database and runtime
+
+See the [PostgreSQL schema diagrams](docs/database-schema.md) for table
+relationships and account ownership. Live updates use PostgreSQL
+`LISTEN`/`NOTIFY` and require a session connection.
 
 To use an existing development database, set `DATABASE_URL` before running
 `mise run dev`. The task will use that database for migrations and skip starting
