@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { tourPath, tourStep, tourSteps } from "../src/lib/onboarding.ts";
+
+Deno.test("the tour opens at the first step and preserves Account replay between steps", () => {
+  assert.equal(tourStep(null), "welcome");
+  assert.equal(tourStep("unexpected"), "welcome");
+  for (const step of tourSteps) {
+    const url = new URL(tourPath(step, true), "https://bookmarkable.example");
+    assert.equal(url.pathname, "/onboarding");
+    assert.equal(tourStep(url.searchParams.get("step")), step);
+    assert.equal(url.searchParams.get("replay"), "1");
+  }
+  assert.equal(tourPath("welcome"), "/onboarding");
+});

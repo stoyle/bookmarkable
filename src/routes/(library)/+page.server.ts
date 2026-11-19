@@ -39,7 +39,15 @@ import {
 } from "#lib/server/saved-searches.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ url, depends, cookies }) => {
+export const load: PageServerLoad = async (
+  { url, depends, cookies, locals },
+) => {
+  if (
+    locals.account?.onboardingPending && !locals.account.development &&
+    !url.search
+  ) {
+    redirect(303, "/onboarding");
+  }
   depends("app:library");
   const filters = readLibraryFilters(url.searchParams);
   const [library, tags, hosts, resume, captureQueued, savedSearches] =

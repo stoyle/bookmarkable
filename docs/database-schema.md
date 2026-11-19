@@ -151,6 +151,7 @@ erDiagram
         text name
         text role
         timestamptz disabled_at
+        boolean onboarding_pending
         timestamptz deletion_scheduled_at
     }
     app_passkeys {
@@ -190,6 +191,9 @@ The setup invite binds to the existing owner. Member invites have no
 stores short-lived WebAuthn challenges. Its optional `user_id` is application
 context. The independent `app_auth_limits` table tracks counters and reset times
 by rate-limit key. dbmate tracks applied versions in `schema_migrations`.
+
+New accounts start with `onboarding_pending` set. Finishing or skipping the tour
+clears it. Existing accounts can start the tour from Account.
 
 Deleting a member account cascades to its passkeys, sessions, bookmarks, saved
 searches, capture jobs, and queue controls. The app records the member ID and

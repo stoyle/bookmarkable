@@ -19,6 +19,7 @@ export interface Account {
   name: string;
   role: "member" | "admin";
   recent: boolean;
+  onboardingPending: boolean;
   development?: boolean;
 }
 
@@ -70,7 +71,7 @@ export function developmentUserForRequest(
 export async function accountFromSession(token?: string) {
   if (!token || !tokenPattern.test(token)) return undefined;
   const { rows } = await database().query<Account>(
-    `SELECT u.id, u.name, u.role,
+    `SELECT u.id, u.name, u.role, u.onboarding_pending AS "onboardingPending",
        s.authenticated_at > now() - interval '5 minutes' AS recent
      FROM app_users AS u JOIN app_sessions AS s ON s.user_id = u.id
      WHERE s.token_hash = $1 AND s.expires_at > now() AND u.disabled_at IS NULL`,
@@ -82,7 +83,7 @@ export async function accountFromSession(token?: string) {
 export async function developmentAccount(selection: string) {
   if (selection === "owner") {
     const { rows } = await database().query<Account>(
-      "SELECT id, name, role FROM app_users WHERE id = $1",
+      'SELECT id, name, role, onboarding_pending AS "onboardingPending" FROM app_users WHERE id = $1',
       [ownerId],
     );
     return { ...rows[0], recent: true, development: true };
@@ -101,7 +102,15 @@ export async function developmentAccount(selection: string) {
     role: "member",
     recent: true,
     development: true,
+    onboardingPending: false,
   } satisfies Account;
+}
+
+export async function dismissOnboarding(accountId: string) {
+  await database().query(
+    "UPDATE app_users SET onboarding_pending = false WHERE id = $1 AND disabled_at IS NULL AND onboarding_pending",
+    [accountId],
+  );
 }
 
 export function registerSetupInvite() {

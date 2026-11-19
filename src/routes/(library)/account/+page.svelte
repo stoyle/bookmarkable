@@ -1,5 +1,6 @@
 <script lang="ts">
 import { invalidateAll } from "$app/navigation";
+import { tourPath } from "#lib/onboarding.ts";
 import { usePasskey } from "#lib/passkey-client.ts";
 import type { PageProps } from "./$types";
 
@@ -33,6 +34,10 @@ async function addPasskey() {
     <h1>Account</h1>
   </header>
   <p>Signed in as {data.account.name}.</p>
+  <section class="account-section">
+    <h2>Getting started</h2>
+    <a class="button quiet" href={tourPath("welcome", true)}>Restart the tour</a>
+  </section>
   {#if data.account.development}
     <p>This is a local development session.</p>
   {:else}

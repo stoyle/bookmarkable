@@ -9,6 +9,7 @@ import {
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 import {
   accountFromSession,
+  dismissOnboarding,
   registerSetupInvite,
   secretToken,
   tokenHash,
@@ -152,6 +153,7 @@ try {
   const owner = (await accountFromSession(ownerSession.token))!;
   assert.equal(owner.id, ownerId);
   assert.equal(owner.role, "admin");
+  assert.equal(owner.onboardingPending, false);
   assert.equal(
     await beginCeremony("invite", origin, undefined, {
       token: setup,
@@ -203,6 +205,14 @@ try {
   assert.equal(Number(Boolean(registered)) + Number(Boolean(replayed)), 1);
   const member = (await accountFromSession((registered ?? replayed)?.token))!;
   assert.equal(member.role, "member");
+  assert.equal(member.onboardingPending, true);
+  await dismissOnboarding(member.id);
+  await dismissOnboarding(member.id);
+  assert.equal(
+    (await accountFromSession((registered ?? replayed)?.token))
+      ?.onboardingPending,
+    false,
+  );
   const login = (await beginCeremony("login", origin))!;
   const signedIn = (await finishCeremony(
     login.cookie,
