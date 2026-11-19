@@ -665,6 +665,12 @@ let action = $derived(bookmark.read_at ? "Mark unread" : "Mark read");
 let fromQueue = $derived(
   backLabel === "Read later" && !bookmark.read_at && !bookmark.archived_at,
 );
+let articleNeighbors = $derived(
+  [
+    { label: "Previous", icon: "arrow-left", href: data.previousArticle },
+    { label: "Next", icon: "arrow-right", href: data.nextArticle },
+  ] as const,
+);
 let tagOverride = $state<{ id: string; value: string } | undefined>();
 let tagDraft = $derived(
   tagOverride?.id === bookmark.id
@@ -752,10 +758,31 @@ $effect(() => {
 <div class="reading-layout" class:original-view={originalView}
   bind:this={readerLayout}>
 <div class="reader-bar">
-  <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}>
-    <Icon name="arrow-left" size={18} />
-    <span>{backLabel}</span>
-  </a>
+  <div class="reader-navigation">
+    <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}>
+      <Icon name="arrow-left" size={18} />
+      <span>{backLabel}</span>
+    </a>
+    {#if data.previousArticle || data.nextArticle}
+      <nav class="reader-neighbors" aria-label="Browse articles">
+        {#each articleNeighbors as { label, icon, href } (label)}
+          {#if href}
+            <a class="button quiet" {href} aria-label={`${label} article`}>
+              {#if label === "Previous"}<Icon name={icon} size={15} />{/if}
+              {label}
+              {#if label === "Next"}<Icon name={icon} size={15} />{/if}
+            </a>
+          {:else}
+            <button type="button" class="button quiet" aria-label={`${label} article`} disabled>
+              {#if label === "Previous"}<Icon name={icon} size={15} />{/if}
+              {label}
+              {#if label === "Next"}<Icon name={icon} size={15} />{/if}
+            </button>
+          {/if}
+        {/each}
+      </nav>
+    {/if}
+  </div>
   {#if showProgress && progressVersion}
     <span class="reader-progress" aria-label={`${percentage}% read${minutesLeft === null ? "" : `, approximately ${minutesLeft} minutes left`}`}>
       {#if minutesLeft !== null}<span>{minutesLeft} min left</span><span aria-hidden="true">·</span>{/if}

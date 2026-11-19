@@ -33,6 +33,7 @@ import { readLibraryFilters } from "../src/lib/library-url.ts";
 import { libraryExport } from "../src/lib/server/library-export.ts";
 import { database } from "../src/lib/server/db.ts";
 import {
+  bookmarkNeighbors,
   bulkUpdateBookmarks,
   changeBookmarkLifecycle,
   findBookmark,
@@ -103,16 +104,35 @@ try {
     (await listBookmarks(queue)).bookmarks.map(({ has_reader }) => has_reader),
     [true, false, false],
   );
-  assert.equal(
-    (await listBookmarks(queue, oldest.id)).bookmarks[0].id,
-    newer.id,
-  );
-  assert.equal(
-    (await listBookmarks(filters("view=queue&host=example.org"), latest.id))
-      .bookmarks[0].id,
-    oldest.id,
-  );
-  assert.equal((await listBookmarks(queue, latest.id)).bookmarks.length, 0);
+  assert.deepEqual(await bookmarkNeighbors(queue, oldest.id), {
+    previous: null,
+    next: newer.id,
+  });
+  assert.deepEqual(await bookmarkNeighbors({ ...queue, page: 2 }, newer.id), {
+    previous: oldest.id,
+    next: latest.id,
+  });
+  assert.deepEqual(await bookmarkNeighbors(queue, latest.id), {
+    previous: newer.id,
+    next: null,
+  });
+  const norwegianQueue = filters("view=queue&host=example.org&tag=norsk");
+  assert.deepEqual(await bookmarkNeighbors(norwegianQueue, latest.id), {
+    previous: null,
+    next: oldest.id,
+  });
+  assert.deepEqual(await bookmarkNeighbors(norwegianQueue, newer.id), {
+    previous: null,
+    next: null,
+  });
+  assert.equal((await findBookmark(newer.id))?.read_at, null);
+  await setRead(newer.id, true);
+  assert.deepEqual(await bookmarkNeighbors(queue, newer.id), {
+    previous: oldest.id,
+    next: latest.id,
+  });
+  assert.equal((await bookmarkNeighbors(queue, oldest.id)).next, latest.id);
+  await setRead(newer.id, false);
 
   await updateDetails(oldest.id, {
     title: "Norske skogsbær",

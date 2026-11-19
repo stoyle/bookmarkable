@@ -20,11 +20,11 @@ import {
   readLibraryFilters,
 } from "#lib/library-url.ts";
 import {
+  bookmarkNeighbors,
   changeBookmarkLifecycle,
   findBookmark,
   findOriginalSnapshot,
   findVersion,
-  listBookmarks,
   listTags,
   listVersions,
   queueCapture,
@@ -63,12 +63,16 @@ export const load: PageServerLoad = async (
   const id = validId(params.id);
   const assetMode = preferredReaderAssets(cookies);
   const privateReader = assetMode === "private";
-  const [bookmark, suggestedTags, highlights, unread] = await Promise.all([
-    findBookmark(id),
-    listTags(),
-    listHighlights(id),
-    unreadCount(),
-  ]);
+  const back = libraryReturn(url.searchParams.get("from"));
+  const filters = readLibraryFilters(new URL(back, url).searchParams);
+  const [bookmark, suggestedTags, highlights, unread, neighbors] = await Promise
+    .all([
+      findBookmark(id),
+      listTags(),
+      listHighlights(id),
+      unreadCount(),
+      bookmarkNeighbors(filters, id),
+    ]);
   if (!bookmark) error(404, "Bookmark not found");
   const requested = url.searchParams.get("version") || null;
   const selected = requested === null
@@ -168,7 +172,11 @@ export const load: PageServerLoad = async (
       url.searchParams.get(originalDirectParam),
     ),
     unread,
-    back: libraryReturn(url.searchParams.get("from")),
+    back,
+    previousArticle: neighbors.previous
+      ? readerUrl(neighbors.previous, back)
+      : null,
+    nextArticle: neighbors.next ? readerUrl(neighbors.next, back) : null,
     resumePosition: comparison
       ? null
       : positions.find(({ layout }) =>
@@ -265,16 +273,17 @@ export const actions: Actions = {
     const back = libraryReturn(url.searchParams.get("from"));
     const filters = readLibraryFilters(new URL(back, url).searchParams);
     const queue = state === "next" && filters.view === "queue"
-      ? await listBookmarks(filters, id)
+      ? await bookmarkNeighbors(filters, id)
       : null;
     if (!await setRead(id, state !== "unread")) {
       error(404, "Bookmark not found");
     }
     if (queue) {
-      const next = queue.bookmarks[0];
       redirect(
         303,
-        next ? readerUrl(next.id, back) : libraryUrl({ ...filters, page: 1 }),
+        queue.next
+          ? readerUrl(queue.next, back)
+          : libraryUrl({ ...filters, page: 1 }),
       );
     }
     return {

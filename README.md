@@ -65,6 +65,10 @@ and **Keyboard shortcuts** under **Article options**. On a keyboard, press **?**
 to open the shortcuts guide.
 
 Reopening an article restores its position for that saved version and layout.
+Use **Previous** and **Next** to browse in the originating list's order and keep
+each article's read status. In **Read later**, **Read & next** marks the current
+article read before moving on.
+
 **Continue reading** opens the most recent unfinished article. Use **Show
 reading progress** in **Article options** to control the toolbar's progress
 display. Turn on **Mark read at the end** there to mark the current version read

@@ -110,35 +110,49 @@ export async function saveBookmark(
   );
 }
 
-export async function listBookmarks(
-  { view, query, tags, host, status, sort, page }: LibraryFilters,
-  afterId?: string,
-) {
-  const oldest = sort === "oldest";
-  const results = await libraryQuery<BookmarkSummary>(
-    `WITH search AS (
-       SELECT CASE WHEN $6
+const bookmarkMatches = `WITH search AS (
+       SELECT CASE WHEN $4
          THEN (NULLIF(plainto_tsquery('simple', $2)::text, '') || ':*')::tsquery
          ELSE websearch_to_tsquery('simple', $2)
        END AS terms
      ), matches AS NOT MATERIALIZED (
        SELECT b.*,
-         CASE WHEN $2 <> '' AND NOT $9 THEN ts_rank(search_vector, search.terms) ELSE 0 END AS rank,
+         CASE WHEN $2 <> '' AND NOT $7 THEN ts_rank(search_vector, search.terms) ELSE 0 END AS rank,
          CASE WHEN $1 = 'trash' THEN trashed_at WHEN $1 = 'archive' THEN archived_at ELSE saved_at END AS sort_date
        FROM bookmarks AS b CROSS JOIN search
        WHERE CASE $1
-         WHEN 'queue' THEN ${queued}
+         WHEN 'queue' THEN trashed_at IS NULL AND archived_at IS NULL AND (read_at IS NULL OR b.id = $8)
          WHEN 'archive' THEN trashed_at IS NULL AND archived_at IS NOT NULL
          WHEN 'trash' THEN trashed_at > now() - interval '24 hours'
-         ELSE trashed_at IS NULL AND (archived_at IS NULL OR $2 <> '' OR cardinality($3::text[]) > 0 OR $7 <> '' OR $8 <> '')
+         ELSE trashed_at IS NULL AND (archived_at IS NULL OR $2 <> '' OR cardinality($3::text[]) > 0 OR $5 <> '' OR $6 <> '')
        END
          AND ($2 = '' OR search_vector @@ search.terms)
          AND tags @> $3::text[]
-         AND ($7 = '' OR domain = $7)
-         AND ($8 = '' OR (read_at IS NOT NULL) = ($8 = 'read'))
-     ), cursor_row AS (
-       SELECT rank, sort_date, id FROM matches WHERE id = $10
-     )
+         AND ($5 = '' OR domain = $5)
+         AND ($6 = '' OR (read_at IS NOT NULL) = ($6 = 'read') OR b.id = $8)
+     )`;
+
+function bookmarkMatchParams(filters: LibraryFilters, anchorId: string | null) {
+  const { view, query, tags, host, status, sort } = filters;
+  return [
+    view,
+    query,
+    tags,
+    canPrefixSearch(query),
+    host,
+    status,
+    sort === "oldest",
+    anchorId,
+  ];
+}
+
+function bookmarkOrder(sort: LibraryFilters["sort"]) {
+  return `m.rank DESC, m.sort_date ${sort === "oldest" ? "ASC" : "DESC"}, m.id`;
+}
+
+export async function listBookmarks(filters: LibraryFilters) {
+  const results = await libraryQuery<BookmarkSummary>(
+    `${bookmarkMatches}
      SELECT m.id, url, domain, coalesce(title_override, title) AS title, excerpt, md5(thumbnail_url) AS thumbnail_key, tags,
        saved_at, read_at, capture_state, m.import_capture, archived_at, trashed_at,
        EXISTS (
@@ -152,36 +166,41 @@ export async function listBookmarks(
        CASE
          WHEN $2 = '' THEN NULL
          WHEN to_tsvector('simple', notes) @@ search.terms
-           THEN ts_headline('simple', notes, search.terms, $5)
+           THEN ts_headline('simple', notes, search.terms, $9)
          WHEN to_tsvector('simple', coalesce(article_text, '')) @@ search.terms
-           THEN ts_headline('simple', article_text, search.terms, $5)
+           THEN ts_headline('simple', article_text, search.terms, $9)
        END AS snippet
-     FROM matches AS m CROSS JOIN search LEFT JOIN cursor_row AS c ON true
-     WHERE $10::uuid IS NULL OR m.rank < c.rank OR
-       (m.rank = c.rank AND (
-         m.sort_date ${oldest ? ">" : "<"} c.sort_date OR
-         (m.sort_date = c.sort_date AND m.id > c.id)
-       ))
-     ORDER BY m.rank DESC, m.sort_date ${oldest ? "ASC" : "DESC"}, m.id
-     LIMIT $11 OFFSET $4`,
+     FROM matches AS m CROSS JOIN search
+     ORDER BY ${bookmarkOrder(filters.sort)}
+     LIMIT $10 OFFSET $11`,
     [
-      view,
-      query,
-      tags,
-      afterId ? 0 : (page - 1) * pageSize,
+      ...bookmarkMatchParams(filters, null),
       `StartSel=${snippetStart}, StopSel=${snippetEnd}, MaxFragments=1, MinWords=12, MaxWords=28`,
-      canPrefixSearch(query),
-      host,
-      status,
-      oldest,
-      afterId ?? null,
-      afterId ? 1 : pageSize + 1,
+      pageSize + 1,
+      (filters.page - 1) * pageSize,
     ],
   );
   return {
     bookmarks: results.rows.slice(0, pageSize),
     hasNext: results.rows.length > pageSize,
   };
+}
+
+export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
+  // Keep the open bookmark as the anchor when marking it read or unread
+  // removes it from the originating view.
+  const { rows } = await libraryQuery<
+    { previous: string | null; next: string | null }
+  >(
+    `${bookmarkMatches}, ordered AS (
+       SELECT m.id, lag(m.id) OVER browsing AS previous, lead(m.id) OVER browsing AS next
+       FROM matches AS m
+       WINDOW browsing AS (ORDER BY ${bookmarkOrder(filters.sort)})
+     )
+     SELECT previous, next FROM ordered WHERE id = $8`,
+    bookmarkMatchParams(filters, id),
+  );
+  return rows[0] ?? { previous: null, next: null };
 }
 
 export async function listHosts(view: LibraryFilters["view"]) {
