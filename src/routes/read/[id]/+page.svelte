@@ -1,6 +1,11 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
-import { afterNavigate, beforeNavigate, invalidate } from "$app/navigation";
+import {
+  afterNavigate,
+  beforeNavigate,
+  goto,
+  invalidate,
+} from "$app/navigation";
 import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
@@ -691,6 +696,8 @@ let notice = $state<{ text: string; error: boolean }>();
 let backLink: HTMLAnchorElement;
 let originalLink: HTMLAnchorElement;
 let stateButton = $state<HTMLButtonElement>();
+let nextReadButton = $state<HTMLButtonElement>();
+let layoutButton = $state<HTMLButtonElement>();
 let changingState = $state(false);
 let readerLayout: HTMLDivElement;
 
@@ -703,11 +710,31 @@ function closeReaderPopover(focus = false) {
   return true;
 }
 
+function activate(button?: HTMLButtonElement) {
+  if (!button || button.disabled) return false;
+  button.click();
+}
+
+function browseArticle(href: string | null) {
+  if (!href || changingState) return false;
+  void goto(href);
+}
+
+function toggleReaderPopover(menu?: HTMLDetailsElement) {
+  const summary = menu?.querySelector("summary");
+  if (!summary) return false;
+  summary.click();
+  summary.focus();
+}
+
 const shortcuts = {
-  m: () => {
-    if (!stateButton || stateButton.disabled) return false;
-    stateButton.click();
-  },
+  m: () => activate(stateButton),
+  n: () => browseArticle(data.nextArticle),
+  p: () => browseArticle(data.previousArticle),
+  r: () => activate(nextReadButton),
+  l: () => activate(layoutButton),
+  h: () => toggleReaderPopover(passagesMenu),
+  a: () => toggleReaderPopover(toolsMenu),
   o: () => originalLink.click(),
   Escape: () => {
     if (!closeReaderPopover(true)) backLink.click();
@@ -778,6 +805,7 @@ $effect(() => {
     {#if article.has_original && !data.comparison}
       <form method="POST" action={`?/style&${viewParams}`} use:enhance>
         <button class="button quiet reader-layout-toggle" name="style" value={originalView ? "reader" : "original"}
+          bind:this={layoutButton} aria-keyshortcuts="L"
           aria-label={originalView ? "Reader view" : "Original layout"} title={originalView ? "Reader view" : "Original layout"}>
           <span class="reader-layout-icon"><Icon name={originalView ? "book" : "sidebar"} size={17} /></span>
           <span class="reader-layout-label">{originalView ? "Reader view" : "Original layout"}</span>
@@ -804,9 +832,10 @@ $effect(() => {
     >
       <button name="state" value={bookmark.read_at ? "unread" : "read"}
         class="button primary" bind:this={stateButton} disabled={changingState}
-        aria-label={action} title={action}><Icon name={bookmark.read_at ? "clock" : "check"} size={16} /> <span>{action}</span></button>
+        aria-label={action} title={action} aria-keyshortcuts="M"><Icon name={bookmark.read_at ? "clock" : "check"} size={16} /> <span>{action}</span></button>
       {#if fromQueue}
         <button name="state" value="next" class="button quiet" disabled={changingState}
+          bind:this={nextReadButton} aria-keyshortcuts="R"
           aria-label="Mark read and open next" title="Mark read and open next"><span>Read &amp; next</span> <Icon name="arrow-right" size={15} /></button>
       {/if}
     </form>
@@ -816,6 +845,7 @@ $effect(() => {
         {#each articleNeighbors as { label, previous, href } (label)}
           {#if href}
             <a class="button icon-only" {href} aria-label={label} title={label}
+              aria-keyshortcuts={previous ? "P" : "N"}
               data-sveltekit-preload-data="tap">
               <span class="reader-chevron" class:previous aria-hidden="true"></span>
             </a>
@@ -827,7 +857,7 @@ $effect(() => {
     {/if}
     {#if data.highlights.length || article.has_reader}
     <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen}>
-      <summary class="button passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`}
+      <summary class="button passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`} aria-keyshortcuts="H"
         onclick={() => toolsOpen = false}>
         <Icon name="quote" size={16} />
         {#if data.highlights.length}<span>{data.highlights.length}</span>{/if}
@@ -839,7 +869,7 @@ $effect(() => {
     </details>
     {/if}
     <details class="reader-tools reader-popover" bind:this={toolsMenu} bind:open={toolsOpen}>
-      <summary class="button icon-only" title="Article options" aria-label="Article options" onclick={() => passagesOpen = false}>
+      <summary class="button icon-only" title="Article options" aria-label="Article options" aria-keyshortcuts="A" onclick={() => passagesOpen = false}>
         <Icon name="more" size={18} />
       </summary>
       <div class="reader-tools-panel">

@@ -26,7 +26,12 @@ const groups = [
   {
     name: "Reader",
     shortcuts: [
+      { keys: ["N", "P"], label: "Next or previous article" },
       { keys: ["M"], label: "Mark read or unread" },
+      { keys: ["R"], label: "Mark read and open next" },
+      { keys: ["L"], label: "Switch article layout" },
+      { keys: ["H"], label: "Toggle passages" },
+      { keys: ["A"], label: "Toggle article options" },
       { keys: ["O"], label: "Open original" },
       { keys: ["Esc"], label: "Return to the list" },
     ],
