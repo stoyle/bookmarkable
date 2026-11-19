@@ -7,6 +7,7 @@ import type { PageProps } from "./$types";
 let { data, form }: PageProps = $props();
 let notice = $state("");
 let busy = $state(false);
+const storage = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 
 async function addPasskey() {
   busy = true;
@@ -34,6 +35,13 @@ async function addPasskey() {
     <h1>Account</h1>
   </header>
   <p>Signed in as {data.account.name}.</p>
+  {#if data.account.role === "member"}
+    <section class="account-section">
+      <h2>Saved article storage</h2>
+      <p>{storage.format(data.captureBytes / (1024 * 1024))} of 256 MiB used.</p>
+      <p>Delete older versions from Article options or empty Trash to make room. <a href="/export" download>Export your library</a> to keep a copy first.</p>
+    </section>
+  {/if}
   <section class="account-section">
     <h2>Getting started</h2>
     <a class="button quiet" href={tourPath("welcome", true)}>Restart the tour</a>

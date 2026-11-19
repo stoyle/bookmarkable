@@ -22,6 +22,7 @@ import {
 import {
   bookmarkNeighbors,
   changeBookmarkLifecycle,
+  deleteOlderVersion,
   findBookmark,
   findOriginalSnapshot,
   findVersion,
@@ -289,6 +290,20 @@ export const actions: Actions = {
   capture: async ({ params }) => {
     if (await queueCapture(validId(params.id))) void captureNext();
     return {};
+  },
+
+  deleteVersion: async ({ params, request, url }) => {
+    const form = await request.formData();
+    const input = form.get("version");
+    const version = typeof input === "string" ? versionNumber(input) : null;
+    if (!version || form.get("confirm") !== "yes") {
+      return fail(400, { error: "Confirm which older version to delete." });
+    }
+    const id = validId(params.id);
+    if (!await deleteOlderVersion(id, version)) {
+      return fail(409, { error: "This older version is no longer available." });
+    }
+    redirect(303, readerUrl(id, libraryReturn(url.searchParams.get("from"))));
   },
 
   state: async ({ params, request, url }) => {

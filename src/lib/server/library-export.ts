@@ -1,4 +1,4 @@
-import { libraryTransaction } from "./library-db.ts";
+import { libraryTransaction, withLibrary } from "./library-db.ts";
 
 const sections = {
   savedSearches:
@@ -29,6 +29,7 @@ export async function* libraryExport() {
   const client = await libraryTransaction(true);
   let finished = false;
   try {
+    await client.query("SET LOCAL statement_timeout = '15s'");
     yield `{"format":"bookmarkable","schemaVersion":1,"exportedAt":"${
       new Date().toISOString()
     }"`;
@@ -49,7 +50,6 @@ export async function* libraryExport() {
     }
     await client.query("COMMIT");
     finished = true;
-    yield "}\n";
   } finally {
     try {
       if (!finished) await client.query("ROLLBACK");
@@ -58,4 +58,47 @@ export async function* libraryExport() {
       client.release(true);
     }
   }
+  yield "}\n";
+}
+
+export function libraryExportBody(
+  accountId: string,
+  signal: AbortSignal,
+  release: () => void,
+  chunks = libraryExport(),
+) {
+  const encoder = new TextEncoder();
+  let stopping: Promise<void> | undefined;
+  let abort: () => void;
+
+  function stop() {
+    signal.removeEventListener("abort", abort);
+    return stopping ??= chunks.return().then(release, release);
+  }
+
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      abort = () => {
+        controller.error(signal.reason);
+        void stop();
+      };
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    },
+    async pull(controller) {
+      try {
+        const chunk = await withLibrary(accountId, () => chunks.next());
+        if (stopping) return;
+        if (chunk.done) {
+          controller.close();
+          await stop();
+        } else controller.enqueue(encoder.encode(chunk.value));
+      } catch (error) {
+        if (stopping) return;
+        controller.error(error);
+        await stop();
+      }
+    },
+    cancel: stop,
+  });
 }

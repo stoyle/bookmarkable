@@ -94,6 +94,7 @@ export async function claimCapture() {
       `WITH next AS (
          SELECT j.id AS job_id, b.id, b.url, j.source
          FROM jobs AS j JOIN bookmarks AS b ON b.id = j.bookmark_id
+         JOIN app_users AS owner ON owner.id = b.owner_id AND owner.disabled_at IS NULL
          LEFT JOIN import_capture_control AS control ON control.owner_id = b.owner_id
          WHERE j.type = 'article_capture' AND j.state = 'queued' AND b.trashed_at IS NULL
            AND b.capture_state = 'pending'
@@ -106,7 +107,7 @@ export async function claimCapture() {
                  (j.source = 'import' AND j.requested_at IS NULL AND active.started_at > now() - interval '1 minute'))
            )
          ORDER BY j.requested_at ASC NULLS LAST, (j.source = 'import'), j.created_at, j.id
-         LIMIT 1 FOR UPDATE OF b SKIP LOCKED
+         LIMIT 1 FOR UPDATE OF b SKIP LOCKED FOR SHARE OF owner SKIP LOCKED
        )
        UPDATE jobs AS j SET state = 'running', started_at = now(), claim_id = gen_random_uuid()
        FROM next WHERE j.id = next.job_id

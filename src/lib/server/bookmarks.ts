@@ -146,8 +146,12 @@ function bookmarkMatchParams(filters: LibraryFilters, anchorId: string | null) {
   ];
 }
 
-function bookmarkOrder(sort: LibraryFilters["sort"]) {
-  return `m.rank DESC, m.sort_date ${sort === "oldest" ? "ASC" : "DESC"}, m.id`;
+function bookmarkOrder(sort: LibraryFilters["sort"], reverse = false) {
+  const descending = reverse ? "ASC" : "DESC";
+  const ascending = reverse ? "DESC" : "ASC";
+  return `m.rank ${descending}, m.sort_date ${
+    sort === "oldest" ? ascending : descending
+  }, m.id ${ascending}`;
 }
 
 export async function listBookmarks(filters: LibraryFilters) {
@@ -189,15 +193,29 @@ export async function listBookmarks(filters: LibraryFilters) {
 export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
   // Keep the open bookmark as the anchor when marking it read or unread
   // removes it from the originating view.
+  const ranked = Boolean(filters.query) && filters.sort !== "oldest";
+  const neighbor = (previous: boolean) => {
+    const dateOperator = (filters.sort === "oldest") !== previous ? ">" : "<";
+    const idOperator = previous ? "<" : ">";
+    const withinRank = `(m.sort_date ${dateOperator} a.sort_date OR
+      (m.sort_date = a.sort_date AND m.id ${idOperator} a.id))`;
+    const bounds = ranked
+      ? `m.rank ${
+        previous ? ">" : "<"
+      } a.rank OR (m.rank = a.rank AND ${withinRank})`
+      : `m.sort_date ${dateOperator}= a.sort_date AND ${withinRank}`;
+    return `(SELECT m.id FROM matches AS m WHERE ${bounds}
+      ORDER BY ${bookmarkOrder(filters.sort, previous)} LIMIT 1)`;
+  };
   const { rows } = await libraryQuery<
     { previous: string | null; next: string | null }
   >(
-    `${bookmarkMatches}, ordered AS (
-       SELECT m.id, lag(m.id) OVER browsing AS previous, lead(m.id) OVER browsing AS next
-       FROM matches AS m
-       WINDOW browsing AS (ORDER BY ${bookmarkOrder(filters.sort)})
+    `${bookmarkMatches}, anchor AS (
+       SELECT id, rank, sort_date FROM matches WHERE id = $8
      )
-     SELECT previous, next FROM ordered WHERE id = $8`,
+     SELECT ${neighbor(true)} AS previous, ${
+      neighbor(false)
+    } AS next FROM anchor AS a`,
     bookmarkMatchParams(filters, id),
   );
   return rows[0] ?? { previous: null, next: null };
@@ -368,6 +386,23 @@ export async function findOriginalSnapshot(id: string, version: number | null) {
     [id, version],
   );
   return result.rows[0];
+}
+
+export async function deleteOlderVersion(id: string, version: number) {
+  const result = await libraryQuery(
+    `WITH removed AS (
+       DELETE FROM bookmark_versions AS v USING bookmarks AS b
+       WHERE v.bookmark_id = $1 AND v.version = $2 AND b.id = v.bookmark_id
+         AND b.trashed_at IS NULL AND b.latest_version > v.version
+       RETURNING v.bookmark_id, v.version
+     ), cleared_positions AS (
+       DELETE FROM reading_progress AS p USING removed AS v
+       WHERE p.bookmark_id = v.bookmark_id AND p.version = v.version
+     )
+     SELECT bookmark_id FROM removed`,
+    [id, version],
+  );
+  return result.rowCount === 1;
 }
 
 // The bookmark and its failed job record the same completion time. Match that

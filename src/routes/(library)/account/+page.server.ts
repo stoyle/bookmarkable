@@ -7,11 +7,12 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals }) => {
   const account = locals.account;
   if (!account) error(401, "Sign in to Bookmarkable.");
-  const { rows } = await database().query<{ count: number }>(
-    "SELECT count(*)::int AS count FROM app_passkeys WHERE user_id = $1",
+  const { rows } = await database().query<{ count: number; bytes: number }>(
+    `SELECT (SELECT count(*)::int FROM app_passkeys WHERE user_id = $1) AS count,
+        coalesce((SELECT bytes FROM capture_storage WHERE owner_id = $1), 0)::float8 AS bytes`,
     [account.id],
   );
-  return { account, passkeys: rows[0].count };
+  return { account, passkeys: rows[0].count, captureBytes: rows[0].bytes };
 };
 
 export const actions: Actions = {

@@ -9,7 +9,11 @@ import {
   isBookmarkCapError,
   remainingBookmarkCapacity,
 } from "../src/lib/server/bookmark-cap.ts";
-import { saveBookmark, unreadCount } from "../src/lib/server/bookmarks.ts";
+import {
+  deleteOlderVersion,
+  saveBookmark,
+  unreadCount,
+} from "../src/lib/server/bookmarks.ts";
 import { database } from "../src/lib/server/db.ts";
 import { importBookmarks } from "../src/lib/server/library-import.ts";
 import { ownerId, withLibrary } from "../src/lib/server/library-db.ts";
@@ -99,6 +103,51 @@ try {
   assert.ok(
     (accounts.find(({ id }) => id === ownerId)?.bookmarks ?? 0) > 10_000,
   );
+
+  const { rows: [{ id: versionBookmark }] } = await db.query<{ id: string }>(
+    "SELECT id FROM bookmarks WHERE owner_id = $1 AND url = 'https://cap.example/3'",
+    [memberId],
+  );
+  await db.query(
+    `INSERT INTO bookmark_versions (bookmark_id, version, title, article_html)
+     VALUES ($1, 1, 'a', '<p>first</p>'), ($1, 2, 'b', '<p>latest</p>')`,
+    [versionBookmark],
+  );
+  await db.query("UPDATE bookmarks SET latest_version = 2 WHERE id = $1", [
+    versionBookmark,
+  ]);
+  const savedBytes = async () =>
+    (await db.query<{ bytes: number }>(
+      "SELECT bytes::int AS bytes FROM capture_storage WHERE owner_id = $1",
+      [memberId],
+    )).rows[0].bytes;
+  const originalBytes = await savedBytes();
+  assert.ok(originalBytes > 0);
+  await db.query(
+    "UPDATE capture_storage SET bytes = 268435456 WHERE owner_id = $1",
+    [memberId],
+  );
+  await assert.rejects(
+    db.query(
+      "INSERT INTO bookmark_versions (bookmark_id, version, title) VALUES ($1, 3, 'over limit')",
+      [versionBookmark],
+    ),
+    { code: "P1002" },
+  );
+  assert.equal(await savedBytes(), 268435456);
+  assert.equal(
+    await withLibrary(memberId, () => deleteOlderVersion(versionBookmark, 2)),
+    false,
+  );
+  assert.equal(
+    await withLibrary(ownerId, () => deleteOlderVersion(versionBookmark, 1)),
+    false,
+  );
+  assert.equal(
+    await withLibrary(memberId, () => deleteOlderVersion(versionBookmark, 1)),
+    true,
+  );
+  assert.equal(await savedBytes(), 268435456 - "a<p>first</p>".length);
 
   await db.query(
     "INSERT INTO app_sessions (token_hash, user_id, expires_at) VALUES ('test', $1, now() + interval '1 day')",

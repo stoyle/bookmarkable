@@ -31,7 +31,7 @@ import {
 import assert from "node:assert/strict";
 import { readLibraryFilters } from "../src/lib/library-url.ts";
 import { libraryExport } from "../src/lib/server/library-export.ts";
-import { withLibraryRead } from "../src/lib/server/library-db.ts";
+import { withLibrary, withLibraryRead } from "../src/lib/server/library-db.ts";
 import { database } from "../src/lib/server/db.ts";
 import {
   bookmarkNeighbors,
@@ -578,6 +578,20 @@ https://example.dev/parallel`,
   assert.equal(retried?.id, slow);
   await runArticleCapture(retried!, (url) => downloadArticle(url, paragraph));
   assert.equal((await findBookmark(slow))?.capture_state, "ready");
+
+  const { rows: [{ id: suspendedOwner }] } = await db.query<{ id: string }>(
+    "INSERT INTO app_users (name, disabled_at) VALUES ('Suspended test', now()) RETURNING id",
+  );
+  const suspendedBookmark = await withLibrary(
+    suspendedOwner,
+    () => saveBookmark({ url: "https://example.org/suspended-capture" }),
+  );
+  assert.equal(await claimCapture(), undefined);
+  await db.query("UPDATE app_users SET disabled_at = NULL WHERE id = $1", [
+    suspendedOwner,
+  ]);
+  assert.equal((await claimCapture())?.id, suspendedBookmark.id);
+  await db.query("DELETE FROM app_users WHERE id = $1", [suspendedOwner]);
 
   const path = savedSearchPath(
     "/?view=queue&q=typescript&tag=norsk&tag=books&sort=oldest&page=4",

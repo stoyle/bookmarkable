@@ -46,6 +46,8 @@ export function issueLabel(code: string | null) {
       return "Unsupported compression";
     case "content_too_large":
       return "Page too large";
+    case "storage_limit":
+      return "Saved article storage is full";
     default:
       return "No readable copy captured";
   }
@@ -87,6 +89,8 @@ const explanations: Record<string, string> = {
     "The publisher compressed the response in a format Bookmarkable does not support.",
   content_too_large:
     "The page exceeded the capture size limit. You can still open the link directly.",
+  storage_limit:
+    "Your saved articles use the available storage. Delete an older version or empty Trash, then retry. Any existing copy is still available.",
 };
 
 export function issueExplanation(code: string | null) {

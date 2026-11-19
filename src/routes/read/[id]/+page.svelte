@@ -1203,4 +1203,15 @@ $effect(() => {
       {/if}
     {/if}
   </div>
+  {#if data.historical && data.selected && !bookmark.trashed_at}
+    <details>
+  <summary>Delete version {data.selected}</summary>
+  <p>This permanently removes this version and its Reader highlights, notes, and reading position. The bookmark and its other versions stay in your library.</p>
+  <form method="POST" action={`?/deleteVersion&${viewParams}`} use:enhance>
+    <input type="hidden" name="version" value={data.selected}>
+    <button class="button quiet" name="confirm"
+      value="yes">Delete this version</button>
+  </form>
+</details>
+  {/if}
 {/snippet}

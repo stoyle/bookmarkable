@@ -73,6 +73,9 @@ erDiagram
   version without creating a new article revision. A Reader highlight references
   `(bookmark_id, version)` and stores its offsets and quote. A bookmarklet
   passage stores the quote with no version or offsets.
+- **Capture storage.** `capture_storage` tracks saved version bytes by owner.
+  Version writes and deletions update it transactionally. A write that would
+  take a member over the limit rolls back with the previous copies intact.
 - **Reading positions.** The key includes the bookmark, version number and
   layout. `reading_progress.version` and `bookmarks.latest_version` are version
   numbers maintained by the app. The foreign key for a position points to the

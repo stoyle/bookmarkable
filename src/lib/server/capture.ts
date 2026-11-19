@@ -5,6 +5,8 @@ import { fetchPublicPage, PublicDownloadError } from "./public-url.ts";
 import { extractArticle } from "./article.ts";
 import { readLinkPreview } from "./link-preview.ts";
 
+type Capture = NonNullable<Awaited<ReturnType<typeof claimCapture>>>;
+
 let filling = false;
 let active = 0;
 
@@ -42,7 +44,7 @@ function logQueueError(error: unknown) {
 }
 
 export async function runArticleCapture(
-  job: NonNullable<Awaited<ReturnType<typeof claimCapture>>>,
+  job: Capture,
   download: (url: string) => Promise<Parameters<typeof extractArticle>[0]> =
     fetchPublicPage,
 ) {
@@ -61,38 +63,19 @@ export async function runArticleCapture(
       : reason instanceof Error && reason.name === "TimeoutError"
       ? "timeout"
       : "download_failed";
-    console.info("Article capture failed", { job: job.job_id, code });
     let preview;
     try {
       if (page) preview = readLinkPreview(page);
     } catch {
       // Keep the usable link even if metadata extraction fails too.
     }
-    await db.query(
-      `WITH failed AS (
-           UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,
-           title = coalesce(CASE WHEN title = url THEN $3::text ELSE title END, title),
-           excerpt = coalesce(excerpt, $4), thumbnail_url = coalesce(thumbnail_url, $5),
-           last_checked_at = now(), last_check_changed = NULL
-           WHERE id = $1 AND claim_id = $2 RETURNING id
-         )
-         UPDATE jobs SET state = 'failed', claim_id = NULL, finished_at = now(), error_code = $7
-         WHERE id = $6 AND claim_id = $2 AND EXISTS (SELECT FROM failed)`,
-      [
-        job.id,
-        job.claim_id,
-        preview && preview.title !== preview.domain ? preview.title : null,
-        preview?.description || null,
-        preview?.thumbnailUrl ?? null,
-        job.job_id,
-        code,
-      ],
-    );
+    await failCapture(job, code, preview);
     return;
   }
 
-  await db.query(
-    `WITH current_capture AS (
+  try {
+    await db.query(
+      `WITH current_capture AS (
         SELECT id, latest_version, title, byline, article_text
         FROM bookmarks WHERE id = $1 AND claim_id = $2 FOR UPDATE
       ), new_version AS (
@@ -123,19 +106,53 @@ export async function runArticleCapture(
       )
       UPDATE jobs SET state = 'succeeded', claim_id = NULL, finished_at = now()
       WHERE id = $10 AND claim_id = $2 AND EXISTS (SELECT FROM captured)`,
+      [
+        job.id,
+        job.claim_id,
+        article.title,
+        article.byline,
+        article.excerpt,
+        article.html,
+        article.text,
+        article.originalHtml,
+        article.thumbnailUrl,
+        job.job_id,
+        article.metadata,
+        article.readerImages,
+      ],
+    );
+  } catch (error) {
+    if (
+      !(error instanceof Error && "code" in error && error.code === "P1002")
+    ) throw error;
+    await failCapture(job, "storage_limit");
+  }
+}
+
+async function failCapture(
+  job: Capture,
+  code: string,
+  preview?: ReturnType<typeof readLinkPreview>,
+) {
+  console.info("Article capture failed", { job: job.job_id, code });
+  await database().query(
+    `WITH failed AS (
+           UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,
+           title = coalesce(CASE WHEN title = url THEN $3::text ELSE title END, title),
+           excerpt = coalesce(excerpt, $4), thumbnail_url = coalesce(thumbnail_url, $5),
+           last_checked_at = now(), last_check_changed = NULL
+           WHERE id = $1 AND claim_id = $2 RETURNING id
+         )
+         UPDATE jobs SET state = 'failed', claim_id = NULL, finished_at = now(), error_code = $7
+         WHERE id = $6 AND claim_id = $2 AND EXISTS (SELECT FROM failed)`,
     [
       job.id,
       job.claim_id,
-      article.title,
-      article.byline,
-      article.excerpt,
-      article.html,
-      article.text,
-      article.originalHtml,
-      article.thumbnailUrl,
+      preview && preview.title !== preview.domain ? preview.title : null,
+      preview?.description || null,
+      preview?.thumbnailUrl ?? null,
       job.job_id,
-      article.metadata,
-      article.readerImages,
+      code,
     ],
   );
 }

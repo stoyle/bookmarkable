@@ -88,6 +88,11 @@ In **Article options**, expand **Article information** to see the selected
 version's byline, publisher, publication dates, and other details when
 available. Refresh an older article to collect publisher metadata.
 
+Member accounts can retain up to 256 MiB of saved article versions. If a capture
+reaches the limit, the link and existing versions stay available. To make room,
+open an older version and delete it in **Article options**, or empty Trash.
+Export your library first if you want to keep those copies.
+
 **Download Reader HTML** in the same menu saves the selected version in a
 standalone reading layout with the source, byline, capture date, and available
 images. Use **Download original layout** to save available publisher styles.
@@ -141,6 +146,9 @@ Each app process uses a PostgreSQL connection pool of up to five connections and
 one separate connection for live updates while subscribed browsers are
 connected. When running multiple replicas, budget for these connections per
 replica.
+
+Each process allows up to two simultaneous library exports and three link
+previews, with one of each per account. Exports have a five-minute deadline.
 
 When upgrading from the old capture queue, stop the old backend processes before
 applying the jobs migrations. Then start the upgraded processes against the same
@@ -242,7 +250,10 @@ enrollment. Add a passkey on a second device or security key, then use
 3. Set `ORIGIN` to the canonical HTTPS URL, add the owner setup token as a
    runtime secret, and set the HTTP health check path to `/login`. Leave the
    container start command at its image default. It waits for Postgres, applies
-   migrations, then launches Bookmarkable on the platform's `PORT`.
+   migrations, then launches Bookmarkable on the platform's `PORT`. For direct
+   HostStack ingress, set `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1`.
+   Keep the app port private. Verify the trusted proxy chain before changing the
+   depth for a CDN or additional proxy.
 4. Trigger a deploy in the dashboard or with `hoststack deploy trigger svc_...`.
    Confirm `/login` responds, then enroll the owner and verify capture and live
    updates before importing real data.

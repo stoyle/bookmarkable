@@ -3,30 +3,49 @@ import { saveInput } from "#lib/bookmark-input.ts";
 import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
 import { readLinkPreview } from "#lib/server/link-preview.ts";
 import { fetchPublicPage, fetchPublicRaster } from "#lib/server/public-url.ts";
+import { requestSlots } from "#lib/server/request-slots.ts";
 import type { RequestHandler } from "./$types";
 
-export const POST: RequestHandler = async ({ request, url, cookies }) => {
+const previewSlot = requestSlots(3);
+
+export const POST: RequestHandler = async (
+  { request, url, cookies, locals },
+) => {
+  if (!locals.account) {
+    return json({ error: "Sign in to Bookmarkable." }, { status: 401 });
+  }
   if (request.headers.get("origin") !== url.origin) {
     return json(
       { error: "This preview request must come from Bookmarkable." },
       { status: 403 },
     );
   }
-  const form = await request.formData().catch(() => null);
-  const result = saveInput.safeParse({ url: form?.get("url") });
-  if (!result.success) {
-    return json({ error: result.error.issues[0].message }, { status: 400 });
+  const release = previewSlot(locals.account.id);
+  if (!release) {
+    return json({ error: "Link previews are busy. Try again shortly." }, {
+      status: 429,
+      headers: { "Retry-After": "2" },
+    });
   }
   try {
+    const form = await request.formData().catch(() => null);
+    const result = saveInput.safeParse({ url: form?.get("url") });
+    if (!result.success) {
+      return json({ error: result.error.issues[0].message }, { status: 400 });
+    }
+    const signal = AbortSignal.any([
+      request.signal,
+      AbortSignal.timeout(15_000),
+    ]);
     const preview = readLinkPreview(
-      await fetchPublicPage(result.data.url, request.signal),
+      await fetchPublicPage(result.data.url, signal),
     );
     const raster =
       preview.thumbnailUrl && preferredReaderAssets(cookies) !== "private"
         ? await fetchPublicRaster(
           preview.thumbnailUrl,
           384 * 1024,
-          request.signal,
+          signal,
         )
           .catch(() => null)
         : null;
@@ -43,5 +62,7 @@ export const POST: RequestHandler = async ({ request, url, cookies }) => {
       { error: "A preview is unavailable. You can still save the link." },
       { status: 422 },
     );
+  } finally {
+    release();
   }
 };
