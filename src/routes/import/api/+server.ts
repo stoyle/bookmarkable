@@ -1,3 +1,8 @@
+import {
+  bookmarkCapMessage,
+  isBookmarkCapError,
+  remainingBookmarkCapacity,
+} from "#lib/server/bookmark-cap.ts";
 import { importMaxBytes, importSizeError } from "#lib/import-file.ts";
 import { ImportFileError, parseImportFile } from "#lib/server/import-file.ts";
 import {
@@ -6,7 +11,7 @@ import {
 } from "#lib/server/library-import.ts";
 import type { RequestHandler } from "./$types";
 
-export const POST: RequestHandler = async ({ request, url }) => {
+export const POST: RequestHandler = async ({ locals, request, url }) => {
   if (request.headers.get("origin") !== url.origin) {
     return Response.json({ error: "Open Bookmarkable to import bookmarks." }, {
       status: 403,
@@ -38,12 +43,16 @@ export const POST: RequestHandler = async ({ request, url }) => {
       });
     }
 
-    const existing = await findImportDuplicates(bookmarks);
+    const [existing, remaining] = await Promise.all([
+      findImportDuplicates(bookmarks),
+      locals.account?.role === "admin" ? null : remainingBookmarkCapacity(),
+    ]);
     const newBookmarks = bookmarks.filter(({ url }) => !existing.has(url));
     return Response.json({
       ...summary,
       added: newBookmarks.length,
       existing: bookmarks.length - newBookmarks.length,
+      remaining,
       unread: newBookmarks.filter(({ unread }) => unread).length,
       sample: newBookmarks.slice(0, 5).map(({ url, title }) => ({
         url,
@@ -51,6 +60,9 @@ export const POST: RequestHandler = async ({ request, url }) => {
       })),
     });
   } catch (error) {
+    if (isBookmarkCapError(error)) {
+      return Response.json({ error: bookmarkCapMessage }, { status: 409 });
+    }
     if (!(error instanceof ImportFileError)) throw error;
     return Response.json({ error: error.message }, { status: 400 });
   }

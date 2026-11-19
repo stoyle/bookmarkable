@@ -1,3 +1,4 @@
+import { bookmarkCapMessage, isBookmarkCapError } from "#lib/server/bookmark-cap.ts";
 import { fail, redirect } from "@sveltejs/kit";
 import {
   bookmarkId,
@@ -128,12 +129,18 @@ export const actions: Actions = {
       });
     }
 
-    const bookmark = await saveBookmark(result.data);
-    if (bookmark.created) void captureNext();
-    return {
-      message: bookmark.message,
-      savedId: bookmark.id,
-    };
+    try {
+      const bookmark = await saveBookmark(result.data);
+      if (bookmark.created) void captureNext();
+      return { message: bookmark.message, savedId: bookmark.id };
+    } catch (error) {
+      if (!isBookmarkCapError(error)) throw error;
+      return fail(409, {
+        error: bookmarkCapMessage,
+        input: result.data.url,
+        tags: String(form.get("tags") ?? "").slice(0, 800),
+      });
+    }
   },
 
   state: async ({ request }) => {

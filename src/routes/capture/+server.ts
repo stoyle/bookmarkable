@@ -1,3 +1,4 @@
+import { bookmarkCapMessage, isBookmarkCapError } from "#lib/server/bookmark-cap.ts";
 import { captureInput } from "#lib/bookmark-input.ts";
 import { saveBookmark } from "#lib/server/bookmarks.ts";
 import { saveHighlight } from "#lib/server/highlights.ts";
@@ -30,12 +31,17 @@ export const POST: RequestHandler = async ({ request, url }) => {
     });
   }
 
-  const bookmark = await saveBookmark(result.data);
-  if (bookmark.created) void captureNext();
-  const passageSaved = result.data.quote &&
-    await saveHighlight(bookmark.id, result.data.quote);
-  return Response.json({
-    ...bookmark,
-    message: passageSaved ? "Passage saved." : bookmark.message,
-  }, { status: bookmark.created ? 201 : 200 });
+  try {
+    const bookmark = await saveBookmark(result.data);
+    if (bookmark.created) void captureNext();
+    const passageSaved = result.data.quote &&
+      await saveHighlight(bookmark.id, result.data.quote);
+    return Response.json({
+      ...bookmark,
+      message: passageSaved ? "Passage saved." : bookmark.message,
+    }, { status: bookmark.created ? 201 : 200 });
+  } catch (error) {
+    if (!isBookmarkCapError(error)) throw error;
+    return Response.json({ error: bookmarkCapMessage }, { status: 409 });
+  }
 };

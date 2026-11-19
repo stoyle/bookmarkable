@@ -13,6 +13,7 @@ interface Summary {
 
 interface Preview extends Summary {
   unread: number;
+  remaining: number | null;
   sample: { url: string; title: string }[];
 }
 
@@ -103,6 +104,12 @@ async function run(operation: "preview" | "import") {
         <h2 id="preview-title">Import preview</h2>
         <p><strong>{preview.added} {preview.added === 1 ? "bookmark" : "bookmarks"} to add</strong> · {preview.format}</p>
         <p>{preview.unread} will go to Read later. Existing bookmarks are kept as-is. Bookmarkable will make one background attempt to save a readable copy of each new link.</p>
+        {#if preview.remaining !== null}
+          <p>{preview.remaining} of 10,000 bookmark slots are free.</p>
+          {#if preview.added > preview.remaining}
+            <p class="failure">Permanently delete some bookmarks or choose a smaller import file.</p>
+          {/if}
+        {/if}
         {@render skipped(preview)}
         {#if preview.sample.length}
           <ul class="import-sample" aria-label="Sample of bookmarks to add">
@@ -110,7 +117,7 @@ async function run(operation: "preview" | "import") {
               <li><strong>{item.title}</strong><small>{item.url}</small></li>
             {/each}
           </ul>
-          <button type="button" class="button primary" disabled={busy} onclick={() => run("import")}>
+          <button type="button" class="button primary" disabled={busy || (preview.remaining !== null && preview.added > preview.remaining)} onclick={() => run("import")}>
             Import {preview.added} {preview.added === 1 ? "bookmark" : "bookmarks"}
           </button>
         {/if}
