@@ -14,13 +14,17 @@ import {
   sessionCookie,
 } from "#lib/server/accounts.ts";
 import { withLibrary } from "#lib/server/library-db.ts";
+import { deleteDueMemberAccounts } from "#lib/server/account-deletion.ts";
 
-function cleanupTrash() {
+function cleanupExpiredData() {
   void purgeExpiredTrash().catch((error) =>
     console.error("Trash cleanup failed:", error)
   );
   void expireAuthData().catch((error) =>
     console.error("Sign-in cleanup failed:", error)
+  );
+  void deleteDueMemberAccounts().catch((error) =>
+    console.error("Scheduled account deletion failed:", error)
   );
 }
 
@@ -40,14 +44,14 @@ export async function init() {
   await registerSetupInvite();
   runtime.bookmarkableStopWorkers?.();
   const captureTimer = setInterval(captureNext, 1000);
-  cleanupTrash();
-  const trashTimer = setInterval(cleanupTrash, 60_000);
+  cleanupExpiredData();
+  const cleanupTimer = setInterval(cleanupExpiredData, 60_000);
   captureTimer.unref();
-  trashTimer.unref();
+  cleanupTimer.unref();
   function stop() {
     process.removeListener("sveltekit:shutdown", stop);
     clearInterval(captureTimer);
-    clearInterval(trashTimer);
+    clearInterval(cleanupTimer);
     if (runtime.bookmarkableStopWorkers === stop) {
       delete runtime.bookmarkableStopWorkers;
     }

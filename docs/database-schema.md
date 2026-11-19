@@ -138,6 +138,7 @@ erDiagram
         text name
         text role
         timestamptz disabled_at
+        timestamptz deletion_scheduled_at
     }
     app_passkeys {
         text id PK
@@ -183,7 +184,10 @@ deletion time in `account_deletions` in the same transaction. The ledger has no
 foreign key to `app_users` so it can record accounts that have been removed.
 Operators can use the
 [deletion replay script](../scripts/replay-account-deletions.sql) to honor those
-deletions after restoring an older backup.
+deletions after restoring an older backup. Only suspended members can have a
+scheduled deletion. Restoring access clears the schedule. A background sweep
+locks due accounts in batches and uses the same deletion ledger as self-service
+deletion.
 
 See [Invite-only accounts](decisions/0002-invite-only-accounts.md) for the
 account design and [Invite-only deployment](../README.md#invite-only-deployment)

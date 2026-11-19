@@ -6,6 +6,7 @@ export async function accountUsage() {
     name: string;
     role: "admin" | "member";
     disabled_at: Date | null;
+    deletion_scheduled_at: Date | null;
     bookmarks: number;
     bytes: number;
   }>(
@@ -31,7 +32,7 @@ export async function accountUsage() {
        FROM bookmark_highlights AS h JOIN live_bookmarks AS b ON b.id = h.bookmark_id
        GROUP BY b.owner_id
      )
-     SELECT u.id, u.name, u.role, u.disabled_at,
+     SELECT u.id, u.name, u.role, u.disabled_at, u.deletion_scheduled_at,
        coalesce(b.bookmarks, 0)::int AS bookmarks,
        (coalesce(b.bytes, 0) + coalesce(v.bytes, 0) + coalesce(p.bytes, 0))::float8 AS bytes
      FROM app_users AS u

@@ -11,13 +11,9 @@
       confirmation. Delete their account, library, sessions, and capture jobs
       and record the deletion for replay after a backup restore.
 
-- [ ] Support **admin suspension and scheduled account deletion**. Use the
-      existing account-disable control for suspension. Let the operator schedule
-      and cancel deletion of a suspended account, and reuse the self-service
-      deletion process when deletion comes due.
-  - In the hosted service terms, explain that the operator may suspend accounts
-    and schedule them for deletion for abuse or excessive use, such as unusually
-    large uploads. Set the notice and export rules before publishing.
+- [x] Support **admin suspension and scheduled account deletion**. The operator
+      can schedule or cancel deletion of a suspended member. When due, deletion
+      uses the same cleanup and ledger as self-service deletion.
 
 - [x] Enforce a **10,000-bookmark cap per member** across the library, Archive,
       and recoverable Trash, including concurrent saves and imports. Show the

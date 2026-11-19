@@ -8,6 +8,13 @@ const countFormat = new Intl.NumberFormat();
 const sizeFormat = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
+const deletionDateFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+const earliestDeletion = $derived(
+  new Date(data.now.getTime() + 86_400_000).toISOString().slice(0, 10),
+);
 
 function formatStorage(bytes: number) {
   if (bytes < 1000) return `${bytes} B`;
@@ -79,20 +86,67 @@ async function copyInvitation(link: string) {
       {#each data.accounts as account (account.id)}
         <li>
           <div>
-            <strong>{account.name}</strong>{account.role === "admin" ? " · Admin" : ""}{account.disabled_at ? " · Disabled" : ""}
+            <strong>{account.name}</strong>{account.role === "admin" ? " · Admin" : ""}{account.disabled_at ? " · Suspended" : ""}
             <br>
             <span>{countFormat.format(account.bookmarks)} {account.bookmarks === 1 ? "bookmark" : "bookmarks"} · {formatStorage(account.bytes)}</span>
+            {#if account.deletion_scheduled_at}
+              <br>
+              <span>Deletion scheduled for {deletionDateFormat.format(account.deletion_scheduled_at)} (UTC)</span>
+            {/if}
           </div>
           {#if account.role === "member"}
-            <form method="POST" action="?/access" use:enhance>
-              <input type="hidden" name="id" value={account.id}>
-              <button class="button quiet" name="access" value={account.disabled_at ? "enable" : "disable"}>
-                {account.disabled_at ? "Enable account" : "Disable account"}
-              </button>
-            </form>
+            <div class="member-actions">
+              <form method="POST" action="?/access" use:enhance>
+                <input type="hidden" name="id" value={account.id}>
+                <button class="button quiet" name="access" value={account.disabled_at ? "enable" : "disable"}>
+                  {account.disabled_at ? "Restore access" : "Suspend account"}
+                </button>
+                {#if account.deletion_scheduled_at}<small>Restoring access cancels deletion.</small>{/if}
+              </form>
+              {#if account.deletion_scheduled_at}
+                <form method="POST" action="?/deletionSchedule" use:enhance>
+                  <input type="hidden" name="id" value={account.id}>
+                  <button class="button quiet" name="operation" value="cancel">Cancel deletion</button>
+                </form>
+              {:else if account.disabled_at}
+                <details>
+                  <summary>Schedule deletion</summary>
+                  <form class="save-form" method="POST" action="?/deletionSchedule" use:enhance>
+                    <input type="hidden" name="id" value={account.id}>
+                    <label for={`deletion-${account.id}`}>Deletion date (UTC)</label>
+                    <input id={`deletion-${account.id}`} type="date" name="date" min={earliestDeletion} required>
+                    <small>The account and its library are permanently deleted when due.</small>
+                    <button class="button quiet" name="operation" value="schedule">Schedule permanent deletion</button>
+                  </form>
+                </details>
+              {/if}
+            </div>
           {/if}
         </li>
       {/each}
     </ul>
   </section>
 </main>
+
+<style>
+.member-actions {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.member-actions small {
+  display: block;
+}
+.member-actions summary {
+  cursor: pointer;
+}
+.member-actions details form {
+  margin-block-start: 8px;
+}
+@media (max-width: 550px) {
+  .account-list li:has(.member-actions) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+</style>

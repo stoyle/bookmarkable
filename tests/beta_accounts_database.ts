@@ -1,11 +1,15 @@
 import { strict as assert } from "node:assert";
-import { deleteMemberAccount } from "../src/lib/server/account-deletion.ts";
+import {
+  deleteDueMemberAccounts,
+  deleteMemberAccount,
+  updateDeletionSchedule,
+} from "../src/lib/server/account-deletion.ts";
 import { accountUsage } from "../src/lib/server/account-usage.ts";
 import {
   isBookmarkCapError,
   remainingBookmarkCapacity,
 } from "../src/lib/server/bookmark-cap.ts";
-import { saveBookmark } from "../src/lib/server/bookmarks.ts";
+import { saveBookmark, unreadCount } from "../src/lib/server/bookmarks.ts";
 import { database } from "../src/lib/server/db.ts";
 import { importBookmarks } from "../src/lib/server/library-import.ts";
 import { ownerId, withLibrary } from "../src/lib/server/library-db.ts";
@@ -49,6 +53,7 @@ try {
     if (save.status === "rejected") assert.ok(isBookmarkCapError(save.reason));
   }
   assert.equal(await withLibrary(memberId, remainingBookmarkCapacity), 0);
+  assert.equal(await withLibrary(memberId, unreadCount), 9_998);
   assert.equal(
     (await withLibrary(
       memberId,
@@ -120,8 +125,50 @@ try {
     jobs: false,
     owner_bookmarks: true,
   });
+  const { rows: [{ id: suspendedId }] } = await db.query<{ id: string }>(
+    "INSERT INTO app_users (name) VALUES ('Scheduled deletion test') RETURNING id",
+  );
+  const future = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(
+    0,
+    10,
+  );
+  assert.equal(await updateDeletionSchedule(suspendedId, future), false);
+  assert.equal(await updateDeletionSchedule(ownerId, future), false);
+  await db.query("UPDATE app_users SET disabled_at = now() WHERE id = $1", [
+    suspendedId,
+  ]);
+  assert.equal(await updateDeletionSchedule(suspendedId, "2000-01-01"), false);
+  assert.equal(await updateDeletionSchedule(suspendedId, future), true);
+  assert.equal(await deleteDueMemberAccounts(), 0);
+  assert.equal(await updateDeletionSchedule(suspendedId, null), true);
+  assert.equal(await deleteDueMemberAccounts(), 0);
+  await withLibrary(suspendedId, () =>
+    saveBookmark({
+      url: "https://example.org/scheduled",
+    }));
+  await db.query(
+    "UPDATE app_users SET deletion_scheduled_at = now() - interval '1 second' WHERE id = $1",
+    [suspendedId],
+  );
+  assert.equal(await deleteMemberAccount(suspendedId), false);
+  assert.equal(await deleteDueMemberAccounts(), 1);
+  assert.equal(await deleteDueMemberAccounts(), 0);
+  const { rows: [scheduled] } = await db.query(
+    `SELECT
+       EXISTS(SELECT FROM account_deletions WHERE user_id = $1) AS recorded,
+       EXISTS(SELECT FROM app_users WHERE id = $1) AS account,
+       EXISTS(SELECT FROM bookmarks WHERE owner_id = $1) AS bookmarks,
+       EXISTS(SELECT FROM jobs WHERE owner_id = $1) AS jobs`,
+    [suspendedId],
+  );
+  assert.deepEqual(scheduled, {
+    recorded: true,
+    account: false,
+    bookmarks: false,
+    jobs: false,
+  });
   console.log(
-    "Beta account usage, concurrent cap, and member deletion passed.",
+    "Beta account usage, concurrent cap, unread count, and member deletion passed.",
   );
 } finally {
   await db.end();

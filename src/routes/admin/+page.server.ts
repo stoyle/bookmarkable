@@ -10,6 +10,7 @@ import {
   tokenPattern,
 } from "#lib/server/accounts.ts";
 import { accountUsage } from "#lib/server/account-usage.ts";
+import { updateDeletionSchedule } from "#lib/server/account-deletion.ts";
 import { database } from "#lib/server/db.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -92,18 +93,49 @@ export const actions: Actions = {
     if (!id.success || !access.success) {
       return fail(400, { error: "Invalid account action." });
     }
-    await database().query(
+    const result = await database().query(
       `WITH updated AS (
-         UPDATE app_users SET disabled_at = CASE WHEN $2 THEN now() ELSE NULL END
+         UPDATE app_users SET disabled_at = CASE WHEN $2 THEN coalesce(disabled_at, now()) ELSE NULL END,
+           deletion_scheduled_at = CASE WHEN $2 THEN deletion_scheduled_at ELSE NULL END
          WHERE id = $1 AND role = 'member' RETURNING id
+       ), ended_sessions AS (
+         DELETE FROM app_sessions WHERE user_id IN (SELECT id FROM updated)
        )
-       DELETE FROM app_sessions WHERE user_id IN (SELECT id FROM updated)`,
+       SELECT id FROM updated`,
       [id.data, access.data === "disable"],
     );
+    if (!result.rowCount) {
+      return fail(404, { error: "Member account unavailable." });
+    }
     return {
       message: access.data === "disable"
         ? "Account disabled."
         : "Account enabled.",
+    };
+  },
+  deletionSchedule: async ({ locals, request }) => {
+    requireAdmin(locals.account);
+    const form = await request.formData();
+    const id = bookmarkId.safeParse(form.get("id"));
+    const operation = form.get("operation");
+    const date = z.iso.date().refine((value) => !value.startsWith("0000-"))
+      .safeParse(operation === "schedule" ? form.get("date") : null);
+    if (!id.success || (operation !== "schedule" && operation !== "cancel")) {
+      return fail(400, { error: "Invalid account action." });
+    }
+    if (operation === "schedule" && !date.success) {
+      return fail(400, { error: "Choose a future deletion date." });
+    }
+    if (!await updateDeletionSchedule(id.data, date.data ?? null)) {
+      return fail(409, {
+        error:
+          "The account must be suspended and the deletion date must be in the future.",
+      });
+    }
+    return {
+      message: operation === "schedule"
+        ? "Account deletion scheduled."
+        : "Scheduled deletion canceled.",
     };
   },
 };
