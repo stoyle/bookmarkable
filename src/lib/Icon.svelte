@@ -2,6 +2,7 @@
 let { name, size = 20 }: {
   name:
     | "bookmark"
+    | "bookmark-plus"
     | "search"
     | "plus"
     | "close"
@@ -17,6 +18,7 @@ let { name, size = 20 }: {
     | "upload"
     | "phone"
     | "check"
+    | "select"
     | "clock"
     | "book"
     | "link"
@@ -47,6 +49,8 @@ let { name, size = 20 }: {
 >
   {#if name === "bookmark"}
     <path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4z" />
+  {:else if name === "bookmark-plus"}
+    <path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4zM12 7v6m-3-3h6" />
   {:else if name === "search"}
     <circle cx="10.7" cy="10.7" r="6" /><path d="m15 15 4.5 4.5" />
   {:else if name === "plus"}
@@ -78,6 +82,8 @@ let { name, size = 20 }: {
     <path d="M13 5h6v6m0-6-9 9m7-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
   {:else if name === "check"}
     <path d="m5 12 4 4L19 6" />
+  {:else if name === "select"}
+    <rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8 12 2.5 2.5L16 9" />
   {:else if name === "clock"}
     <circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 1.8" />
   {:else if name === "book"}

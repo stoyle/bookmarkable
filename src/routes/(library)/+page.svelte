@@ -181,6 +181,8 @@ let activeSearch = $derived(
   ),
 );
 let saveSearchOpen = $state(false);
+let saveSearchPanel = $state<HTMLDetailsElement>();
+let saveSearchToggle = $state<HTMLElement>();
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchNavigation: { href: string } | undefined;
 
@@ -244,20 +246,30 @@ async function updateSearch(replace = true) {
 let filterPanel: HTMLDetailsElement;
 let filterToggle: HTMLElement;
 
-function closeFiltersOnOutsideClick(event: PointerEvent) {
+function closeSearchPanelsOnOutsideClick(event: PointerEvent) {
   keyboardInput = false;
   restoredFocus = "";
   if (filterPanel?.open && !event.composedPath().includes(filterPanel)) {
     filterPanel.open = false;
   }
+  if (
+    saveSearchPanel?.open && !event.composedPath().includes(saveSearchPanel)
+  ) {
+    saveSearchPanel.open = false;
+  }
 }
 
-function closeFiltersOnEscape(event: KeyboardEvent) {
+function closeSearchPanelsOnEscape(event: KeyboardEvent) {
   keyboardInput = true;
   if (
-    event.key === "Escape" && !event.defaultPrevented && filterPanel?.open &&
-    !document.querySelector("dialog[open]")
-  ) {
+    event.key !== "Escape" || event.defaultPrevented ||
+    document.querySelector("dialog[open]")
+  ) return;
+  if (saveSearchPanel?.open) {
+    event.preventDefault();
+    saveSearchPanel.open = false;
+    saveSearchToggle?.focus();
+  } else if (filterPanel?.open) {
     event.preventDefault();
     filterPanel.open = false;
     filterToggle.focus();
@@ -343,8 +355,8 @@ function actionUrl(name: string) {
 }
 </script>
 
-<svelte:document onpointerdown={closeFiltersOnOutsideClick}
-  onkeydown={closeFiltersOnEscape} />
+<svelte:document onpointerdown={closeSearchPanelsOnOutsideClick}
+  onkeydown={closeSearchPanelsOnEscape} />
 
 <svelte:head>
   <title>{title} · Bookmarkable</title>
@@ -425,6 +437,19 @@ function actionUrl(name: string) {
         >
       </div>
       <button class="button quiet search-submit">Search</button>
+      {#if activeSearch}
+        <details class="save-search" bind:this={saveSearchPanel} bind:open={saveSearchOpen}>
+          <summary class="button icon-only" aria-label="Save search" title="Save search" bind:this={saveSearchToggle}>
+            <Icon name="bookmark-plus" size={18} />
+          </summary>
+          <div class="save-search-options">
+            <input type="hidden" form="save-library-search" name="path" value={activeSearch}>
+            <input form="save-library-search" name="name" aria-label="Search name"
+              placeholder="Search name" maxlength="80" required>
+            <button type="submit" form="save-library-search" class="button primary">Save</button>
+          </div>
+        </details>
+      {/if}
       {#if filters.view === "queue"}
         <div class="queue-sort">
           <ChoicePicker name="sort" label="Queue order" options={queueOrders}
@@ -475,35 +500,33 @@ function actionUrl(name: string) {
           {/if}
         </div>
       </details>
+      {#if data.bookmarks.length && filters.view !== "trash"}
+        <button type="button" class="button icon-only select-bookmarks" aria-label="Select bookmarks"
+          aria-pressed={selecting} title={selecting ? "Done selecting" : "Select bookmarks"}
+          onclick={() => { selecting = !selecting; selection = []; }}>
+          <Icon name="select" size={18} />
+        </button>
+      {/if}
     </form>
 
-    {#if activeSearch || data.savedSearches.length}
+    {#if activeSearch}
+      <form id="save-library-search" action={actionUrl("saveSearch")} method="POST"
+        use:enhance={() => async ({ result, update }) => {
+          await update();
+          if (result.type === "success") {
+            saveSearchOpen = false;
+            saveSearchToggle?.focus();
+          }
+        }}></form>
+    {/if}
+    {#if data.savedSearches.length}
       <div class="saved-search-bar">
-        {#if activeSearch}
-          <details bind:open={saveSearchOpen}>
-            <summary class="button quiet">Save search</summary>
-            <form action={actionUrl("saveSearch")} method="POST" class="utility-nav"
-              use:enhance={() => async ({ result, update }) => {
-                await update();
-                if (result.type === "success") saveSearchOpen = false;
-              }}>
-              <input type="hidden" name="path" value={activeSearch}>
-              <label>
-                <span class="visually-hidden">Search name</span>
-                <input name="name" placeholder="Search name" maxlength="80" required>
-              </label>
-              <button class="button primary">Save</button>
-            </form>
-          </details>
-        {/if}
-        {#if data.savedSearches.length}
-          <nav class="utility-nav" aria-label="Saved searches">
-            {#each data.savedSearches as search (search.id)}
-              <a class="button quiet saved-search-link" href={search.path}
-                aria-current={search.path === libraryUrl({ ...filters, page: 1 }) ? "page" : undefined}>{search.name}</a>
-            {/each}
-          </nav>
-        {/if}
+        <nav class="utility-nav" aria-label="Saved searches">
+          {#each data.savedSearches as search (search.id)}
+            <a class="button quiet saved-search-link" href={search.path}
+              aria-current={search.path === libraryUrl({ ...filters, page: 1 }) ? "page" : undefined}>{search.name}</a>
+          {/each}
+        </nav>
       </div>
     {/if}
 
@@ -531,51 +554,43 @@ function actionUrl(name: string) {
     {/if}
 
     {#if data.bookmarks.length}
-      {#if filters.view !== "trash"}
-        <div class="selection-toolbar">
-          <button type="button" class="button quiet" aria-pressed={selecting}
-            onclick={() => { selecting = !selecting; selection = []; }}>
-            {selecting ? "Done selecting" : "Select bookmarks"}
-          </button>
-          {#if selecting}
-            <form id="bulk-bookmarks" class="bulk-form" method="POST" action={actionUrl("bulk")}
-              use:enhance={() => {
-                applyingBulk = true;
-                return async ({ result, update }) => {
-                  try {
-                    await update({ reset: false });
-                    if (result.type === "success") {
-                      selection = [];
-                      bulkTags = "";
-                    }
-                  } finally {
-                    applyingBulk = false;
-                  }
-                };
-              }}>
-              <label class="select-all">
-                <input type="checkbox" checked={allSelected} disabled={applyingBulk}
-                  onchange={(event) => selection = event.currentTarget.checked
-                    ? data.bookmarks.map(({ id }) => id)
-                    : []}>
-                <span>Select this page</span>
-              </label>
-              <span role="status">{selectedIds.length} selected</span>
-              <ChoicePicker name="action" label="Bulk action" options={bulkActions}
-                bind:value={bulkCommand} disabled={applyingBulk} />
-              {#if editingTags}
-                <label class="visually-hidden" for="bulk-tags">Tags</label>
-                <div class="bulk-tags-field">
-                  <TagInput id="bulk-tags" tags={data.tags} placeholder="Tags, separated by commas"
-                    bind:value={bulkTags} readonly={applyingBulk} required />
-                </div>
-              {/if}
-              <button class="button primary" disabled={!selectedIds.length || applyingBulk}>
-                {applyingBulk ? "Applying…" : "Apply"}
-              </button>
-            </form>
+      {#if selecting && filters.view !== "trash"}
+        <form id="bulk-bookmarks" class="bulk-form" method="POST" action={actionUrl("bulk")}
+          use:enhance={() => {
+            applyingBulk = true;
+            return async ({ result, update }) => {
+              try {
+                await update({ reset: false });
+                if (result.type === "success") {
+                  selection = [];
+                  bulkTags = "";
+                }
+              } finally {
+                applyingBulk = false;
+              }
+            };
+          }}>
+          <label class="select-all">
+            <input type="checkbox" checked={allSelected} disabled={applyingBulk}
+              onchange={(event) => selection = event.currentTarget.checked
+                ? data.bookmarks.map(({ id }) => id)
+                : []}>
+            <span>Select this page</span>
+          </label>
+          <span role="status">{selectedIds.length} selected</span>
+          <ChoicePicker name="action" label="Bulk action" options={bulkActions}
+            bind:value={bulkCommand} disabled={applyingBulk} />
+          {#if editingTags}
+            <label class="visually-hidden" for="bulk-tags">Tags</label>
+            <div class="bulk-tags-field">
+              <TagInput id="bulk-tags" tags={data.tags} placeholder="Tags, separated by commas"
+                bind:value={bulkTags} readonly={applyingBulk} required />
+            </div>
           {/if}
-        </div>
+          <button class="button primary" disabled={!selectedIds.length || applyingBulk}>
+            {applyingBulk ? "Applying…" : "Apply"}
+          </button>
+        </form>
       {/if}
       <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList}>
         {#each data.bookmarks as bookmark (bookmark.id)}

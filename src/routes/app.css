@@ -450,11 +450,18 @@ button {
 .search-form {
   display: flex;
   gap: 9px;
-}
-.search-form {
   margin-top: 22px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
+}
+.search-form .button.icon-only {
+  width: 36px;
+  min-height: 36px;
+  flex-shrink: 0;
+}
+.select-bookmarks[aria-pressed="true"],
+.save-search[open] > summary {
+  background: var(--nav-active);
 }
 .input-group {
   flex: 1;
@@ -1461,16 +1468,19 @@ mark {
   font-weight: 400;
 }
 
-.search-filters {
+.search-filters,
+.save-search {
   position: relative;
 }
-.search-filters > summary {
+:is(.search-filters, .save-search) > summary {
   list-style: none;
+  cursor: pointer;
 }
-.search-filters > summary::-webkit-details-marker {
+:is(.search-filters, .save-search) > summary::-webkit-details-marker {
   display: none;
 }
-.search-filter-options {
+.search-filter-options,
+.save-search-options {
   position: absolute;
   z-index: 2;
   inset-inline-end: 0;
@@ -1488,6 +1498,18 @@ mark {
   background: var(--surface);
   box-shadow: 0 5px 16px var(--shadow);
   font-size: 13px;
+}
+.save-search-options {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.save-search-options input {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
 }
 .filter-choice {
   display: grid;
@@ -1515,7 +1537,6 @@ mark {
   white-space: nowrap;
 }
 
-.selection-toolbar,
 .bulk-form,
 .select-all,
 .bookmark-leading {
@@ -1524,10 +1545,8 @@ mark {
   flex-wrap: wrap;
   gap: 7px;
 }
-.selection-toolbar {
-  margin-top: 14px;
-}
 .bulk-form {
+  margin-top: 14px;
   font-size: 13px;
 }
 .bulk-tags-field {
@@ -1922,16 +1941,14 @@ mark {
   margin-block: .6rem 1rem;
 }
 
-.saved-search-bar :is(summary, .saved-search-link) {
+.saved-search-bar .saved-search-link {
   min-height: 30px;
 }
 
-.saved-search-bar form,
 .saved-search-row form {
   margin-top: .5rem;
 }
 
-.saved-search-bar input,
 .saved-search-row input {
   padding: .35rem .5rem;
   max-width: 100%;
@@ -2130,14 +2147,18 @@ mark {
   .search-form {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
     gap: 7px;
     margin-top: 14px;
     padding-top: 10px;
   }
   .search-form .input-group,
-  .search-filters > summary {
+  .search-filters > summary,
+  .search-form .button.icon-only {
     min-height: 44px;
+  }
+  .search-form .button.icon-only {
+    width: 44px;
   }
   .search-form input,
   .save-form input,
@@ -2147,13 +2168,17 @@ mark {
   .search-form .search-submit {
     display: none;
   }
-  .search-filters {
+  .search-filters,
+  .save-search {
     position: static;
-    grid-column: 2;
-    grid-row: 1;
+  }
+  .search-filter-options,
+  .save-search-options {
+    top: 60px;
   }
   .queue-sort {
     grid-column: 1 / -1;
+    grid-row: 2;
     justify-self: start;
   }
   .tag-filter label {
