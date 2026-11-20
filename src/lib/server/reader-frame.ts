@@ -44,6 +44,7 @@ export function attachReaderFrameTracking(
     addEventListener("resize", () => measure("layout"));
     const resize = new ResizeObserver(() => measure("layout"));
     resize.observe(document.body);
+    measure("initial");
   })();</script>`;
   return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
 }

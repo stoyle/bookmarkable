@@ -42,10 +42,13 @@ let originalView = $derived(
   article.has_original && data.style === "original" && !data.comparison,
 );
 let frameKey = $derived(
-  `${bookmark.id}:${data.selected}:${data.originalDirect ?? ""}`,
+  `${bookmark.id}:${data.selected}:${data.assetMode}:${
+    data.originalDirect ?? ""
+  }`,
 );
 let missingAssetsFrame = $state<HTMLIFrameElement>();
 let loadedFrame = $state<HTMLIFrameElement>();
+let slowFrame = $state<HTMLIFrameElement>();
 let originalSrc = $derived(
   `/read/${bookmark.id}/original?version=${data.selected}${
     data.originalDirect ? `&${originalDirectParam}=${data.originalDirect}` : ""
@@ -129,10 +132,15 @@ let comparisonOptions = $derived(
 function readerParams({
   version = data.historical || data.comparison ? data.selected : null,
   compare = data.comparison?.previous ?? null,
-}: { version?: number | null; compare?: number | null } = {}) {
+  style,
+}: {
+  version?: number | null;
+  compare?: number | null;
+  style?: ReaderStyle;
+} = {}) {
   const params = new URLSearchParams({
     from: data.back,
-    style: data.requestedStyle,
+    style: style ?? data.requestedStyle,
   });
   if (version !== null) params.set("version", String(version));
   if (compare !== null) params.set("compare", String(compare));
@@ -375,6 +383,13 @@ let autoReadVersion = $derived(
     : null,
 );
 let frame: HTMLIFrameElement | undefined = $state();
+$effect(() => {
+  const current = frame;
+  if (!current || loadedFrame === current) return;
+  // Give the proxy its asset budget before changing the loading message.
+  const timer = setTimeout(() => slowFrame = current, 10_000);
+  return () => clearTimeout(timer);
+});
 let frameReady = false;
 let positionReady = false;
 let pendingPosition: {
@@ -441,8 +456,8 @@ function requestFramePosition() {
 }
 
 function originalLoaded() {
-  loadedFrame = frame;
-  requestFramePosition();
+  // A load event can also mean the frame loaded an error page.
+  if (loadedFrame !== frame) requestFramePosition();
 }
 
 function framePosition(event: MessageEvent) {
@@ -455,6 +470,7 @@ function framePosition(event: MessageEvent) {
   const offset = readingOffset(event.data.offset);
   if (extent === null || offset === null) return;
   if (event.data.kind === "initial") {
+    loadedFrame = frame;
     missingAssetsFrame = event.data.missingAssets === true ? frame : undefined;
     const target = restoredOffset(data.resumePosition, extent);
     lastPosition = target;
@@ -620,7 +636,8 @@ afterNavigate(async () => {
   percentage = 0;
   if (originalView) {
     // An existing frame can survive same-article history/navigation changes.
-    requestFramePosition();
+    await tick();
+    if (originalView && view === lastReaderView) requestFramePosition();
     return;
   }
   await tick();
@@ -1011,9 +1028,16 @@ $effect(() => {
   <main class="original-page" id="article">
     <h1 class="visually-hidden">{displayTitle}</h1>
     {#if !frame || loadedFrame !== frame}
-      <div class="reader-asset-loading" role="status">
-        <span class="reader-asset-spinner" aria-hidden="true"></span>
-        Preparing original layout…
+      <div class="reader-asset-loading">
+        {#if frame && slowFrame === frame}
+          <span role="status">Original layout is taking longer than expected.</span>
+        {:else}
+          <span class="reader-asset-spinner" aria-hidden="true"></span>
+          <span role="status">Preparing original layout…</span>
+        {/if}
+        {#if article.has_reader}
+          <a class="button quiet" href={`?${readerParams({ style: "reader" })}`}>Open Reader view</a>
+        {/if}
       </div>
     {/if}
     {#key frameKey}

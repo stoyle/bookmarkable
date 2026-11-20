@@ -1032,6 +1032,8 @@ mark {
   inset: 0;
   z-index: 1;
   display: flex;
+  flex-wrap: wrap;
+  align-content: center;
   justify-content: center;
   align-items: center;
   gap: 10px;

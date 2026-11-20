@@ -19,11 +19,56 @@ import {
   savedReaderImage,
 } from "../src/lib/server/reader-images.ts";
 import { proxyOriginalSnapshot } from "../src/lib/server/proxied-snapshot.ts";
+import { attachReaderFrameTracking } from "../src/lib/server/reader-frame.ts";
 import {
   cachePublisherAsset,
   publisherCache,
   publisherRasterResponse,
 } from "../src/lib/server/publisher-cache.ts";
+
+Deno.test("Original reports its first position before the frame's assets finish loading", () => {
+  const origin = "https://bookmarkable.test";
+  const dom = new JSDOM(
+    attachReaderFrameTracking(
+      '<html><body><img src="https://example.org/slow.png"></body></html>',
+      origin,
+      "test",
+      true,
+    ),
+    { runScripts: "outside-only" },
+  );
+  try {
+    const window = dom.window;
+    const messages: unknown[] = [];
+    Object.defineProperty(window, "parent", {
+      value: {
+        postMessage(message: unknown, target: string) {
+          assert.equal(target, origin);
+          messages.push(message);
+        },
+      },
+    });
+    Object.defineProperty(window, "ResizeObserver", {
+      value: class {
+        observe() {}
+      },
+    });
+    Object.defineProperty(window.document, "scrollingElement", {
+      value: { scrollTop: 0, scrollHeight: 1200, clientHeight: 800 },
+    });
+    assert.equal(window.document.readyState, "loading");
+    window.eval(window.document.querySelector("script")!.textContent);
+    assert.deepEqual(JSON.parse(JSON.stringify(messages)), [{
+      type: "bookmarkable-position",
+      kind: "initial",
+      offset: 0,
+      extent: 400,
+      missingAssets: true,
+    }]);
+  } finally {
+    dom.window.close();
+  }
+});
 
 Deno.test("publisher proxying is the default and preserves an existing Private Reader preference", () => {
   const cookies = new Map<string, string>();
