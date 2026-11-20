@@ -20,7 +20,12 @@ const defaultLoaders = {
 };
 const imageLimit = 1024 * 1024;
 const bundleLimit = 4 * 1024 * 1024;
+const stylesheetReserve = 512 * 1024;
+const supportingAssetLimit = 2 * 1024 * 1024;
 const downloadConcurrency = 8;
+const downloadLimit = 32;
+const supportingDownloadLimit = 24;
+type Priority = "stylesheet" | "photo" | "supporting";
 
 export async function proxyOriginalSnapshot(
   html: string,
@@ -73,7 +78,10 @@ export async function proxyOriginalSnapshot(
     head.prepend(viewport);
 
     let used = 0;
+    let stylesheetBytes = 0;
+    let supportingBytes = 0;
     let attempts = 0;
+    let supportingAttempts = 0;
     let omitted = false;
     let noStore = false;
     let freshUntil = Date.now() + 120_000;
@@ -96,26 +104,35 @@ export async function proxyOriginalSnapshot(
       string,
       Promise<Awaited<ReturnType<typeof cachedPublicStylesheet>> | null>
     >();
-    const available = () =>
-      !signal.aborted && attempts < 32 && used < bundleLimit;
+    const binaryLimit = () =>
+      bundleLimit - Math.max(stylesheetReserve, stylesheetBytes);
+    const available = (priority: Priority) =>
+      !signal.aborted && attempts < downloadLimit &&
+      (priority === "stylesheet" || used < binaryLimit()) &&
+      (priority !== "supporting" ||
+        (supportingAttempts < supportingDownloadLimit &&
+          supportingBytes < supportingAssetLimit));
     let active = 0;
-    const waitingStyles: (() => void)[] = [];
-    const waitingAssets: (() => void)[] = [];
-    // A stylesheet can discover more work. Reserve slots only for downloads,
-    // then let imports enter ahead of queued images.
+    const waiting: Record<Priority, (() => void)[]> = {
+      stylesheet: [],
+      photo: [],
+      supporting: [],
+    };
+    // Imports can be discovered after the photos and decorative assets are queued.
     const download = async <T>(
       load: () => Promise<T>,
-      stylesheet = false,
+      priority: Priority,
     ): Promise<T | null> => {
-      if (!available()) return null;
+      if (!available(priority)) return null;
       if (active >= downloadConcurrency) {
-        const queue = stylesheet ? waitingStyles : waitingAssets;
+        const queue = waiting[priority];
         if (queue.length >= 128) return null;
         await new Promise<void>((resolve) => queue.push(resolve));
       } else active++;
       try {
-        if (!available()) return null;
+        if (!available(priority)) return null;
         attempts++;
+        if (priority === "supporting") supportingAttempts++;
         return await load();
       } catch (error) {
         if (error instanceof PublicDownloadError && error.hostname) {
@@ -123,52 +140,64 @@ export async function proxyOriginalSnapshot(
         }
         return null;
       } finally {
-        const next = waitingStyles.shift() ?? waitingAssets.shift();
+        const next = waiting.stylesheet.shift() ?? waiting.photo.shift() ??
+          waiting.supporting.shift();
         if (next) next();
         else active--;
       }
     };
+    const embed = async (
+      value: string,
+      base: string,
+      kind: "image" | "font",
+      priority: "photo" | "supporting",
+    ) => {
+      const url = publisherUrl(value, base);
+      let encoded: string | null = null;
+      if (url) {
+        if (!canLoad(url)) return null;
+        const key = `${kind}:${url}`;
+        if (!binaries.has(key)) {
+          binaries.set(
+            key,
+            download(async () => {
+              const { source, type, cache } = kind === "font"
+                ? await loaders.font(url, signal, policy)
+                : await loaders.image(url, imageLimit, signal, policy);
+              trackCache(cache);
+              return `data:${type};base64,${source.toString("base64")}`;
+            }, priority),
+          );
+        }
+        encoded = await binaries.get(key) ?? null;
+      } else if (kind === "image") {
+        const data =
+          /^data:(image\/(?:jpeg|png|gif|webp|avif));base64,([A-Za-z\d+/=]+)$/i
+            .exec(value);
+        if (data && data[2].length <= Math.ceil(imageLimit / 3) * 4) {
+          const bytes = Buffer.from(data[2], "base64");
+          if (
+            bytes.length <= imageLimit &&
+            matchesRasterType(bytes, data[1].toLowerCase())
+          ) {
+            encoded = value;
+          }
+        }
+      }
+      if (
+        encoded && used + encoded.length <= binaryLimit() &&
+        (priority !== "supporting" ||
+          supportingBytes + encoded.length <= supportingAssetLimit)
+      ) {
+        used += encoded.length;
+        if (priority === "supporting") supportingBytes += encoded.length;
+        return encoded;
+      }
+      omitted = true;
+      return null;
+    };
     const assets: CssAssets = {
-      async embed(value, base, kind) {
-        const url = publisherUrl(value, base);
-        let encoded: string | null = null;
-        if (url) {
-          if (!canLoad(url)) return null;
-          const key = `${kind}:${url}`;
-          if (!binaries.has(key)) {
-            binaries.set(
-              key,
-              download(async () => {
-                const { source, type, cache } = kind === "font"
-                  ? await loaders.font(url, signal, policy)
-                  : await loaders.image(url, imageLimit, signal, policy);
-                trackCache(cache);
-                return `data:${type};base64,${source.toString("base64")}`;
-              }),
-            );
-          }
-          encoded = await binaries.get(key) ?? null;
-        } else if (kind === "image") {
-          const data =
-            /^data:(image\/(?:jpeg|png|gif|webp|avif));base64,([A-Za-z\d+/=]+)$/i
-              .exec(value);
-          if (data && data[2].length <= Math.ceil(imageLimit / 3) * 4) {
-            const bytes = Buffer.from(data[2], "base64");
-            if (
-              bytes.length <= imageLimit &&
-              matchesRasterType(bytes, data[1].toLowerCase())
-            ) {
-              encoded = value;
-            }
-          }
-        }
-        if (encoded && used + encoded.length <= bundleLimit) {
-          used += encoded.length;
-          return encoded;
-        }
-        omitted = true;
-        return null;
-      },
+      embed: (value, base, kind) => embed(value, base, kind, "supporting"),
       async stylesheet(value, base) {
         const url = publisherUrl(value, base);
         if (url && !canLoad(url)) return null;
@@ -179,12 +208,13 @@ export async function proxyOriginalSnapshot(
               const sheet = await loaders.stylesheet(url, signal, policy);
               trackCache(sheet.cache);
               return sheet;
-            }, true),
+            }, "stylesheet"),
           );
         }
         const sheet = url ? await stylesheets.get(url) : undefined;
-        if (sheet && used + sheet.css.length <= bundleLimit) {
-          used += sheet.css.length;
+        const size = sheet ? Buffer.byteLength(sheet.css) : 0;
+        if (sheet && used + stylesheetBytes + size <= bundleLimit) {
+          stylesheetBytes += size;
           return sheet;
         }
         omitted = true;
@@ -239,7 +269,12 @@ export async function proxyOriginalSnapshot(
               .slice(0, 2).map(async (source) => {
                 const set = source.getAttribute("srcset");
                 for (const candidate of imageVariants([set])) {
-                  const embedded = await assets.embed(candidate, base, "image");
+                  const embedded = await embed(
+                    candidate,
+                    base,
+                    "image",
+                    "photo",
+                  );
                   if (!embedded) continue;
                   source.setAttribute("srcset", embedded);
                   source.removeAttribute("src");
@@ -251,7 +286,7 @@ export async function proxyOriginalSnapshot(
             : [];
         let fallback = false;
         for (const src of index < 128 ? candidates : []) {
-          const embedded = await assets.embed(src, base, "image");
+          const embedded = await embed(src, base, "image", "photo");
           if (!embedded) continue;
           image.setAttribute("src", embedded);
           fallback = true;

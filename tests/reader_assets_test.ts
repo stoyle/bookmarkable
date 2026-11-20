@@ -289,6 +289,80 @@ Deno.test("Proxied Original falls back to smaller responsive photos", async () =
   ]);
 });
 
+Deno.test("Proxied Original prioritises the article photo over queued fonts", async () => {
+  const fonts = Array.from(
+    { length: 40 },
+    (_, index) =>
+      `@font-face{font-family:f${index};src:url('/font-${index}.woff2')}`,
+  ).join("");
+  const requests: string[] = [];
+  const cache = publisherCache({ "cache-control": "no-store" });
+  const { html } = await proxyOriginalSnapshot(
+    `<html><head><style>${fonts}</style></head><body><article>
+      <figure><img src="/lead.png"></figure>
+    </article></body></html>`,
+    "https://example.org/story",
+    new AbortController().signal,
+    {
+      image: () => {
+        requests.push("photo");
+        return Promise.resolve({
+          source: Buffer.alloc(1024 * 1024),
+          type: "image/png",
+          cache,
+        });
+      },
+      font: () => {
+        requests.push("font");
+        return Promise.resolve({
+          source: Buffer.alloc(512 * 1024),
+          type: "font/woff2",
+          cache,
+        });
+      },
+      stylesheet: () => Promise.reject(),
+    },
+  );
+  assert.ok(requests.slice(0, 9).includes("photo"));
+  assert.ok(requests.length <= 32);
+  assert.match(html, /<img src="data:image\/png;base64,/);
+});
+
+Deno.test("Proxied Original leaves room for a stylesheet after photos finish", async () => {
+  const images = Array.from(
+    { length: 4 },
+    (_, index) => `<img src="/photo-${index}.png">`,
+  ).join("");
+  const cache = publisherCache({ "cache-control": "no-store" });
+  const { html } = await proxyOriginalSnapshot(
+    `<html><head><link rel="stylesheet" href="/layout.css"></head>
+      <body><article>${images}</article></body></html>`,
+    "https://example.org/story",
+    new AbortController().signal,
+    {
+      image: () =>
+        Promise.resolve({
+          source: Buffer.alloc(750 * 1024),
+          type: "image/png",
+          cache,
+        }),
+      font: () => Promise.reject(),
+      stylesheet: async (url) => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return {
+          css: `/*${
+            "a".repeat(160 * 1024)
+          }*/article{max-width:720px;margin:auto}`,
+          url,
+          cache,
+        };
+      },
+    },
+  );
+  assert.match(html, /article\{max-width:720px;margin:auto\}/);
+  assert.match(html, /<img src="data:image\/png;base64,/);
+});
+
 Deno.test("Proxied Original embeds stylesheet imports, images, and fonts and drops unavailable assets", async () => {
   const requests: string[] = [];
   const { html, missingAssets } = await proxyOriginalSnapshot(
