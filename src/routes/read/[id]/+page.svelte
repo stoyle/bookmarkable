@@ -303,7 +303,10 @@ afterNavigate(({ from, to }) => {
     passageMessage = "";
     editingPassage = null;
     passagesOpen = data.showPassages;
-    if (passagesOpen) toolsOpen = false;
+    if (passagesOpen) {
+      toolsOpen = false;
+      layoutMenuOpen = false;
+    }
   }
 });
 
@@ -606,6 +609,7 @@ afterNavigate(async () => {
   }:${originalView}`;
   if (lastReaderView && lastReaderView !== view) {
     toolsOpen = false;
+    layoutMenuOpen = false;
     detailsOpen = false;
     completionMessage = "";
   }
@@ -697,15 +701,23 @@ let backLink: HTMLAnchorElement;
 let originalLink: HTMLAnchorElement;
 let stateButton = $state<HTMLButtonElement>();
 let nextReadButton = $state<HTMLButtonElement>();
-let layoutButton = $state<HTMLButtonElement>();
+let layoutMenu = $state<HTMLDetailsElement>();
+let layoutMenuOpen = $state(false);
 let changingState = $state(false);
 let readerLayout: HTMLDivElement;
 
 function closeReaderPopover(focus = false) {
-  const open = passagesOpen ? passagesMenu : toolsOpen ? toolsMenu : null;
+  const open = passagesOpen
+    ? passagesMenu
+    : toolsOpen
+    ? toolsMenu
+    : layoutMenuOpen
+    ? layoutMenu
+    : null;
   if (!open) return false;
   passagesOpen = false;
   toolsOpen = false;
+  layoutMenuOpen = false;
   if (focus) open.querySelector("summary")?.focus();
   return true;
 }
@@ -732,7 +744,12 @@ const shortcuts = {
   n: () => browseArticle(data.nextArticle),
   p: () => browseArticle(data.previousArticle),
   r: () => activate(nextReadButton),
-  l: () => activate(layoutButton),
+  l: () =>
+    activate(
+      layoutMenu?.querySelector<HTMLButtonElement>(
+        'button[name="style"][aria-pressed="false"]',
+      ) ?? undefined,
+    ),
   h: () => toggleReaderPopover(passagesMenu),
   a: () => toggleReaderPopover(toolsMenu),
   o: () => originalLink.click(),
@@ -744,6 +761,7 @@ const shortcuts = {
 $effect(() => {
   if (form?.error && "tags" in form) {
     toolsOpen = true;
+    layoutMenuOpen = false;
     detailsOpen = true;
     notice = undefined;
     return;
@@ -775,6 +793,7 @@ $effect(() => {
     if (event.target instanceof Node) {
       if (toolsOpen && !toolsMenu.contains(event.target)) toolsOpen = false;
       if (passagesOpen && !passagesMenu?.contains(event.target)) passagesOpen = false;
+      if (layoutMenuOpen && !layoutMenu?.contains(event.target)) layoutMenuOpen = false;
     }
     if (event.clientX >= document.documentElement.clientWidth) observeScrollIntent(event);
   }}
@@ -802,16 +821,10 @@ $effect(() => {
     </span>
   {/if}
   <div class="reader-actions">
-    {#if article.has_original && !data.comparison}
-      <form method="POST" action={`?/style&${viewParams}`} use:enhance>
-        <button class="button quiet reader-layout-toggle" name="style" value={originalView ? "reader" : "original"}
-          bind:this={layoutButton} aria-keyshortcuts="L"
-          aria-label={originalView ? "Reader view" : "Original layout"} title={originalView ? "Reader view" : "Original layout"}>
-          <span class="reader-layout-icon"><Icon name={originalView ? "book" : "sidebar"} size={17} /></span>
-          <span class="reader-layout-label">{originalView ? "Reader view" : "Original layout"}</span>
-        </button>
-      </form>
-    {/if}
+    <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={data.assetMode}
+      filtering={data.trackerFiltering} bind:element={layoutMenu} bind:open={layoutMenuOpen}
+      layout={{ current: originalView ? "original" : "reader", action: article.has_original && !data.comparison ? `?/style&${viewParams}` : undefined }}
+      onToggle={() => { toolsOpen = false; passagesOpen = false; }} />
     {#if !bookmark.trashed_at || data.previousArticle || data.nextArticle}
     <div class="reader-reading-actions">
     {#if !bookmark.trashed_at}
@@ -858,7 +871,7 @@ $effect(() => {
     {#if data.highlights.length || article.has_reader}
     <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen}>
       <summary class="button passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`} aria-keyshortcuts="H"
-        onclick={() => toolsOpen = false}>
+        onclick={() => { toolsOpen = false; layoutMenuOpen = false; }}>
         <Icon name="quote" size={16} />
         {#if data.highlights.length}<span>{data.highlights.length}</span>{/if}
       </summary>
@@ -869,7 +882,8 @@ $effect(() => {
     </details>
     {/if}
     <details class="reader-tools reader-popover" bind:this={toolsMenu} bind:open={toolsOpen}>
-      <summary class="button icon-only" title="Article options" aria-label="Article options" aria-keyshortcuts="A" onclick={() => passagesOpen = false}>
+      <summary class="button icon-only" title="Article options" aria-label="Article options" aria-keyshortcuts="A"
+        onclick={() => { passagesOpen = false; layoutMenuOpen = false; }}>
         <Icon name="more" size={18} />
       </summary>
       <div class="reader-tools-panel">
@@ -892,7 +906,6 @@ $effect(() => {
             <ShortcutHelp actions={shortcuts} />
           </div>
         </div>
-        <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={data.assetMode} filtering={data.trackerFiltering} inline />
         {#if data.selected && !bookmark.trashed_at && (article.has_reader || article.has_original)}
           <div class="reader-downloads">
             {#if article.has_reader}

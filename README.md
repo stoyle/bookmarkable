@@ -59,10 +59,11 @@ in the queue. The back arrow returns you to the list you came from.
 New articles open in **Original layout**, which keeps the publisher's article
 styling and loads its stylesheets, images, and fonts in a sandboxed frame.
 Bookmarkable hides the publisher's site menu and footer. **Reader view** opens
-the extracted article. Switching layouts saves your preference for that browser.
-On phones the layout switch uses an icon. Both layouts have **Open original**
-and **Keyboard shortcuts** under **Article options**. On a keyboard, press **?**
-to open the shortcuts guide.
+the extracted article. Choose a layout, publisher asset mode, or tracker
+filtering from the layout dropdown in the reader toolbar. Switching layouts
+saves your preference for that browser. On small screens the dropdown uses an
+icon. Both layouts have **Open original** and **Keyboard shortcuts** under
+**Article options**. On a keyboard, press **?** to open the shortcuts guide.
 
 Reopening an article restores its position for that saved version and layout.
 Use **Previous** and **Next** to browse in the originating list's order and keep

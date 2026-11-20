@@ -1,23 +1,70 @@
 <script lang="ts">
+import { enhance } from "$app/forms";
 import Icon from "./Icon.svelte";
 import { assetModes, type ReaderAssets } from "./reader-assets.ts";
+import type { ReaderStyle } from "./reader-style.ts";
 
-let { action, mode, filtering, inline = false }: {
+let {
+  action,
+  mode,
+  filtering,
+  layout,
+  onToggle,
+  element = $bindable<HTMLDetailsElement>(),
+  open = $bindable(false),
+}: {
   action: string;
   mode: ReaderAssets;
   filtering: boolean;
-  inline?: boolean;
+  layout?: { current: ReaderStyle; action?: string };
+  onToggle?: () => void;
+  element?: HTMLDetailsElement;
+  open?: boolean;
 } = $props();
-let current = $derived(assetModes.find(({ value }) => value === mode));
+const layouts = [
+  { value: "reader", label: "Reader view" },
+  { value: "original", label: "Original layout" },
+] as const;
+let current = $derived(
+  layout
+    ? layouts.find(({ value }) => value === layout.current)?.label
+    : assetModes.find(({ value }) => value === mode)?.label,
+);
+let menuLabel = $derived(
+  layout ? "Reader layout and privacy" : "Reader privacy",
+);
 </script>
 
-<details class="asset-picker" class:inline>
-  <summary class="button quiet" title="Reader privacy"
-    aria-label={`Reader privacy: ${current?.label}`}>
-    <span>{current?.label}</span><Icon name="chevron-down" size={14} />
+<details class="asset-picker" class:toolbar={layout} bind:this={element}
+  bind:open>
+  <summary class="button quiet" title={menuLabel}
+    aria-label={`${menuLabel}: ${current}`} onclick={onToggle}>
+    {#if layout}
+      <span class="reader-layout-icon"><Icon name={layout.current === "reader" ? "book" : "sidebar"} size={17} /></span>
+    {/if}
+    <span class:reader-layout-label={layout}>{current}</span><Icon name="chevron-down" size={14} />
   </summary>
-  <!-- Submit the document so the browser receives the CSP for the new mode. -->
-  <form method="POST" {action}>
+  <div class="asset-panel" class:reader-tools-panel={layout}>
+    {#if layout?.action}
+      <form method="POST" action={layout.action} aria-label="Article layout"
+        use:enhance={() => async ({ update }) => {
+          await update();
+          open = false;
+          element?.querySelector("summary")?.focus();
+        }}>
+        <span class="section-label">Layout</span>
+        {#each layouts as option (option.value)}
+          <button type="submit" name="style" value={option.value} aria-pressed={option.value === layout.current}
+            aria-keyshortcuts={option.value !== layout.current ? "L" : undefined}>
+            <strong>{option.label}</strong>
+            {#if option.value === layout.current}<Icon name="check" size={16} />{/if}
+          </button>
+        {/each}
+      </form>
+    {/if}
+    <!-- Submit the document so the browser receives the CSP for the new mode. -->
+    <form method="POST" {action} aria-label="Publisher assets">
+    {#if layout}<span class="section-label">Publisher assets</span>{/if}
     {#each assetModes as option (option.value)}
       <button type="submit" name="mode" value={option.value} aria-pressed={option.value === mode}>
         <span><strong>{option.label}</strong><small>{option.detail}</small></span>
@@ -28,11 +75,12 @@ let current = $derived(assetModes.find(({ value }) => value === mode));
       <span><strong>Filter known trackers</strong><small>Applies to Proxied and Direct</small></span>
       {#if filtering}<Icon name="check" size={16} />{/if}
     </button>
-  </form>
+    </form>
+  </div>
 </details>
 
 <style>
-.asset-picker {
+.asset-picker:not(.toolbar) {
   position: relative;
 }
 summary {
@@ -43,7 +91,7 @@ summary {
 summary::-webkit-details-marker {
   display: none;
 }
-form {
+.asset-picker:not(.toolbar) .asset-panel {
   position: absolute;
   z-index: 4;
   inset: calc(100% + 5px) 0 auto auto;
@@ -56,11 +104,16 @@ form {
   background: var(--surface);
   box-shadow: 0 5px 16px var(--shadow);
 }
-.inline form {
-  position: static;
-  width: 100%;
-  margin-block-start: 5px;
-  box-shadow: none;
+form {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+}
+.section-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  padding-inline: 9px;
 }
 form button {
   display: flex;
@@ -88,7 +141,7 @@ small {
   summary {
     min-height: 44px;
   }
-  .asset-picker:not(.inline) form {
+  .asset-picker:not(.toolbar) .asset-panel {
     inset-inline: 0 auto;
   }
 }
