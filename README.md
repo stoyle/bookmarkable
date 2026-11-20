@@ -268,7 +268,10 @@ enrollment. Add a passkey on a second device or security key, then use
 1. Connect the Git repository and create one always-on web service from the root
    `Dockerfile`. Create a managed PostgreSQL database in the same project and
    link it to the service with the `DATABASE` alias. This injects the private
-   `DATABASE_URL`. Use the direct connection for live updates.
+   `DATABASE_URL`. Use the direct connection for live updates. If the private
+   database endpoint does not offer TLS, set `PGSSLMODE=disable` in the
+   service's runtime environment so dbmate can connect. Keep database external
+   access off for this setup.
 2. Confirm the linked PostgreSQL login owns the database and can create roles,
    or have a database administrator provision `bookmarkable_library` and grant
    membership first. The first deploy needs this grant to enforce library
