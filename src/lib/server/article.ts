@@ -87,16 +87,15 @@ export function extractArticle(
     const metadata = dom.window.document.head?.cloneNode(true) as
       | HTMLElement
       | undefined;
-    const article = new Readability(dom.window.document, {
+    const article = new Readability<Element>(dom.window.document, {
       maxElemsToParse: 35_000,
+      serializer: (node) => node as Element,
     }).parse();
     if (!article?.content) throw new Error("No article text was found.");
 
-    const thumbnailBody = dom.window.document.createElement("template");
-    thumbnailBody.innerHTML = article.content;
-    const thumbnailUrl = articleThumbnail(thumbnailBody.content, url, metadata);
+    const thumbnailUrl = articleThumbnail(article.content, url, metadata);
 
-    const fragment = purifier.sanitize(article.content, {
+    const fragment = purifier.sanitize(article.content.innerHTML, {
       ALLOWED_TAGS: [...readerTags, "img"],
       ALLOWED_ATTR: [...readerAttributes, "src", "alt"],
       ALLOW_DATA_ATTR: false,

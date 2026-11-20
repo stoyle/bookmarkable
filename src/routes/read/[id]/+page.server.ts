@@ -41,7 +41,7 @@ import {
 import { readingPositions } from "#lib/server/reading-progress.ts";
 import { captureNext } from "#lib/server/capture.ts";
 import { withLibraryRead } from "#lib/server/library-db.ts";
-import { privateReaderHtml } from "#lib/server/article.ts";
+import { renderSavedReader } from "#lib/server/reader-document.ts";
 import {
   allowOriginalAssets,
   preferredReaderAssets,
@@ -50,12 +50,6 @@ import {
   saveReaderPreferences,
   temporaryOriginalToken,
 } from "#lib/server/reader-assets.ts";
-import { renderReaderImages } from "#lib/server/reader-images.ts";
-import {
-  filterDirectReader,
-  publisherDomainNotice,
-} from "#lib/server/direct-assets.ts";
-import { publisherDomainPolicy } from "#lib/server/publisher-domains.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 function validId(value: string) {
@@ -65,7 +59,7 @@ function validId(value: string) {
 }
 
 export const load: PageServerLoad = async (
-  { params, url, depends, cookies },
+  { params, url, depends, cookies, locals },
 ) => {
   depends("app:reader");
   const id = validId(params.id);
@@ -140,13 +134,14 @@ export const load: PageServerLoad = async (
         .join("\n\n");
     const before = text(previous);
     const after = text(article);
-    const changes = diffWordsWithSpace(before, after, {
+    const matches = before === after;
+    const changes = matches ? undefined : diffWordsWithSpace(before, after, {
       timeout: 100,
       maxEditLength: 4000,
     });
     comparison = {
       previous: previous.version,
-      matches: before === after,
+      matches,
       changes: changes?.map((change, index) => {
         if (change.added || change.removed || change.value.length <= 320) {
           return change;
@@ -163,28 +158,17 @@ export const load: PageServerLoad = async (
     };
   }
 
-  let readerHtml = comparison ? null : article?.article_html ?? null;
-  let domainNotice = "";
-  const domainPolicy = publisherDomainPolicy(trackerFiltering);
-  if (readerHtml && privateReader) readerHtml = privateReaderHtml(readerHtml);
-  else if (readerHtml && assetMode === "proxied") {
-    const blocked = new Set<string>();
-    readerHtml = renderReaderImages(
-      readerHtml,
-      (index) => `/read/${id}/image/${index}?version=${selected}`,
-      (source) => {
-        const url = URL.parse(source, bookmark.url);
-        if (!url || !domainPolicy.block(url.hostname, true)) return true;
-        if (blocked.size < 8) blocked.add(url.hostname);
-        return false;
-      },
-    );
-    domainNotice = publisherDomainNotice(blocked);
-  } else if (readerHtml && trackerFiltering) {
-    const filtered = filterDirectReader(readerHtml, bookmark.url, domainPolicy);
-    readerHtml = filtered.html;
-    domainNotice = filtered.notice;
-  }
+  const readerHtml = comparison ? null : article?.article_html ?? null;
+  const reader = readerHtml
+    ? renderSavedReader(readerHtml, {
+      account: locals.account?.id,
+      id,
+      version: selected,
+      source: bookmark.url,
+      mode: assetMode,
+      filterTrackers: trackerFiltering,
+    })
+    : null;
   return {
     bookmark,
     article: article
@@ -193,7 +177,7 @@ export const load: PageServerLoad = async (
         byline: article.byline,
         captured_at: article.captured_at,
         metadata: article.metadata,
-        article_html: readerHtml,
+        article_html: reader?.html ?? readerHtml,
         has_reader: article.has_reader,
         has_original: !privateReader && article.has_original,
       }
@@ -220,7 +204,7 @@ export const load: PageServerLoad = async (
     privateReader,
     assetMode,
     trackerFiltering,
-    domainNotice,
+    domainNotice: reader?.notice ?? "",
     originalDirect: temporaryOriginalToken(
       cookies,
       url.searchParams.get(originalDirectParam),
