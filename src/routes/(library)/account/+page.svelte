@@ -39,7 +39,7 @@ async function addPasskey() {
     <section class="account-section">
       <h2>Saved article storage</h2>
       <p>{storage.format(data.captureBytes / (1024 * 1024))} of 256 MiB used.</p>
-      <p>Delete older versions from Article options or empty Trash to make room. <a href="/export" download>Export your library</a> to keep a copy first.</p>
+      <p>Delete older versions from Article options or empty Trash to make room. <a href="/export" data-sveltekit-preload-data="tap">Export your library</a> to keep a copy first.</p>
     </section>
   {/if}
   <section class="account-section">
@@ -62,7 +62,7 @@ async function addPasskey() {
     {#if data.account.role === "member"}
       <section class="account-section">
         <h2>Delete account</h2>
-        <p>Delete your account and saved library and sign out on every device. <a href="/export">Export your library</a> first if you want a copy.</p>
+        <p>Delete your account and saved library and sign out on every device. <a href="/export" data-sveltekit-preload-data="tap">Export your library</a> first if you want a copy.</p>
         {#if form?.error}<p role="alert">{form.error}</p>{/if}
         {#if data.account.recent}
           <form class="save-form" method="POST" action="?/delete">

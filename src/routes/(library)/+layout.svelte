@@ -50,12 +50,7 @@ const sidebarGroups = [
       { href: "/tags", label: "Tags", icon: "tag" },
       { href: "/health", label: "Library health", icon: "health" },
       { href: "/import", label: "Import bookmarks", icon: "upload" },
-      {
-        href: "/export",
-        label: "Export library",
-        icon: "download",
-        download: true,
-      },
+      { href: "/export", label: "Export library", icon: "download" },
       { href: "/capture/iphone", label: "Save from iPhone", icon: "phone" },
     ],
   },
@@ -149,7 +144,7 @@ function closeMenuOnEscape(event: KeyboardEvent) {
         {#each group.items as item (item.href)}
           <a href={item.href} class:active={page.url.pathname === item.href}
             aria-current={page.url.pathname === item.href ? "page" : undefined} title={sidebarCollapsed ? item.label : undefined}
-            download={"download" in item ? "" : undefined}>
+            data-sveltekit-preload-data={item.href === "/export" ? "tap" : undefined}>
             <Icon name={item.icon} size={17} />
             <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
           </a>

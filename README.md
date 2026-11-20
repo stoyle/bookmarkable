@@ -126,10 +126,11 @@ duplicates that differ only in common tracking parameters. Each failure includes
 the recorded reason. Retry or move individual bookmarks to Trash, retry all
 timed-out captures, or move all gone bookmarks to Trash together.
 
-**Export library** downloads versioned JSON with bookmarks, tags, notes, reading
-state and progress, saved article HTML and metadata, and passages. It includes
-archived bookmarks and items still in Trash. Publisher assets are referenced by
-URL.
+**Export library** shows an estimated download size before you download the
+versioned JSON file. It includes bookmarks, tags, notes, reading state and
+progress, saved searches, saved article HTML and metadata, and passages.
+Archived bookmarks and items still in Trash are included. Publisher assets are
+referenced by URL.
 
 **Import bookmarks** previews Pinboard JSON or XML, browser bookmark HTML, and
 plain URL lists. In Pinboard, choose **Settings → Backup → JSON** to preserve

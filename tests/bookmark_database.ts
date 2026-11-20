@@ -30,7 +30,10 @@ import {
 } from "../src/lib/server/highlights.ts";
 import assert from "node:assert/strict";
 import { readLibraryFilters } from "../src/lib/library-url.ts";
-import { libraryExport } from "../src/lib/server/library-export.ts";
+import {
+  libraryExport,
+  libraryExportSize,
+} from "../src/lib/server/library-export.ts";
 import { withLibrary, withLibraryRead } from "../src/lib/server/library-db.ts";
 import { database } from "../src/lib/server/db.ts";
 import {
@@ -200,6 +203,9 @@ try {
   assert.equal((await listBookmarks(queue)).bookmarks[0].passage_count, 2);
   let exported = "";
   for await (const chunk of libraryExport()) exported += chunk;
+  const actualBytes = new TextEncoder().encode(exported).byteLength;
+  const estimatedBytes = await libraryExportSize();
+  assert.ok(Math.abs(estimatedBytes - actualBytes) < actualBytes * 0.15);
   const backup = JSON.parse(exported);
   assert.equal(backup.schemaVersion, 1);
   assert.deepEqual(
