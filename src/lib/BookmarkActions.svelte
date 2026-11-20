@@ -1,6 +1,7 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import Icon from "./Icon.svelte";
+import { dismissiblePopup } from "./popup-dismissal.ts";
 import type { LifecycleAction } from "./bookmark-input.ts";
 
 let { id, archived, trashed, action, from, label, inline = false }: {
@@ -27,7 +28,7 @@ let buttons = $derived<{ command: LifecycleAction; label: string }[]>(
 {#if inline}
   {@render actions()}
 {:else}
-  <details class="bookmark-actions" bind:open>
+  <details class="bookmark-actions" bind:open use:dismissiblePopup>
     <summary class="button icon-only" title="Manage bookmark"
       aria-label={label ? `Manage bookmark: ${label}` : "Manage bookmark"}>
       <Icon name="more" size={17} />

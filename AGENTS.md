@@ -105,6 +105,12 @@ hosting it on the web.
 - Add repeatable regression tests for behavior changed by a feature or fix.
 - Prefer platform APIs and add dependencies only when they solve a clear
   problem. Choose actively maintained projects with established maintainers.
+- Dismiss transient menus and popovers on Escape or an outside click. Return
+  focus to the trigger on Escape. Use the shared popup dismissal action for
+  pop-up details elements. Keep inline disclosures open as users read them.
+- Let dialogs dismiss on Escape and a backdrop click when it is safe to leave.
+  Use the shared backdrop action and honor any in-flight operation that blocks
+  dismissal.
 - Bundle app fonts, styles, scripts, and icons with the app. Serve library and
   link-preview thumbnails from Bookmarkable using the bounded public raster
   downloader. Captured articles may load publisher assets through their reader

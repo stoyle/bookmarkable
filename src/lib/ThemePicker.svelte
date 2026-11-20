@@ -1,5 +1,6 @@
 <script lang="ts">
 import Icon from "./Icon.svelte";
+import { dismissibleBackdrop } from "./popup-dismissal.ts";
 import { readTheme, type Theme, themeGroups, themeKey } from "./theme.ts";
 
 let { compact = false }: { compact?: boolean } = $props();
@@ -22,20 +23,7 @@ function apply(event: SubmitEvent) {
   }
   dialog.close();
 }
-
-function dismissFromBackdrop(event: MouseEvent) {
-  if (event.target !== dialog) return;
-  const { top, bottom, left, right } = dialog.getBoundingClientRect();
-  if (
-    event.clientX < left || event.clientX >= right ||
-    event.clientY < top || event.clientY >= bottom
-  ) {
-    dialog.close();
-  }
-}
 </script>
-
-<svelte:window onclick={dismissFromBackdrop} />
 
 <button
   type="button"
@@ -50,7 +38,7 @@ function dismissFromBackdrop(event: MouseEvent) {
 </button>
 
 <dialog class="app-dialog theme-dialog" aria-labelledby="theme-heading"
-  bind:this={dialog}>
+  bind:this={dialog} use:dismissibleBackdrop>
   <header class="dialog-heading">
     <h2 id="theme-heading">Choose a theme</h2>
     <button class="button icon-only" type="button"

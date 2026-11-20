@@ -1,6 +1,7 @@
 <script lang="ts" generics="Value extends string">
 import Icon from "./Icon.svelte";
 import { type Choice, searchChoices } from "./choice-picker.ts";
+import { dismissiblePopup } from "./popup-dismissal.ts";
 
 let {
   name,
@@ -33,15 +34,8 @@ let { selected, matches, hiddenSelection } = $derived(
 
 $effect(() => {
   if (!open) return;
-  function dismiss(event: PointerEvent) {
-    if (!event.composedPath().includes(picker)) picker.open = false;
-  }
-  document.addEventListener("pointerdown", dismiss);
   picker.addEventListener("keydown", handleKey);
-  return () => {
-    document.removeEventListener("pointerdown", dismiss);
-    picker.removeEventListener("keydown", handleKey);
-  };
+  return () => picker.removeEventListener("keydown", handleKey);
 });
 
 function close() {
@@ -57,11 +51,7 @@ function choose(next: Value) {
 function handleKey(event: KeyboardEvent) {
   if (!open) return;
   const input = event.target instanceof HTMLInputElement ? event.target : null;
-  if (event.key === "Escape") {
-    event.preventDefault();
-    event.stopPropagation();
-    close();
-  } else if (input === searchField && event.key === "ArrowDown") {
+  if (input === searchField && event.key === "ArrowDown") {
     event.preventDefault();
     picker.querySelector<HTMLInputElement>(".choice-option input")?.focus();
   } else if (event.key === "Enter" && input) {
@@ -78,6 +68,7 @@ function handleKey(event: KeyboardEvent) {
 </script>
 
 <details class="choice-picker" class:inline bind:this={picker} bind:open
+  use:dismissiblePopup
   onfocusout={(event) => {
     if (event.relatedTarget && !picker.contains(event.relatedTarget as Node)) picker.open = false;
   }}

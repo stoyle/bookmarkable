@@ -14,6 +14,7 @@ import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
+import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
   passageNoteInput,
   type ReaderHighlight,
@@ -555,13 +556,6 @@ function observeScrollIntent(event: Event) {
 
 function readerKeydown(event: KeyboardEvent) {
   if (
-    event.key === "Escape" && !event.defaultPrevented && !event.isComposing &&
-    !document.querySelector("dialog[open]") && closeReaderPopover(true)
-  ) {
-    event.preventDefault();
-    return;
-  }
-  if (
     event.defaultPrevented || event.isComposing ||
     !["ArrowDown", "PageDown", "End", " "].includes(event.key) ||
     (event.key === " " &&
@@ -726,20 +720,10 @@ let layoutMenuOpen = $state(false);
 let changingState = $state(false);
 let readerLayout: HTMLDivElement;
 
-function closeReaderPopover(focus = false) {
-  const open = passagesOpen
-    ? passagesMenu
-    : toolsOpen
-    ? toolsMenu
-    : layoutMenuOpen
-    ? layoutMenu
-    : null;
-  if (!open) return false;
+function closeReaderPopovers() {
   passagesOpen = false;
   toolsOpen = false;
   layoutMenuOpen = false;
-  if (focus) open.querySelector("summary")?.focus();
-  return true;
 }
 
 function activate(button?: HTMLButtonElement) {
@@ -773,9 +757,7 @@ const shortcuts = {
   h: () => toggleReaderPopover(passagesMenu),
   a: () => toggleReaderPopover(toolsMenu),
   o: () => originalLink.click(),
-  Escape: () => {
-    if (!closeReaderPopover(true)) backLink.click();
-  },
+  Escape: () => backLink.click(),
 };
 
 $effect(() => {
@@ -807,14 +789,9 @@ $effect(() => {
   onkeydown={readerKeydown}
   onstorage={syncReadingPreference}
   onblur={() => {
-    if (frame && document.activeElement === frame) closeReaderPopover();
+    if (frame && document.activeElement === frame) closeReaderPopovers();
   }}
   onpointerdown={(event) => {
-    if (event.target instanceof Node) {
-      if (toolsOpen && !toolsMenu.contains(event.target)) toolsOpen = false;
-      if (passagesOpen && !passagesMenu?.contains(event.target)) passagesOpen = false;
-      if (layoutMenuOpen && !layoutMenu?.contains(event.target)) layoutMenuOpen = false;
-    }
     if (event.clientX >= document.documentElement.clientWidth) observeScrollIntent(event);
   }}
   onpagehide={() => flushPosition()}
@@ -889,7 +866,7 @@ $effect(() => {
     </div>
     {/if}
     {#if data.highlights.length || article.has_reader}
-    <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen}>
+    <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen} use:dismissiblePopup>
       <summary class="button passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`} aria-keyshortcuts="H"
         onclick={() => { toolsOpen = false; layoutMenuOpen = false; }}>
         <Icon name="quote" size={16} />
@@ -901,7 +878,7 @@ $effect(() => {
       </div>
     </details>
     {/if}
-    <details class="reader-tools reader-popover" bind:this={toolsMenu} bind:open={toolsOpen}>
+    <details class="reader-tools reader-popover" bind:this={toolsMenu} bind:open={toolsOpen} use:dismissiblePopup>
       <summary class="button icon-only" title="Article options" aria-label="Article options" aria-keyshortcuts="A"
         onclick={() => { passagesOpen = false; layoutMenuOpen = false; }}>
         <Icon name="more" size={18} />

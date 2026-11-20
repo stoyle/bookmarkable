@@ -4,6 +4,7 @@ import { onDestroy } from "svelte";
 import { saveInput } from "./bookmark-input.ts";
 import type { LinkPreview } from "./link-preview.ts";
 import Icon from "./Icon.svelte";
+import { dismissibleBackdrop } from "./popup-dismissal.ts";
 import TagInput from "./TagInput.svelte";
 
 let { action, existingTags }: {
@@ -71,6 +72,7 @@ async function loadPreview() {
 </script>
 
 <dialog class="app-dialog" bind:this={dialog} aria-labelledby="save-heading"
+  use:dismissibleBackdrop={() => !saving}
   onclose={resetPreview}
   oncancel={(event) => { if (saving) event.preventDefault(); }}>
   <header class="dialog-heading">

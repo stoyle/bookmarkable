@@ -1,6 +1,7 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import Icon from "./Icon.svelte";
+import { dismissiblePopup } from "./popup-dismissal.ts";
 import { assetModes, type ReaderAssets } from "./reader-assets.ts";
 import type { ReaderStyle } from "./reader-style.ts";
 
@@ -50,7 +51,7 @@ function alignPanel() {
 <svelte:window onresize={alignPanel} />
 
 <details class="asset-picker" class:toolbar={layout} bind:this={element}
-  bind:open ontoggle={alignPanel}>
+  bind:open use:dismissiblePopup ontoggle={alignPanel}>
   <summary class="button quiet" title={menuLabel}
     aria-label={`${menuLabel}: ${current}`} onclick={onToggle}>
     {#if layout}

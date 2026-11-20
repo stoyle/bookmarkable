@@ -18,6 +18,7 @@ import { savedSearchPath } from "#lib/saved-search.ts";
 import { adjacentIndex } from "#lib/shortcuts.ts";
 import { returnBookmark } from "#lib/library-return.ts";
 import Icon from "#lib/Icon.svelte";
+import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
   type LibraryFilters,
   libraryQuery,
@@ -181,7 +182,6 @@ let activeSearch = $derived(
   ),
 );
 let saveSearchOpen = $state(false);
-let saveSearchPanel = $state<HTMLDetailsElement>();
 let saveSearchToggle = $state<HTMLElement>();
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchNavigation: { href: string } | undefined;
@@ -244,37 +244,6 @@ async function updateSearch(replace = true) {
 }
 
 let filterPanel: HTMLDetailsElement;
-let filterToggle: HTMLElement;
-
-function closeSearchPanelsOnOutsideClick(event: PointerEvent) {
-  keyboardInput = false;
-  restoredFocus = "";
-  if (filterPanel?.open && !event.composedPath().includes(filterPanel)) {
-    filterPanel.open = false;
-  }
-  if (
-    saveSearchPanel?.open && !event.composedPath().includes(saveSearchPanel)
-  ) {
-    saveSearchPanel.open = false;
-  }
-}
-
-function closeSearchPanelsOnEscape(event: KeyboardEvent) {
-  keyboardInput = true;
-  if (
-    event.key !== "Escape" || event.defaultPrevented ||
-    document.querySelector("dialog[open]")
-  ) return;
-  if (saveSearchPanel?.open) {
-    event.preventDefault();
-    saveSearchPanel.open = false;
-    saveSearchToggle?.focus();
-  } else if (filterPanel?.open) {
-    event.preventDefault();
-    filterPanel.open = false;
-    filterToggle.focus();
-  }
-}
 
 function changeFilter(options: Partial<SearchOptions>) {
   filterDraft = { ...filterDraft, ...options };
@@ -355,8 +324,9 @@ function actionUrl(name: string) {
 }
 </script>
 
-<svelte:document onpointerdown={closeSearchPanelsOnOutsideClick}
-  onkeydown={closeSearchPanelsOnEscape} />
+<svelte:document
+  onpointerdown={() => { keyboardInput = false; restoredFocus = ""; }}
+  onkeydown={() => { keyboardInput = true; }} />
 
 <svelte:head>
   <title>{title} · Bookmarkable</title>
@@ -438,7 +408,7 @@ function actionUrl(name: string) {
       </div>
       <button class="button quiet search-submit">Search</button>
       {#if activeSearch}
-        <details class="save-search" bind:this={saveSearchPanel} bind:open={saveSearchOpen}>
+        <details class="save-search" bind:open={saveSearchOpen} use:dismissiblePopup>
           <summary class="button icon-only" aria-label="Save search" title="Save search" bind:this={saveSearchToggle}>
             <Icon name="bookmark-plus" size={18} />
           </summary>
@@ -456,9 +426,9 @@ function actionUrl(name: string) {
             value={searchOptions.sort} onchange={(sort) => changeFilter({ sort })} />
         </div>
       {/if}
-      <details class="search-filters" bind:this={filterPanel}
+      <details class="search-filters" bind:this={filterPanel} use:dismissiblePopup
         ontoggle={() => { if (!filterPanel.open) tagLookup = ""; }}>
-        <summary class="button quiet" bind:this={filterToggle}>Filters{filters.host || filters.tags.length || filters.status ? " •" : ""}</summary>
+        <summary class="button quiet">Filters{filters.host || filters.tags.length || filters.status ? " •" : ""}</summary>
         <div class="search-filter-options">
           <div class="filter-choice">
             <span>Website</span>

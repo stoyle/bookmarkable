@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import Icon from "./Icon.svelte";
+import { dismissibleBackdrop } from "./popup-dismissal.ts";
 import { shortcutKey } from "./shortcuts.ts";
 
 type Actions = Record<string, () => boolean | void>;
@@ -83,7 +84,7 @@ function handle(event: KeyboardEvent) {
 </button>
 
 <dialog class="app-dialog" aria-labelledby="shortcuts-heading"
-  bind:this={dialog}>
+  bind:this={dialog} use:dismissibleBackdrop>
   <header class="dialog-heading">
     <h2 id="shortcuts-heading">Keyboard shortcuts</h2>
     <button class="button icon-only" type="button" aria-label="Close"
