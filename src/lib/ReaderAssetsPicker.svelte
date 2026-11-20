@@ -33,10 +33,22 @@ let current = $derived(
 let menuLabel = $derived(
   layout ? "Reader layout and privacy" : "Reader privacy",
 );
+let panel: HTMLDivElement;
+
+function alignPanel() {
+  if (!layout || !element?.open || !panel) return;
+  const anchor = element.getBoundingClientRect();
+  const right = document.documentElement.clientWidth - panel.offsetWidth - 8;
+  panel.style.left = `${
+    Math.max(8, Math.min(anchor.left, right)) - anchor.left
+  }px`;
+}
 </script>
 
+<svelte:window onresize={alignPanel} />
+
 <details class="asset-picker" class:toolbar={layout} bind:this={element}
-  bind:open>
+  bind:open ontoggle={alignPanel}>
   <summary class="button quiet" title={menuLabel}
     aria-label={`${menuLabel}: ${current}`} onclick={onToggle}>
     {#if layout}
@@ -44,7 +56,7 @@ let menuLabel = $derived(
     {/if}
     <span class:reader-layout-label={layout}>{current}</span><Icon name="chevron-down" size={14} />
   </summary>
-  <div class="asset-panel" class:reader-tools-panel={layout}>
+  <div class="asset-panel" bind:this={panel}>
     {#if layout?.action}
       <form method="POST" action={layout.action} aria-label="Article layout"
         use:enhance={() => async ({ update }) => {
@@ -80,7 +92,7 @@ let menuLabel = $derived(
 </details>
 
 <style>
-.asset-picker:not(.toolbar) {
+.asset-picker {
   position: relative;
 }
 summary {
@@ -91,7 +103,7 @@ summary {
 summary::-webkit-details-marker {
   display: none;
 }
-.asset-picker:not(.toolbar) .asset-panel {
+.asset-panel {
   position: absolute;
   z-index: 4;
   inset: calc(100% + 5px) 0 auto auto;
@@ -103,6 +115,13 @@ summary::-webkit-details-marker {
   border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 5px 16px var(--shadow);
+}
+.toolbar .asset-panel {
+  inset: calc(100% + 4px) auto auto 0;
+  width: min(270px, calc(100vw - 16px));
+  max-height: calc(100dvh - 105px);
+  overflow: auto;
+  gap: 8px;
 }
 form {
   display: grid;
