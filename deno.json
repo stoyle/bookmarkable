@@ -20,7 +20,8 @@
     "tooling": {
       "read": {
         "allow": [
-          "."
+          ".",
+          "/usr/bin/ldd"
         ],
         "ignore": true,
         "deny": [
