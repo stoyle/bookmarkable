@@ -4,6 +4,7 @@ import { database } from "./db.ts";
 import { fetchPublicPage, PublicDownloadError } from "./public-url.ts";
 import { extractArticle } from "./article.ts";
 import { readLinkPreview } from "./link-preview.ts";
+import { publisherDomainPolicy } from "./publisher-domains.ts";
 
 type Capture = NonNullable<Awaited<ReturnType<typeof claimCapture>>>;
 
@@ -18,6 +19,7 @@ export function captureWorkerLimit() {
 }
 
 export async function captureNext() {
+  if (!publisherDomainPolicy().fetchAllowed) return false;
   const limit = captureWorkerLimit();
   if (filling || active >= limit) return active > 0 || filling;
   filling = true;
@@ -69,7 +71,12 @@ export async function runArticleCapture(
     } catch {
       // Keep the usable link even if metadata extraction fails too.
     }
-    await failCapture(job, code, preview);
+    await failCapture(
+      job,
+      code,
+      preview,
+      error instanceof PublicDownloadError ? error.hostname : undefined,
+    );
     return;
   }
 
@@ -133,6 +140,7 @@ async function failCapture(
   job: Capture,
   code: string,
   preview?: ReturnType<typeof readLinkPreview>,
+  blockedHost?: string,
 ) {
   console.info("Article capture failed", { job: job.job_id, code });
   await database().query(
@@ -143,7 +151,7 @@ async function failCapture(
            last_checked_at = now(), last_check_changed = NULL
            WHERE id = $1 AND claim_id = $2 RETURNING id
          )
-         UPDATE jobs SET state = 'failed', claim_id = NULL, finished_at = now(), error_code = $7
+         UPDATE jobs SET state = 'failed', claim_id = NULL, finished_at = now(), error_code = $7, blocked_host = $8
          WHERE id = $6 AND claim_id = $2 AND EXISTS (SELECT FROM failed)`,
     [
       job.id,
@@ -153,6 +161,7 @@ async function failCapture(
       preview?.thumbnailUrl ?? null,
       job.job_id,
       code,
+      blockedHost ?? null,
     ],
   );
 }

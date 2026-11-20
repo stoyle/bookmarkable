@@ -9,6 +9,45 @@ import {
 } from "css-tree";
 
 type Asset = "image" | "font";
+export type DirectAsset = Asset | "style";
+
+export function filterDirectCss(
+  source: string,
+  filter: (url: string, kind: DirectAsset) => string | null,
+  inline = false,
+) {
+  try {
+    const tree = parse(source, {
+      context: inline ? "declarationList" : "stylesheet",
+      parseCustomProperty: true,
+    });
+    walk(tree, {
+      enter(node, item, list) {
+        if (node.type === "Atrule" && node.name?.toLowerCase() === "import") {
+          const url = node.prelude?.children?.toArray()[0];
+          const allowed = url?.value && filter(url.value, "style");
+          if (allowed && url) url.value = allowed;
+          else if (item && list) list.remove(item);
+          return this.skip;
+        }
+        if (this.atrule?.name?.toLowerCase() === "namespace") return;
+        if (
+          node.type === "Url" || (node.type === "String" &&
+            /^(?:-webkit-)?image-set$/i.test(this.function?.name ?? ""))
+        ) {
+          if (!node.value || node.value.startsWith("#")) return;
+          const kind = this.atrule?.name?.toLowerCase() === "font-face"
+            ? "font"
+            : "image";
+          node.value = filter(node.value, kind) ?? "data:,";
+        }
+      },
+    });
+    return generate(tree).replaceAll("<", "\\3c ");
+  } catch {
+    return "";
+  }
+}
 export interface CssAssets {
   embed(value: string, base: string, kind: Asset): Promise<string | null>;
   stylesheet(

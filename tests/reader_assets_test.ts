@@ -40,7 +40,7 @@ Deno.test("publisher proxying is the default and preserves an existing Private R
   );
   assert.match(
     snapshotAssetPolicy("direct", "test"),
-    /font-src https: http: data:/,
+    /font-src data: https: http:/,
   );
   assert.doesNotMatch(snapshotAssetPolicy("proxied", "test"), /https?:/);
   assert.match(

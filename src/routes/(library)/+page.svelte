@@ -357,7 +357,7 @@ function actionUrl(name: string) {
       <div class="library-title">
         <h1>{title}</h1>
         <div class="library-tools">
-          <ReaderAssetsPicker action={actionUrl("readerAssets")} mode={data.assetMode} />
+          <ReaderAssetsPicker action={actionUrl("readerAssets")} mode={data.assetMode} filtering={data.trackerFiltering} />
           {#if data.captureQueued}
             <a class="button quiet" href="/capture/queue"><Icon name="clock" size={16} /> Capture queue</a>
           {/if}

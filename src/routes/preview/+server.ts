@@ -1,8 +1,16 @@
 import { json } from "@sveltejs/kit";
 import { saveInput } from "#lib/bookmark-input.ts";
-import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
+import {
+  preferredReaderAssets,
+  preferredTrackerFiltering,
+} from "#lib/server/reader-assets.ts";
+import { publisherDomainPolicy } from "#lib/server/publisher-domains.ts";
 import { readLinkPreview } from "#lib/server/link-preview.ts";
-import { fetchPublicPage, fetchPublicRaster } from "#lib/server/public-url.ts";
+import {
+  fetchPublicPage,
+  fetchPublicRaster,
+  PublicDownloadError,
+} from "#lib/server/public-url.ts";
 import { requestSlots } from "#lib/server/request-slots.ts";
 import type { RequestHandler } from "./$types";
 
@@ -46,6 +54,7 @@ export const POST: RequestHandler = async (
           preview.thumbnailUrl,
           384 * 1024,
           signal,
+          publisherDomainPolicy(preferredTrackerFiltering(cookies)),
         )
           .catch(() => null)
         : null;
@@ -57,7 +66,24 @@ export const POST: RequestHandler = async (
           : null,
       },
     });
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof PublicDownloadError &&
+      error.code === "threat_feed_unavailable"
+    ) {
+      return json({
+        error:
+          "Previews are paused while the threat list is unavailable. You can still save the link.",
+      }, { status: 503 });
+    }
+    if (
+      error instanceof PublicDownloadError && error.code === "threat_domain"
+    ) {
+      return json({
+        error:
+          `The threat list blocked ${error.hostname}. You can still save the link.`,
+      }, { status: 422 });
+    }
     return json(
       { error: "A preview is unavailable. You can still save the link." },
       { status: 422 },

@@ -8,7 +8,9 @@ import {
   cachedPublicRaster,
   cachedPublicStylesheet,
   matchesRasterType,
+  PublicDownloadError,
 } from "./public-url.ts";
+import { publisherDomainPolicy } from "./publisher-domains.ts";
 import { type PublisherCache, publisherExpiry } from "./publisher-cache.ts";
 
 const defaultLoaders = {
@@ -25,6 +27,7 @@ export async function proxyOriginalSnapshot(
   originalUrl: string,
   signal: AbortSignal,
   loaders = defaultLoaders,
+  policy = publisherDomainPolicy(),
 ) {
   const dom = new JSDOM();
   try {
@@ -74,6 +77,16 @@ export async function proxyOriginalSnapshot(
     let omitted = false;
     let noStore = false;
     let freshUntil = Date.now() + 120_000;
+    const blockedDomains = new Set<string>();
+    const recordBlock = (hostname: string) => {
+      if (blockedDomains.size < 8) blockedDomains.add(hostname);
+    };
+    const canLoad = (url: string) => {
+      const { hostname } = new URL(url);
+      if (!policy.block(hostname, true)) return true;
+      recordBlock(hostname);
+      return false;
+    };
     const trackCache = (cache?: PublisherCache) => {
       noStore ||= Boolean(cache?.noStore);
       freshUntil = publisherExpiry(cache, freshUntil);
@@ -104,7 +117,10 @@ export async function proxyOriginalSnapshot(
         if (!available()) return null;
         attempts++;
         return await load();
-      } catch {
+      } catch (error) {
+        if (error instanceof PublicDownloadError && error.hostname) {
+          recordBlock(error.hostname);
+        }
         return null;
       } finally {
         const next = waitingStyles.shift() ?? waitingAssets.shift();
@@ -117,14 +133,15 @@ export async function proxyOriginalSnapshot(
         const url = publisherUrl(value, base);
         let encoded: string | null = null;
         if (url) {
+          if (!canLoad(url)) return null;
           const key = `${kind}:${url}`;
           if (!binaries.has(key)) {
             binaries.set(
               key,
               download(async () => {
                 const { source, type, cache } = kind === "font"
-                  ? await loaders.font(url, signal)
-                  : await loaders.image(url, imageLimit, signal);
+                  ? await loaders.font(url, signal, policy)
+                  : await loaders.image(url, imageLimit, signal, policy);
                 trackCache(cache);
                 return `data:${type};base64,${source.toString("base64")}`;
               }),
@@ -154,11 +171,12 @@ export async function proxyOriginalSnapshot(
       },
       async stylesheet(value, base) {
         const url = publisherUrl(value, base);
+        if (url && !canLoad(url)) return null;
         if (url && !stylesheets.has(url)) {
           stylesheets.set(
             url,
             download(async () => {
-              const sheet = await loaders.stylesheet(url, signal);
+              const sheet = await loaders.stylesheet(url, signal, policy);
               trackCache(sheet.cache);
               return sheet;
             }, true),
@@ -293,6 +311,13 @@ export async function proxyOriginalSnapshot(
       else element.removeAttribute("href");
       element.setAttribute("target", "_blank");
       element.setAttribute("rel", "noreferrer noopener");
+    }
+    if (blockedDomains.size) {
+      const notice = document.createElement("p");
+      notice.textContent = `Blocked publisher domains: ${
+        [...blockedDomains].join(", ")
+      }.`;
+      root.querySelector("body")?.prepend(notice);
     }
     return {
       html: "<!doctype html>\n" + styleOriginalSnapshot(root.outerHTML),

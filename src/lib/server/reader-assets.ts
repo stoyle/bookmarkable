@@ -1,5 +1,6 @@
 import type { Cookies } from "@sveltejs/kit";
 import { randomBytes } from "node:crypto";
+import type { DirectSources } from "./direct-assets.ts";
 import {
   legacyPrivateReaderCookie,
   type ReaderAssets,
@@ -8,13 +9,40 @@ import {
 } from "../reader-assets.ts";
 
 const originalDirectCookie = "bookmarkable-original-direct";
+const trackerFilterCookie = "bookmarkable-filter-trackers";
+
+export function preferredTrackerFiltering(cookies: Pick<Cookies, "get">) {
+  return cookies.get(trackerFilterCookie) !== "off";
+}
+
+export function saveReaderPreferences(
+  cookies: Pick<Cookies, "set" | "delete">,
+  form: FormData,
+) {
+  const filtering = form.get("filter");
+  if (filtering === "on" || filtering === "off") {
+    cookies.set(trackerFilterCookie, filtering, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: "lax",
+    });
+    return true;
+  }
+  const mode = readerAssets(form.get("mode"));
+  if (!mode) return false;
+  saveReaderAssets(cookies, mode);
+  return true;
+}
 
 export function preferredReaderAssets(cookies: Pick<Cookies, "get">) {
   return readerAssets(cookies.get(readerAssetsCookie)) ??
     (cookies.get(legacyPrivateReaderCookie) === "on" ? "private" : "proxied");
 }
 
-export function saveReaderAssets(cookies: Cookies, value: ReaderAssets) {
+export function saveReaderAssets(
+  cookies: Pick<Cookies, "set" | "delete">,
+  value: ReaderAssets,
+) {
   cookies.set(readerAssetsCookie, value, {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
@@ -59,15 +87,23 @@ export function appAssetPolicy(mode: ReaderAssets) {
     : "img-src 'self' data:";
 }
 
-export function snapshotAssetPolicy(mode: "direct" | "proxied", nonce: string) {
+export function snapshotAssetPolicy(
+  mode: "direct" | "proxied",
+  nonce: string,
+  directSources?: DirectSources,
+) {
+  const external = (kind: keyof DirectSources) => {
+    if (mode === "proxied") return "";
+    return directSources
+      ? [...directSources[kind]].map((origin) => ` ${origin}`).join("")
+      : " https: http:";
+  };
   return [
     "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox",
     "default-src 'none'",
-    mode === "direct"
-      ? "style-src 'unsafe-inline' https: http:"
-      : "style-src 'unsafe-inline'",
-    mode === "direct" ? "img-src https: http: data:" : "img-src data:",
-    mode === "direct" ? "font-src https: http: data:" : "font-src data:",
+    `style-src 'unsafe-inline'${external("style")}`,
+    `img-src data:${external("image")}`,
+    `font-src data:${external("font")}`,
     mode === "direct" ? "base-uri https: http:" : "base-uri 'none'",
     "frame-ancestors 'self'",
     `script-src 'nonce-${nonce}'`,

@@ -5,7 +5,7 @@ import {
   readerStyle,
   readerStyleCookie,
 } from "#lib/reader-style.ts";
-import { originalDirectParam, readerAssets } from "#lib/reader-assets.ts";
+import { originalDirectParam } from "#lib/reader-assets.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
 import {
@@ -45,11 +45,17 @@ import { privateReaderHtml } from "#lib/server/article.ts";
 import {
   allowOriginalAssets,
   preferredReaderAssets,
+  preferredTrackerFiltering,
   restoreOriginalProxy,
-  saveReaderAssets,
+  saveReaderPreferences,
   temporaryOriginalToken,
 } from "#lib/server/reader-assets.ts";
 import { renderReaderImages } from "#lib/server/reader-images.ts";
+import {
+  filterDirectReader,
+  publisherDomainNotice,
+} from "#lib/server/direct-assets.ts";
+import { publisherDomainPolicy } from "#lib/server/publisher-domains.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 function validId(value: string) {
@@ -64,6 +70,7 @@ export const load: PageServerLoad = async (
   depends("app:reader");
   const id = validId(params.id);
   const assetMode = preferredReaderAssets(cookies);
+  const trackerFiltering = preferredTrackerFiltering(cookies);
   const privateReader = assetMode === "private";
   const style = privateReader ? "reader" : preferredReaderStyle(
     url.searchParams.get("style"),
@@ -156,12 +163,26 @@ export const load: PageServerLoad = async (
   }
 
   let readerHtml = comparison ? null : article?.article_html ?? null;
+  let domainNotice = "";
+  const domainPolicy = publisherDomainPolicy(trackerFiltering);
   if (readerHtml && privateReader) readerHtml = privateReaderHtml(readerHtml);
   else if (readerHtml && assetMode === "proxied") {
+    const blocked = new Set<string>();
     readerHtml = renderReaderImages(
       readerHtml,
       (index) => `/read/${id}/image/${index}?version=${selected}`,
+      (source) => {
+        const url = URL.parse(source, bookmark.url);
+        if (!url || !domainPolicy.block(url.hostname, true)) return true;
+        if (blocked.size < 8) blocked.add(url.hostname);
+        return false;
+      },
     );
+    domainNotice = publisherDomainNotice(blocked);
+  } else if (readerHtml && trackerFiltering) {
+    const filtered = filterDirectReader(readerHtml, bookmark.url, domainPolicy);
+    readerHtml = filtered.html;
+    domainNotice = filtered.notice;
   }
   return {
     bookmark,
@@ -196,6 +217,8 @@ export const load: PageServerLoad = async (
     style,
     privateReader,
     assetMode,
+    trackerFiltering,
+    domainNotice,
     originalDirect: temporaryOriginalToken(
       cookies,
       url.searchParams.get(originalDirectParam),
@@ -248,9 +271,9 @@ export const actions: Actions = {
   },
 
   readerAssets: async ({ cookies, request, url }) => {
-    const mode = readerAssets((await request.formData()).get("mode"));
-    if (!mode) return fail(400, { error: "Choose a reader privacy mode." });
-    saveReaderAssets(cookies, mode);
+    if (!saveReaderPreferences(cookies, await request.formData())) {
+      return fail(400, { error: "Choose a reader privacy setting." });
+    }
     const params = new URLSearchParams(url.searchParams);
     params.delete("/readerAssets");
     redirect(303, `${url.pathname}?${params}`);

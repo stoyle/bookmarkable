@@ -2,9 +2,10 @@
 import Icon from "./Icon.svelte";
 import { assetModes, type ReaderAssets } from "./reader-assets.ts";
 
-let { action, mode, inline = false }: {
+let { action, mode, filtering, inline = false }: {
   action: string;
   mode: ReaderAssets;
+  filtering: boolean;
   inline?: boolean;
 } = $props();
 let current = $derived(assetModes.find(({ value }) => value === mode));
@@ -23,6 +24,10 @@ let current = $derived(assetModes.find(({ value }) => value === mode));
         {#if option.value === mode}<Icon name="check" size={16} />{/if}
       </button>
     {/each}
+    <button type="submit" name="filter" value={filtering ? "off" : "on"} aria-pressed={filtering}>
+      <span><strong>Filter known trackers</strong><small>Applies to Proxied and Direct</small></span>
+      {#if filtering}<Icon name="check" size={16} />{/if}
+    </button>
   </form>
 </details>
 

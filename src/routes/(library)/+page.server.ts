@@ -3,10 +3,10 @@ import {
   isBookmarkCapError,
 } from "#lib/server/bookmark-cap.ts";
 import { fail, redirect } from "@sveltejs/kit";
-import { readerAssets } from "#lib/reader-assets.ts";
 import {
   preferredReaderAssets,
-  saveReaderAssets,
+  preferredTrackerFiltering,
+  saveReaderPreferences,
 } from "#lib/server/reader-assets.ts";
 import {
   bookmarkId,
@@ -64,14 +64,15 @@ export const load: PageServerLoad = async (
     ...libraryDetails,
     filters,
     assetMode: preferredReaderAssets(cookies),
+    trackerFiltering: preferredTrackerFiltering(cookies),
   };
 };
 
 export const actions: Actions = {
   readerAssets: async ({ request, url, cookies }) => {
-    const mode = readerAssets((await request.formData()).get("mode"));
-    if (!mode) return fail(400, { error: "Choose a reader privacy mode." });
-    saveReaderAssets(cookies, mode);
+    if (!saveReaderPreferences(cookies, await request.formData())) {
+      return fail(400, { error: "Choose a reader privacy setting." });
+    }
     redirect(303, libraryUrl(readLibraryFilters(url.searchParams)));
   },
 

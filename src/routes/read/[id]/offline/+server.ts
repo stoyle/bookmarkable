@@ -3,7 +3,11 @@ import { versionNumber } from "#lib/article-version.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import { readerStyle } from "#lib/reader-style.ts";
-import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
+import {
+  preferredReaderAssets,
+  preferredTrackerFiltering,
+} from "#lib/server/reader-assets.ts";
+import { publisherDomainPolicy } from "#lib/server/publisher-domains.ts";
 import { privateReaderHtml } from "#lib/server/article.ts";
 import {
   findBookmark,
@@ -48,16 +52,21 @@ export const POST: RequestHandler = async (
       error(404, "Saved article unavailable.");
     }
     const exportedLayout = original ? "original" : "reader";
-    const html = await makeOfflineCopy({
-      title: bookmarkTitle(article.title, bookmark.url),
-      url: bookmark.url,
-      original: original ?? null,
-      reader: privateReader && article.article_html
-        ? privateReaderHtml(article.article_html)
-        : article.article_html,
-      byline: article.byline,
-      capturedAt: article.captured_at,
-    }, AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]));
+    const html = await makeOfflineCopy(
+      {
+        title: bookmarkTitle(article.title, bookmark.url),
+        url: bookmark.url,
+        original: original ?? null,
+        reader: privateReader && article.article_html
+          ? privateReaderHtml(article.article_html)
+          : article.article_html,
+        byline: article.byline,
+        capturedAt: article.captured_at,
+      },
+      AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]),
+      undefined,
+      publisherDomainPolicy(preferredTrackerFiltering(cookies)),
+    );
     return new Response(html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",

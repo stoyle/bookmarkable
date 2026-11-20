@@ -2,6 +2,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { error } from "@sveltejs/kit";
 import { versionNumber } from "#lib/article-version.ts";
 import { styleOriginalSnapshot } from "#lib/server/original-article.ts";
+import {
+  type DirectSources,
+  filterDirectSnapshot,
+} from "#lib/server/direct-assets.ts";
+import {
+  type PublisherDomainPolicy,
+  publisherDomainPolicy,
+} from "#lib/server/publisher-domains.ts";
 import { attachReaderFrameTracking } from "#lib/server/reader-frame.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { originalDirectParam } from "#lib/reader-assets.ts";
@@ -10,6 +18,7 @@ import { proxyOriginalSnapshot } from "#lib/server/proxied-snapshot.ts";
 import { revalidatePrivate } from "#lib/server/publisher-cache.ts";
 import {
   preferredReaderAssets,
+  preferredTrackerFiltering,
   snapshotAssetPolicy,
   temporaryOriginalToken,
 } from "#lib/server/reader-assets.ts";
@@ -22,8 +31,11 @@ const pending = new Map<string, Promise<Snapshot>>();
 function readBundle(
   html: string,
   source: string,
+  policy: PublisherDomainPolicy,
 ) {
-  const key = createHash("sha256").update(source).update("\0").update(html)
+  const key = createHash("sha256").update(policy.key).update("\0").update(
+    source,
+  ).update("\0").update(html)
     .digest("hex");
   const cached = bundles.get(key);
   if (cached && cached.expires > Date.now()) return cached.snapshot;
@@ -31,26 +43,33 @@ function readBundle(
   const inProgress = pending.get(key);
   if (inProgress) return inProgress;
   if (pending.size >= 3) {
-    return proxyOriginalSnapshot(html, source, AbortSignal.abort());
+    return proxyOriginalSnapshot(
+      html,
+      source,
+      AbortSignal.abort(),
+      undefined,
+      policy,
+    );
   }
   const signal = AbortSignal.timeout(8000);
-  const work = proxyOriginalSnapshot(html, source, signal).then((snapshot) => {
-    const expires = Math.min(
-      snapshot.freshUntil,
-      Date.now() + (signal.aborted ? 30_000 : 120_000),
-    );
-    if (!snapshot.noStore && expires > Date.now()) {
-      if (bundles.size >= 4) {
-        const oldest = bundles.keys().next().value;
-        if (oldest !== undefined) bundles.delete(oldest);
+  const work = proxyOriginalSnapshot(html, source, signal, undefined, policy)
+    .then((snapshot) => {
+      const expires = Math.min(
+        snapshot.freshUntil,
+        Date.now() + (signal.aborted ? 30_000 : 120_000),
+      );
+      if (!snapshot.noStore && expires > Date.now()) {
+        if (bundles.size >= 4) {
+          const oldest = bundles.keys().next().value;
+          if (oldest !== undefined) bundles.delete(oldest);
+        }
+        bundles.set(key, {
+          snapshot,
+          expires,
+        });
       }
-      bundles.set(key, {
-        snapshot,
-        expires,
-      });
-    }
-    return snapshot;
-  }).finally(() => pending.delete(key));
+      return snapshot;
+    }).finally(() => pending.delete(key));
   pending.set(key, work);
   return work;
 }
@@ -73,15 +92,22 @@ export const GET: RequestHandler = async (
   if (!original) error(404, "Original layout unavailable");
 
   let snapshot: Snapshot;
+  let directSources: DirectSources | undefined;
+  const filtering = preferredTrackerFiltering(cookies);
+  const policy = publisherDomainPolicy(filtering);
   if (mode === "direct") {
+    const filtered = filtering
+      ? filterDirectSnapshot(original.html, original.url, policy)
+      : undefined;
+    directSources = filtered?.sources;
     snapshot = {
-      html: styleOriginalSnapshot(original.html),
+      html: filtered?.html ?? styleOriginalSnapshot(original.html),
       missingAssets: false,
       noStore: true,
       freshUntil: 0,
     };
   } else {
-    snapshot = await readBundle(original.html, original.url);
+    snapshot = await readBundle(original.html, original.url, policy);
   }
   let headers = new Headers({ "Cache-Control": "private, no-store" });
   if (!snapshot.noStore) {
@@ -101,7 +127,10 @@ export const GET: RequestHandler = async (
   }
   const nonce = randomBytes(18).toString("base64");
   headers.set("Content-Type", "text/html; charset=utf-8");
-  headers.set("Content-Security-Policy", snapshotAssetPolicy(mode, nonce));
+  headers.set(
+    "Content-Security-Policy",
+    snapshotAssetPolicy(mode, nonce, directSources),
+  );
   return new Response(
     attachReaderFrameTracking(
       snapshot.html,

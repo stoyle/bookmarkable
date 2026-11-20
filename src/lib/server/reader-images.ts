@@ -1,5 +1,6 @@
 import { JSDOM } from "jsdom";
 import { cachedPublicRaster } from "./public-url.ts";
+import { publisherDomainPolicy } from "./publisher-domains.ts";
 
 export const readerImageLimit = 128;
 const legacyImageLists = new Map<string, (string | null)[]>();
@@ -8,11 +9,13 @@ const pendingRasters = new Map<string, ReturnType<typeof cachedPublicRaster>>();
 export function renderReaderImages(
   html: string,
   localUrl: (index: number) => string,
+  allowed: (source: string) => boolean = () => true,
 ) {
   if (!/<img\b/i.test(html)) return html;
   const fragment = JSDOM.fragment(html);
   fragment.querySelectorAll("img").forEach((image, index) => {
-    if (index < readerImageLimit && image.getAttribute("src")) {
+    const source = image.getAttribute("src");
+    if (index < readerImageLimit && source && allowed(source)) {
       image.setAttribute("src", localUrl(index));
     } else {
       image.removeAttribute("src");
@@ -48,15 +51,19 @@ export function readerImageSources(root: ParentNode) {
   );
 }
 
-export function readCachedRaster(url: string) {
-  const pending = pendingRasters.get(url);
+export function readCachedRaster(
+  url: string,
+  policy = publisherDomainPolicy(),
+) {
+  const key = `${policy.key}:${url}`;
+  const pending = pendingRasters.get(key);
   if (pending) return pending;
   if (pendingRasters.size >= 8) {
     return Promise.reject(new Error("Image downloads are busy."));
   }
-  const image = cachedPublicRaster(url, 1024 * 1024).finally(() =>
-    pendingRasters.delete(url)
+  const image = cachedPublicRaster(url, 1024 * 1024, undefined, policy).finally(
+    () => pendingRasters.delete(key),
   );
-  pendingRasters.set(url, image);
+  pendingRasters.set(key, image);
   return image;
 }

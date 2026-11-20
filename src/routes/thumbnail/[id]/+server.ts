@@ -1,5 +1,9 @@
 import { bookmarkId } from "#lib/bookmark-input.ts";
-import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
+import {
+  preferredReaderAssets,
+  preferredTrackerFiltering,
+} from "#lib/server/reader-assets.ts";
+import { publisherDomainPolicy } from "#lib/server/publisher-domains.ts";
 import { findThumbnailUrl } from "#lib/server/bookmarks.ts";
 import { readCachedRaster } from "#lib/server/reader-images.ts";
 import { publisherRasterResponse } from "#lib/server/publisher-cache.ts";
@@ -18,7 +22,13 @@ export const GET: RequestHandler = async ({ params, request, cookies }) => {
   const url = await findThumbnailUrl(id.data);
   if (url) {
     try {
-      return publisherRasterResponse(request, await readCachedRaster(url));
+      return publisherRasterResponse(
+        request,
+        await readCachedRaster(
+          url,
+          publisherDomainPolicy(preferredTrackerFiltering(cookies)),
+        ),
+      );
     } catch {
       // A failed source uses the library's thumbnail placeholder.
     }

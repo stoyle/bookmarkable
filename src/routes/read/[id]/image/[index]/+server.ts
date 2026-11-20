@@ -1,7 +1,11 @@
 import { versionNumber } from "#lib/article-version.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { findReaderImage } from "#lib/server/bookmarks.ts";
-import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
+import {
+  preferredReaderAssets,
+  preferredTrackerFiltering,
+} from "#lib/server/reader-assets.ts";
+import { publisherDomainPolicy } from "#lib/server/publisher-domains.ts";
 import { publisherRasterResponse } from "#lib/server/publisher-cache.ts";
 import {
   readCachedRaster,
@@ -31,7 +35,13 @@ export const GET: RequestHandler = async (
     (image?.legacy_html && savedReaderImage(image.legacy_html, index));
   if (!sourceUrl) return missing();
   try {
-    return publisherRasterResponse(request, await readCachedRaster(sourceUrl));
+    return publisherRasterResponse(
+      request,
+      await readCachedRaster(
+        sourceUrl,
+        publisherDomainPolicy(preferredTrackerFiltering(cookies)),
+      ),
+    );
   } catch {
     return missing();
   }

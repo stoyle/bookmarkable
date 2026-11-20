@@ -3,6 +3,7 @@ import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import { styleOriginalSnapshot } from "./original-article.ts";
 import { decorateOfflineReader } from "./offline-reader.ts";
+import { publisherDomainPolicy } from "./publisher-domains.ts";
 import {
   fetchPublicRaster,
   fetchPublicStylesheet,
@@ -27,6 +28,7 @@ export async function makeOfflineCopy(
   { title, url, original, reader, byline, capturedAt }: OfflineInput,
   signal: AbortSignal,
   loaders = { image: fetchPublicRaster, stylesheet: fetchPublicStylesheet },
+  domainPolicy = publisherDomainPolicy(),
 ) {
   const dom = new JSDOM("", { url });
   try {
@@ -117,6 +119,7 @@ export async function makeOfflineCopy(
               address,
               imageLimit,
               signal,
+              domainPolicy,
             );
             imageCache.set(
               address,
@@ -166,7 +169,7 @@ export async function makeOfflineCopy(
       }
       attempts++;
       try {
-        const result = await loaders.stylesheet(href, signal);
+        const result = await loaders.stylesheet(href, signal, domainPolicy);
         const style = document.createElement("style");
         const media = link.getAttribute("media");
         if (media) style.setAttribute("media", media);

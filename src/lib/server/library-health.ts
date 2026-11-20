@@ -12,12 +12,13 @@ export async function libraryHealth() {
     has_copy: boolean;
     checked_at: Date | null;
     error_code: string | null;
+    blocked_host: string | null;
   }>(`SELECT b.id, b.url, coalesce(b.title_override, b.title) AS title,
          b.archived_at IS NOT NULL AS archived, b.capture_state = 'unavailable' AS unavailable,
          b.capture_state IN ('pending', 'fetching') AS busy, b.latest_version IS NOT NULL AS has_copy,
-         b.last_checked_at AS checked_at, recent.error_code
+         b.last_checked_at AS checked_at, recent.error_code, recent.blocked_host
        FROM bookmarks AS b LEFT JOIN LATERAL (
-         SELECT j.error_code FROM jobs AS j
+         SELECT j.error_code, j.blocked_host FROM jobs AS j
          WHERE b.capture_state = 'unavailable' AND j.owner_id = b.owner_id AND j.bookmark_id = b.id
            AND j.type = 'article_capture' AND j.state = 'failed'
          ORDER BY j.finished_at DESC NULLS LAST, j.created_at DESC, j.id

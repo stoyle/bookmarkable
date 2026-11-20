@@ -15,6 +15,7 @@ export const timeoutCaptureCodes = ["timeout", "http_408", "http_504"];
 export function captureIssue(code: string | null): CaptureIssue {
   if (code && goneCaptureCodes.includes(code)) return "gone";
   if (
+    code === "threat_domain" ||
     code === "http_401" || code === "http_403" || code === "http_429" ||
     code === "http_451"
   ) {
@@ -48,6 +49,10 @@ export function issueLabel(code: string | null) {
       return "Page too large";
     case "storage_limit":
       return "Saved article storage is full";
+    case "threat_domain":
+      return "Blocked by the threat list";
+    case "threat_feed_unavailable":
+      return "Threat list unavailable";
     default:
       return "No readable copy captured";
   }
@@ -91,6 +96,10 @@ const explanations: Record<string, string> = {
     "The page exceeded the capture size limit. You can still open the link directly.",
   storage_limit:
     "Your saved articles use the available storage. Delete an older version or empty Trash, then retry. Any existing copy is still available.",
+  threat_domain:
+    "A domain on the capture path appeared on the malware and phishing list. The bookmark remains available. Ask the operator to review the domain if you believe it was listed by mistake.",
+  threat_feed_unavailable:
+    "Server downloads are paused until Bookmarkable can load the threat list. Your bookmark and any old copies stay available.",
 };
 
 export function issueExplanation(code: string | null) {

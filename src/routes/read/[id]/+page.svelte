@@ -892,7 +892,7 @@ $effect(() => {
             <ShortcutHelp actions={shortcuts} />
           </div>
         </div>
-        <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={data.assetMode} inline />
+        <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={data.assetMode} filtering={data.trackerFiltering} inline />
         {#if data.selected && !bookmark.trashed_at && (article.has_reader || article.has_original)}
           <div class="reader-downloads">
             {#if article.has_reader}
@@ -1028,6 +1028,7 @@ $effect(() => {
     {/if}
   </header>
 
+  {#if data.domainNotice}<p class="reader-status">{data.domainNotice}</p>{/if}
   {#if article.article_html}
     <article class="article-body" aria-label={displayTitle}>
       <!-- Article HTML is sanitized by the server before storage. -->

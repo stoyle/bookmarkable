@@ -8,6 +8,10 @@ import { pipeline } from "node:stream/promises";
 import { createBrotliDecompress, createGunzip } from "node:zlib";
 import ipaddr from "ipaddr.js";
 import {
+  type PublisherDomainPolicy,
+  publisherDomainPolicy,
+} from "./publisher-domains.ts";
+import {
   cachePublisherAsset,
   type PublisherCache,
   publisherCache,
@@ -16,7 +20,11 @@ import {
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 
 export class PublicDownloadError extends Error {
-  constructor(readonly code: string, message: string) {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly hostname?: string,
+  ) {
     super(message);
   }
 }
@@ -64,14 +72,28 @@ type Download = {
   acceptsType: (type: string) => boolean;
   maxBytes: number;
   timeoutMs: number;
+  asset?: boolean;
 };
 
 async function downloadPublicUrl(
   input: string,
-  { accept, acceptEncoding = "identity", acceptsType, maxBytes, timeoutMs }:
-    Download,
+  {
+    accept,
+    acceptEncoding = "identity",
+    acceptsType,
+    maxBytes,
+    timeoutMs,
+    asset = false,
+  }: Download,
   signal?: AbortSignal,
+  policy = publisherDomainPolicy(),
 ) {
+  if (!policy.fetchAllowed) {
+    throw new PublicDownloadError(
+      "threat_feed_unavailable",
+      "Publisher downloads are paused until the threat list is available.",
+    );
+  }
   const timeout = AbortSignal.timeout(timeoutMs);
   signal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let url = new URL(input);
@@ -88,6 +110,14 @@ async function downloadPublicUrl(
       );
     }
     const hostname = url.hostname.replace(/^\[|\]$/g, "");
+    const block = policy.block(hostname, asset);
+    if (block) {
+      throw new PublicDownloadError(
+        block,
+        "Publisher domain blocked.",
+        hostname,
+      );
+    }
     const aborted = Promise.withResolvers<never>();
     const listener = addAbortListener(
       signal,
@@ -226,15 +256,24 @@ export async function readResponseBody(
   return { source: Buffer.concat(parts, decodedBytes), transferredBytes };
 }
 
-export function fetchPublicPage(input: string, signal?: AbortSignal) {
-  return downloadPublicUrl(input, {
-    accept: "text/html,application/xhtml+xml",
-    acceptEncoding: "br, gzip",
-    acceptsType: (type) =>
-      /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type),
-    maxBytes: 3 * 1024 * 1024,
-    timeoutMs: 12_000,
-  }, signal);
+export function fetchPublicPage(
+  input: string,
+  signal?: AbortSignal,
+  policy?: PublisherDomainPolicy,
+) {
+  return downloadPublicUrl(
+    input,
+    {
+      accept: "text/html,application/xhtml+xml",
+      acceptEncoding: "br, gzip",
+      acceptsType: (type) =>
+        /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type),
+      maxBytes: 3 * 1024 * 1024,
+      timeoutMs: 12_000,
+    },
+    signal,
+    policy,
+  );
 }
 
 const rasterTypes = [
@@ -279,13 +318,20 @@ export async function fetchPublicRaster(
   input: string,
   maxBytes: number,
   signal?: AbortSignal,
+  policy?: PublisherDomainPolicy,
 ): Promise<{ source: Buffer; type: string; cache?: PublisherCache }> {
-  const { source, contentType, headers } = await downloadPublicUrl(input, {
-    accept: rasterTypes.join(","),
-    acceptsType: (type) => rasterTypes.includes(mimeType(type)),
-    maxBytes,
-    timeoutMs: 4500,
-  }, signal);
+  const { source, contentType, headers } = await downloadPublicUrl(
+    input,
+    {
+      accept: rasterTypes.join(","),
+      acceptsType: (type) => rasterTypes.includes(mimeType(type)),
+      maxBytes,
+      timeoutMs: 4500,
+      asset: true,
+    },
+    signal,
+    policy,
+  );
   const type = mimeType(contentType);
   if (!matchesRasterType(source, type)) {
     throw new Error("Invalid raster image.");
@@ -296,36 +342,50 @@ export async function fetchPublicRaster(
 export async function fetchPublicStylesheet(
   input: string,
   signal?: AbortSignal,
+  policy?: PublisherDomainPolicy,
 ): Promise<{ css: string; url: string; cache?: PublisherCache }> {
-  const { source, url, headers } = await downloadPublicUrl(input, {
-    accept: "text/css",
-    acceptEncoding: "br, gzip",
-    acceptsType: (type) => mimeType(type) === "text/css",
-    maxBytes: 256 * 1024,
-    timeoutMs: 4500,
-  }, signal);
+  const { source, url, headers } = await downloadPublicUrl(
+    input,
+    {
+      accept: "text/css",
+      acceptEncoding: "br, gzip",
+      acceptsType: (type) => mimeType(type) === "text/css",
+      maxBytes: 256 * 1024,
+      timeoutMs: 4500,
+      asset: true,
+    },
+    signal,
+    policy,
+  );
   return { css: source.toString("utf8"), url, cache: publisherCache(headers) };
 }
 
 export async function fetchPublicFont(
   input: string,
   signal?: AbortSignal,
+  policy?: PublisherDomainPolicy,
 ): Promise<{
   source: Buffer;
   type: string;
   cache?: PublisherCache;
 }> {
-  const { source, headers } = await downloadPublicUrl(input, {
-    accept:
-      "font/woff2,font/woff,application/font-woff,application/octet-stream",
-    acceptsType: (type) =>
-      /^(?:font\/woff2?|application\/(?:font-woff2?|x-font-woff|octet-stream))$/
-        .test(
-          mimeType(type),
-        ),
-    maxBytes: 512 * 1024,
-    timeoutMs: 4500,
-  }, signal);
+  const { source, headers } = await downloadPublicUrl(
+    input,
+    {
+      accept:
+        "font/woff2,font/woff,application/font-woff,application/octet-stream",
+      acceptsType: (type) =>
+        /^(?:font\/woff2?|application\/(?:font-woff2?|x-font-woff|octet-stream))$/
+          .test(
+            mimeType(type),
+          ),
+      maxBytes: 512 * 1024,
+      timeoutMs: 4500,
+      asset: true,
+    },
+    signal,
+    policy,
+  );
   const signature = source.toString("latin1", 0, 4);
   const cache = publisherCache(headers);
   if (signature === "wOF2") return { source, type: "font/woff2", cache };
@@ -347,14 +407,24 @@ export const cachedPublicRaster: typeof fetchPublicRaster = (
   url,
   maxBytes,
   signal,
+  policy = publisherDomainPolicy(),
 ) =>
   rasterCache(
-    `${maxBytes}:${url}`,
-    () => fetchPublicRaster(url, maxBytes, signal),
+    `${policy.key}:${maxBytes}:${url}`,
+    () => fetchPublicRaster(url, maxBytes, signal, policy),
   );
 export const cachedPublicStylesheet: typeof fetchPublicStylesheet = (
   url,
   signal,
-) => stylesheetCache(url, () => fetchPublicStylesheet(url, signal));
-export const cachedPublicFont: typeof fetchPublicFont = (url, signal) =>
-  fontCache(url, () => fetchPublicFont(url, signal));
+  policy = publisherDomainPolicy(),
+) =>
+  stylesheetCache(
+    `${policy.key}:${url}`,
+    () => fetchPublicStylesheet(url, signal, policy),
+  );
+export const cachedPublicFont: typeof fetchPublicFont = (
+  url,
+  signal,
+  policy = publisherDomainPolicy(),
+) =>
+  fontCache(`${policy.key}:${url}`, () => fetchPublicFont(url, signal, policy));

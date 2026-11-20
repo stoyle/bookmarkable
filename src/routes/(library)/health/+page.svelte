@@ -122,6 +122,7 @@ const descriptions = {
 
 {#snippet issue(item: (typeof data.issues)[number])}
   <p><strong>{issueLabel(item.error_code)}</strong>{item.checked_at ? ` · Checked ${date.format(item.checked_at)}` : ""}{item.has_copy ? " · Saved copy available" : ""}</p>
+  {#if item.blocked_host}<p>Blocked domain <strong>{item.blocked_host}</strong></p>{/if}
   <p>{issueExplanation(item.error_code)}</p>
 {/snippet}
 

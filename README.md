@@ -102,6 +102,19 @@ Both files embed raster images within a download budget.
 
 ## Manage your library
 
+**Filter known trackers** in the reader privacy menu is on by default and works
+with Proxied and Direct. Bookmarkable checks asset hosts and redirects when it
+fetches resources itself. In Direct mode it removes listed image, stylesheet,
+and inline CSS references. In Original layout, the browser can only load each
+type of asset from hosts identified in the saved page. This can hide assets a
+stylesheet discovers later. Direct Reader filters the image references it
+renders. Publisher JavaScript stays disabled in saved Original views. Opening
+the publisher's site in a new tab uses that browser's settings.
+
+Server fetches use a separate threat list for known malware and phishing
+domains, including document requests and redirects. If a capture is blocked, the
+bookmark stays in the library and **Library health** shows the blocked hostname.
+
 **Archive** removes a bookmark from the library and Read later. Search results
 still show it with an **Archived** label. **Move to Trash** keeps a recoverable
 copy for 24 hours. The app removes expired entries while running and on startup.
@@ -151,6 +164,15 @@ replica.
 
 Each process allows up to two simultaneous library exports and three link
 previews, with one of each per account. Exports have a five-minute deadline.
+
+The container bundles HaGeZi's Multi Light and TIF Mini domain feeds with their
+license. The server fetches updated copies every eight hours and keeps the last
+successful copy during an outage. A source checkout without a bundled copy tries
+to download both lists at startup and logs any failure. Production pauses server
+downloads if no threat list is available. Lookups stay in memory, and feed
+requests contain no bookmark URLs. To exempt a false positive, set
+`PUBLISHER_DOMAIN_ALLOWLIST` to comma-separated exact hostnames and restart the
+app. Exceptions apply to both lists.
 
 When upgrading from the old capture queue, stop the old backend processes before
 applying the jobs migrations. Then start the upgraded processes against the same

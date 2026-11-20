@@ -19,6 +19,10 @@ import {
   sessionCookie,
 } from "#lib/server/accounts.ts";
 import { withLibrary } from "#lib/server/library-db.ts";
+import {
+  loadPublisherDomains,
+  refreshPublisherDomains,
+} from "#lib/server/publisher-domains.ts";
 import { deleteDueMemberAccounts } from "#lib/server/account-deletion.ts";
 import {
   appAssetPolicy,
@@ -51,6 +55,7 @@ export async function init() {
     authOrigin(false);
   }
   await registerSetupInvite();
+  await loadPublisherDomains(!dev);
   runtime.bookmarkableStopWorkers?.();
   let stopped = false;
   let captureTimer: ReturnType<typeof setTimeout> | undefined;
@@ -64,12 +69,18 @@ export async function init() {
   if (captureWorkerLimit() > 0) void pollCapture();
   cleanupExpiredData();
   const cleanupTimer = setInterval(cleanupExpiredData, 60_000);
+  const domainRefreshTimer = setInterval(
+    refreshPublisherDomains,
+    8 * 60 * 60_000,
+  );
   cleanupTimer.unref();
+  domainRefreshTimer.unref();
   function stop() {
     process.removeListener("sveltekit:shutdown", stop);
     stopped = true;
     clearTimeout(captureTimer);
     clearInterval(cleanupTimer);
+    clearInterval(domainRefreshTimer);
     if (runtime.bookmarkableStopWorkers === stop) {
       delete runtime.bookmarkableStopWorkers;
     }
