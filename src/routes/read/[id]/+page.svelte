@@ -20,7 +20,11 @@ import {
   type ReaderHighlight,
   readerHighlightInput,
 } from "#lib/bookmark-input.ts";
-import { passageRange, selectedPassage } from "#lib/passage-range.ts";
+import {
+  passageEdge,
+  passageRange,
+  selectedPassage,
+} from "#lib/passage-range.ts";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import {
   progressPercent,
@@ -191,6 +195,11 @@ async function downloadOffline(layout: ReaderStyle) {
 
 let passageRoot: HTMLDivElement | undefined = $state();
 let selection = $state<ReaderHighlight | null>(null);
+let selectionAnchor = $state<{ x: number; y: number; below: boolean }>();
+let selectingWithPointer = $state(false);
+let noteMarkers = $state<{ id: string; note: string; x: number; y: number }[]>(
+  [],
+);
 let passageBusy = $state(false);
 let passageMessage = $state("");
 let editingPassage = $state<string | null>(null);
@@ -205,27 +214,68 @@ $effect(() => {
   return () => window.clearTimeout(timer);
 });
 
-function readSelection() {
+function positionSelection(pointer?: PointerEvent) {
+  const current = window.getSelection();
+  if (!selection || !current?.rangeCount || current.isCollapsed) {
+    selectionAnchor = undefined;
+    return;
+  }
+  const range = current.getRangeAt(0);
+  const atStart = current.focusNode === range.startContainer &&
+    current.focusOffset === range.startOffset;
+  const rect = passageEdge(range, atStart);
+  const x = pointer?.clientX ?? (atStart ? rect?.left : rect?.right);
+  const y = pointer?.clientY ?? rect?.top;
+  const toolbar =
+    readerLayout.querySelector(".reader-bar")?.getBoundingClientRect().bottom ??
+      0;
+  selectionAnchor =
+    x === undefined || y === undefined || y < toolbar || y > window.innerHeight
+      ? undefined
+      : { x, y, below: y < toolbar + 44 };
+}
+
+function readSelection(pointer?: PointerEvent) {
   const version = data.selected;
   if (!passageRoot || !version || bookmark.trashed_at) {
     selection = null;
+    selectionAnchor = undefined;
     return;
   }
   const passage = selectedPassage(passageRoot, window.getSelection());
+  if (
+    !pointer && selection && passage && selection.version === version &&
+    selection.start === passage.start && selection.end === passage.end &&
+    selection.quote === passage.quote
+  ) return;
   selection = passage ? { ...passage, version } : null;
+  positionSelection(pointer);
+}
+
+async function openPassageNote(id: string, note: string) {
+  toolsOpen = false;
+  layoutMenuOpen = false;
+  passagesOpen = true;
+  editingPassage = !note && !bookmark.trashed_at ? id : null;
+  passageNote = note;
+  await tick();
+  document.getElementById(
+    editingPassage === id ? `note-${id}` : `saved-note-${id}`,
+  )?.focus();
 }
 
 $effect(() => {
   const root = passageRoot;
   const version = data.selected;
+  noteMarkers = [];
   if (!root || !version || !article.article_html) return;
   const highlights = data.highlights;
-  if (typeof Highlight === "undefined" || !CSS.highlights) return;
-
-  const paint = new Highlight();
-  paint.type = "highlight";
-  const active = new Highlight();
-  active.priority = 1;
+  const canPaint = typeof Highlight !== "undefined" && CSS.highlights;
+  const paint = canPaint ? new Highlight() : undefined;
+  if (paint) paint.type = "highlight";
+  const active = canPaint ? new Highlight() : undefined;
+  if (active) active.priority = 1;
+  const ranges: { id: string; note: string; range: Range }[] = [];
   for (const passage of highlights) {
     if (
       passage.version !== version || passage.start_offset === null ||
@@ -238,15 +288,43 @@ $effect(() => {
       passage.quote,
     );
     if (range) {
-      paint.add(range);
-      if (passage.id === data.passageId) active.add(range);
+      paint?.add(range);
+      if (passage.id === data.passageId) active?.add(range);
+      if (!bookmark.trashed_at || passage.note) {
+        ranges.push({ id: passage.id, note: passage.note, range });
+      }
     }
   }
-  CSS.highlights.set("bookmarkable-passages", paint);
-  CSS.highlights.set("bookmarkable-active-passage", active);
+  if (paint && active) {
+    CSS.highlights.set("bookmarkable-passages", paint);
+    CSS.highlights.set("bookmarkable-active-passage", active);
+  }
+  const container = root.parentElement!;
+  function placeNotes() {
+    const bounds = container.getBoundingClientRect();
+    noteMarkers = ranges.flatMap(({ id, note, range }) => {
+      const rect = passageEdge(range);
+      if (!rect) return [];
+      return [{
+        id,
+        note,
+        x: Math.max(
+          0,
+          Math.min(rect.right - bounds.left + 4, bounds.width - 26),
+        ),
+        y: (rect.top + rect.bottom) / 2 - bounds.top,
+      }];
+    });
+  }
+  const resize = new ResizeObserver(placeNotes);
+  if (ranges.length) resize.observe(root);
+  root.addEventListener("load", placeNotes, true);
+  placeNotes();
   return () => {
-    CSS.highlights.delete("bookmarkable-passages");
-    CSS.highlights.delete("bookmarkable-active-passage");
+    resize.disconnect();
+    root.removeEventListener("load", placeNotes, true);
+    CSS.highlights?.delete("bookmarkable-passages");
+    CSS.highlights?.delete("bookmarkable-active-passage");
   };
 });
 
@@ -312,6 +390,8 @@ async function updatePassage(
 afterNavigate(({ from, to }) => {
   if (from?.url.href !== to?.url.href) {
     selection = null;
+    selectionAnchor = undefined;
+    selectingWithPointer = false;
     passageMessage = "";
     editingPassage = null;
     passagesOpen = data.showPassages;
@@ -565,6 +645,7 @@ function readerKeydown(event: KeyboardEvent) {
 }
 
 function readerScrolled() {
+  if (selection && !selectingWithPointer) positionSelection();
   if (originalView || !positionReady) return;
   measurePosition(
     Math.max(0, Math.round(window.scrollY)),
@@ -792,12 +873,23 @@ $effect(() => {
     if (frame && document.activeElement === frame) closeReaderPopovers();
   }}
   onpointerdown={(event) => {
+    if (event.button === 0 && event.pointerType === "mouse" && event.target instanceof Node && passageRoot?.contains(event.target)) {
+      selectingWithPointer = true;
+    }
     if (event.clientX >= document.documentElement.clientWidth) observeScrollIntent(event);
   }}
+  onpointerup={(event) => {
+    if (!selectingWithPointer || event.button !== 0) return;
+    selectingWithPointer = false;
+    readSelection(event);
+  }}
+  onpointercancel={() => { selectingWithPointer = false; }}
+  onresize={() => { if (selection) positionSelection(); }}
   onpagehide={() => flushPosition()}
 />
 
-<svelte:document onselectionchange={readSelection} />
+<svelte:document
+  onselectionchange={() => { if (!selectingWithPointer) readSelection(); }} />
 
 <svelte:head>
   <title>{displayTitle} · Bookmarkable</title>
@@ -973,11 +1065,6 @@ $effect(() => {
 </p>
 
 <div class="passage-feedback">
-  {#if selection && passageRoot && selection.version === data.selected && !bookmark.trashed_at}
-    <button type="button" class="button primary" disabled={passageBusy}
-      onmousedown={(event) => event.preventDefault()}
-      onclick={() => updatePassage()}>Highlight selection</button>
-  {/if}
   <p role="status" class:visually-hidden={!passageMessage}>{passageMessage}</p>
 </div>
 
@@ -1050,6 +1137,19 @@ $effect(() => {
     <article class="article-body" aria-label={displayTitle}>
       <!-- Article HTML is sanitized by the server before storage. -->
       <div bind:this={passageRoot} tabindex="-1">{@html article.article_html}</div>
+      {#if selection && selectionAnchor && !selectingWithPointer && selection.version === data.selected && !bookmark.trashed_at}
+        <button type="button" class="button primary passage-capture" class:below={selectionAnchor.below}
+          style:--selection-x={`${selectionAnchor.x}px`} style:top={`${selectionAnchor.y}px`}
+          disabled={passageBusy} onmousedown={(event) => event.preventDefault()}
+          onclick={() => updatePassage()}>Highlight selection</button>
+      {/if}
+      {#each noteMarkers as marker (marker.id)}
+        <button type="button" class="button icon-only passage-note-marker"
+          class:has-note={marker.note} style:left={`${marker.x}px`} style:top={`${marker.y}px`}
+          aria-label={marker.note ? "View highlight note" : "Add highlight note"}
+          title={marker.note ? "View note" : "Add note"}
+          onclick={() => openPassageNote(marker.id, marker.note)}><Icon name="note" size={14} /></button>
+      {/each}
     </article>
   {:else}
     <div class="reader-status" role="status">
@@ -1092,7 +1192,7 @@ $effect(() => {
               </div>
             </form>
           {:else if passage.note}
-            <p class="passage-note">{passage.note}</p>
+            <p class="passage-note" id={`saved-note-${passage.id}`} tabindex="-1">{passage.note}</p>
           {/if}
           <div class="passage-actions">
             {#if passage.version}

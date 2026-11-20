@@ -4,7 +4,11 @@ import {
   passageNoteInput,
   readerHighlightInput,
 } from "../src/lib/bookmark-input.ts";
-import { passageRange, selectedPassage } from "../src/lib/passage-range.ts";
+import {
+  passageEdge,
+  passageRange,
+  selectedPassage,
+} from "../src/lib/passage-range.ts";
 
 Deno.test("passage offsets preserve inline markup and repeated text", () => {
   const { window } = new JSDOM(
@@ -58,4 +62,20 @@ Deno.test("passage notes accept blank edits and enforce the storage limit", () =
     passageNoteInput.safeParse({ note: "x".repeat(2001) }).success,
     false,
   );
+});
+
+Deno.test("passage controls anchor to the visible edge of a multiline selection", () => {
+  const { window } = new JSDOM("<article>Highlighted text</article>");
+  try {
+    const range = window.document.createRange();
+    const first = new window.DOMRect(20, 20, 70, 16);
+    const last = new window.DOMRect(20, 40, 35, 16);
+    Object.defineProperty(range, "getClientRects", {
+      value: () => [first, last, new window.DOMRect(55, 40, 0, 16)],
+    });
+    assert.equal(passageEdge(range), last);
+    assert.equal(passageEdge(range, true), first);
+  } finally {
+    window.close();
+  }
 });

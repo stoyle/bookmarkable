@@ -898,6 +898,7 @@ mark {
   margin-top: 20px;
 }
 .article-body {
+  position: relative;
   font: 19px/1.73 Georgia, serif;
   color: var(--article-ink);
   overflow-wrap: anywhere;
@@ -1679,6 +1680,30 @@ mark {
 
 .passage-note-form textarea {
   width: 100%;
+}
+
+.passage-capture {
+  position: fixed;
+  z-index: 3;
+  left: clamp(5rem, var(--selection-x), calc(100vw - 5rem));
+  transform: translate(-50%, calc(-100% - 8px));
+  box-shadow: 0 3px 12px var(--shadow);
+}
+
+.passage-capture.below {
+  transform: translate(-50%, 8px);
+}
+
+.button.passage-note-marker {
+  position: absolute;
+  width: 26px;
+  min-height: 26px;
+  transform: translateY(-50%);
+  border-radius: 6px;
+}
+
+.button.passage-note-marker.has-note {
+  background: var(--accent);
 }
 
 .passage-feedback {

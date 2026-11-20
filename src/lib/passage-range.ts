@@ -49,3 +49,10 @@ export function passageRange(
   }
   return null;
 }
+
+export function passageEdge(range: Range, atStart = false) {
+  const rects = Array.from(range.getClientRects()).filter((rect) =>
+    rect.width > 0 && rect.height > 0
+  );
+  return atStart ? rects[0] : rects.at(-1);
+}
