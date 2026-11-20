@@ -46,7 +46,8 @@
       "sys": [
         "uid",
         "gid",
-        "homedir"
+        "homedir",
+        "osRelease"
       ],
       "ffi": [
         "node_modules"
