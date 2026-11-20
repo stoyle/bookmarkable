@@ -289,6 +289,60 @@ Deno.test("Proxied Original falls back to smaller responsive photos", async () =
   ]);
 });
 
+Deno.test("Proxied Original leaves a responsive photo unavailable instead of enlarging its preview", async () => {
+  const preview =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==";
+  const requests: string[] = [];
+  const { html, missingAssets } = await proxyOriginalSnapshot(
+    `<html><body><article>
+      <figure><img src="/preview.png" srcset="/preview.png 32w, /full.png 1200w" alt="Lead photo">
+        <figcaption>Photo credit</figcaption></figure>
+      <picture><source media="(min-width: 900px)" srcset="/wide.png 1200w">
+        <source media="(max-width: 899px)" srcset="/narrow-preview.png 32w">
+        <img src="${preview}" alt="Alternate photo">
+      </picture>
+      <img src="${preview}" alt="Standalone icon">
+    </article></body></html>`,
+    "https://example.org/story",
+    new AbortController().signal,
+    {
+      image: (url) => {
+        const path = new URL(url).pathname;
+        requests.push(path);
+        if (path.endsWith("preview.png")) {
+          return Promise.resolve({
+            source: Buffer.from(preview.split(",")[1], "base64"),
+            type: "image/png",
+          });
+        }
+        return Promise.reject();
+      },
+      font: () => Promise.reject(),
+      stylesheet: () => Promise.reject(),
+    },
+  );
+  const document = JSDOM.fragment(html);
+  assert.equal(
+    document.querySelector('img[alt="Lead photo"]')?.hasAttribute("src"),
+    false,
+  );
+  assert.equal(
+    document.querySelector('img[alt="Alternate photo"]')?.hasAttribute("src"),
+    false,
+  );
+  assert.equal(document.querySelector("picture source"), null);
+  assert.equal(
+    document.querySelector('img[alt="Standalone icon"]')?.getAttribute("src"),
+    preview,
+  );
+  assert.equal(
+    document.querySelector("figcaption")?.textContent,
+    "Photo credit",
+  );
+  assert.deepEqual(requests.sort(), ["/full.png", "/wide.png"]);
+  assert.equal(missingAssets, true);
+});
+
 Deno.test("Proxied Original prioritises the article photo over queued fonts", async () => {
   const fonts = Array.from(
     { length: 40 },

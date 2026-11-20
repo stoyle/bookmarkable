@@ -25,6 +25,7 @@ const supportingAssetLimit = 2 * 1024 * 1024;
 const downloadConcurrency = 8;
 const downloadLimit = 32;
 const supportingDownloadLimit = 24;
+const placeholderWidth = 64;
 type Priority = "stylesheet" | "photo" | "supporting";
 
 export async function proxyOriginalSnapshot(
@@ -261,29 +262,52 @@ export async function proxyOriginalSnapshot(
     const images = Array.from(
       root.querySelectorAll("img"),
       async (image, index) => {
-        const candidates = imageCandidates(image);
+        const picture = image.parentElement?.tagName === "PICTURE"
+          ? image.parentElement
+          : null;
+        const sources = [
+          ...(picture?.querySelectorAll("source[srcset]") ?? []),
+        ];
+        const imageSet = image.getAttribute("srcset");
+        const sets = [
+          imageSet,
+          ...sources.filter((source) => !source.hasAttribute("media"))
+            .map((source) => source.getAttribute("srcset")),
+        ];
+        const responsivePhoto = [
+          imageSet,
+          ...sources.map((source) => source.getAttribute("srcset")),
+        ].some((set) =>
+          imageWidths(set).some(({ width }) => width > placeholderWidth)
+        );
+        const candidates = imageVariants(
+          sets,
+          image.getAttribute("src"),
+          responsivePhoto,
+        );
         image.removeAttribute("src");
-        const alternates =
-          index < 128 && image.parentElement?.tagName === "PICTURE"
-            ? [...image.parentElement.querySelectorAll("source[media][srcset]")]
-              .slice(0, 2).map(async (source) => {
-                const set = source.getAttribute("srcset");
-                for (const candidate of imageVariants([set])) {
-                  const embedded = await embed(
-                    candidate,
-                    base,
-                    "image",
-                    "photo",
-                  );
-                  if (!embedded) continue;
-                  source.setAttribute("srcset", embedded);
-                  source.removeAttribute("src");
-                  source.removeAttribute("type");
-                  embeddedSources.add(source);
-                  break;
-                }
-              })
-            : [];
+        const alternates = index < 128
+          ? sources.filter((source) => source.hasAttribute("media"))
+            .slice(0, 2).map(async (source) => {
+              const set = source.getAttribute("srcset");
+              for (
+                const candidate of imageVariants([set], null, responsivePhoto)
+              ) {
+                const embedded = await embed(
+                  candidate,
+                  base,
+                  "image",
+                  "photo",
+                );
+                if (!embedded) continue;
+                source.setAttribute("srcset", embedded);
+                source.removeAttribute("src");
+                source.removeAttribute("type");
+                embeddedSources.add(source);
+                break;
+              }
+            })
+          : [];
         let fallback = false;
         for (const src of index < 128 ? candidates : []) {
           const embedded = await embed(src, base, "image", "photo");
@@ -379,29 +403,31 @@ function publisherUrl(value: string | null | undefined, base: string) {
   }
 }
 
-function imageCandidates(image: HTMLImageElement) {
-  const sources = image.parentElement?.tagName === "PICTURE"
-    ? Array.from(
-      image.parentElement.querySelectorAll("source[srcset]:not([media])"),
-    )
-    : [];
-  const sets = [
-    image.getAttribute("srcset"),
-    ...sources.map((source) => source.getAttribute("srcset")),
-  ];
-  return imageVariants(sets, image.getAttribute("src"));
+function imageWidths(set: string | null) {
+  return [...(set ?? "").matchAll(/(?:^|,)\s*(\S+)\s+(\d+)w(?=\s*(?:,|$))/g)]
+    .map(([, url, width]) => ({ url, width: Number(width) }));
 }
 
-function imageVariants(sets: (string | null)[], fallback?: string | null) {
-  const widths = sets.flatMap((set) =>
-    [...(set ?? "").matchAll(/(?:^|,\s*)(\S+)\s+(\d+)w(?=\s*(?:,|$))/g)]
-      .map(([, url, width]) => ({ url, width: Number(width) }))
-  ).sort((left, right) =>
+function imageVariants(
+  sets: (string | null)[],
+  fallback: string | null,
+  responsivePhoto: boolean,
+) {
+  const widths = sets.flatMap(imageWidths).sort((left, right) =>
     Math.abs(left.width - 1200) - Math.abs(right.width - 1200)
   );
-  const preferred = widths[0];
+  // Tiny variants commonly serve as placeholders for a responsive photo.
+  const candidates = responsivePhoto
+    ? widths.filter(({ width }) => width > placeholderWidth)
+    : widths;
+  const placeholders = new Set(
+    widths.filter(({ width }) => width <= placeholderWidth).map(({ url }) =>
+      url
+    ),
+  );
+  const preferred = candidates[0];
   const smaller = preferred &&
-    widths.find(({ url, width }) =>
+    candidates.find(({ url, width }) =>
       width < preferred.width && url !== preferred.url
     );
   return [
@@ -410,7 +436,12 @@ function imageVariants(sets: (string | null)[], fallback?: string | null) {
       smaller?.url,
       fallback,
       ...sets.map(firstCandidate),
-    ].filter((source): source is string => Boolean(source))),
+    ].filter((source): source is string => {
+      if (!source) return false;
+      if (!responsivePhoto) return true;
+      return !placeholders.has(source) &&
+        !(source.length <= 4096 && /^data:/i.test(source));
+    })),
   ].slice(0, 3);
 }
 
