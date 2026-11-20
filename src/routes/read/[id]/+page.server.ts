@@ -72,10 +72,11 @@ export const load: PageServerLoad = async (
   const assetMode = preferredReaderAssets(cookies);
   const trackerFiltering = preferredTrackerFiltering(cookies);
   const privateReader = assetMode === "private";
-  const style = privateReader ? "reader" : preferredReaderStyle(
+  const requestedStyle = preferredReaderStyle(
     url.searchParams.get("style"),
     cookies.get(readerStyleCookie),
   );
+  const style = privateReader ? "reader" : requestedStyle;
   const back = libraryReturn(url.searchParams.get("from"));
   const filters = readLibraryFilters(new URL(back, url).searchParams);
   const requested = url.searchParams.get("version") || null;
@@ -215,6 +216,7 @@ export const load: PageServerLoad = async (
       null,
     showPassages: url.searchParams.get("passages") === "1",
     style,
+    requestedStyle,
     privateReader,
     assetMode,
     trackerFiltering,

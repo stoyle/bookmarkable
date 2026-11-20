@@ -130,7 +130,10 @@ function readerParams({
   version = data.historical || data.comparison ? data.selected : null,
   compare = data.comparison?.previous ?? null,
 }: { version?: number | null; compare?: number | null } = {}) {
-  const params = new URLSearchParams({ from: data.back, style: data.style });
+  const params = new URLSearchParams({
+    from: data.back,
+    style: data.requestedStyle,
+  });
   if (version !== null) params.set("version", String(version));
   if (compare !== null) params.set("compare", String(compare));
   return params;
@@ -1225,7 +1228,7 @@ $effect(() => {
     {#if data.versions.length > 1}
       <form class="version-form" method="GET">
         <input type="hidden" name="from" value={data.back}>
-        <input type="hidden" name="style" value={data.style}>
+        <input type="hidden" name="style" value={data.requestedStyle}>
         <span>Version</span>
         <ChoicePicker name="version" label="Article version" options={versionOptions}
           value={data.historical || data.comparison ? String(data.selected) : ""} inline />
@@ -1238,7 +1241,7 @@ $effect(() => {
         <form class="version-form" method="GET">
           <input type="hidden" name="from" value={data.back}>
           <input type="hidden" name="version" value={data.selected}>
-          <input type="hidden" name="style" value={data.style}>
+          <input type="hidden" name="style" value={data.requestedStyle}>
           <span>Compare with</span>
           <ChoicePicker name="compare" label="Compare with" options={comparisonOptions}
             value={String(data.comparison.previous)} inline />

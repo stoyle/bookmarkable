@@ -27,7 +27,9 @@ const layouts = [
 ] as const;
 let current = $derived(
   layout
-    ? layouts.find(({ value }) => value === layout.current)?.label
+    ? mode === "private"
+      ? "Private Reader"
+      : layouts.find(({ value }) => value === layout.current)?.label
     : assetModes.find(({ value }) => value === mode)?.label,
 );
 let menuLabel = $derived(
@@ -75,7 +77,7 @@ function alignPanel() {
       </form>
     {/if}
     <!-- Submit the document so the browser receives the CSP for the new mode. -->
-    <form method="POST" {action} aria-label="Publisher assets">
+    <form method="POST" {action} aria-label="Publisher assets" data-sveltekit-reload>
     {#if layout}<span class="section-label">Publisher assets</span>{/if}
     {#each assetModes as option (option.value)}
       <button type="submit" name="mode" value={option.value} aria-pressed={option.value === mode}>
