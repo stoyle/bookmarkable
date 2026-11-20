@@ -129,20 +129,24 @@ export const handle: Handle = async ({ event, resolve }) => {
       status: 401,
     });
   }
-  response.headers.set("Referrer-Policy", "no-referrer");
+  const originalSnapshot = event.route.id === "/read/[id]/original";
+  const appDocument = !originalSnapshot &&
+    response.headers.get("content-type")?.startsWith("text/html");
+  // Native POST forms need a real Origin for SvelteKit's CSRF check.
+  response.headers.set(
+    "Referrer-Policy",
+    appDocument && !sharedPage ? "same-origin" : "no-referrer",
+  );
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
   response.headers.set("X-DNS-Prefetch-Control", "off");
-  const cachedReaderResource = event.route.id === "/read/[id]/original" ||
+  const cachedReaderResource = originalSnapshot ||
     event.route.id === "/read/[id]/image/[index]" ||
     event.route.id === "/thumbnail/[id]";
   if (!cachedReaderResource || !response.headers.has("Cache-Control")) {
     response.headers.set("Cache-Control", "private, no-store");
   }
-  if (
-    event.route.id !== "/read/[id]/original" &&
-    response.headers.get("content-type")?.startsWith("text/html")
-  ) {
+  if (appDocument) {
     const policy = appAssetPolicy(
       sharedPage ? "private" : preferredReaderAssets(event.cookies),
     );
