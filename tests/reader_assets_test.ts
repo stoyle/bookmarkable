@@ -245,6 +245,50 @@ Deno.test("Original fetches assets concurrently, deduplicates URLs, and prefers 
   assert.equal(snapshot.freshUntil, 0);
 });
 
+Deno.test("Proxied Original falls back to smaller responsive photos", async () => {
+  const requests: string[] = [];
+  const { html } = await proxyOriginalSnapshot(
+    `<html><body><picture>
+      <source media="(min-width: 900px)" srcset="/wide.png 1200w, /wide-small.png 640w">
+      <img src="/placeholder.png" srcset="/photo.png 1200w, /photo-small.png 640w">
+    </picture></body></html>`,
+    "https://example.org/story",
+    new AbortController().signal,
+    {
+      image: (url) => {
+        const path = new URL(url).pathname;
+        requests.push(path);
+        if (!path.endsWith("-small.png")) return Promise.reject();
+        return Promise.resolve({
+          source: Buffer.from(path),
+          type: "image/png",
+          cache: publisherCache({ "cache-control": "no-store" }),
+        });
+      },
+      stylesheet: () => Promise.reject(),
+      font: () => Promise.reject(),
+    },
+  );
+  const picture = JSDOM.fragment(html).querySelector("picture");
+  for (
+    const [selector, attribute, path] of [
+      ["source", "srcset", "/wide-small.png"],
+      ["img", "src", "/photo-small.png"],
+    ]
+  ) {
+    assert.equal(
+      picture?.querySelector(selector)?.getAttribute(attribute),
+      `data:image/png;base64,${Buffer.from(path).toString("base64")}`,
+    );
+  }
+  assert.deepEqual(requests.sort(), [
+    "/photo-small.png",
+    "/photo.png",
+    "/wide-small.png",
+    "/wide.png",
+  ]);
+});
+
 Deno.test("Proxied Original embeds stylesheet imports, images, and fonts and drops unavailable assets", async () => {
   const requests: string[] = [];
   const { html, missingAssets } = await proxyOriginalSnapshot(

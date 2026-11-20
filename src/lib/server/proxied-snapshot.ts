@@ -238,14 +238,15 @@ export async function proxyOriginalSnapshot(
             ? [...image.parentElement.querySelectorAll("source[media][srcset]")]
               .slice(0, 2).map(async (source) => {
                 const set = source.getAttribute("srcset");
-                const candidate = closestWidth([set]) ?? firstCandidate(set);
-                if (!candidate) return;
-                const embedded = await assets.embed(candidate, base, "image");
-                if (!embedded) return;
-                source.setAttribute("srcset", embedded);
-                source.removeAttribute("src");
-                source.removeAttribute("type");
-                embeddedSources.add(source);
+                for (const candidate of imageVariants([set])) {
+                  const embedded = await assets.embed(candidate, base, "image");
+                  if (!embedded) continue;
+                  source.setAttribute("srcset", embedded);
+                  source.removeAttribute("src");
+                  source.removeAttribute("type");
+                  embeddedSources.add(source);
+                  break;
+                }
               })
             : [];
         let fallback = false;
@@ -353,23 +354,29 @@ function imageCandidates(image: HTMLImageElement) {
     image.getAttribute("srcset"),
     ...sources.map((source) => source.getAttribute("srcset")),
   ];
-  return [
-    ...new Set([
-      closestWidth(sets),
-      image.getAttribute("src"),
-      ...sets.map(firstCandidate),
-    ].filter((source): source is string => Boolean(source))),
-  ].slice(0, 2);
+  return imageVariants(sets, image.getAttribute("src"));
 }
 
-function closestWidth(sets: (string | null)[]) {
-  return sets.flatMap((set) =>
+function imageVariants(sets: (string | null)[], fallback?: string | null) {
+  const widths = sets.flatMap((set) =>
     [...(set ?? "").matchAll(/(?:^|,\s*)(\S+)\s+(\d+)w(?=\s*(?:,|$))/g)]
-      .map(([, url, width]) => ({
-        url,
-        distance: Math.abs(Number(width) - 1200),
-      }))
-  ).sort((left, right) => left.distance - right.distance)[0]?.url;
+      .map(([, url, width]) => ({ url, width: Number(width) }))
+  ).sort((left, right) =>
+    Math.abs(left.width - 1200) - Math.abs(right.width - 1200)
+  );
+  const preferred = widths[0];
+  const smaller = preferred &&
+    widths.find(({ url, width }) =>
+      width < preferred.width && url !== preferred.url
+    );
+  return [
+    ...new Set([
+      preferred?.url,
+      smaller?.url,
+      fallback,
+      ...sets.map(firstCandidate),
+    ].filter((source): source is string => Boolean(source))),
+  ].slice(0, 3);
 }
 
 function firstCandidate(set: string | null) {
