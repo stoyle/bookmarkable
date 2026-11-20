@@ -12,5 +12,6 @@
 !migrations/
 !migrations/*.sql
 !scripts/
+!scripts/bundle-domain-feeds.ts
 !scripts/start
 !scripts/start-container
