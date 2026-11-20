@@ -245,6 +245,37 @@ Deno.test("Original fetches assets concurrently, deduplicates URLs, and prefers 
   assert.equal(snapshot.freshUntil, 0);
 });
 
+Deno.test("Proxied Original caps oversized article photos within the reader frame", async () => {
+  const { html } = await proxyOriginalSnapshot(
+    `<html><body><article>
+      <img alt="Lead" src="/lead.png" width="2600" height="1800"
+        style="max-width:none!important;max-height:none!important">
+      <figure data-background-id="1"><img alt="Layer" src="/layer.png"></figure>
+    </article><img alt="Publisher icon" src="/icon.png"></body></html>`,
+    "https://example.org/story",
+    new AbortController().signal,
+    {
+      image: () =>
+        Promise.resolve({
+          source: Buffer.from("image"),
+          type: "image/png",
+        }),
+      font: () => Promise.reject(),
+      stylesheet: () => Promise.reject(),
+    },
+  );
+  const document = JSDOM.fragment(html);
+  const lead = document.querySelector<HTMLImageElement>("img[alt=Lead]")!;
+  assert.match(
+    lead.getAttribute("style")!,
+    /max-height:none!important.*height: auto !important; max-width: min\(100%, 960px\) !important; max-height: 70vh !important; object-fit: scale-down !important$/,
+  );
+  assert.equal(
+    document.querySelectorAll("img[data-bookmarkable-photo]").length,
+    1,
+  );
+});
+
 Deno.test("Proxied Original falls back to smaller responsive photos", async () => {
   const requests: string[] = [];
   const { html } = await proxyOriginalSnapshot(

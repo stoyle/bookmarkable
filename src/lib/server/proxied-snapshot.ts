@@ -304,8 +304,9 @@ export async function proxyOriginalSnapshot(
                 source.removeAttribute("src");
                 source.removeAttribute("type");
                 embeddedSources.add(source);
-                break;
+                return true;
               }
+              return false;
             })
           : [];
         let fallback = false;
@@ -316,11 +317,12 @@ export async function proxyOriginalSnapshot(
           fallback = true;
           break;
         }
-        await Promise.all(alternates);
+        const hasAlternate = (await Promise.all(alternates)).some(Boolean);
         if (!fallback && candidates.length) omitted = true;
         if (
-          (fallback || alternates.length) && image.closest("figure") &&
-          !image.hasAttribute("height") &&
+          (fallback || hasAlternate) &&
+          (responsivePhoto ||
+            image.closest("figure, article, [role=article]")) &&
           !image.closest("[data-background-id]") &&
           !image.hasAttribute("data-layer-animation")
         ) image.setAttribute("data-bookmarkable-photo", "");
@@ -352,12 +354,17 @@ export async function proxyOriginalSnapshot(
         "img[data-bookmarkable-photo]",
       )
     ) {
-      // Size containment can use a placeholder's height instead of the photo's intrinsic ratio.
+      // Keep publisher photo sizes within the reader frame even if layout CSS is missing.
       photo.setAttribute(
         "style",
-        `${
-          photo.getAttribute("style") ?? ""
-        };contain: none !important;height: auto !important;max-width: 100%`,
+        [
+          photo.getAttribute("style") ?? "",
+          "contain: none !important",
+          "height: auto !important",
+          "max-width: min(100%, 960px) !important",
+          "max-height: 70vh !important",
+          "object-fit: scale-down !important",
+        ].join("; "),
       );
     }
     for (const element of root.querySelectorAll("a[href], area[href]")) {
