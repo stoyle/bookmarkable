@@ -95,9 +95,9 @@ export async function init() {
 export const handle: Handle = async ({ event, resolve }) => {
   const readingPage = event.request.method === "GET" ||
     event.request.method === "HEAD";
-  const sharedPage = readingPage && event.route.id === "/share/[token]";
-  const legalPage = readingPage && event.route.id === "/legal/[[document]]";
-  const standalonePage = sharedPage || legalPage;
+  const standalonePage = readingPage &&
+    (event.route.id === "/legal/[[document]]" ||
+      event.route.id === "/share/[token]");
   let account;
   if (!standalonePage) {
     const session = await accountFromSession(

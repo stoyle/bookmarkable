@@ -80,10 +80,9 @@ erDiagram
   layout. `reading_progress.version` and `bookmarks.latest_version` are version
   numbers maintained by the app. The foreign key for a position points to the
   bookmark.
-- **Share snapshots.** Owners preview a draft containing the source URL and
-  selected quotes and notes. Publishing makes that snapshot readable through its
-  share link. Trashing a bookmark or suspending its owner revokes the links.
-  Deleting the bookmark cascades to its share rows.
+- **Legacy share snapshots.** The table holds drafts and snapshots from earlier
+  releases. The app no longer reads or creates these records. Deleting a
+  bookmark cascades to its legacy share rows.
 
 ## Library ownership and capture
 

@@ -982,11 +982,6 @@ $effect(() => {
           <Icon name="clock" size={16} /> Read later
           <span class="unread-badge">{data.unread}<span class="visually-hidden"> unread</span></span>
         </a>
-        {#if !bookmark.trashed_at}
-          <a class="button quiet reader-tools-link" href={`/read/${bookmark.id}/share?${viewParams}`}>
-            <Icon name="link" size={16} /> Share passages
-          </a>
-        {/if}
         <div class="reader-tool-links">
           <a class="button quiet original" bind:this={originalLink} href={bookmark.url}
             target="_blank" rel="noreferrer">
