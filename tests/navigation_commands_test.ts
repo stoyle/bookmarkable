@@ -1,21 +1,27 @@
 import assert from "node:assert/strict";
-import { navigationCommands } from "../src/lib/navigation-commands.ts";
+import { paletteCommands } from "../src/lib/navigation-commands.ts";
 
-Deno.test("command palette searches destination labels and aliases", () => {
-  assert.equal(navigationCommands("", false)[0].href, "/?view=queue");
+Deno.test("palette keeps matching destinations ahead of the library search", () => {
+  const initial = paletteCommands("", false);
+  assert.equal(initial[0].href, "/?view=queue");
+  assert.ok(initial.some(({ href }) => href === "/?view=library#search"));
   assert.deepEqual(
-    navigationCommands("  OPML  ", false).map(({ href }) => href),
-    ["/export"],
+    paletteCommands("  OPML  ", false).map(({ href }) => href),
+    ["/export", "/?q=OPML"],
   );
-  assert.ok(
-    navigationCommands("rss folders", false).some(({ href }) =>
-      href === "/feeds/manage"
-    ),
-  );
-  assert.deepEqual(navigationCommands("not-a-destination", false), []);
+  assert.equal(paletteCommands("rss folders", false)[0].href, "/feeds/manage");
+});
+
+Deno.test("free text becomes a normalized, safely encoded library search", () => {
+  const commands = paletteCommands("  fjord & review#1\0 ", false);
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].label, "Search library for “fjord & review#1”");
+  assert.equal(commands[0].href, "/?q=fjord+%26+review%231");
 });
 
 Deno.test("command palette only offers admin links to admins", () => {
-  assert.deepEqual(navigationCommands("admin", false), []);
-  assert.equal(navigationCommands("admin", true)[0].href, "/admin");
+  assert.deepEqual(paletteCommands("admin", false).map(({ href }) => href), [
+    "/?q=admin",
+  ]);
+  assert.equal(paletteCommands("admin", true)[0].href, "/admin");
 });

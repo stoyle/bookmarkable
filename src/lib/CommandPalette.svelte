@@ -2,10 +2,7 @@
 import { afterNavigate } from "$app/navigation";
 import { page } from "$app/state";
 import { onMount, tick } from "svelte";
-import {
-  commandPaletteEvent,
-  navigationCommands,
-} from "./navigation-commands.ts";
+import { commandPaletteEvent, paletteCommands } from "./navigation-commands.ts";
 import { dismissibleBackdrop } from "./popup-dismissal.ts";
 import { adjacentIndex } from "./shortcuts.ts";
 
@@ -14,7 +11,7 @@ let dialog: HTMLDialogElement;
 let search: HTMLInputElement;
 let query = $state("");
 let selected = $state(0);
-let matches = $derived(navigationCommands(query, admin));
+let matches = $derived(paletteCommands(query, admin));
 
 function open() {
   if (document.querySelector("dialog[open]")) return;
@@ -71,13 +68,18 @@ async function select(event: KeyboardEvent) {
   bind:this={dialog} use:dismissibleBackdrop>
   <header class="dialog-heading">
     <h2 id="command-palette-title">Go to</h2>
-    <button type="button" class="button quiet" onclick={() => dialog.close()}>Close</button>
+    <button type="button" class="button quiet"
+      onclick={() => dialog.close()}>Close</button>
   </header>
-  <input type="search" placeholder="Search destinations" aria-label="Search destinations"
-    bind:this={search} bind:value={query} oninput={() => selected = 0} onkeydown={select}
-    role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="command-destinations"
-    aria-activedescendant={matches[selected] ? `command-${selected}` : undefined} autocomplete="off">
-  <ul id="command-destinations" role="listbox" aria-label="Destinations">
+  <input type="search" placeholder="Go to a page or search your library"
+    aria-label="Go to a page or search your library"
+    bind:this={search} bind:value={query} oninput={() => selected = 0}
+    onkeydown={select}
+    role="combobox" aria-autocomplete="list" aria-expanded="true"
+    aria-controls="command-destinations"
+    aria-activedescendant={matches[selected] ? `command-${selected}` : undefined}
+    autocomplete="off">
+  <ul id="command-destinations" role="listbox" aria-label="Commands">
     {#each matches as command, index (command.href)}
       <li id={`command-${index}`} role="option" aria-selected={selected === index}>
         <a href={command.href} tabindex="-1" data-sveltekit-reload={page.url.pathname.startsWith("/feeds/read/") ? "" : undefined}
@@ -85,7 +87,6 @@ async function select(event: KeyboardEvent) {
       </li>
     {/each}
   </ul>
-  {#if !matches.length}<p role="status">No matching destinations.</p>{/if}
 </dialog>
 
 <style>
@@ -111,6 +112,7 @@ async function select(event: KeyboardEvent) {
   border-radius: 6px;
   color: var(--ink);
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 .command-palette li[aria-selected="true"] a,
 .command-palette li a:hover {

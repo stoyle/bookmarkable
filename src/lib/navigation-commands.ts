@@ -1,3 +1,5 @@
+import { libraryQuery, libraryUrl } from "./library-url.ts";
+
 export const commandPaletteEvent = "bookmarkable-command-palette";
 
 export function openCommandPalette() {
@@ -7,7 +9,12 @@ export function openCommandPalette() {
 const destinations = [
   { label: "Read later", href: "/?view=queue", terms: "queue home" },
   { label: "Feeds", href: "/feeds", terms: "rss atom" },
-  { label: "Library", href: "/?view=library", terms: "bookmarks search" },
+  { label: "Library", href: libraryUrl(), terms: "bookmarks" },
+  {
+    label: "Search library",
+    href: `${libraryUrl()}#search`,
+    terms: "find",
+  },
   { label: "Archived", href: "/?view=archive", terms: "archive" },
   { label: "Trash", href: "/?view=trash", terms: "deleted" },
   {
@@ -24,7 +31,7 @@ const destinations = [
   { label: "Account", href: "/account", terms: "settings sessions passkeys" },
 ];
 
-export function navigationCommands(query: string, admin: boolean) {
+function navigationCommands(query: string, admin: boolean) {
   const terms = query.toLowerCase().trim().split(/\s+/u);
   const commands = admin
     ? [...destinations, {
@@ -36,4 +43,17 @@ export function navigationCommands(query: string, admin: boolean) {
   return commands.filter(({ label, terms: aliases }) =>
     terms.every((term) => `${label.toLowerCase()} ${aliases}`.includes(term))
   );
+}
+
+export function paletteCommands(input: string, admin: boolean) {
+  const query = libraryQuery(input);
+  const commands = navigationCommands(query, admin);
+  if (query) {
+    commands.push({
+      label: `Search library for “${query}”`,
+      href: libraryUrl({ query }),
+      terms: "",
+    });
+  }
+  return commands;
 }
