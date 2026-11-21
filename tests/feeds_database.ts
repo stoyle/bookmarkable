@@ -7,6 +7,7 @@ import {
   markFeedItem,
   refreshDueFeeds,
   subscribeToFeed,
+  subscribeToFeeds,
   unsubscribeFromFeed,
 } from "../src/lib/server/feeds.ts";
 import { ownerId, withLibrary } from "../src/lib/server/library-db.ts";
@@ -83,6 +84,25 @@ try {
     assert.equal(rows.length, 2);
     assert.ok(await unsubscribeFromFeed(feed.id));
     assert.ok(await findBookmark(direct.id));
+    assert.ok(await subscribeToFeed(feedUrl));
+    const imported = await subscribeToFeeds([
+      { url: feedUrl, title: "Do not overwrite" },
+      ...Array.from({ length: 50 }, (_, index) => ({
+        url: `https://example.org/feed-${index}`,
+        title: `Feed ${index}`,
+      })),
+    ]);
+    assert.equal(imported.inserted.length, 49);
+    assert.equal(imported.existing, 1);
+    assert.equal(imported.overLimit, 1);
+    const inbox = await feedInbox(null, false, 1);
+    assert.equal(inbox.subscriptions.length, 50);
+    assert.equal(
+      inbox.subscriptions.find(({ url }) => url === feedUrl)?.title,
+      "",
+    );
+    assert.ok(inbox.subscriptions.some(({ title }) => title === "Feed 0"));
+    assert.equal(inbox.items.length, 0);
   });
   console.log(
     "Feed refresh, saved reading state, account isolation, and capture destinations passed.",

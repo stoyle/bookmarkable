@@ -1,6 +1,34 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
-import { parseFeed } from "../src/lib/server/feed-format.ts";
+import { parseFeed, parseOpml } from "../src/lib/server/feed-format.ts";
+
+Deno.test("OPML imports nested subscriptions and skips duplicate and invalid URLs", () => {
+  const list = parseOpml(Buffer.from(`
+    <opml version="2.0"><body><outline text="News">
+      <outline text="First feed" xmlUrl="https://example.org/rss#feeds"/>
+      <outline title="Duplicate" xmlUrl="https://example.org/rss"/>
+      <outline title="Second feed" xmlurl="https://example.org/atom?format=xml&amp;language=en"/>
+      <outline text="Invalid" xmlUrl="file:///tmp/private"/>
+      <outline text="Non-standard port" xmlUrl="https://example.org:8181/feed"/>
+      <outline text="Website only" htmlUrl="https://example.org/"/>
+    </outline></body></opml>`));
+  assert.deepEqual(list, {
+    feeds: [
+      { title: "First feed", url: "https://example.org/rss" },
+      {
+        title: "Second feed",
+        url: "https://example.org/atom?format=xml&language=en",
+      },
+    ],
+    repeated: 1,
+    invalid: 2,
+  });
+  assert.throws(() => parseOpml(Buffer.from("<rss/>")), /OPML/);
+  assert.throws(
+    () => parseOpml(Buffer.from("<!DOCTYPE opml><opml><body/></opml>")),
+    /document types/,
+  );
+});
 
 Deno.test("RSS preserves item identity, resolves links, and returns plain summaries", () => {
   const feed = parseFeed(

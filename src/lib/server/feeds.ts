@@ -1,5 +1,6 @@
 import { bookmarkDigest } from "./bookmarks.ts";
 import { parseFeed } from "./feed-format.ts";
+import type { NewFeedSubscription } from "./feed-subscriptions.ts";
 import {
   libraryQuery,
   libraryTransaction,
@@ -61,26 +62,49 @@ export function feedInbox(feed: string | null, unread: boolean, page: number) {
   });
 }
 
-export async function subscribeToFeed(url: string) {
+export const feedSubscriptionLimit = 50;
+
+export async function subscribeToFeeds(feeds: readonly NewFeedSubscription[]) {
   const client = await libraryTransaction();
+  let discard = false;
   try {
     await client.query(
       "SELECT pg_advisory_xact_lock(hashtextextended(library_user_id()::text, 32001))",
     );
-    const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO feed_subscriptions (url) SELECT $1
-       WHERE (SELECT count(*) FROM feed_subscriptions) < 50
-       ON CONFLICT (owner_id, url) DO NOTHING RETURNING id`,
-      [url],
+    const { rows: existing } = await client.query<{ url: string }>(
+      "SELECT url FROM feed_subscriptions",
     );
+    const known = new Set(existing.map(({ url }) => url));
+    const unique = [...new Map(feeds.map((feed) => [feed.url, feed])).values()];
+    const fresh = unique.filter(({ url }) => !known.has(url));
+    const selected = fresh.slice(
+      0,
+      Math.max(0, feedSubscriptionLimit - known.size),
+    );
+    const { rows: inserted } = selected.length
+      ? await client.query<{ id: string }>(
+        `INSERT INTO feed_subscriptions (url, title)
+         SELECT url, coalesce(title, '') FROM jsonb_to_recordset($1::jsonb) AS input(url text, title text)
+         ON CONFLICT (owner_id, url) DO NOTHING RETURNING id`,
+        [JSON.stringify(selected)],
+      )
+      : { rows: [] };
     await client.query("COMMIT");
-    return rows[0]?.id;
+    return {
+      inserted,
+      existing: unique.length - fresh.length,
+      overLimit: fresh.length - selected.length,
+    };
   } catch (error) {
-    await client.query("ROLLBACK");
+    discard = !await client.query("ROLLBACK").then(() => true, () => false);
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
+}
+
+export async function subscribeToFeed(url: string) {
+  return (await subscribeToFeeds([{ url }])).inserted[0]?.id;
 }
 
 export async function unsubscribeFromFeed(id: string) {

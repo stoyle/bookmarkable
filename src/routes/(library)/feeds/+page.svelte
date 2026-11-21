@@ -19,7 +19,15 @@ let unreadCount = $derived(
     data.subscriptions.reduce((total, feed) => total + feed.unread, 0),
 );
 let issues = $derived(data.subscriptions.filter((feed) => feed.refresh_error));
-let adding = $state(false);
+let setup = $state<"add" | "opml" | "closed">();
+let panel = $derived(
+  setup ??
+    (form?.opml
+      ? "opml"
+      : form?.add || !data.subscriptions.length
+      ? "add"
+      : "closed"),
+);
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
 function parameters(unread = data.unread, page = data.page) {
@@ -53,18 +61,29 @@ async function markOpened(id: string) {
 <main class="library feed-page">
   <header class="library-title">
     <h1>Feeds</h1>
-    {#if data.subscriptions.length}
-      <button type="button" class="button quiet" aria-expanded={adding} aria-controls="feed-subscribe"
-        onclick={() => adding = !adding}><Icon name="plus" size={16} /> Add feed</button>
-    {/if}
+    <div class="utility-nav">
+      <button type="button" class="button quiet" aria-expanded={panel === "add"} aria-controls="feed-subscribe"
+        onclick={() => setup = panel === "add" ? "closed" : "add"}><Icon name="plus" size={16} /> Add feed</button>
+      <button type="button" class="button quiet" aria-expanded={panel === "opml"} aria-controls="feed-opml"
+        onclick={() => setup = panel === "opml" ? "closed" : "opml"}><Icon name="upload" size={16} /> Import OPML</button>
+    </div>
   </header>
 
-  {#if adding || !data.subscriptions.length || form?.error}
+  {#if panel === "add"}
     <form id="feed-subscribe" class="feed-subscribe" method="POST" action={action("subscribe")}>
       <label for="feed-url">RSS or Atom feed URL</label>
       <div class="utility-nav">
         <input id="feed-url" name="url" type="url" required maxlength="4096" placeholder="https://example.com/feed.xml">
         <button class="button primary">Follow feed</button>
+      </div>
+    </form>
+  {/if}
+  {#if panel === "opml"}
+    <form id="feed-opml" class="feed-subscribe" method="POST" enctype="multipart/form-data" action={action("importOpml")}>
+      <label for="opml-file">OPML file from another feed reader</label>
+      <div class="utility-nav">
+        <input id="opml-file" name="file" type="file" accept=".opml,.xml,text/xml,application/xml,text/x-opml" required>
+        <button class="button primary">Import feeds</button>
       </div>
     </form>
   {/if}

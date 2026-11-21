@@ -1,5 +1,9 @@
 import { Buffer } from "node:buffer";
 import { JSDOM } from "jsdom";
+import {
+  type NewFeedSubscription,
+  subscriptionUrl,
+} from "./feed-subscriptions.ts";
 
 const xmlNamespace = "http://www.w3.org/XML/1998/namespace";
 
@@ -68,12 +72,49 @@ function plainSummary(item: Element, atom: boolean) {
   );
 }
 
-export function parseFeed(source: Buffer, url: string) {
-  // Feed documents never need a DTD. Reject it before constructing the XML DOM.
+function openFeedXml(source: Buffer) {
+  // Feeds and subscription lists never need a DTD.
   if (/<!doctype/i.test(source.toString("latin1").replaceAll("\0", ""))) {
     throw new Error("Feed document types are unsupported.");
   }
-  const dom = new JSDOM(source, { contentType: "application/xml" });
+  return new JSDOM(source, { contentType: "application/xml" });
+}
+
+export function parseOpml(source: Buffer) {
+  const dom = openFeedXml(source);
+  try {
+    const root = dom.window.document.documentElement;
+    const body = root.localName.toLowerCase() === "opml"
+      ? field(root, "body")
+      : undefined;
+    if (!body) throw new Error("Expected an OPML subscription list.");
+    const feeds = new Map<string, NewFeedSubscription>();
+    let invalid = 0;
+    let repeated = 0;
+    for (
+      const outline of body.querySelectorAll("outline[xmlUrl], outline[xmlurl]")
+    ) {
+      const url = subscriptionUrl(
+        outline.getAttribute("xmlUrl") ?? outline.getAttribute("xmlurl"),
+      );
+      if (!url) invalid++;
+      else if (feeds.has(url)) repeated++;
+      else {feeds.set(url, {
+          url,
+          title: compact(
+            outline.getAttribute("title") || outline.getAttribute("text") || "",
+            300,
+          ),
+        });}
+    }
+    return { feeds: [...feeds.values()], invalid, repeated };
+  } finally {
+    dom.window.close();
+  }
+}
+
+export function parseFeed(source: Buffer, url: string) {
+  const dom = openFeedXml(source);
   try {
     const root = dom.window.document.documentElement;
     const atom = root.localName === "feed";
