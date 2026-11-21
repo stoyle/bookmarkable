@@ -1,0 +1,55 @@
+<script lang="ts">
+import Icon from "./Icon.svelte";
+import type { PublisherNotice } from "./publisher-capture-notice.ts";
+
+let { notice, hint, originalUrl }: {
+  notice: PublisherNotice;
+  hint?: string;
+  originalUrl?: string;
+} = $props();
+</script>
+
+<div class="publisher-notice">
+  <span class="notice-icon"
+    aria-hidden="true"><Icon name="info" size={18} /></span>
+  <div class="notice-content">
+    <strong>{notice.title}</strong>
+    <p>{#if notice.directive}<code>{notice.directive}</code>{" "}{/if}{notice.detail}{notice.directive ? "." : ""}</p>
+    {#if hint}<p>{hint}</p>{/if}
+    {#if originalUrl}<p><a href={originalUrl} target="_blank" rel="noreferrer">Open the original</a></p>{/if}
+  </div>
+</div>
+
+<style>
+.publisher-notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .875rem;
+}
+.notice-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent);
+}
+.notice-content p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--accent);
+}
+</style>

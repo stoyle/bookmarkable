@@ -15,6 +15,7 @@ import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
+import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
   passageNoteInput,
@@ -1148,6 +1149,8 @@ $effect(() => {
           onclick={() => openPassageNote(marker.id, marker.note)}><Icon name="note" size={14} /></button>
       {/each}
     </article>
+  {:else if data.captureRestriction}
+    <div role="status"><PublisherCaptureNotice notice={data.captureRestriction} originalUrl={bookmark.url} /></div>
   {:else}
     <div class="reader-status" role="status">
       <Icon name={working ? "clock" : "link"} size={22} />

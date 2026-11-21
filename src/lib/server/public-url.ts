@@ -7,7 +7,8 @@ import { type Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createBrotliDecompress, createGunzip } from "node:zlib";
 import ipaddr from "ipaddr.js";
-import { archiveBlockedByHeaders } from "./archive-directives.ts";
+import { archiveBlockCode } from "../publisher-capture-notice.ts";
+import { archiveDirectiveInHeaders } from "./archive-directives.ts";
 import { crawlerName, parseRobots } from "./robots.ts";
 import {
   type PublisherDomainPolicy,
@@ -188,12 +189,13 @@ async function downloadPublicUrl(
       continue;
     }
 
-    if (
-      article && status === 200 && archiveBlockedByHeaders(response.rawHeaders)
-    ) {
+    const directive = article && status === 200
+      ? archiveDirectiveInHeaders(response.rawHeaders)
+      : undefined;
+    if (directive) {
       response.destroy();
       throw new PublicDownloadError(
-        "publisher_archive_blocked",
+        archiveBlockCode("header", directive),
         "The publisher asks reading services not to save this page.",
         hostname,
       );

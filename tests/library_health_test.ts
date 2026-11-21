@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import {
+  archiveBlockCode,
+  publisherCaptureNotice,
+} from "../src/lib/publisher-capture-notice.ts";
+import {
   captureIssue,
   duplicateKey,
   issueExplanation,
@@ -25,6 +29,26 @@ Deno.test("capture explanations distinguish download, parsing, and publisher fai
   );
   assert.match(issueExplanation("unavailable"), /No specific reason/);
   assert.equal(issueLabel("content_too_large"), "Page too large");
+  assert.equal(
+    captureIssue(archiveBlockCode("header", "noarchive")),
+    "blocked",
+  );
+  assert.match(
+    issueExplanation(archiveBlockCode("header", "nocache")),
+    /nocache directive in the X-Robots-Tag HTTP header/,
+  );
+  assert.match(
+    issueExplanation(archiveBlockCode("meta", "noarchive")),
+    /noarchive directive in an HTML robots meta tag/,
+  );
+  assert.match(
+    issueExplanation("robots_disallowed"),
+    /Disallow rule in robots.txt/,
+  );
+  assert.equal(
+    publisherCaptureNotice("publisher_archive_blocked")?.directive,
+    undefined,
+  );
 });
 
 Deno.test("likely duplicates only strip common tracking params", () => {

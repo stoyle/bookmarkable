@@ -8,6 +8,8 @@ import {
 import { originalDirectParam } from "#lib/reader-assets.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
+import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
+import { latestCaptureFailureCode } from "#lib/server/library-health.ts";
 import {
   bookmarkId,
   detailsInput,
@@ -86,6 +88,7 @@ export const load: PageServerLoad = async (
     highlights,
     unread,
     neighbors,
+    captureRestriction,
   } = await withLibraryRead(async () => {
     const bookmark = await findBookmark(id);
     if (!bookmark) error(404, "Bookmark not found");
@@ -111,6 +114,9 @@ export const load: PageServerLoad = async (
       : null;
     return {
       bookmark,
+      captureRestriction: !selected && bookmark.capture_state === "unavailable"
+        ? publisherCaptureNotice(await latestCaptureFailureCode(id))
+        : undefined,
       selected,
       article,
       previous,
@@ -171,6 +177,7 @@ export const load: PageServerLoad = async (
     : null;
   return {
     bookmark,
+    captureRestriction,
     article: article
       ? {
         title: article.title,

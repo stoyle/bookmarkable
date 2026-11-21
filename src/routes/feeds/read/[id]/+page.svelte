@@ -3,6 +3,8 @@ import { enhance } from "$app/forms";
 import { onMount, untrack } from "svelte";
 import { invalidate } from "$app/navigation";
 import Icon from "#lib/Icon.svelte";
+import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
+import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import { readerAssetShortcuts } from "#lib/reader-assets.ts";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
@@ -16,6 +18,7 @@ let article = $state<
     title?: string;
     byline?: string | null;
     error?: string;
+    publisherRestriction?: string;
     notice?: string;
   }
 >();
@@ -198,7 +201,12 @@ $effect(() => {
   {#if article?.html}
     <article class="article-body">{@html article.html}</article>
   {:else if article?.error}
-    <p class="status" role="status">{article.error}</p>
+    {@const restriction = publisherCaptureNotice(article.publisherRestriction)}
+    {#if restriction}
+      <div role="status"><PublisherCaptureNotice notice={restriction} /></div>
+    {:else}
+      <p class="status" role="status">{article.error}</p>
+    {/if}
     {#if data.item.summary}<p class="article-body">{data.item.summary}</p>{/if}
     <button type="button" class="button quiet" onclick={() => retry++}>Retry</button>
   {:else}

@@ -70,7 +70,7 @@ export const POST: RequestHandler = async (
       return json({ ...rendered, title, byline, read: mark }, { headers });
     } catch (error) {
       return json({
-        error: feedArticleFailure(
+        ...feedArticleFailure(
           error,
           "Reader couldn’t load this article. You can still open it on the publisher’s site.",
         ),

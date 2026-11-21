@@ -1,4 +1,5 @@
 import { isReadingService } from "./robots.ts";
+import type { ArchiveDirective } from "../publisher-capture-notice.ts";
 
 const parameterized = new Set([
   "max-image-preview",
@@ -7,13 +8,13 @@ const parameterized = new Set([
   "unavailable_after",
 ]);
 
-function disallowsArchive(rules: string) {
-  return rules.split(/[\s,]+/).some((rule) =>
+function archiveDirective(rules: string): ArchiveDirective | undefined {
+  return rules.split(/[\s,]+/).find((rule): rule is ArchiveDirective =>
     rule === "noarchive" || rule === "nocache"
   );
 }
 
-export function archiveBlockedByHeaders(rawHeaders: string[]) {
+export function archiveDirectiveInHeaders(rawHeaders: string[]) {
   for (let index = 0; index < rawHeaders.length; index += 2) {
     if (rawHeaders[index].toLowerCase() !== "x-robots-tag") continue;
     let applies = true;
@@ -23,17 +24,18 @@ export function archiveBlockedByHeaders(rawHeaders: string[]) {
         applies = isReadingService(scoped[1]) || scoped[1] === "*";
         directive = directive.slice(scoped[0].length);
       }
-      if (applies && disallowsArchive(directive)) return true;
+      const block = applies ? archiveDirective(directive) : undefined;
+      if (block) return block;
     }
   }
-  return false;
 }
 
-export function archiveBlockedByMeta(document: Document) {
+export function archiveDirectiveInMeta(document: Document) {
   const tags = document.head?.querySelectorAll("meta[name][content]") ?? [];
-  return Array.from(tags).some((tag) => {
+  for (const tag of tags) {
     const name = tag.getAttribute("name")?.trim().toLowerCase();
-    return (name === "robots" || isReadingService(name ?? "")) &&
-      disallowsArchive(tag.getAttribute("content")!.toLowerCase());
-  });
+    if (name !== "robots" && !isReadingService(name ?? "")) continue;
+    const block = archiveDirective(tag.getAttribute("content")!.toLowerCase());
+    if (block) return block;
+  }
 }

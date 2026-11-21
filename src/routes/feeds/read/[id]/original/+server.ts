@@ -88,7 +88,7 @@ export const GET: RequestHandler = async (
   } catch (error) {
     return unavailable(
       422,
-      feedArticleFailure(error, unavailableMessage),
+      feedArticleFailure(error, unavailableMessage).error,
       url.origin,
     );
   } finally {

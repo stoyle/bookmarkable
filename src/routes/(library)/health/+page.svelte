@@ -1,6 +1,8 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
+import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
+import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
 import {
   healthViews,
   issueExplanation,
@@ -121,9 +123,18 @@ const descriptions = {
 {/snippet}
 
 {#snippet issue(item: (typeof data.issues)[number])}
-  <p><strong>{issueLabel(item.error_code)}</strong>{item.checked_at ? ` · Checked ${date.format(item.checked_at)}` : ""}{item.has_copy ? " · Saved copy available" : ""}</p>
-  {#if item.blocked_host}<p>Blocked domain <strong>{item.blocked_host}</strong></p>{/if}
-  <p>{issueExplanation(item.error_code)}</p>
+  {@const restriction = publisherCaptureNotice(item.error_code)}
+  {#if restriction}
+    <PublisherCaptureNotice notice={restriction} />
+    {#if item.checked_at || item.has_copy}
+      <p
+  class="bookmark-meta">{item.checked_at ? `Checked ${date.format(item.checked_at)}` : ""}{item.checked_at && item.has_copy ? " · " : ""}{item.has_copy ? "Saved copy available" : ""}</p>
+    {/if}
+  {:else}
+    <p><strong>{issueLabel(item.error_code)}</strong>{item.checked_at ? ` · Checked ${date.format(item.checked_at)}` : ""}{item.has_copy ? " · Saved copy available" : ""}</p>
+    <p>{issueExplanation(item.error_code)}</p>
+  {/if}
+  {#if item.blocked_host}<p>Publisher domain <strong>{item.blocked_host}</strong></p>{/if}
 {/snippet}
 
 {#snippet actions(item: { id: string; title: string; url: string; busy: boolean })}

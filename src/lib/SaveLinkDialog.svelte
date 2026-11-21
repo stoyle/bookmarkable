@@ -4,6 +4,11 @@ import { onDestroy } from "svelte";
 import { saveInput } from "./bookmark-input.ts";
 import type { LinkPreview } from "./link-preview.ts";
 import Icon from "./Icon.svelte";
+import PublisherCaptureNotice from "./PublisherCaptureNotice.svelte";
+import {
+  publisherCaptureNotice,
+  type PublisherNotice,
+} from "./publisher-capture-notice.ts";
 import { dismissibleBackdrop } from "./popup-dismissal.ts";
 import TagInput from "./TagInput.svelte";
 
@@ -19,6 +24,7 @@ let saving = $state(false);
 let loading = $state(false);
 let saveError = $state("");
 let previewError = $state("");
+let restriction = $state<PublisherNotice>();
 let preview = $state<LinkPreview>();
 let request: AbortController | undefined;
 
@@ -34,6 +40,7 @@ function resetPreview() {
   loading = false;
   preview = undefined;
   previewError = "";
+  restriction = undefined;
 }
 
 async function loadPreview() {
@@ -53,11 +60,16 @@ async function loadPreview() {
       body: new URLSearchParams({ url: parsed.data.url }),
       signal: controller.signal,
     });
-    const result: { preview?: LinkPreview; error?: string } = await response
+    const result: {
+      preview?: LinkPreview;
+      error?: string;
+      publisherRestriction?: string;
+    } = await response
       .json();
     if (request !== controller) return;
     preview = result.preview;
     previewError = result.error ?? "";
+    restriction = publisherCaptureNotice(result.publisherRestriction);
   } catch {
     if (request === controller) {
       previewError = "A preview is unavailable. You can still save the link.";
@@ -140,6 +152,8 @@ async function loadPreview() {
             {#if preview.description}<p>{preview.description}</p>{/if}
           </div>
         </div>
+      {:else if restriction}
+        <PublisherCaptureNotice notice={restriction} hint="You can still save the link." />
       {:else if previewError}
         <p class="status failure">{previewError}</p>
       {/if}

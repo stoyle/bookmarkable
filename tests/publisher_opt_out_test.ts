@@ -4,7 +4,7 @@ import { EventEmitter } from "node:events";
 import https from "node:https";
 import { Readable } from "node:stream";
 import { extractArticle } from "../src/lib/server/article.ts";
-import { archiveBlockedByHeaders } from "../src/lib/server/archive-directives.ts";
+import { archiveDirectiveInHeaders } from "../src/lib/server/archive-directives.ts";
 import { readLinkPreview } from "../src/lib/server/link-preview.ts";
 import { domainPolicy } from "../src/lib/server/publisher-domains.ts";
 import {
@@ -100,20 +100,20 @@ Deno.test("known reading service restrictions supplement the wildcard group", ()
 
 Deno.test("article and preview extraction honor publisher archive directives", () => {
   assert.equal(
-    archiveBlockedByHeaders([
+    archiveDirectiveInHeaders([
       "X-Robots-Tag",
       "googlebot: noarchive, nocache",
     ]),
-    false,
+    undefined,
   );
   assert.equal(
-    archiveBlockedByHeaders([
+    archiveDirectiveInHeaders([
       "X-Robots-Tag",
       "googlebot: noarchive",
       "x-robots-tag",
       "Instapaper: noindex, nocache",
     ]),
-    true,
+    "nocache",
   );
   const page = {
     source: Buffer.from(
@@ -123,7 +123,9 @@ Deno.test("article and preview extraction honor publisher archive directives", (
     contentType: "text/html",
   };
   for (const extract of [extractArticle, readLinkPreview]) {
-    assert.throws(() => extract(page), { code: "publisher_archive_blocked" });
+    assert.throws(() => extract(page), {
+      code: "publisher_archive_meta_noarchive",
+    });
   }
 });
 
@@ -180,7 +182,7 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
     );
     await assert.rejects(
       () => fetchPublicPage("https://93.184.216.37/article"),
-      { code: "publisher_archive_blocked" },
+      { code: "publisher_archive_header_noarchive" },
     );
     assert.deepEqual(requests, [
       "93.184.216.36/robots.txt",
