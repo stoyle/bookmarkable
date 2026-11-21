@@ -49,6 +49,10 @@ let nextLink = $state<HTMLAnchorElement>();
 let originalLink: HTMLAnchorElement | undefined;
 let stateButton: HTMLButtonElement | undefined;
 let mounted = $state(false);
+let visible = $state(false);
+let lastWarm = "";
+let displayedView = $state("");
+let viewKey = $derived(`${itemId}:${mode}:${style}`);
 let slowOriginal = $state(false);
 let frame = $state<HTMLIFrameElement>();
 let loadedFrame = $state<HTMLIFrameElement>();
@@ -67,8 +71,52 @@ function itemUrl(id: string) {
   return `/feeds/read/${id}${data.context}`;
 }
 
+function trackVisibility() {
+  visible = document.visibilityState === "visible";
+}
+
 onMount(() => {
   mounted = true;
+  trackVisibility();
+});
+
+let warmUrl = $derived.by(() => {
+  if (displayedView !== viewKey) return;
+  const query = new URLSearchParams({ assets: mode, layout: style });
+  for (const neighbor of [data.item.next_id, data.item.previous_id]) {
+    if (neighbor) query.append("warm", neighbor);
+  }
+  if (query.has("warm")) return `/feeds/read/${itemId}/document?${query}`;
+});
+
+$effect(() => {
+  const key = warmUrl;
+  if (!visible || !key || key === lastWarm) return;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  async function warm(key: string, attempt: number) {
+    try {
+      const response = await fetch(key, {
+        method: "POST",
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (response.ok) lastWarm = key;
+      else if (response.status === 429 && attempt < 3) {
+        timer = setTimeout(
+          () => void warm(key, attempt + 1),
+          1000 * 2 ** attempt,
+        );
+      }
+    } catch {
+      // Warming is opportunistic. Reading is still available if it fails.
+    }
+  }
+  void warm(key, 0);
+  return () => {
+    controller.abort();
+    clearTimeout(timer);
+  };
 });
 
 function activate(element?: HTMLAnchorElement | HTMLButtonElement) {
@@ -100,8 +148,12 @@ $effect(() => {
   slowOriginal = false;
   originalFailure = undefined;
   if (!mounted || style !== "original") return;
+  const current = viewKey;
   const timeout = window.setTimeout(() => {
-    if (!frame || frame !== loadedFrame) slowOriginal = true;
+    if (!frame || frame !== loadedFrame) {
+      slowOriginal = true;
+      displayedView = current;
+    }
   }, 22_000);
   return () => window.clearTimeout(timeout);
 });
@@ -113,6 +165,7 @@ function receiveOriginalFailure(event: MessageEvent) {
     event.data.itemId !== itemId ||
     typeof event.data.error !== "string"
   ) return;
+  displayedView = viewKey;
   originalFailure = {
     error: event.data.error,
     publisherRestriction: typeof event.data.publisherRestriction === "string"
@@ -128,6 +181,7 @@ $effect(() => {
   const continuing = resume || untrack(() => openedItem === id);
   if (continuing) openedItem = id;
   const layout = style;
+  const current = viewKey;
   const query = new URLSearchParams({
     assets,
     layout,
@@ -145,6 +199,7 @@ $effect(() => {
       const result = await response.json();
       controller.signal.throwIfAborted();
       article = result;
+      if (layout === "reader") displayedView = current;
       if (result.read) {
         openedItem = id;
         void invalidate("app:feeds");
@@ -152,6 +207,7 @@ $effect(() => {
     } catch {
       if (!controller.signal.aborted) {
         article = { error: "Reader couldn’t load this article." };
+        if (layout === "reader") displayedView = current;
       }
     }
   })();
@@ -163,6 +219,7 @@ $effect(() => {
   <title>{article?.title || data.item.title} · Bookmarkable</title>
 </svelte:head>
 <svelte:window onmessage={receiveOriginalFailure} />
+<svelte:document onvisibilitychange={trackVisibility} />
 
 <div class:original-feed-reader={style === "original" && !originalFailure}>
 <div class="reader-chrome" use:mobileReaderToolbar={style === "original" && !originalFailure ? frame : undefined}>
@@ -214,7 +271,11 @@ $effect(() => {
     {/if}
     {#if mounted && !slowOriginal}
     {#key `${originalUrl}:${retry}`}
-      <iframe bind:this={frame} onload={(event) => { if (event.currentTarget instanceof HTMLIFrameElement) loadedFrame = event.currentTarget; }} src={originalUrl} title={`Original layout for ${data.item.title}`}
+      <iframe bind:this={frame} data-feed-view={viewKey} onload={(event) => {
+        if (!(event.currentTarget instanceof HTMLIFrameElement)) return;
+        loadedFrame = event.currentTarget;
+        displayedView = loadedFrame.dataset.feedView ?? "";
+      }} src={originalUrl} title={`Original layout for ${data.item.title}`}
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
     {/key}
     {/if}

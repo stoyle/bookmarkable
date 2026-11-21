@@ -1,11 +1,14 @@
 import { json } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
-import { extractArticle } from "#lib/server/article.ts";
 import { filterDirectReader } from "#lib/server/direct-assets.ts";
 import { feedArticleFailure } from "#lib/server/feed-article.ts";
 import { registerFeedImages } from "#lib/server/feed-reader-images.ts";
-import { findFeedItem, markFeedItem } from "#lib/server/feeds.ts";
-import { fetchPublicPage } from "#lib/server/public-url.ts";
+import { feedDocumentCache } from "#lib/server/feed-document-cache.ts";
+import {
+  feedItemSources,
+  findFeedItem,
+  markFeedItem,
+} from "#lib/server/feeds.ts";
 import { publisherDomainPolicy } from "#lib/server/publisher-domains.ts";
 import {
   feedReaderAssets,
@@ -16,6 +19,7 @@ import { requestSlots } from "#lib/server/request-slots.ts";
 import type { RequestHandler } from "./$types";
 
 const readingSlot = requestSlots(2);
+const warmingSlot = requestSlots(1);
 const headers = { "cache-control": "private, no-store" };
 
 export const POST: RequestHandler = async (
@@ -27,7 +31,38 @@ export const POST: RequestHandler = async (
   }
   const id = bookmarkId.safeParse(params.id);
   if (!id.success) return new Response(null, { status: 404 });
-  const release = readingSlot(locals.account.id);
+  const account = locals.account.id;
+  const mode = feedReaderAssets(url, cookies);
+  const layout =
+    mode !== "private" && url.searchParams.get("layout") === "original"
+      ? "original"
+      : "reader";
+  const kind = mode === "private" ? "private" : layout;
+  const warm = [...new Set(url.searchParams.getAll("warm"))];
+  if (warm.length) {
+    if (
+      warm.length > 2 || warm.some((id) => !bookmarkId.safeParse(id).success)
+    ) {
+      return new Response(null, { status: 400, headers });
+    }
+    const release = warmingSlot(account);
+    if (!release) return new Response(null, { status: 429, headers });
+    try {
+      const sources = await feedItemSources(warm);
+      for (const item of warm) {
+        if (request.signal.aborted) break;
+        const source = sources.get(item);
+        if (source) {
+          await feedDocumentCache.warm(account, source, kind).catch(() => {}); // A speculative failure must not prevent a later retry.
+        }
+      }
+      return new Response(null, { status: 204, headers });
+    } finally {
+      release();
+    }
+  }
+
+  const release = readingSlot(account);
   if (!release) {
     return json({ error: "Reader is busy. Try again shortly." }, {
       status: 429,
@@ -40,30 +75,31 @@ export const POST: RequestHandler = async (
       ? await markFeedItem(id.data, true)
       : await findFeedItem(id.data);
     if (!item) return new Response(null, { status: 404, headers });
-    if (url.searchParams.get("layout") === "original") {
+    if (layout === "original") {
       return json({ read: mark }, { headers });
     }
     try {
-      const source = await fetchPublicPage(item.url, request.signal);
-      const mode = feedReaderAssets(url, cookies);
-      const { html, title, byline, readerImages } = extractArticle(source, {
-        temporary: true,
-        includeImages: mode !== "private",
-      });
+      const { html, title, byline, readerImages, url: source } =
+        await feedDocumentCache.get(
+          account,
+          item.url,
+          kind,
+          request.signal,
+        );
       const policy = publisherDomainPolicy(preferredTrackerFiltering(cookies));
       let rendered = { html, notice: "" };
       if (mode === "direct") {
-        rendered = filterDirectReader(html, source.url, policy);
-      } else if (mode === "proxied" && readerImages.length) {
+        rendered = filterDirectReader(html, source, policy);
+      } else if (mode === "proxied" && readerImages?.length) {
         const token = registerFeedImages(
-          locals.account.id,
+          account,
           id.data,
           readerImages,
         );
         rendered = renderProxiedReader(
           html,
           (index) => `/feeds/read/${id.data}/image/${index}?token=${token}`,
-          source.url,
+          source,
           policy,
         );
       }

@@ -1,11 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { bookmarkId } from "#lib/bookmark-input.ts";
-import { extractOriginalArticle } from "#lib/server/article.ts";
+import { feedDocumentCache } from "#lib/server/feed-document-cache.ts";
 import { filterDirectSnapshot } from "#lib/server/direct-assets.ts";
 import { feedArticleFailure } from "#lib/server/feed-article.ts";
 import { findFeedItem } from "#lib/server/feeds.ts";
 import { proxyOriginalSnapshot } from "#lib/server/proxied-snapshot.ts";
-import { fetchPublicPage } from "#lib/server/public-url.ts";
 import { publisherDomainPolicy } from "#lib/server/publisher-domains.ts";
 import {
   feedReaderAssets,
@@ -72,14 +71,17 @@ export const GET: RequestHandler = async (
     const item = await findFeedItem(id.data);
     if (!item) return unavailable(404);
     const policy = publisherDomainPolicy(preferredTrackerFiltering(cookies));
-    const document = await fetchPublicPage(item.url, request.signal);
-    const original = extractOriginalArticle(document);
-    if (!original) return unavailable(422, undefined, frame);
+    const document = await feedDocumentCache.get(
+      locals.account.id,
+      item.url,
+      "original",
+      request.signal,
+    );
     const direct = mode === "direct"
-      ? filterDirectSnapshot(original, document.url, policy)
+      ? filterDirectSnapshot(document.html, document.url, policy)
       : undefined;
     const html = direct?.html ?? (await proxyOriginalSnapshot(
-      original,
+      document.html,
       document.url,
       AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
       undefined,
