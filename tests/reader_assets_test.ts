@@ -5,6 +5,7 @@ import type { Cookies } from "@sveltejs/kit";
 import {
   legacyPrivateReaderCookie,
   readerAssetsCookie,
+  readerAssetShortcuts,
 } from "../src/lib/reader-assets.ts";
 import {
   allowDirectFeedAssets,
@@ -76,6 +77,38 @@ Deno.test("Original reports its first position before the frame's assets finish 
       extent: 400,
       missingAssets: true,
     }]);
+    window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "2" }));
+    window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "o" }));
+    assert.equal(messages.length, 2);
+    assert.deepEqual(JSON.parse(JSON.stringify(messages[1])), {
+      type: "bookmarkable-reader-shortcut",
+      key: "2",
+    });
+  } finally {
+    dom.window.close();
+  }
+});
+
+Deno.test("Reader mode shortcuts use the picker’s normal submit buttons", () => {
+  const dom = new JSDOM(`<details><form method="POST">
+    <button name="mode" value="private" aria-pressed="true">Private</button>
+    <button name="mode" value="proxied" aria-pressed="false">Proxied</button>
+    <button name="mode" value="direct" aria-pressed="false">Direct</button>
+  </form></details>`);
+  try {
+    const picker = dom.window.document.querySelector("details")!;
+    const submissions: string[] = [];
+    picker.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submissions.push(
+        ((event as SubmitEvent).submitter as HTMLButtonElement).value,
+      );
+    });
+    const shortcuts = readerAssetShortcuts(() => picker);
+    assert.equal(shortcuts["1"](), false);
+    assert.equal(shortcuts["2"](), true);
+    assert.equal(shortcuts["3"](), true);
+    assert.deepEqual(submissions, ["proxied", "direct"]);
   } finally {
     dom.window.close();
   }
@@ -112,15 +145,17 @@ Deno.test("Original feed frame forwards supported shortcuts to the app origin", 
         { key: "Escape" },
         { key: "o" },
         { key: "?", shiftKey: true },
+        { key: "3" },
         { key: "m", repeat: true },
       ]
     ) {
       window.dispatchEvent(new window.KeyboardEvent("keydown", event));
     }
     assert.deepEqual(JSON.parse(JSON.stringify(messages)), [
-      { type: "bookmarkable-feed-shortcut", key: "Escape" },
-      { type: "bookmarkable-feed-shortcut", key: "o" },
-      { type: "bookmarkable-feed-shortcut", key: "?" },
+      { type: "bookmarkable-reader-shortcut", key: "Escape" },
+      { type: "bookmarkable-reader-shortcut", key: "o" },
+      { type: "bookmarkable-reader-shortcut", key: "?" },
+      { type: "bookmarkable-reader-shortcut", key: "3" },
     ]);
   } finally {
     dom.window.close();

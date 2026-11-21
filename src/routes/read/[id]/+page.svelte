@@ -10,6 +10,7 @@ import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
+import { readerAssetShortcuts } from "#lib/reader-assets.ts";
 import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
@@ -825,6 +826,7 @@ function toggleReaderPopover(menu?: HTMLDetailsElement) {
 }
 
 const shortcuts = {
+  ...readerAssetShortcuts(() => layoutMenu),
   m: () => activate(stateButton),
   n: () => browseArticle(data.nextArticle),
   p: () => browseArticle(data.previousArticle),
@@ -910,7 +912,7 @@ $effect(() => {
     </span>
   {/if}
   <div class="reader-actions">
-    <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={data.assetMode}
+    <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={originalView && data.originalDirect ? "direct" : data.assetMode}
       filtering={data.trackerFiltering} bind:element={layoutMenu} bind:open={layoutMenuOpen}
       layout={{ current: originalView ? "original" : "reader", action: article.has_original && !data.comparison ? `?/style&${viewParams}` : undefined }}
       onToggle={() => { toolsOpen = false; passagesOpen = false; }} />
@@ -992,7 +994,7 @@ $effect(() => {
           </a>
           <div class="reader-preferences">
             <ThemePicker compact />
-            <ShortcutHelp actions={shortcuts} />
+            <ShortcutHelp actions={shortcuts} {frame} />
           </div>
         </div>
         {#if data.selected && !bookmark.trashed_at && (article.has_reader || article.has_original)}

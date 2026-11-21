@@ -4,6 +4,7 @@ import { onMount, untrack } from "svelte";
 import { invalidate } from "$app/navigation";
 import Icon from "#lib/Icon.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
+import { readerAssetShortcuts } from "#lib/reader-assets.ts";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -64,6 +65,7 @@ function activate(element?: HTMLAnchorElement | HTMLButtonElement) {
 }
 
 const shortcuts = {
+  ...readerAssetShortcuts(() => modePicker),
   n: () => activate(nextLink),
   p: () => activate(previousLink),
   o: () => activate(originalLink),

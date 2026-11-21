@@ -1,3 +1,7 @@
+import { assetModes } from "../reader-assets.ts";
+
+const modeKeys = assetModes.map(({ shortcut }) => shortcut);
+
 export function attachReaderFrameTracking(
   html: string,
   origin: string,
@@ -8,6 +12,7 @@ export function attachReaderFrameTracking(
   const source = JSON.stringify(origin).replaceAll("<", "\\u003c");
   const script = `<script nonce="${nonce}">(() => {
     const origin = ${source};
+    ${forwardShortcuts(modeKeys, "origin")}
     if (${fitProxiedPhotos}) {
       for (const photo of document.querySelectorAll("img[data-bookmarkable-photo]")) {
         const fit = () => {
@@ -55,13 +60,19 @@ export function attachFeedFrameShortcuts(
   nonce: string,
 ) {
   const target = JSON.stringify(origin).replaceAll("<", "\\u003c");
-  const script =
-    `<script nonce="${nonce}">addEventListener("keydown", event => {
-    if (!["n", "p", "m", "o", "Escape", "?"].includes(event.key) ||
+  const keys = [...modeKeys, "n", "p", "m", "o", "Escape", "?"];
+  const script = `<script nonce="${nonce}">${
+    forwardShortcuts(keys, target)
+  }</script>`;
+  return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
+}
+
+function forwardShortcuts(keys: readonly string[], target: string) {
+  return `addEventListener("keydown", event => {
+    if (!${JSON.stringify(keys)}.includes(event.key) ||
       event.defaultPrevented || event.isComposing || event.repeat || event.altKey ||
       event.ctrlKey || event.metaKey || (event.shiftKey && event.key !== "?")) return;
     event.preventDefault();
-    parent.postMessage({ type: "bookmarkable-feed-shortcut", key: event.key }, ${target});
-  });</script>`;
-  return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
+    parent.postMessage({ type: "bookmarkable-reader-shortcut", key: event.key }, ${target});
+  });`;
 }

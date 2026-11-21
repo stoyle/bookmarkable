@@ -2,7 +2,16 @@
 import { onMount } from "svelte";
 import Icon from "./Icon.svelte";
 import { dismissibleBackdrop } from "./popup-dismissal.ts";
+import { assetModes } from "./reader-assets.ts";
 import { shortcutKey } from "./shortcuts.ts";
+
+const modeShortcuts = [...assetModes].sort((a, b) =>
+  a.shortcut.localeCompare(b.shortcut)
+)
+  .map(({ shortcut, label }) => ({
+    keys: [shortcut],
+    label: `Switch to ${label}`,
+  }));
 
 type Actions = Record<string, () => boolean | void>;
 let { actions, feedReader = false, frame }: {
@@ -38,6 +47,7 @@ const groups = [
       { keys: ["H"], label: "Toggle passages" },
       { keys: ["A"], label: "Toggle article options" },
       { keys: ["O"], label: "Open original" },
+      ...modeShortcuts,
       { keys: ["Esc"], label: "Return to the list" },
     ],
   },
@@ -58,6 +68,7 @@ const feedGroups = [
       { keys: ["P"], label: "Previous item" },
       { keys: ["M"], label: "Mark read or unread" },
       { keys: ["O"], label: "Open original" },
+      ...modeShortcuts,
       { keys: ["Esc"], label: "Back to Feeds" },
     ],
   },
@@ -98,8 +109,12 @@ function runShortcut(key: string) {
 function handleFrame(event: MessageEvent) {
   if (
     !frame || event.source !== frame.contentWindow || event.origin !== "null" ||
-    event.data?.type !== "bookmarkable-feed-shortcut" ||
+    event.data?.type !== "bookmarkable-reader-shortcut" ||
     typeof event.data.key !== "string" || document.querySelector("dialog[open]")
+  ) return;
+  if (
+    !feedReader &&
+    !assetModes.some(({ shortcut }) => shortcut === event.data.key)
   ) return;
   runShortcut(event.data.key);
 }

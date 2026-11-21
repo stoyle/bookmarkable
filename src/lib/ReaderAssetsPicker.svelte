@@ -88,7 +88,7 @@ function alignPanel() {
     <form method="POST" {action} aria-label="Publisher assets" data-sveltekit-reload>
     {#if layout}<span class="section-label">Publisher assets</span>{/if}
     {#each assetModes as option (option.value)}
-      <button type="submit" name="mode" value={option.value} aria-pressed={option.value === mode}>
+      <button type="submit" name="mode" value={option.value} aria-pressed={option.value === mode} aria-keyshortcuts={option.shortcut}>
         <span><strong>{option.label}</strong><small>{option.detail}</small></span>
         {#if option.value === mode}<Icon name="check" size={16} />{/if}
       </button>
