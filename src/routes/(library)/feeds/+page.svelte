@@ -18,18 +18,33 @@ let sources = $derived(
     ) => [feed.id, feed.title || new URL(feed.url).hostname]),
   ),
 );
+let folderName = $derived(
+  data.folder === "unfiled"
+    ? "Unfiled"
+    : data.folders.find(({ id }) => id === data.folder)?.name,
+);
+let scopedFeeds = $derived(
+  data.subscriptions.filter((feed) =>
+    !data.folder || (feed.folder_id ?? "unfiled") === data.folder
+  ),
+);
 let feedOptions = $derived([
   { value: "", label: "All feeds" },
+  { value: "folder:unfiled", label: "Unfiled" },
+  ...data.folders.map(({ id, name }) => ({
+    value: `folder:${id}`,
+    label: `Folder: ${name}`,
+  })),
   ...data.subscriptions.map((feed) => ({
-    value: feed.id,
+    value: `feed:${feed.id}`,
     label: `${sources.get(feed.id)} (${feed.unread})`,
   })),
 ]);
 let unreadCount = $derived(
   source?.unread ??
-    data.subscriptions.reduce((total, feed) => total + feed.unread, 0),
+    scopedFeeds.reduce((total, feed) => total + feed.unread, 0),
 );
-let issues = $derived(data.subscriptions.filter((feed) => feed.refresh_error));
+let issues = $derived(scopedFeeds.filter((feed) => feed.refresh_error));
 let validating = $state(false);
 let bulkMenu = $state<HTMLDetailsElement>();
 let setup = $state<"add" | "opml" | "closed">();
@@ -52,9 +67,15 @@ let date = $derived(
   }),
 );
 
-function parameters(view = data.view, page = data.page, feed = data.feed) {
+function parameters(
+  view = data.view,
+  page = data.page,
+  feed = data.feed,
+  folder = data.folder,
+) {
   const params = new URLSearchParams();
   if (feed) params.set("feed", feed);
+  if (folder) params.set("folder", folder);
   if (view !== "all") params.set("view", view);
   if (view === "today") {
     const zone = data.timeZone ?? browserTimeZone;
@@ -64,8 +85,13 @@ function parameters(view = data.view, page = data.page, feed = data.feed) {
   return params.toString();
 }
 
-function filtersUrl(view: FeedView, page: number, feed = data.feed) {
-  const query = parameters(view, page, feed);
+function filtersUrl(
+  view: FeedView,
+  page: number,
+  feed = data.feed,
+  folder = data.folder,
+) {
+  const query = parameters(view, page, feed, folder);
   return query ? `/feeds?${query}` : "/feeds";
 }
 
@@ -117,6 +143,7 @@ function rememberPosition(event: MouseEvent) {
   <header class="library-title">
     <h1>Feeds</h1>
     <div class="utility-nav">
+      <a class="button quiet" href="/feeds/manage">Manage feeds</a>
       <button type="button" class="button quiet" aria-expanded={panel === "add"} aria-controls="feed-subscribe"
         onclick={() => setup = panel === "add" ? "closed" : "add"}><Icon name="plus" size={16} /> Add feed</button>
       <button type="button" class="button quiet" aria-expanded={panel === "opml"} aria-controls="feed-opml"
@@ -178,12 +205,15 @@ function rememberPosition(event: MouseEvent) {
     </ul>
   {/if}
 
-  {#if data.subscriptions.length}
+  {#if data.subscriptions.length || data.folders.length}
     <div class="feed-controls utility-nav">
       <div class="feed-picker">
-        <ChoicePicker name="feed" label="Feed" options={feedOptions} value={data.feed ?? ""}
-          searchPlaceholder={feedOptions.length > 8 ? "Find a feed" : undefined}
-          onchange={(feed) => { void goto(filtersUrl(data.view, 1, feed), { reset: false }); }} />
+        <ChoicePicker name="feed" label="Feed or folder" options={feedOptions} value={data.feed ? `feed:${data.feed}` : data.folder ? `folder:${data.folder}` : ""}
+          searchPlaceholder={feedOptions.length > 8 ? "Find a feed or folder" : undefined}
+          onchange={(choice) => {
+            const [kind, id] = choice.split(":");
+            void goto(filtersUrl(data.view, 1, kind === "feed" ? id : null, kind === "folder" ? id : null), { reset: false });
+          }} />
       </div>
       <nav aria-label="Feed reading state" class="utility-nav">
         <a class="button quiet" href={filtersUrl("all", 1)} aria-current={data.view === "all" ? "page" : undefined}>All items</a>
@@ -202,7 +232,7 @@ function rememberPosition(event: MouseEvent) {
               }
             }}>
             <p>Mark all unread items{data.view === "today" ? " from today" : ""}
-              {source ? ` in ${sources.get(source.id)}` : " across all feeds"} as read?</p>
+              {source ? ` in ${sources.get(source.id)}` : folderName ? ` in ${folderName}` : " across all feeds"} as read?</p>
             <button class="button primary">Mark all read</button>
           </form>
         </details>

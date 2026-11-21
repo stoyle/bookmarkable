@@ -91,9 +91,19 @@ export function parseOpml(source: Buffer) {
     const feeds = new Map<string, NewFeedSubscription>();
     let invalid = 0;
     let repeated = 0;
-    for (
-      const outline of body.querySelectorAll("outline[xmlUrl], outline[xmlurl]")
-    ) {
+    const folders = new Map<Element, string>();
+    for (const outline of body.querySelectorAll("outline")) {
+      const parent = folders.get(outline.parentElement!) ?? "";
+      const title = outline.getAttribute("title") ||
+        outline.getAttribute("text") || "";
+      if (!outline.hasAttribute("xmlUrl") && !outline.hasAttribute("xmlurl")) {
+        const name = compact(title.replaceAll("\0", ""), 160);
+        folders.set(
+          outline,
+          compact([parent, name].filter(Boolean).join(" / "), 160).trimEnd(),
+        );
+        continue;
+      }
       const url = subscriptionUrl(
         outline.getAttribute("xmlUrl") ?? outline.getAttribute("xmlurl"),
       );
@@ -101,10 +111,8 @@ export function parseOpml(source: Buffer) {
       else if (feeds.has(url)) repeated++;
       else {feeds.set(url, {
           url,
-          title: compact(
-            outline.getAttribute("title") || outline.getAttribute("text") || "",
-            300,
-          ),
+          title: compact(title, 300),
+          ...(parent ? { folder: parent } : {}),
         });}
     }
     return { feeds: [...feeds.values()], invalid, repeated };

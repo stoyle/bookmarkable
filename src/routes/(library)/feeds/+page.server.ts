@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
+import { feedFolder } from "#lib/feed-folder.ts";
 import { feedView } from "#lib/feed-view.ts";
 import { feedDay } from "#lib/server/feed-day.ts";
 import {
@@ -31,18 +32,27 @@ function feedSelection(url: URL) {
   const day = view === "today"
     ? feedDay(url.searchParams.get("tz"))
     : undefined;
-  return { feed, view, day };
+  return {
+    feed,
+    folder: feedFolder(url.searchParams.get("folder")),
+    view,
+    day,
+  };
 }
 
 export const load: PageServerLoad = async ({ url, depends, cookies }) => {
   depends("app:feeds");
-  const { feed, view, day } = feedSelection(url);
+  const { feed, view, day, folder } = feedSelection(url);
   const requested = Number(url.searchParams.get("page"));
   const page = Number.isSafeInteger(requested)
     ? Math.min(Math.max(requested, 1), 1000)
     : 1;
-  const inbox = await feedInbox(feed, view, page, day);
-  if (feed && !inbox.subscriptions.some(({ id }) => id === feed)) {
+  const inbox = await feedInbox(feed, view, page, day, folder);
+  if (
+    (feed && !inbox.subscriptions.some(({ id }) => id === feed)) ||
+    (folder && folder !== "unfiled" &&
+      !inbox.folders.some(({ id }) => id === folder))
+  ) {
     const context = new URLSearchParams();
     if (view !== "all") context.set("view", view);
     if (day && day.zone !== "UTC") context.set("tz", day.zone);
@@ -51,6 +61,7 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
   return {
     ...inbox,
     feed,
+    folder,
     view,
     page,
     timeZone: day?.zone,
@@ -62,7 +73,7 @@ const validationSlot = requestSlots(2);
 
 export const actions: Actions = {
   markAll: async ({ url }) => {
-    const { feed, view, day } = feedSelection(url);
+    const { feed, view, day, folder } = feedSelection(url);
     if (url.searchParams.has("feed") && !feed) {
       return fail(400, { error: "Choose a valid feed." });
     }
@@ -70,7 +81,10 @@ export const actions: Actions = {
     if (requestedView !== null && requestedView !== view) {
       return fail(400, { error: "Choose a valid feed view." });
     }
-    const marked = await markAllFeedItemsRead(feed, day);
+    if (url.searchParams.has("folder") && !folder) {
+      return fail(400, { error: "Choose a valid folder." });
+    }
+    const marked = await markAllFeedItemsRead(feed, day, folder);
     if (Number(url.searchParams.get("page")) > 1) {
       url.searchParams.delete("/markAll");
       url.searchParams.delete("page");

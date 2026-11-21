@@ -124,7 +124,7 @@ function closeMenuOnEscape(event: KeyboardEvent) {
     <nav id="library-navigation" aria-label="Library" class="nav">
       {#each navigation as item (item.view)}
         {@const active = item.view === "feeds"
-          ? page.url.pathname === "/feeds"
+          ? page.url.pathname === "/feeds" || page.url.pathname.startsWith("/feeds/")
           : libraryPage && filters.view === item.view}
         <a class:active aria-current={active ? "page" : undefined}
           title={sidebarCollapsed ? item.label : undefined}

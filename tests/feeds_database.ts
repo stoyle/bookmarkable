@@ -2,6 +2,13 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { findBookmark, saveBookmark } from "../src/lib/server/bookmarks.ts";
 import { database } from "../src/lib/server/db.ts";
+import {
+  createFeedFolder,
+  listFeedFolders,
+  moveFeedSubscriptions,
+  removeFeedFolder,
+  renameFeedFolder,
+} from "../src/lib/server/feed-folders.ts";
 import { feedDay } from "../src/lib/server/feed-day.ts";
 import {
   feedInbox,
@@ -64,7 +71,19 @@ try {
     assert.equal((await markFeedItem(entry.id, true))?.url, article);
     assert.equal((await feedInbox(id, "unread", 1)).items.length, 1);
     assert.equal((await refresh()).checked, 0);
-    return { id, entry: entry.id };
+    assert.ok(await createFeedFolder("Reading"));
+    assert.equal(await createFeedFolder("reading"), false);
+    const [folder] = await listFeedFolders();
+    assert.equal(await moveFeedSubscriptions([id], folder.id), 1);
+    assert.equal(
+      (await feedInbox(null, "all", 1, undefined, folder.id)).items.length,
+      2,
+    );
+    assert.equal(
+      (await feedInbox(null, "all", 1, undefined, "unfiled")).items.length,
+      0,
+    );
+    return { id, entry: entry.id, folder: folder.id };
   });
   await withLibrary(ownerId, async () => {
     assert.equal((await feedInbox(null, "all", 1)).subscriptions.length, 0);
@@ -73,6 +92,16 @@ try {
     assert.equal(await markAllFeedItemsRead(null), 0);
     assert.equal(await feedReadingItem(feed.entry, null), undefined);
     assert.equal(await unsubscribeFromFeed(feed.id), false);
+    assert.deepEqual(await listFeedFolders(), []);
+    assert.equal(await renameFeedFolder(feed.folder, "Foreign"), false);
+    assert.equal(await removeFeedFolder(feed.folder), false);
+    assert.equal(await moveFeedSubscriptions([feed.id], null), 0);
+    const ownedFeed = await subscribeToFeed(
+      "https://example.org/owner-test.xml",
+    );
+    assert.ok(ownedFeed);
+    assert.equal(await moveFeedSubscriptions([ownedFeed], feed.folder), 0);
+    assert.ok(await unsubscribeFromFeed(ownedFeed));
   });
   await database().query(
     "UPDATE feed_subscriptions SET next_refresh_at = now() WHERE id = $1",
@@ -120,6 +149,25 @@ try {
     assert.equal(await feedUnreadCount(), 1);
     assert.equal(await markAllFeedItemsRead(null), 1);
     assert.equal(await feedUnreadCount(), 0);
+    await markFeedItem(updated.id, false);
+    assert.equal(await markAllFeedItemsRead(null, undefined, "unfiled"), 0);
+    assert.equal(await markAllFeedItemsRead(null, undefined, feed.folder), 1);
+    assert.equal(
+      (await feedReadingItem(updated.id, null, undefined, "unfiled"))
+        ?.previous_id,
+      null,
+    );
+    assert.equal(
+      (await feedReadingItem(updated.id, null, undefined, feed.folder))
+        ?.previous_id,
+      other.id,
+    );
+    assert.ok(await renameFeedFolder(feed.folder, "Read this"));
+    assert.ok(await removeFeedFolder(feed.folder));
+    assert.equal(
+      (await feedInbox(null, "all", 1, undefined, "unfiled")).items.length,
+      2,
+    );
     const direct = await saveBookmark({ url: article, readLater: false });
     assert.ok((await findBookmark(direct.id))?.read_at);
     const queued = await saveBookmark({ url: secondArticle });
@@ -133,10 +181,11 @@ try {
     assert.ok(await findBookmark(direct.id));
     assert.ok(await subscribeToFeed(feedUrl));
     const imported = await subscribeToFeeds([
-      { url: feedUrl, title: "Do not overwrite" },
+      { url: feedUrl, title: "Do not overwrite", folder: "Skipped folder" },
       ...Array.from({ length: 50 }, (_, index) => ({
         url: `https://example.org/feed-${index}`,
         title: `Feed ${index}`,
+        folder: index % 2 ? "Tech" : "tech",
       })),
     ]);
     assert.equal(imported.inserted.length, 49);
@@ -144,6 +193,13 @@ try {
     assert.equal(imported.overLimit, 1);
     const inbox = await feedInbox(null, "all", 1);
     assert.equal(inbox.subscriptions.length, 50);
+    assert.equal(inbox.folders.length, 1);
+    assert.equal(
+      inbox.subscriptions.filter(({ folder_id }) =>
+        folder_id === inbox.folders[0].id
+      ).length,
+      49,
+    );
     assert.equal(
       inbox.subscriptions.find(({ url }) => url === feedUrl)?.title,
       "",

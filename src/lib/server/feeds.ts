@@ -1,3 +1,4 @@
+import { listFeedFolders } from "./feed-folders.ts";
 import type { FeedView } from "../feed-view.ts";
 import type { FeedDay } from "./feed-day.ts";
 import { bookmarkDigest } from "./bookmarks.ts";
@@ -14,6 +15,7 @@ interface Subscription {
   id: string;
   title: string;
   url: string;
+  folder_id: string | null;
   refreshed_at: Date | null;
   refresh_error: string | null;
   unread: number;
@@ -41,10 +43,11 @@ export function feedInbox(
   view: FeedView,
   page: number,
   day?: FeedDay,
+  folder: string | null = null,
 ) {
   return withLibraryRead(async () => {
     const { rows: subscriptions } = await libraryQuery<Subscription>(
-      `SELECT f.id, f.title, f.url, f.refreshed_at, f.refresh_error,
+      `SELECT f.id, f.title, f.url, f.folder_id, f.refreshed_at, f.refresh_error,
          count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread
        FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id
        GROUP BY f.id ORDER BY lower(f.title), f.id`,
@@ -60,6 +63,7 @@ export function feedInbox(
        WHERE ($1::uuid IS NULL OR i.feed_id = $1) AND (NOT $2::boolean OR i.read_at IS NULL)
          AND ($5::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $5
            AND coalesce(i.published_at, i.discovered_at) < $6::timestamptz)
+         AND ($7::text IS NULL OR coalesce(f.folder_id::text, 'unfiled') = $7)
        ORDER BY displayed_at DESC, i.id DESC LIMIT $3 OFFSET $4`,
       [
         feed,
@@ -68,10 +72,12 @@ export function feedInbox(
         (page - 1) * pageSize,
         day?.start ?? null,
         day?.end ?? null,
+        folder,
       ],
     );
     return {
       subscriptions,
+      folders: await listFeedFolders(),
       items: rows.slice(0, pageSize),
       hasNext: rows.length > pageSize,
     };
@@ -97,10 +103,22 @@ export async function subscribeToFeeds(feeds: readonly NewFeedSubscription[]) {
       0,
       Math.max(0, feedSubscriptionLimit - known.size),
     );
+    const folders = selected.flatMap(({ folder }) => folder ? [folder] : []);
+    if (folders.length) {
+      await client.query(
+        `INSERT INTO feed_folders (name)
+         SELECT DISTINCT ON (lower(name)) name FROM unnest($1::text[]) WITH ORDINALITY AS input(name, position)
+         ORDER BY lower(name), position
+         ON CONFLICT (owner_id, lower(name)) DO UPDATE SET name = feed_folders.name`,
+        [folders],
+      );
+    }
     const { rows: inserted } = selected.length
       ? await client.query<{ id: string }>(
-        `INSERT INTO feed_subscriptions (url, title)
-         SELECT url, coalesce(title, '') FROM jsonb_to_recordset($1::jsonb) AS input(url text, title text)
+        `INSERT INTO feed_subscriptions (url, title, folder_id)
+         SELECT input.url, coalesce(input.title, ''), f.id
+         FROM jsonb_to_recordset($1::jsonb) AS input(url text, title text, folder text)
+         LEFT JOIN feed_folders f ON f.owner_id = library_user_id() AND lower(f.name) = lower(input.folder)
          ON CONFLICT (owner_id, url) DO NOTHING RETURNING id`,
         [JSON.stringify(selected)],
       )
@@ -159,15 +177,20 @@ export async function feedUnreadCount() {
   return rows[0].count;
 }
 
-export async function markAllFeedItemsRead(feed: string | null, day?: FeedDay) {
+export async function markAllFeedItemsRead(
+  feed: string | null,
+  day?: FeedDay,
+  folder: string | null = null,
+) {
   const { rowCount } = await libraryQuery(
     `UPDATE feed_items i SET read_at = now()
      FROM feed_subscriptions f
      WHERE i.feed_id = f.id AND i.read_at IS NULL
        AND ($1::uuid IS NULL OR i.feed_id = $1)
        AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $2
-         AND coalesce(i.published_at, i.discovered_at) < $3::timestamptz)`,
-    [feed, day?.start ?? null, day?.end ?? null],
+         AND coalesce(i.published_at, i.discovered_at) < $3::timestamptz)
+       AND ($4::text IS NULL OR coalesce(f.folder_id::text, 'unfiled') = $4)`,
+    [feed, day?.start ?? null, day?.end ?? null, folder],
   );
   return rowCount ?? 0;
 }
@@ -308,6 +331,7 @@ export async function feedReadingItem(
   id: string,
   feed: string | null,
   day?: FeedDay,
+  folder: string | null = null,
 ) {
   const { rows } = await libraryQuery<ReadingItem>(
     `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.read_at,
@@ -317,6 +341,7 @@ export async function feedReadingItem(
        b.archived_at AS bookmark_archived_at, b.trashed_at AS bookmark_trashed_at,
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
          WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
+           AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
            AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3
              AND coalesce(j.published_at, j.discovered_at) < $4::timestamptz)
            AND (coalesce(j.published_at, j.discovered_at), j.id)
@@ -325,6 +350,7 @@ export async function feedReadingItem(
          LIMIT 1) AS previous_id,
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
          WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id) AND j.read_at IS NULL
+           AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
            AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3
              AND coalesce(j.published_at, j.discovered_at) < $4::timestamptz)
            AND (coalesce(j.published_at, j.discovered_at), j.id)
@@ -335,7 +361,7 @@ export async function feedReadingItem(
      LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
        AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
      WHERE i.id = $1 AND ($2::uuid IS NULL OR i.feed_id = $2)`,
-    [id, feed, day?.start ?? null, day?.end ?? null],
+    [id, feed, day?.start ?? null, day?.end ?? null, folder],
   );
   return rows[0];
 }

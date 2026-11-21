@@ -118,7 +118,11 @@ export async function validateOpmlFeeds(
     const result = results[index];
     if (result?.feeds) {
       const [source] = result.feeds;
-      verified.push({ ...source, title: feed.title || source.title });
+      verified.push({
+        ...source,
+        title: feed.title || source.title,
+        ...(feed.folder ? { folder: feed.folder } : {}),
+      });
     } else if (result) {
       issues.push({ ...feed, error: result.error });
     }

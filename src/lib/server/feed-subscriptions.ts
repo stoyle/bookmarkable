@@ -3,6 +3,7 @@ import { saveInput } from "../bookmark-input.ts";
 export interface NewFeedSubscription {
   url: string;
   title?: string;
+  folder?: string;
 }
 
 export function subscriptionUrl(value: unknown) {

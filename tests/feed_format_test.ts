@@ -27,16 +27,17 @@ Deno.test("OPML imports nested subscriptions and skips duplicate and invalid URL
     <opml version="2.0"><body><outline text="News">
       <outline text="First feed" xmlUrl="https://example.org/rss#feeds"/>
       <outline title="Duplicate" xmlUrl="https://example.org/rss"/>
-      <outline title="Second feed" xmlurl="https://example.org/atom?format=xml&amp;language=en"/>
+      <outline text="Tech"><outline title="Second feed" xmlurl="https://example.org/atom?format=xml&amp;language=en"/></outline>
       <outline text="Invalid" xmlUrl="file:///tmp/private"/>
       <outline text="Non-standard port" xmlUrl="https://example.org:8181/feed"/>
       <outline text="Website only" htmlUrl="https://example.org/"/>
     </outline></body></opml>`));
   assert.deepEqual(list, {
     feeds: [
-      { title: "First feed", url: "https://example.org/rss" },
+      { title: "First feed", url: "https://example.org/rss", folder: "News" },
       {
         title: "Second feed",
+        folder: "News / Tech",
         url: "https://example.org/atom?format=xml&language=en",
       },
     ],
@@ -155,11 +156,15 @@ Deno.test("discovery follows a feed directory and returns only readable feeds", 
   assert.equal(requested.length, 5);
 });
 
-Deno.test("OPML validation skips broken feeds and keeps approved titles", async () => {
+Deno.test("OPML validation skips broken feeds and keeps the imported title and folder", async () => {
   const { validateOpmlFeeds } = await import(
     "../src/lib/server/feed-validation.ts"
   );
-  const valid = { url: "https://publisher.test/feed", title: "Custom title" };
+  const valid = {
+    url: "https://publisher.test/feed",
+    title: "Custom title",
+    folder: "News / Tech",
+  };
   const invalid = { url: "https://publisher.test/missing", title: "Missing" };
   const result = await validateOpmlFeeds(
     [invalid, valid],
