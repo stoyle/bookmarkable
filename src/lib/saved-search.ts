@@ -19,5 +19,5 @@ export function savedSearchPath(input: unknown) {
   const filters = readLibraryFilters(new URLSearchParams(path.slice(2)));
   if (filters.view === "trash") return null;
   const result = libraryUrl({ ...filters, page: 1 });
-  return result === "/" ? null : result;
+  return result === libraryUrl() ? null : result;
 }

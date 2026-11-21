@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { tourPath, tourStep, tourSteps } from "../src/lib/onboarding.ts";
+import {
+  onboardingReturn,
+  tourPath,
+  tourStep,
+  tourSteps,
+} from "../src/lib/onboarding.ts";
 
 Deno.test("the tour opens at the first step and preserves Account replay between steps", () => {
   assert.equal(tourStep(null), "welcome");
@@ -11,4 +16,27 @@ Deno.test("the tour opens at the first step and preserves Account replay between
     assert.equal(url.searchParams.get("replay"), "1");
   }
   assert.equal(tourPath("welcome"), "/onboarding");
+});
+
+Deno.test("the tour can resume a local sign-in destination without dropping its fragment", () => {
+  const origin = "https://bookmarkable.example";
+  assert.equal(
+    onboardingReturn("/capture#url=example", origin),
+    "/capture#url=example",
+  );
+  assert.equal(
+    onboardingReturn("/feeds?view=today", origin),
+    "/feeds?view=today",
+  );
+  for (
+    const url of [
+      "//outside.example",
+      "/\\outside.example",
+      "/onboarding?step=read",
+      "/login",
+      "/auth",
+    ]
+  ) {
+    assert.equal(onboardingReturn(url, origin), null);
+  }
 });

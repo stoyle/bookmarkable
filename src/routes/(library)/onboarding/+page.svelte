@@ -1,7 +1,12 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import Icon from "#lib/Icon.svelte";
-import { tourPath, tourSteps } from "#lib/onboarding.ts";
+import {
+  onboardingReturn,
+  onboardingReturnKey,
+  tourPath,
+  tourSteps,
+} from "#lib/onboarding.ts";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
@@ -156,8 +161,22 @@ let matches = $derived(
       {/if}
       <form method="POST" use:enhance={() => {
         closing = true;
-        return async ({ update }) => {
-          try { await update(); } finally { closing = false; }
+        return async ({ result, update }) => {
+          try {
+            let target = null;
+            if (result.type === "redirect" && !data.replay) {
+              try {
+                target = onboardingReturn(sessionStorage.getItem(onboardingReturnKey), location.origin);
+                sessionStorage.removeItem(onboardingReturnKey);
+              } catch {
+                // Use the normal tour redirect when storage is unavailable.
+              }
+            }
+            if (target) location.replace(target);
+            else await update();
+          } finally {
+            closing = false;
+          }
         };
       }}>
         {#if stepIndex === tourSteps.length - 1}

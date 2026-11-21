@@ -48,3 +48,13 @@ Deno.test("repeat tag query parameters keep combinations and remove duplicates",
   assert.deepEqual(filters.tags, ["wood", "norwegian"]);
   assert.equal(libraryReturn(from), "/?tag=wood&tag=norwegian");
 });
+
+Deno.test("the library has an explicit unfiltered URL and existing filtered links still work", () => {
+  assert.equal(libraryUrl(), "/?view=library");
+  assert.equal(libraryReturn("/"), "/?view=library");
+  assert.equal(libraryUrl({ view: "queue" }), "/?view=queue");
+  assert.equal(
+    readLibraryFilters(new URLSearchParams("q=old")).view,
+    "library",
+  );
+});

@@ -27,5 +27,6 @@ export async function usePasskey(
   const response = request.action === "login"
     ? await startAuthentication({ optionsJSON })
     : await startRegistration({ optionsJSON });
-  await authRequest({ action: "verify", response });
+  const result = await authRequest({ action: "verify", response });
+  return { onboardingPending: result.onboardingPending === true };
 }

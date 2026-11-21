@@ -1,4 +1,6 @@
 <script lang="ts">
+import { page } from "$app/state";
+import CommandPalette from "#lib/CommandPalette.svelte";
 import { invalidate } from "$app/navigation";
 import { onMount } from "svelte";
 import { readTheme, themeKey } from "#lib/theme.ts";
@@ -125,3 +127,6 @@ $effect(() => {
 </script>
 
 {@render children()}
+{#if data.signedIn && page.url.pathname !== "/onboarding"}
+  <CommandPalette admin={data.isAdmin} />
+{/if}

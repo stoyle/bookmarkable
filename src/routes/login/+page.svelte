@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
+import { onboardingReturnKey } from "#lib/onboarding.ts";
 import { usePasskey } from "#lib/passkey-client.ts";
 
 let invite = $state("");
@@ -34,10 +35,18 @@ async function submit(event: SubmitEvent) {
   busy = true;
   notice = "";
   try {
-    await usePasskey(
+    const { onboardingPending } = await usePasskey(
       invite ? { action: "invite", name, token: invite } : { action: "login" },
     );
-    location.replace(destination + capture);
+    const target = destination + capture;
+    try {
+      if (onboardingPending) {
+        sessionStorage.setItem(onboardingReturnKey, target);
+      } else sessionStorage.removeItem(onboardingReturnKey);
+    } catch {
+      // The tour can still open when browser storage is unavailable.
+    }
+    location.replace(onboardingPending ? "/onboarding" : target);
   } catch (error) {
     notice = error instanceof DOMException && error.name === "NotAllowedError"
       ? "Passkey setup or sign-in was canceled. Try again when you’re ready."

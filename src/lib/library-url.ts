@@ -67,13 +67,13 @@ export function libraryUrl({
   if (status && view !== "queue") params.set("status", status);
   if (sort && view === "queue") params.set("sort", sort);
   if (page > 1) params.set("page", String(page));
-  return params.size ? `/?${params}` : "/";
+  return params.size ? `/?${params}` : "/?view=library";
 }
 
 export function libraryReturn(input: unknown) {
   if (
     typeof input !== "string" || input.length > 8000 || !input.startsWith("/?")
-  ) return "/";
+  ) return libraryUrl();
   return libraryUrl(readLibraryFilters(new URLSearchParams(input.slice(2))));
 }
 

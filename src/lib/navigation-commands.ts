@@ -1,0 +1,39 @@
+export const commandPaletteEvent = "bookmarkable-command-palette";
+
+export function openCommandPalette() {
+  globalThis.dispatchEvent(new Event(commandPaletteEvent));
+}
+
+const destinations = [
+  { label: "Read later", href: "/?view=queue", terms: "queue home" },
+  { label: "Feeds", href: "/feeds", terms: "rss atom" },
+  { label: "Library", href: "/?view=library", terms: "bookmarks search" },
+  { label: "Archived", href: "/?view=archive", terms: "archive" },
+  { label: "Trash", href: "/?view=trash", terms: "deleted" },
+  {
+    label: "Manage feeds",
+    href: "/feeds/manage",
+    terms: "folders subscriptions rss atom",
+  },
+  { label: "Saved searches", href: "/saved-searches", terms: "filters" },
+  { label: "Capture queue", href: "/capture/queue", terms: "downloads jobs" },
+  { label: "Tags", href: "/tags", terms: "labels" },
+  { label: "Library health", href: "/health", terms: "links problems" },
+  { label: "Import bookmarks", href: "/import", terms: "upload" },
+  { label: "Export library", href: "/export", terms: "download opml backup" },
+  { label: "Account", href: "/account", terms: "settings sessions passkeys" },
+];
+
+export function navigationCommands(query: string, admin: boolean) {
+  const terms = query.toLowerCase().trim().split(/\s+/u);
+  const commands = admin
+    ? [...destinations, {
+      label: "Invitations",
+      href: "/admin",
+      terms: "admin users members",
+    }]
+    : destinations;
+  return commands.filter(({ label, terms: aliases }) =>
+    terms.every((term) => `${label.toLowerCase()} ${aliases}`.includes(term))
+  );
+}

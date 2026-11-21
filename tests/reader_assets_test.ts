@@ -79,7 +79,13 @@ Deno.test("Original reports its first position before the frame's assets finish 
     }]);
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "2" }));
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "o" }));
-    assert.equal(messages.length, 2);
+    window.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "k", metaKey: true }),
+    );
+    assert.equal(messages.length, 3);
+    assert.deepEqual(JSON.parse(JSON.stringify(messages[2])), {
+      type: "bookmarkable-command-palette",
+    });
     assert.deepEqual(JSON.parse(JSON.stringify(messages[1])), {
       type: "bookmarkable-reader-shortcut",
       key: "2",

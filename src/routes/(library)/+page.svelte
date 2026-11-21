@@ -384,7 +384,7 @@ function actionUrl(name: string) {
         void updateSearch();
       }}
     >
-      {#if filters.view !== "library"}<input type="hidden" name="view" value={filters.view}>{/if}
+      <input type="hidden" name="view" value={filters.view}>
       <label class="visually-hidden" for="search">Search bookmarks</label>
       <div class="input-group">
         <Icon name="search" size={18} />
@@ -675,7 +675,7 @@ function actionUrl(name: string) {
         {#if hasFilters}
           <p>Try a different search or clear your filters.</p>
         {:else if filters.view === "queue"}
-          <a href="/">Browse the library <Icon name="arrow-right" size={15} /></a>
+          <a href="/?view=library">Browse the library <Icon name="arrow-right" size={15} /></a>
         {:else if filters.view === "library"}
           <p>Save a link to add your first article.</p>
         {/if}

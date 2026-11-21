@@ -127,7 +127,7 @@ async function run(operation: "preview" | "import") {
         {#if imported.added}<p>Article capture continues in the background while Bookmarkable is running.</p>{/if}
         <div class="capture-links">
           <a class="button primary" href="/capture/queue">View capture queue</a>
-          <a href="/">Open library</a>
+          <a href="/?view=library">Open library</a>
         </div>
       </section>
     {/if}

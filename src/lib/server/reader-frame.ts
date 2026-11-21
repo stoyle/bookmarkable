@@ -1,3 +1,4 @@
+import { commandPaletteEvent } from "../navigation-commands.ts";
 import { assetModes } from "../reader-assets.ts";
 
 const modeKeys = assetModes.map(({ shortcut }) => shortcut);
@@ -69,8 +70,15 @@ export function attachFeedFrameShortcuts(
 
 function forwardShortcuts(keys: readonly string[], target: string) {
   return `addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey) return;
+    if (event.key.toLowerCase() === "k" && !event.shiftKey && event.metaKey !== event.ctrlKey) {
+      event.preventDefault();
+      parent.postMessage({ type: ${
+    JSON.stringify(commandPaletteEvent)
+  } }, ${target});
+      return;
+    }
     if (!${JSON.stringify(keys)}.includes(event.key) ||
-      event.defaultPrevented || event.isComposing || event.repeat || event.altKey ||
       event.ctrlKey || event.metaKey || (event.shiftKey && event.key !== "?")) return;
     event.preventDefault();
     parent.postMessage({ type: "bookmarkable-reader-shortcut", key: event.key }, ${target});

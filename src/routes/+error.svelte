@@ -48,7 +48,7 @@ let message = $derived(
   <main class="error-card" aria-labelledby="error-title">
     <h1 id="error-title">{message.title}</h1>
     <p>{message.text}</p>
-    <a class="button primary" href="/">
+    <a class="button primary" href="/?view=library">
       <Icon name="arrow-left" size={16} /> Back to library
     </a>
   </main>

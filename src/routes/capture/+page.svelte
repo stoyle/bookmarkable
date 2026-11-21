@@ -95,7 +95,7 @@ onMount(() => {
       {#if !shared && (link || failed)}
         <button type="button" class="button quiet" onclick={() => window.close()}>Close</button>
       {/if}
-      {#if (shared && input) || failed}<a href="/">{shared && input && !link && !failed ? "Cancel" : "Open library"}</a>{/if}
+      {#if (shared && input) || failed}<a href="/?view=library">{shared && input && !link && !failed ? "Cancel" : "Open library"}</a>{/if}
     </div>
     <noscript>Enable JavaScript to save this link, or paste it into the library.</noscript>
   </div>

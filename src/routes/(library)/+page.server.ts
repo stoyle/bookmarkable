@@ -49,6 +49,7 @@ export const load: PageServerLoad = async (
   ) {
     redirect(303, "/onboarding");
   }
+  if (!url.search) redirect(303, libraryUrl({ view: "queue" }));
   depends("app:library");
   const filters = readLibraryFilters(url.searchParams);
   const { library, ...libraryDetails } = await withLibraryRead(async () => ({

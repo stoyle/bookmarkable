@@ -107,9 +107,10 @@ async function saveSession(
   userAgent: string,
 ) {
   const token = secretToken();
-  await client.query(
+  const { rows } = await client.query<{ onboarding_pending: boolean }>(
     `INSERT INTO app_sessions (token_hash, user_id, expires_at, browser_label)
-     VALUES ($1, $2, now() + make_interval(secs => $3), $4)`,
+     VALUES ($1, $2, now() + make_interval(secs => $3), $4)
+     RETURNING (SELECT onboarding_pending FROM app_users WHERE id = $2) AS onboarding_pending`,
     [
       tokenHash(token),
       userId,
@@ -117,7 +118,7 @@ async function saveSession(
       sessionBrowserLabel(userAgent) ?? null,
     ],
   );
-  return { token };
+  return { token, onboardingPending: rows[0].onboarding_pending };
 }
 
 export async function finishCeremony(
@@ -200,10 +201,13 @@ export async function finishCeremony(
         if (!invite.rows[0]) return;
         if (invite.rows[0].setup_user_id) {
           if (invite.rows[0].setup_user_id !== ceremony.user_id) return;
-          await client.query("UPDATE app_users SET name = $1 WHERE id = $2", [
-            ceremony.display_name,
-            ceremony.user_id,
-          ]);
+          await client.query(
+            "UPDATE app_users SET name = $1, onboarding_pending = true WHERE id = $2",
+            [
+              ceremony.display_name,
+              ceremony.user_id,
+            ],
+          );
         } else {
           await client.query(
             "INSERT INTO app_users (id, name) VALUES ($1, $2)",
@@ -231,7 +235,7 @@ export async function finishCeremony(
       );
       result = ceremony.kind === "invite"
         ? await saveSession(client, ceremony.user_id, userAgent)
-        : { token: undefined };
+        : { token: undefined, onboardingPending: false };
     }
     await client.query("COMMIT");
     committed = true;

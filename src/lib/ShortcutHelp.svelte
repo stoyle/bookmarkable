@@ -2,6 +2,10 @@
 import { onMount } from "svelte";
 import Icon from "./Icon.svelte";
 import { dismissibleBackdrop } from "./popup-dismissal.ts";
+import {
+  commandPaletteEvent,
+  openCommandPalette,
+} from "./navigation-commands.ts";
 import { assetModes } from "./reader-assets.ts";
 import { shortcutKey } from "./shortcuts.ts";
 
@@ -54,6 +58,11 @@ const groups = [
   {
     name: "Anywhere",
     shortcuts: [
+      {
+        keys: ["⌘", "K"],
+        alternative: ["Ctrl", "K"],
+        label: "Open command palette",
+      },
       { keys: ["?"], label: "Show shortcuts" },
       { keys: ["Esc"], label: "Close a dialog" },
     ],
@@ -109,8 +118,15 @@ function runShortcut(key: string) {
 function handleFrame(event: MessageEvent) {
   if (
     !frame || event.source !== frame.contentWindow || event.origin !== "null" ||
+    document.querySelector("dialog[open]")
+  ) return;
+  if (event.data?.type === commandPaletteEvent) {
+    openCommandPalette();
+    return;
+  }
+  if (
     event.data?.type !== "bookmarkable-reader-shortcut" ||
-    typeof event.data.key !== "string" || document.querySelector("dialog[open]")
+    typeof event.data.key !== "string"
   ) return;
   if (
     !feedReader &&

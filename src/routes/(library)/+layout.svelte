@@ -3,6 +3,7 @@ import { afterNavigate } from "$app/navigation";
 import { page } from "$app/state";
 import { onMount } from "svelte";
 import Icon from "#lib/Icon.svelte";
+import { openCommandPalette } from "#lib/navigation-commands.ts";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import { libraryUrl, readLibraryFilters } from "#lib/library-url.ts";
 import type { LayoutProps } from "./$types";
@@ -108,6 +109,10 @@ function closeMenuOnEscape(event: KeyboardEvent) {
         <span class="brand-name"
           class:desktop-sidebar-label-hidden={sidebarCollapsed}>Bookmarkable</span>
       </a>
+      {#if page.url.pathname !== "/onboarding"}
+        <button type="button" class="button icon-only" aria-label="Open command palette" title="Go to (⌘K or Ctrl+K)"
+          aria-keyshortcuts="Meta+K Control+K" onclick={openCommandPalette}><Icon name="search" size={17} /></button>
+      {/if}
       <button type="button" class="button icon-only sidebar-toggle"
         aria-expanded={!sidebarCollapsed} aria-controls="library-navigation"
         aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}

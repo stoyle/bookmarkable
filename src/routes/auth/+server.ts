@@ -112,7 +112,10 @@ export const POST: RequestHandler = async (
         maxAge: sessionSeconds,
       });
     }
-    return Response.json({ ok: true });
+    return Response.json({
+      ok: true,
+      onboardingPending: result.onboardingPending,
+    });
   }
   const result = await beginCeremony(
     action,

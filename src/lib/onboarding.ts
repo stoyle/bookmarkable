@@ -10,3 +10,21 @@ export function tourPath(step: (typeof tourSteps)[number], replay = false) {
   if (replay) query.set("replay", "1");
   return query.size ? `/onboarding?${query}` : "/onboarding";
 }
+
+export const onboardingReturnKey = "bookmarkable.onboarding-return";
+
+export function onboardingReturn(value: string | null, origin: string) {
+  if (
+    !value?.startsWith("/") || value.startsWith("//") || value.includes("\\")
+  ) {
+    return null;
+  }
+  const url = URL.parse(value, origin);
+  if (
+    !url || url.origin !== origin || url.pathname.startsWith("//") ||
+    ["/onboarding", "/login", "/auth"].includes(
+      url.pathname.replace(/\/+$/, ""),
+    )
+  ) return null;
+  return url.pathname + url.search + url.hash;
+}
