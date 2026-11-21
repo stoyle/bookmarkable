@@ -5,6 +5,33 @@ import type { PublisherDomainPolicy } from "./publisher-domains.ts";
 
 export type DirectSources = Record<DirectAsset, Set<string>>;
 
+function* imageCandidates(value: string) {
+  const token = /[,\t\n\f\r ]*([^,\t\n\f\r ][^\t\n\f\r ]*)/y;
+  while (token.lastIndex < value.length) {
+    const match = token.exec(value);
+    if (!match) break;
+    const rawUrl = match[1];
+    let endOfUrl = rawUrl.length;
+    while (rawUrl[endOfUrl - 1] === ",") endOfUrl--;
+    const url = rawUrl.slice(0, endOfUrl);
+    let descriptor = "";
+    // Commas inside a URL are literal. Only trailing commas end a candidate
+    // before its optional descriptor.
+    if (endOfUrl === rawUrl.length) {
+      const comma = value.indexOf(",", token.lastIndex);
+      const end = comma === -1 ? value.length : comma;
+      descriptor = value.slice(token.lastIndex, end).trim();
+      token.lastIndex = end;
+    }
+    if (
+      !descriptor ||
+      /^(?:[0-9]+w|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)x)$/.test(descriptor)
+    ) {
+      yield { url, descriptor };
+    }
+  }
+}
+
 function filterImages(
   root: ParentNode,
   filter: (url: string, kind: "image") => string | null,
@@ -19,11 +46,10 @@ function filterImages(
     }
   }
   for (const element of root.querySelectorAll("img[srcset], source[srcset]")) {
-    const candidates = (element.getAttribute("srcset") ?? "")
-      .matchAll(/(?:^|,)\s*([^\s,]+)(?:\s+([0-9.]+[wx]))?(?=\s*(?:,|$))/g);
+    const candidates = imageCandidates(element.getAttribute("srcset") ?? "");
     const allowed: string[] = [];
-    for (const [, value, descriptor] of candidates) {
-      if (value.startsWith("data:")) continue;
+    for (const { url: value, descriptor } of candidates) {
+      if (/^data:/i.test(value)) continue;
       const url = filter(value, "image");
       if (url) allowed.push(descriptor ? `${url} ${descriptor}` : url);
     }

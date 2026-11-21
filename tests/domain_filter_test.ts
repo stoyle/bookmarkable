@@ -148,3 +148,29 @@ Deno.test("Direct Reader removes listed image sources and leaves allowed images"
   assert.match(result.html, /news\.example\/photo/);
   assert.match(result.notice, /tracker\.example/);
 });
+
+Deno.test("Direct preserves commas in responsive image URLs while blocking listed candidates", () => {
+  const source = "https://news.example/story";
+  const result = filterDirectSnapshot(
+    `<picture><source srcset="/wide?fit=1440,810 1440w, https://tracker.example/t?fit=2,2 2w">
+    <img src="/photo" srcset="/photo?fit=720,480 720w, /photo?fit=360,240 360w"></picture>
+    <img srcset="/one, /two 2x">`,
+    source,
+    filtered,
+  );
+  const root = JSDOM.fragment(result.html);
+  assert.equal(
+    root.querySelector("source")?.getAttribute("srcset"),
+    "https://news.example/wide?fit=1440,810 1440w",
+  );
+  const [photo, simple] = root.querySelectorAll("img");
+  assert.equal(
+    photo.getAttribute("srcset"),
+    "https://news.example/photo?fit=720,480 720w, https://news.example/photo?fit=360,240 360w",
+  );
+  assert.equal(
+    simple.getAttribute("srcset"),
+    "https://news.example/one, https://news.example/two 2x",
+  );
+  assert.deepEqual([...result.sources.image], ["https://news.example"]);
+});
