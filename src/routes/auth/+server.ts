@@ -5,6 +5,7 @@ import type {
 import { dev } from "$app/env";
 import { z } from "zod";
 import {
+  accountCookieOptions,
   ceremonyCookie,
   ceremonySeconds,
   passkeyOrigin,
@@ -68,15 +69,9 @@ export const POST: RequestHandler = async (
     return failure(429, "Try again in a minute.");
   }
 
-  const secure = origin.startsWith("https:");
-  const sessionName = sessionCookie(secure);
-  const ceremonyName = ceremonyCookie(secure);
-  const cookieSettings = {
-    path: "/",
-    httpOnly: true,
-    secure,
-    sameSite: "lax" as const,
-  };
+  const cookieSettings = accountCookieOptions(dev, url);
+  const sessionName = sessionCookie(cookieSettings.secure);
+  const ceremonyName = ceremonyCookie(cookieSettings.secure);
   const action = input.data.action;
   if (action === "invite" && locals.account) {
     return failure(409, "Sign out or open this invite in a private window.");

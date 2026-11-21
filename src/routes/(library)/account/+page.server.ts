@@ -1,7 +1,12 @@
+import { dev } from "$app/env";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { deleteMemberAccount } from "#lib/server/account-deletion.ts";
-import { ceremonyCookie, sessionCookie } from "#lib/server/accounts.ts";
+import {
+  accountCookieOptions,
+  ceremonyCookie,
+  sessionCookie,
+} from "#lib/server/accounts.ts";
 import { database } from "#lib/server/db.ts";
 import { activeSessions, revokeOtherSessions } from "#lib/server/sessions.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -56,9 +61,9 @@ export const actions: Actions = {
     if (!await deleteMemberAccount(account.id)) {
       return fail(409, { error: "This account is no longer available." });
     }
-    const secure = url.protocol === "https:";
-    cookies.delete(sessionCookie(secure), { path: "/", secure });
-    cookies.delete(ceremonyCookie(secure), { path: "/", secure });
+    const options = accountCookieOptions(dev, url);
+    cookies.delete(sessionCookie(options.secure), options);
+    cookies.delete(ceremonyCookie(options.secure), options);
     redirect(303, "/login");
   },
 };

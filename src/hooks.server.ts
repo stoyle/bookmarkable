@@ -10,6 +10,7 @@ import { purgeExpiredTrash } from "#lib/server/bookmarks.ts";
 import { captureNext, captureWorkerLimit } from "#lib/server/capture.ts";
 import type { Handle } from "@sveltejs/kit/hooks";
 import {
+  accountCookieOptions,
   accountFromSession,
   authOrigin,
   developmentAccount,
@@ -100,7 +101,9 @@ export const handle: Handle = async ({ event, resolve }) => {
   let account;
   if (!standalonePage) {
     const session = await accountFromSession(
-      event.cookies.get(sessionCookie(event.url.protocol === "https:")),
+      event.cookies.get(
+        sessionCookie(accountCookieOptions(dev, event.url).secure),
+      ),
     );
     const selection = developmentUserForRequest(
       dev,

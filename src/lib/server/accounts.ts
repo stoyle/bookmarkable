@@ -15,6 +15,16 @@ export const ceremonySeconds = 5 * 60;
 export const tokenPattern = /^[a-f0-9]{64}$/;
 export const loopbackHosts = ["localhost", "127.0.0.1", "[::1]"];
 
+export function accountCookieOptions(development: boolean, url: URL) {
+  return {
+    path: "/",
+    httpOnly: true,
+    secure: !(development && url.protocol === "http:" &&
+      loopbackHosts.includes(url.hostname)),
+    sameSite: "lax" as const,
+  };
+}
+
 export interface Account {
   id: string;
   name: string;

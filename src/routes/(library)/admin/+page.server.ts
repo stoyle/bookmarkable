@@ -4,6 +4,7 @@ import { z } from "zod";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import {
   type Account,
+  accountCookieOptions,
   passkeyOrigin,
   secretToken,
   sessionCookie,
@@ -68,8 +69,8 @@ export const actions: Actions = {
     const result = await revokeAccountSessions(admin, id.data);
     if (!result) error(404, "Page not found.");
     if (result.signedOut) {
-      const secure = url.protocol === "https:";
-      cookies.delete(sessionCookie(secure), { path: "/", secure });
+      const options = accountCookieOptions(dev, url);
+      cookies.delete(sessionCookie(options.secure), options);
       redirect(303, "/login?next=%2Fadmin");
     }
     return {

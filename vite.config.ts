@@ -64,6 +64,11 @@ export default defineConfig(({ command }) => ({
           "object-src": ["none"],
           "script-src": ["self"],
           "style-src": ["self"],
+          // SvelteKit's live region uses one fixed, visually hidden style.
+          "style-src-attr": [
+            "unsafe-hashes",
+            "sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=",
+          ],
           "font-src": ["self"],
           "connect-src": command === "serve"
             ? ["self", "ws://127.0.0.1:*", "ws://localhost:*"]
