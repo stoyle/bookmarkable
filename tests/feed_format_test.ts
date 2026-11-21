@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { parseFeed, parseOpml } from "../src/lib/server/feed-format.ts";
+import { subscriptionUrl } from "../src/lib/server/feed-subscriptions.ts";
+
+Deno.test("feed URLs accept copied links with invisible spacing or markup", () => {
+  const url = "https://www.nettavisen.no/service/rich-rss";
+  for (
+    const input of [url, `\u200b${url}\u2060`, `<${url}>`, `[RSS](${url})`]
+  ) {
+    assert.equal(subscriptionUrl(input), url);
+  }
+  for (
+    const input of [
+      "[feed](https://user:password@example.org/rss)",
+      "<https://example.org:8443/rss>",
+      "[feed](file:///etc/hosts)",
+      `${url}\nhttps://example.org/rss`,
+    ]
+  ) {
+    assert.equal(subscriptionUrl(input), null);
+  }
+});
 
 Deno.test("OPML imports nested subscriptions and skips duplicate and invalid URLs", () => {
   const list = parseOpml(Buffer.from(`

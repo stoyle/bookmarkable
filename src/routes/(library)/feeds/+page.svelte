@@ -93,7 +93,7 @@ function rememberPosition(event: MouseEvent) {
     <form id="feed-subscribe" class="feed-subscribe" method="POST" action={action("subscribe")} onsubmit={() => validating = true}>
       <label for="feed-url">Feed or website URL</label>
       <div class="utility-nav">
-        <input id="feed-url" name="url" type="url" required maxlength="4096" placeholder="https://example.com/feed.xml" value={form?.sourceUrl ?? ""}>
+        <input id="feed-url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" autocapitalize="off" required maxlength="4096" placeholder="https://example.com/feed.xml" value={form?.sourceUrl ?? ""}>
         <button class="button primary">{validating ? "Checking…" : "Follow feed"}</button>
       </div>
     </form>

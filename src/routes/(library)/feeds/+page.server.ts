@@ -38,7 +38,7 @@ export const actions: Actions = {
     if (!url) {
       return fail(400, {
         error:
-          "Enter an RSS or Atom URL using HTTP or HTTPS on a standard port.",
+          "Paste a complete HTTP or HTTPS URL for a feed or website. Use the default port.",
         add: true,
       });
     }
