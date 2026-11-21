@@ -103,6 +103,13 @@ export async function subscribeToFeeds(feeds: readonly NewFeedSubscription[]) {
   }
 }
 
+export async function followedFeedUrls() {
+  const { rows } = await libraryQuery<{ url: string }>(
+    "SELECT url FROM feed_subscriptions",
+  );
+  return new Set(rows.map(({ url }) => url));
+}
+
 export async function subscribeToFeed(url: string) {
   return (await subscribeToFeeds([{ url }])).inserted[0]?.id;
 }
@@ -251,4 +258,39 @@ export async function refreshDueFeeds(
       "SELECT EXISTS (SELECT FROM feed_subscriptions) AS subscribed",
     )).rows[0].subscribed);
   return { checked, more: checked === refreshBatch, subscribed };
+}
+
+interface ReadingItem extends Item {
+  feed_title: string;
+  feed_url: string;
+  previous_id: string | null;
+  next_id: string | null;
+}
+
+export async function feedReadingItem(id: string, feed: string | null) {
+  const { rows } = await libraryQuery<ReadingItem>(
+    `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.read_at,
+       coalesce(i.published_at, i.discovered_at) AS displayed_at,
+       f.title AS feed_title, f.url AS feed_url,
+       b.id AS bookmark_id, b.read_at AS bookmark_read_at,
+       b.archived_at AS bookmark_archived_at, b.trashed_at AS bookmark_trashed_at,
+       (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
+         WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
+           AND (coalesce(j.published_at, j.discovered_at), j.id)
+             > (coalesce(i.published_at, i.discovered_at), i.id)
+         ORDER BY coalesce(j.published_at, j.discovered_at), j.id
+         LIMIT 1) AS previous_id,
+       (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
+         WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id) AND j.read_at IS NULL
+           AND (coalesce(j.published_at, j.discovered_at), j.id)
+             < (coalesce(i.published_at, i.discovered_at), i.id)
+         ORDER BY coalesce(j.published_at, j.discovered_at) DESC, j.id DESC
+         LIMIT 1) AS next_id
+     FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
+     LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
+       AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
+     WHERE i.id = $1 AND ($2::uuid IS NULL OR i.feed_id = $2)`,
+    [id, feed],
+  );
+  return rows[0];
 }

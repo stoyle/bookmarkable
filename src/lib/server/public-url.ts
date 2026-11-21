@@ -309,12 +309,16 @@ export function fetchPublicFeed(
   input: string,
   validators: Download["validators"],
   signal: AbortSignal,
+  discover = false,
 ) {
   return downloadPublicUrl(input, {
-    accept:
-      "application/atom+xml,application/rss+xml,application/xml,text/xml,*/*;q=0.1",
+    accept: discover
+      ? "application/atom+xml,application/rss+xml,application/xml,text/xml,text/html;q=0.8,*/*;q=0.1"
+      : "application/atom+xml,application/rss+xml,application/xml,text/xml,*/*;q=0.1",
     acceptEncoding: "br, gzip",
     acceptsType: (header) =>
+      (discover &&
+        ["text/html", "application/xhtml+xml"].includes(mimeType(header))) ||
       /^(?:application\/(?:atom\+xml|rss\+xml|rdf\+xml|xml|octet-stream)|text\/(?:xml|plain))$/
         .test(mimeType(header)),
     maxBytes: 1024 * 1024,

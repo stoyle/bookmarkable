@@ -4,6 +4,7 @@ import { findBookmark, saveBookmark } from "../src/lib/server/bookmarks.ts";
 import { database } from "../src/lib/server/db.ts";
 import {
   feedInbox,
+  feedReadingItem,
   markFeedItem,
   refreshDueFeeds,
   subscribeToFeed,
@@ -51,6 +52,10 @@ try {
     assert.equal((await refresh()).checked, 1);
     const inbox = await feedInbox(id, true, 1);
     assert.equal(inbox.subscriptions[0].unread, 2);
+    const [newer, older] = inbox.items;
+    assert.equal((await feedReadingItem(newer.id, id))?.next_id, older.id);
+    assert.equal((await feedReadingItem(older.id, id))?.previous_id, newer.id);
+    assert.equal((await feedReadingItem(newer.id, id))?.bookmark_id, null);
     const entry = inbox.items.find((item) => item.url === article)!;
     assert.equal((await markFeedItem(entry.id, true))?.url, article);
     assert.equal((await feedInbox(id, true, 1)).items.length, 1);
@@ -60,6 +65,7 @@ try {
   await withLibrary(ownerId, async () => {
     assert.equal((await feedInbox(null, false, 1)).subscriptions.length, 0);
     assert.equal(await markFeedItem(feed.entry, false), undefined);
+    assert.equal(await feedReadingItem(feed.entry, null), undefined);
     assert.equal(await unsubscribeFromFeed(feed.id), false);
   });
   await database().query(

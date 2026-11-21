@@ -79,25 +79,33 @@ export function extractArticle(
     url: string;
     contentType: string;
   },
+  { temporary = false } = {},
 ) {
   const dom = new JSDOM(source, { url, contentType });
   try {
     const purifier = createDOMPurify(dom.window);
-    const originalHtml = originalArticle(dom.window.document, purifier, url);
-    const metadata = dom.window.document.head?.cloneNode(true) as
-      | HTMLElement
-      | undefined;
+    const originalHtml = temporary
+      ? ""
+      : originalArticle(dom.window.document, purifier, url);
+    const metadata =
+      (temporary ? undefined : dom.window.document.head?.cloneNode(true)) as
+        | HTMLElement
+        | undefined;
     const article = new Readability<Element>(dom.window.document, {
       maxElemsToParse: 35_000,
       serializer: (node) => node as Element,
     }).parse();
     if (!article?.content) throw new Error("No article text was found.");
 
-    const thumbnailUrl = articleThumbnail(article.content, url, metadata);
+    const thumbnailUrl = temporary
+      ? null
+      : articleThumbnail(article.content, url, metadata);
 
     const fragment = purifier.sanitize(article.content.innerHTML, {
-      ALLOWED_TAGS: [...readerTags, "img"],
-      ALLOWED_ATTR: [...readerAttributes, "src", "alt"],
+      ALLOWED_TAGS: temporary ? readerTags : [...readerTags, "img"],
+      ALLOWED_ATTR: temporary
+        ? readerAttributes
+        : [...readerAttributes, "src", "alt"],
       ALLOW_DATA_ATTR: false,
       ALLOW_ARIA_ATTR: false,
       RETURN_DOM_FRAGMENT: true,

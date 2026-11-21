@@ -1,6 +1,6 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
-import { invalidate } from "$app/navigation";
+import { afterNavigate } from "$app/navigation";
 import Icon from "#lib/Icon.svelte";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -19,6 +19,7 @@ let unreadCount = $derived(
     data.subscriptions.reduce((total, feed) => total + feed.unread, 0),
 );
 let issues = $derived(data.subscriptions.filter((feed) => feed.refresh_error));
+let validating = $state(false);
 let setup = $state<"add" | "opml" | "closed">();
 let panel = $derived(
   setup ??
@@ -43,14 +44,33 @@ function action(name: string) {
   return `?/${name}${params ? `&${params}` : ""}`;
 }
 
-async function markOpened(id: string) {
-  const response = await fetch(action("mark"), {
-    method: "POST",
-    headers: { accept: "application/json" },
-    body: new URLSearchParams({ item: id, state: "read" }),
-    keepalive: true,
-  }).catch(() => null);
-  if (response?.ok) void invalidate("app:feeds");
+const scrollKey = "bookmarkable.feed-return";
+afterNavigate(({ from, to }) => {
+  if (!to || !from?.url.pathname.startsWith("/feeds/read/")) return;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(scrollKey) ?? "null");
+    if (saved?.url === to.url.pathname + to.url.search) {
+      sessionStorage.removeItem(scrollKey);
+      requestAnimationFrame(() => window.scrollTo(0, saved.top));
+    }
+  } catch {
+    // The feed remains navigable when session storage is unavailable.
+  }
+});
+
+function rememberPosition(event: MouseEvent) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  try {
+    sessionStorage.setItem(
+      scrollKey,
+      JSON.stringify({
+        url: `/feeds${parameters() ? `?${parameters()}` : ""}`,
+        top: window.scrollY,
+      }),
+    );
+  } catch {
+    // The browser can still use its own history scroll restoration.
+  }
 }
 </script>
 
@@ -70,26 +90,48 @@ async function markOpened(id: string) {
   </header>
 
   {#if panel === "add"}
-    <form id="feed-subscribe" class="feed-subscribe" method="POST" action={action("subscribe")}>
-      <label for="feed-url">RSS or Atom feed URL</label>
+    <form id="feed-subscribe" class="feed-subscribe" method="POST" action={action("subscribe")} onsubmit={() => validating = true}>
+      <label for="feed-url">Feed or website URL</label>
       <div class="utility-nav">
-        <input id="feed-url" name="url" type="url" required maxlength="4096" placeholder="https://example.com/feed.xml">
-        <button class="button primary">Follow feed</button>
+        <input id="feed-url" name="url" type="url" required maxlength="4096" placeholder="https://example.com/feed.xml" value={form?.sourceUrl ?? ""}>
+        <button class="button primary">{validating ? "Checking…" : "Follow feed"}</button>
       </div>
     </form>
+    {#if form?.choices?.length}
+      <p role="status">Choose a feed to follow.</p>
+      <ul class="feed-choices">
+        {#each form.choices as choice (choice.url)}
+          <li>
+            <form method="POST" action={action("subscribe")}>
+              <input type="hidden" name="url" value={choice.url}>
+              <button class="button quiet">{choice.title || choice.url}</button>
+              {#if choice.title}<small>{choice.url}</small>{/if}
+            </form>
+          </li>
+        {/each}
+      </ul>
+    {/if}
   {/if}
   {#if panel === "opml"}
-    <form id="feed-opml" class="feed-subscribe" method="POST" enctype="multipart/form-data" action={action("importOpml")}>
+    <form id="feed-opml" class="feed-subscribe" method="POST" enctype="multipart/form-data" action={action("importOpml")} onsubmit={() => validating = true}>
       <label for="opml-file">OPML file from another feed reader</label>
       <div class="utility-nav">
         <input id="opml-file" name="file" type="file" accept=".opml,.xml,text/xml,application/xml,text/x-opml" required>
-        <button class="button primary">Import feeds</button>
+        <button class="button primary">{validating ? "Checking feeds…" : "Import feeds"}</button>
       </div>
     </form>
   {/if}
 
   {#if form?.error}<p class="status failure" role="alert">{form.error}</p>
   {:else if form?.message}<p class="status" role="status">{form.message}</p>{/if}
+
+  {#if form?.issues?.length}
+    <ul class="feed-choices">
+      {#each form.issues as issue (issue.url)}
+        <li><strong>{issue.title || issue.url}</strong><br>{issue.error}</li>
+      {/each}
+    </ul>
+  {/if}
 
   {#if data.subscriptions.length}
     <div class="feed-controls utility-nav">
@@ -137,11 +179,8 @@ async function markOpened(id: string) {
             <h2>{item.title}</h2>
             {#if item.summary}<p>{item.summary}</p>{/if}
             <div class="utility-nav feed-actions">
-              <a class="button quiet" href={item.url} target="_blank" rel="noreferrer"
-                onclick={() => { if (!item.read_at) void markOpened(item.id); }}
-                onauxclick={(event) => { if (event.button === 1 && !item.read_at) void markOpened(item.id); }}>
-                Read <Icon name="external" size={14} />
-              </a>
+              <a class="button quiet" href={`/feeds/read/${item.id}${parameters() ? `?${parameters()}` : ""}`}
+                data-sveltekit-preload-data="tap" onclick={rememberPosition}>Read</a>
               {#if item.bookmark_id}
                 <a class="button quiet" href={readerUrl(item.bookmark_id, "/")}>
                   {item.bookmark_trashed_at ? "In Trash" : item.bookmark_archived_at ? "Archived" : item.bookmark_read_at ? "In Library" : "In Read later"}
@@ -191,6 +230,15 @@ async function markOpened(id: string) {
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
+}
+.feed-choices {
+  overflow-wrap: anywhere;
+}
+.feed-choices li + li {
+  margin-top: 8px;
+}
+.feed-choices small {
+  display: block;
 }
 .feed-controls {
   margin-block: 18px;

@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { JSDOM } from "jsdom";
+import { JSDOM, VirtualConsole } from "jsdom";
 import {
   type NewFeedSubscription,
   subscriptionUrl,
@@ -171,6 +171,54 @@ export function parseFeed(source: Buffer, url: string) {
       });
     }
     return { title: compact(value(channel, "title"), 300), entries };
+  } finally {
+    dom.window.close();
+  }
+}
+
+export function discoverFeedLinks(
+  source: Buffer,
+  url: string,
+  contentType: string,
+) {
+  // Parse advertised XHTML as HTML so discovery never processes XML declarations.
+  const dom = new JSDOM(source, {
+    url,
+    virtualConsole: new VirtualConsole(),
+    contentType: contentType.replace(/^application\/xhtml\+xml/i, "text/html"),
+  });
+  try {
+    const { document } = dom.window;
+    const links = new Map<string, string>();
+    const candidates = [
+      ...document.querySelectorAll('link[rel~="alternate"][href]'),
+      ...document.querySelectorAll("a[href]"),
+    ];
+    for (const link of candidates) {
+      const target = subscriptionUrl(
+        URL.parse(link.getAttribute("href")!, document.baseURI)?.href,
+      );
+      if (!target || target === url || links.has(target)) continue;
+      const path = new URL(target).pathname;
+      const type = link.getAttribute("type")?.split(";")[0].trim();
+      const typed = /^(?:application\/(?:rss|atom|rdf)\+xml)$/i.test(
+        type ?? "",
+      );
+      if (
+        !typed &&
+        (link.localName !== "a" ||
+          !/(?:\.(?:rss|atom|xml)$|(?:^|[/_-])(?:rss|atom|feeds?)(?:[/_.-]|$))/i
+            .test(path))
+      ) continue;
+      links.set(
+        target,
+        compact(link.getAttribute("title") || link.textContent || "", 300),
+      );
+      if (links.size === 12) break;
+    }
+    return [...links].map(([url, title]) => ({ url, title }))
+      .filter(({ url }) => !/^\/(?:tag|tags)\//i.test(new URL(url).pathname))
+      .slice(0, 6);
   } finally {
     dom.window.close();
   }

@@ -83,3 +83,80 @@ Deno.test("feeds reject DTDs and unrelated XML", () => {
     /RSS or Atom/,
   );
 });
+
+Deno.test("discovery follows a feed directory and returns only readable feeds", async () => {
+  const { validateFeed } = await import("../src/lib/server/feed-validation.ts");
+  const origin = "https://publisher.test";
+  const directory = `${origin}/rss/`;
+  const feed = `${origin}/service/rich-rss`;
+  const section = `${feed}?tag=news`;
+  const redirectsTo = "https://cdn.publisher.test/current.xml";
+  const html = "text/html; charset=utf-8";
+  const xml = "application/rss+xml";
+  const pages = new Map([
+    [directory, [html, '<a href="/news/rss-feeds/story">RSS feeds</a>']],
+    [`${origin}/news/rss-feeds/story`, [
+      html,
+      `
+      <a href="/tag/rss">RSS tag</a><a href="${feed}">All stories</a>
+      <a href="${section}">News</a><a href="/broken.xml">Broken feed</a>`,
+    ]],
+    [feed, [xml, "<rss><channel><title>Publisher</title></channel></rss>"]],
+    [section, [
+      xml,
+      "<rss><channel><title>Publisher</title></channel></rss>",
+      redirectsTo,
+    ]],
+    [`${origin}/broken.xml`, [xml, "<other/>"]],
+  ]);
+  const requested: string[] = [];
+  const result = await validateFeed(
+    directory,
+    AbortSignal.timeout(5000),
+    true,
+    (url) => {
+      requested.push(url);
+      const [contentType, body, effective] = pages.get(url)!;
+      return Promise.resolve({
+        source: Buffer.from(body),
+        url: effective ?? url,
+        contentType,
+        encoding: "identity",
+        transferredBytes: 0,
+        notModified: false,
+        headers: {},
+      });
+    },
+  );
+  assert.deepEqual(result.feeds, [
+    { url: feed, title: "All stories" },
+    { url: section, title: "News" },
+  ]);
+  assert.equal(requested.length, 5);
+});
+
+Deno.test("OPML validation skips broken feeds and keeps approved titles", async () => {
+  const { validateOpmlFeeds } = await import(
+    "../src/lib/server/feed-validation.ts"
+  );
+  const valid = { url: "https://publisher.test/feed", title: "Custom title" };
+  const invalid = { url: "https://publisher.test/missing", title: "Missing" };
+  const result = await validateOpmlFeeds(
+    [invalid, valid],
+    AbortSignal.timeout(5000),
+    1,
+    (url, _, discover) => {
+      assert.equal(discover, false);
+      return Promise.resolve(
+        url === valid.url
+          ? { feeds: [{ url, title: "Published title" }] }
+          : { error: "The feed URL was not found." },
+      );
+    },
+  );
+  assert.deepEqual(result, {
+    verified: [valid],
+    issues: [{ ...invalid, error: "The feed URL was not found." }],
+    unchecked: 0,
+  });
+});

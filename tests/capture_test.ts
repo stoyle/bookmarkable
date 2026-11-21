@@ -106,6 +106,19 @@ Deno.test("article extraction preserves readable structure and strips active con
     article.html,
     /javascript:|onerror|<script|<p>Making a reader<|Empty table of contents/,
   );
+  const temporary = extractArticle({
+    source,
+    url: "https://example.org/articles/readers",
+    contentType: "text/html; charset=utf-8",
+  }, { temporary: true });
+  assert.equal(temporary.originalHtml, "");
+  assert.deepEqual(temporary.readerImages, []);
+  assert.match(temporary.html, /<pre><code>const answer = 42;<\/code><\/pre>/);
+  assert.match(temporary.html, /href="https:\/\/example\.org\/notes"/);
+  assert.doesNotMatch(
+    temporary.html,
+    /javascript:|onerror|<script|<img|<style/,
+  );
 });
 
 Deno.test("Private Reader preserves article text and removes publisher assets from stored HTML", () => {

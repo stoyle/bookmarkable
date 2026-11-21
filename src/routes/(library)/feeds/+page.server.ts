@@ -1,20 +1,18 @@
 import { Buffer } from "node:buffer";
 import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
-import {
-  bookmarkCapMessage,
-  isBookmarkCapError,
-} from "#lib/server/bookmark-cap.ts";
-import { saveBookmark } from "#lib/server/bookmarks.ts";
-import { captureNext } from "#lib/server/capture.ts";
+import { feedItemActions } from "#lib/server/feed-item-actions.ts";
 import { parseOpml } from "#lib/server/feed-format.ts";
+import {
+  validateFeed,
+  validateOpmlFeeds,
+} from "#lib/server/feed-validation.ts";
+import { requestSlots } from "#lib/server/request-slots.ts";
 import { subscriptionUrl } from "#lib/server/feed-subscriptions.ts";
 import {
   feedInbox,
   feedSubscriptionLimit,
-  findFeedItem,
-  markFeedItem,
-  subscribeToFeed,
+  followedFeedUrls,
   subscribeToFeeds,
   unsubscribeFromFeed,
 } from "#lib/server/feeds.ts";
@@ -31,8 +29,10 @@ export const load: PageServerLoad = async ({ url, depends }) => {
   return { ...await feedInbox(feed, unread, page), feed, unread, page };
 };
 
+const validationSlot = requestSlots(2);
+
 export const actions: Actions = {
-  subscribe: async ({ request }) => {
+  subscribe: async ({ request, locals }) => {
     const fields = await request.formData();
     const url = subscriptionUrl(fields.get("url"));
     if (!url) {
@@ -42,17 +42,46 @@ export const actions: Actions = {
         add: true,
       });
     }
-    const id = await subscribeToFeed(url);
+    if (!locals.account) {
+      return fail(401, { error: "Sign in to follow feeds.", add: true });
+    }
+    const release = validationSlot(locals.account.id);
+    if (!release) {
+      return fail(429, {
+        error: "Feed verification is busy. Try again shortly.",
+        add: true,
+        sourceUrl: url,
+      });
+    }
+    let result;
+    try {
+      result = await validateFeed(
+        url,
+        AbortSignal.any([request.signal, AbortSignal.timeout(16_000)]),
+        true,
+      );
+    } finally {
+      release();
+    }
+    if (!result.feeds) {
+      return fail(422, { error: result.error, add: true, sourceUrl: url });
+    }
+    if (result.feeds.length > 1) {
+      return { choices: result.feeds, add: true, sourceUrl: url };
+    }
+    const { inserted } = await subscribeToFeeds(result.feeds);
+    const id = inserted[0]?.id;
     if (!id) {
       return fail(409, {
         error:
           `You already follow this feed or have reached the ${feedSubscriptionLimit}-feed limit.`,
         add: true,
+        sourceUrl: url,
       });
     }
     redirect(303, `/feeds?feed=${id}`);
   },
-  importOpml: async ({ request }) => {
+  importOpml: async ({ request, locals }) => {
     const file = (await request.formData()).get("file");
     if (!(file instanceof File) || !file.size) {
       return fail(400, { error: "Choose an OPML file.", opml: true });
@@ -75,16 +104,41 @@ export const actions: Actions = {
         opml: true,
       });
     }
-    const { inserted, existing, overLimit } = await subscribeToFeeds(
-      list.feeds,
-    );
-    const duplicates = existing + list.repeated;
+    if (!locals.account) {
+      return fail(401, { error: "Sign in to follow feeds.", opml: true });
+    }
+    const known = await followedFeedUrls();
+    const fresh = list.feeds.filter(({ url }) => !known.has(url));
+    const slots = Math.max(0, feedSubscriptionLimit - known.size);
+    const release = validationSlot(locals.account.id);
+    if (!release) {
+      return fail(429, {
+        error: "Feed verification is busy. Try again shortly.",
+        opml: true,
+      });
+    }
+    let validation;
+    try {
+      validation = await validateOpmlFeeds(
+        fresh,
+        AbortSignal.any([request.signal, AbortSignal.timeout(40_000)]),
+        slots,
+      );
+    } finally {
+      release();
+    }
+    const { verified, issues, unchecked } = validation;
+    const { inserted, existing, overLimit } = await subscribeToFeeds(verified);
+    const duplicates = existing + list.repeated + list.feeds.length -
+      fresh.length;
+    const timeLimit = verified.length < slots ? unchecked : 0;
+    const full = overLimit + unchecked - timeLimit;
     const skipped = [
       duplicates ? `${duplicates} already followed or repeated` : "",
       list.invalid ? `${list.invalid} with invalid URLs` : "",
-      overLimit
-        ? `${overLimit} over the ${feedSubscriptionLimit}-feed limit`
-        : "",
+      issues.length ? `${issues.length} could not be verified` : "",
+      timeLimit ? `${timeLimit} not checked before verification timed out` : "",
+      full ? `${full} over the ${feedSubscriptionLimit}-feed limit` : "",
     ].filter(Boolean);
     return {
       message:
@@ -92,6 +146,8 @@ export const actions: Actions = {
           inserted.length === 1 ? "feed" : "feeds"
         }.` +
         (skipped.length ? ` Skipped ${skipped.join(", ")}.` : ""),
+      issues,
+      opml: true,
     };
   },
   unsubscribe: async ({ request }) => {
@@ -101,40 +157,5 @@ export const actions: Actions = {
     }
     redirect(303, "/feeds");
   },
-  mark: async ({ request }) => {
-    const fields = await request.formData();
-    const id = bookmarkId.safeParse(fields.get("item"));
-    const state = fields.get("state");
-    if (!id.success || (state !== "read" && state !== "unread")) {
-      return fail(400, { error: "Choose a feed item and reading state." });
-    }
-    if (!await markFeedItem(id.data, state === "read")) {
-      return fail(404, { error: "Feed item not found." });
-    }
-    return { message: state === "read" ? "Marked read." : "Marked unread." };
-  },
-  save: async ({ request }) => {
-    const fields = await request.formData();
-    const id = bookmarkId.safeParse(fields.get("item"));
-    const destination = fields.get("destination");
-    if (!id.success || (destination !== "queue" && destination !== "library")) {
-      return fail(400, { error: "Choose where to save the feed item." });
-    }
-    const item = await findFeedItem(id.data);
-    if (!item) return fail(404, { error: "Feed item not found." });
-    try {
-      const bookmark = await saveBookmark({
-        url: item.url,
-        title: item.title,
-        readLater: destination === "queue",
-      });
-      if (bookmark.created) void captureNext();
-      return { message: bookmark.message };
-    } catch (error) {
-      if (isBookmarkCapError(error)) {
-        return fail(409, { error: bookmarkCapMessage });
-      }
-      throw error;
-    }
-  },
+  ...feedItemActions,
 };
