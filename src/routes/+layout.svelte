@@ -62,6 +62,66 @@ $effect(() => {
     document.removeEventListener("visibilitychange", resume);
   };
 });
+
+$effect(() => {
+  if (!data.signedIn) return;
+  let timer: number | undefined;
+  let pending: AbortController | undefined;
+
+  async function refreshFeeds() {
+    window.clearTimeout(timer);
+    if (document.hidden || pending) return;
+    const controller = pending = new AbortController();
+    let delay = 120_000;
+    let subscribed = true;
+    try {
+      const response = await fetch("/feeds/refresh", {
+        method: "POST",
+        signal: controller.signal,
+      });
+      if (response.ok) {
+        const result = await response.json();
+        subscribed = result.subscribed;
+        if (result.checked) void invalidate("app:feeds");
+        if (result.more) delay = 1500;
+      }
+    } catch {
+      // A later visit or visibility change can retry the refresh.
+    } finally {
+      if (pending === controller) pending = undefined;
+      if (subscribed && !document.hidden && !controller.signal.aborted) {
+        timer = window.setTimeout(refreshFeeds, delay);
+      }
+    }
+  }
+
+  function resumeFeeds() {
+    if (document.hidden) stopFeeds();
+    else void refreshFeeds();
+  }
+
+  function stopFeeds() {
+    window.clearTimeout(timer);
+    pending?.abort();
+    pending = undefined;
+  }
+
+  function restoreFeeds(event: PageTransitionEvent) {
+    if (event.persisted) void invalidate("app:feeds");
+    resumeFeeds();
+  }
+
+  void refreshFeeds();
+  document.addEventListener("visibilitychange", resumeFeeds);
+  window.addEventListener("pageshow", restoreFeeds);
+  window.addEventListener("pagehide", stopFeeds);
+  return () => {
+    stopFeeds();
+    document.removeEventListener("visibilitychange", resumeFeeds);
+    window.removeEventListener("pageshow", restoreFeeds);
+    window.removeEventListener("pagehide", stopFeeds);
+  };
+});
 </script>
 
 {@render children()}

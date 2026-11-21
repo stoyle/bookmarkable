@@ -42,6 +42,7 @@ function requestPublicUrl(
   signal: AbortSignal,
   accept: string,
   acceptEncoding: string,
+  conditional: Record<string, string>,
 ) {
   const request = url.protocol === "https:" ? https.request : http.request;
   return new Promise<IncomingMessage>((resolve, reject) => {
@@ -55,6 +56,7 @@ function requestPublicUrl(
       agent: false,
       signal,
       headers: {
+        ...conditional,
         host: url.host,
         accept,
         "accept-encoding": acceptEncoding,
@@ -73,6 +75,11 @@ type Download = {
   maxBytes: number;
   timeoutMs: number;
   asset?: boolean;
+  validators?: {
+    url: string;
+    etag: string | null;
+    lastModified: string | null;
+  };
 };
 
 async function downloadPublicUrl(
@@ -84,6 +91,7 @@ async function downloadPublicUrl(
     maxBytes,
     timeoutMs,
     asset = false,
+    validators,
   }: Download,
   signal?: AbortSignal,
   policy = publisherDomainPolicy(),
@@ -145,12 +153,20 @@ async function downloadPublicUrl(
       left.family - right.family
     );
     signal.throwIfAborted();
+    const conditional: Record<string, string> = {};
+    if (validators?.url === url.href) {
+      if (validators.etag) conditional["if-none-match"] = validators.etag;
+      if (validators.lastModified) {
+        conditional["if-modified-since"] = validators.lastModified;
+      }
+    }
     const response = await requestPublicUrl(
       url,
       address,
       signal,
       accept,
       acceptEncoding,
+      conditional,
     );
     const status = response.statusCode ?? 0;
     const location = response.headers.location;
@@ -162,6 +178,18 @@ async function downloadPublicUrl(
     }
 
     const contentType = response.headers["content-type"] || "";
+    if (status === 304 && Object.keys(conditional).length) {
+      response.destroy();
+      return {
+        source: Buffer.alloc(0),
+        url: url.href,
+        contentType,
+        encoding: "identity",
+        transferredBytes: 0,
+        headers: response.headers,
+        notModified: true,
+      };
+    }
     if (
       status !== 200 ||
       !acceptsType(contentType) ||
@@ -193,6 +221,7 @@ async function downloadPublicUrl(
       encoding,
       transferredBytes,
       headers: response.headers,
+      notModified: false,
     };
   }
 
@@ -274,6 +303,24 @@ export function fetchPublicPage(
     signal,
     policy,
   );
+}
+
+export function fetchPublicFeed(
+  input: string,
+  validators: Download["validators"],
+  signal: AbortSignal,
+) {
+  return downloadPublicUrl(input, {
+    accept:
+      "application/atom+xml,application/rss+xml,application/xml,text/xml,*/*;q=0.1",
+    acceptEncoding: "br, gzip",
+    acceptsType: (header) =>
+      /^(?:application\/(?:atom\+xml|rss\+xml|rdf\+xml|xml|octet-stream)|text\/(?:xml|plain))$/
+        .test(mimeType(header)),
+    maxBytes: 1024 * 1024,
+    timeoutMs: 8000,
+    validators,
+  }, signal);
 }
 
 const rasterTypes = [

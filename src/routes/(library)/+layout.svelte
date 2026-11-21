@@ -135,6 +135,12 @@ function closeMenuOnEscape(event: KeyboardEvent) {
           {/if}
         </a>
       {/each}
+      <a href="/feeds" class:active={page.url.pathname === "/feeds"}
+        aria-current={page.url.pathname === "/feeds" ? "page" : undefined}
+        title={sidebarCollapsed ? "Feeds" : undefined}>
+        <Icon name="rss" size={17} />
+        <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Feeds</span>
+      </a>
     </nav>
 
     <div id="sidebar-secondary" class="sidebar-secondary"

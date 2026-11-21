@@ -35,6 +35,8 @@ DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?ss
   deno run --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules --no-prompt tests/beta_accounts_database.ts
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
   deno run --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules --no-prompt tests/bookmark_shares_database.ts
+DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
+  deno run --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules --no-prompt tests/feeds_database.ts
 
 psql_in_container -d "$legacy" -c "CREATE TABLE schema_migrations (name text PRIMARY KEY)"
 for file in migrations/00[1-4]_*.sql; do

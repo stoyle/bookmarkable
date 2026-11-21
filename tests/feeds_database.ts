@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import { findBookmark, saveBookmark } from "../src/lib/server/bookmarks.ts";
+import { database } from "../src/lib/server/db.ts";
+import {
+  feedInbox,
+  markFeedItem,
+  refreshDueFeeds,
+  subscribeToFeed,
+  unsubscribeFromFeed,
+} from "../src/lib/server/feeds.ts";
+import { ownerId, withLibrary } from "../src/lib/server/library-db.ts";
+
+const subscriber = "45c1ed09-030a-44cb-9197-56d6f4f5046b";
+const feedUrl = "https://feeds.example.org/feed.xml";
+const article = "https://feeds.example.org/story";
+const secondArticle = "https://feeds.example.org/another";
+let requests = 0;
+const signal = new AbortController().signal;
+const refresh = () =>
+  refreshDueFeeds(signal, (url, validators) => {
+    requests++;
+    assert.equal(url, feedUrl);
+    if (requests === 2) assert.equal(validators?.etag, '"feed-one"');
+    return Promise.resolve({
+      source: Buffer.from(`<rss><channel><title>Example</title>
+      <item><guid>stable-one</guid><title>Story ${requests}</title><link>${article}</link></item>
+      <item><guid>stable-two</guid><title>Another story</title><link>${secondArticle}</link></item>
+    </channel></rss>`),
+      url,
+      contentType: "application/rss+xml",
+      encoding: "identity",
+      transferredBytes: 0,
+      notModified: false,
+      headers: { etag: '"feed-one"' },
+    });
+  });
+
+try {
+  await database().query(
+    "INSERT INTO app_users (id, name, role) VALUES ($1, 'Feed subscriber', 'member')",
+    [subscriber],
+  );
+  const feed = await withLibrary(subscriber, async () => {
+    const id = await subscribeToFeed(feedUrl);
+    assert.ok(id);
+    assert.equal(await subscribeToFeed(feedUrl), undefined);
+    assert.equal((await feedInbox(id, false, 1)).items.length, 0);
+    assert.equal(requests, 0);
+    assert.equal((await refresh()).checked, 1);
+    const inbox = await feedInbox(id, true, 1);
+    assert.equal(inbox.subscriptions[0].unread, 2);
+    const entry = inbox.items.find((item) => item.url === article)!;
+    assert.equal((await markFeedItem(entry.id, true))?.url, article);
+    assert.equal((await feedInbox(id, true, 1)).items.length, 1);
+    assert.equal((await refresh()).checked, 0);
+    return { id, entry: entry.id };
+  });
+  await withLibrary(ownerId, async () => {
+    assert.equal((await feedInbox(null, false, 1)).subscriptions.length, 0);
+    assert.equal(await markFeedItem(feed.entry, false), undefined);
+    assert.equal(await unsubscribeFromFeed(feed.id), false);
+  });
+  await database().query(
+    "UPDATE feed_subscriptions SET next_refresh_at = now() WHERE id = $1",
+    [feed.id],
+  );
+  await withLibrary(subscriber, async () => {
+    assert.equal((await refresh()).checked, 1);
+    const updated = (await feedInbox(feed.id, false, 1)).items.find((item) =>
+      item.id === feed.entry
+    )!;
+    assert.equal(updated.title, "Story 2");
+    assert.ok(updated.read_at);
+    const direct = await saveBookmark({ url: article, readLater: false });
+    assert.ok((await findBookmark(direct.id))?.read_at);
+    const queued = await saveBookmark({ url: secondArticle });
+    assert.equal((await findBookmark(queued.id))?.read_at, null);
+    const { rows } = await database().query(
+      "SELECT bookmark_id FROM jobs WHERE type = 'article_capture' AND bookmark_id IN ($1, $2)",
+      [direct.id, queued.id],
+    );
+    assert.equal(rows.length, 2);
+    assert.ok(await unsubscribeFromFeed(feed.id));
+    assert.ok(await findBookmark(direct.id));
+  });
+  console.log(
+    "Feed refresh, saved reading state, account isolation, and capture destinations passed.",
+  );
+} finally {
+  await database().end();
+}

@@ -33,9 +33,9 @@ hosting it on the web.
 - Keep the library sidebar collapsible and remember its state. Provide keyboard
   navigation and a visible shortcuts guide with a setting for single-key
   shortcuts.
-- On phones, keep the four library views in a compact header and place secondary
-  links in a dismissible menu. Give bookmark titles two lines and keep their
-  actions accessible below the text.
+- On phones, keep the library views and Feeds in a compact header and place
+  secondary links in a dismissible menu. Give bookmark titles two lines and keep
+  their actions accessible below the text.
 - Give the article a full-page reader with comfortable typography and a clear
   way back to the library or queue. Keep **Open original** and the reading-state
   action easy to reach. Let users clear items from the queue without opening
@@ -86,6 +86,9 @@ hosting it on the web.
   article capture uses `article_capture`. Commit claims before network I/O, cap
   article concurrency across backends, and preserve the automatic outcome when
   manually retrying.
+- Keep RSS and Atom subscriptions and item read state separate from bookmarks.
+  Refresh only while a signed-in browser is using the app, and fetch linked
+  articles for capture only when they are explicitly saved.
 
 - Require a session for private data and use a short-lived single-use invite to
   enroll a passkey. Keep invitation and member access management in the admin

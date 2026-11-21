@@ -1,0 +1,230 @@
+import { bookmarkDigest } from "./bookmarks.ts";
+import { parseFeed } from "./feed-format.ts";
+import {
+  libraryQuery,
+  libraryTransaction,
+  withLibraryRead,
+} from "./library-db.ts";
+import { fetchPublicFeed, PublicDownloadError } from "./public-url.ts";
+
+interface Subscription {
+  id: string;
+  title: string;
+  url: string;
+  refreshed_at: Date | null;
+  refresh_error: string | null;
+  unread: number;
+}
+
+interface Item {
+  id: string;
+  feed_id: string;
+  url: string;
+  title: string;
+  summary: string;
+  displayed_at: Date;
+  read_at: Date | null;
+  bookmark_id: string | null;
+  bookmark_read_at: Date | null;
+  bookmark_archived_at: Date | null;
+  bookmark_trashed_at: Date | null;
+}
+
+const pageSize = 30;
+const refreshBatch = 4;
+
+export function feedInbox(feed: string | null, unread: boolean, page: number) {
+  return withLibraryRead(async () => {
+    const { rows: subscriptions } = await libraryQuery<Subscription>(
+      `SELECT f.id, f.title, f.url, f.refreshed_at, f.refresh_error,
+         count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread
+       FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id
+       GROUP BY f.id ORDER BY lower(f.title), f.id`,
+    );
+    const { rows } = await libraryQuery<Item>(
+      `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.read_at,
+         coalesce(i.published_at, i.discovered_at) AS displayed_at,
+         b.id AS bookmark_id, b.read_at AS bookmark_read_at,
+         b.archived_at AS bookmark_archived_at, b.trashed_at AS bookmark_trashed_at
+       FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
+       LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
+         AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
+       WHERE ($1::uuid IS NULL OR i.feed_id = $1) AND (NOT $2::boolean OR i.read_at IS NULL)
+       ORDER BY displayed_at DESC, i.id DESC LIMIT $3 OFFSET $4`,
+      [feed, unread, pageSize + 1, (page - 1) * pageSize],
+    );
+    return {
+      subscriptions,
+      items: rows.slice(0, pageSize),
+      hasNext: rows.length > pageSize,
+    };
+  });
+}
+
+export async function subscribeToFeed(url: string) {
+  const client = await libraryTransaction();
+  try {
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended(library_user_id()::text, 32001))",
+    );
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO feed_subscriptions (url) SELECT $1
+       WHERE (SELECT count(*) FROM feed_subscriptions) < 50
+       ON CONFLICT (owner_id, url) DO NOTHING RETURNING id`,
+      [url],
+    );
+    await client.query("COMMIT");
+    return rows[0]?.id;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function unsubscribeFromFeed(id: string) {
+  return (await libraryQuery("DELETE FROM feed_subscriptions WHERE id = $1", [
+    id,
+  ])).rowCount === 1;
+}
+
+export async function findFeedItem(id: string) {
+  return (await libraryQuery<Pick<Item, "url" | "title">>(
+    "SELECT url, title FROM feed_items WHERE id = $1",
+    [id],
+  )).rows[0];
+}
+
+export async function markFeedItem(id: string, read: boolean) {
+  return (await libraryQuery<Pick<Item, "url">>(
+    `UPDATE feed_items SET read_at = CASE WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END
+     WHERE id = $1 RETURNING url`,
+    [id, read],
+  )).rows[0];
+}
+
+interface FeedRefresh {
+  id: string;
+  url: string;
+  effective_url: string | null;
+  etag: string | null;
+  last_modified: string | null;
+  lease: string;
+}
+
+async function claimDueFeed() {
+  const { rows } = await libraryQuery<FeedRefresh>(
+    `WITH due AS (
+       SELECT id FROM feed_subscriptions WHERE next_refresh_at <= now()
+       ORDER BY next_refresh_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+     )
+     UPDATE feed_subscriptions f SET next_refresh_at = now() + interval '2 minutes'
+     FROM due WHERE f.id = due.id
+     RETURNING f.id, url, effective_url, etag, last_modified, next_refresh_at::text AS lease`,
+  );
+  return rows[0];
+}
+
+async function refreshFeed(
+  feed: FeedRefresh,
+  signal: AbortSignal,
+  download: typeof fetchPublicFeed,
+) {
+  let response;
+  let parsed;
+  try {
+    response = await download(
+      feed.url,
+      feed.effective_url
+        ? {
+          url: feed.effective_url,
+          etag: feed.etag,
+          lastModified: feed.last_modified,
+        }
+        : undefined,
+      signal,
+    );
+    if (!response.notModified) {
+      parsed = parseFeed(response.source, response.url);
+    }
+  } catch (error) {
+    if (signal.aborted) return false;
+    const message = response
+      ? "The source did not return a readable RSS or Atom feed."
+      : error instanceof PublicDownloadError &&
+          error.code === "nonpublic_address"
+      ? "The feed must be hosted at a public address."
+      : "The feed could not be reached. Bookmarkable will try again while the app is open.";
+    await libraryQuery(
+      `UPDATE feed_subscriptions SET refresh_error = $3, next_refresh_at = now() + interval '15 minutes'
+       WHERE id = $1 AND next_refresh_at = $2::timestamptz`,
+      [feed.id, feed.lease, message],
+    );
+    return true;
+  }
+
+  const entries = parsed?.entries.map((entry) => ({
+    item_key: bookmarkDigest(entry.key).toString("hex"),
+    url_digest: bookmarkDigest(entry.url).toString("hex"),
+    url: entry.url,
+    title: entry.title,
+    summary: entry.summary,
+    published_at: entry.publishedAt,
+  })) ?? [];
+  await libraryQuery(
+    `WITH refreshed AS (
+       UPDATE feed_subscriptions SET title = coalesce(nullif($3, ''), title),
+         effective_url = $4, etag = $5, last_modified = $6, refreshed_at = now(),
+         next_refresh_at = now() + interval '15 minutes', refresh_error = NULL
+       WHERE id = $1 AND next_refresh_at = $2::timestamptz RETURNING id
+     )
+     INSERT INTO feed_items (feed_id, item_key, url, url_digest, title, summary, published_at)
+     SELECT f.id, decode(i.item_key, 'hex'), i.url, decode(i.url_digest, 'hex'), i.title, i.summary, i.published_at
+     FROM refreshed f CROSS JOIN jsonb_to_recordset($7::jsonb) AS i (
+       item_key text, url text, url_digest text, title text, summary text, published_at timestamptz
+     )
+     ON CONFLICT (feed_id, item_key) DO UPDATE SET url = excluded.url, url_digest = excluded.url_digest,
+       title = excluded.title, summary = excluded.summary, published_at = excluded.published_at
+     WHERE (feed_items.url, feed_items.title, feed_items.summary, feed_items.published_at)
+       IS DISTINCT FROM (excluded.url, excluded.title, excluded.summary, excluded.published_at)`,
+    [
+      feed.id,
+      feed.lease,
+      parsed?.title ?? null,
+      response.url,
+      response.headers.etag?.slice(0, 1024) ??
+        (response.notModified ? feed.etag : null),
+      response.headers["last-modified"]?.slice(0, 128) ??
+        (response.notModified ? feed.last_modified : null),
+      JSON.stringify(entries),
+    ],
+  );
+  if (entries.length) {
+    await libraryQuery(
+      `DELETE FROM feed_items WHERE id IN (
+         SELECT id FROM feed_items WHERE feed_id = $1
+         ORDER BY coalesce(published_at, discovered_at) DESC, id DESC OFFSET 500
+       )`,
+      [feed.id],
+    );
+  }
+  return true;
+}
+
+export async function refreshDueFeeds(
+  signal: AbortSignal,
+  download = fetchPublicFeed,
+) {
+  let checked = 0;
+  while (checked < refreshBatch && !signal.aborted) {
+    const feed = await claimDueFeed();
+    if (!feed || !await refreshFeed(feed, signal, download)) break;
+    checked++;
+  }
+  const subscribed = checked > 0 || (!signal.aborted &&
+    (await libraryQuery<{ subscribed: boolean }>(
+      "SELECT EXISTS (SELECT FROM feed_subscriptions) AS subscribed",
+    )).rows[0].subscribed);
+  return { checked, more: checked === refreshBatch, subscribed };
+}

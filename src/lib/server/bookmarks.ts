@@ -61,7 +61,12 @@ export function bookmarkDigest(url: string) {
 }
 
 export async function saveBookmark(
-  { url, title, tags = [] }: { url: string; title?: string; tags?: string[] },
+  { url, title, tags = [], readLater = true }: {
+    url: string;
+    title?: string;
+    tags?: string[];
+    readLater?: boolean;
+  },
 ) {
   const domain = new URL(url).hostname;
   const digest = bookmarkDigest(url);
@@ -73,18 +78,19 @@ export async function saveBookmark(
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const saved = await libraryQuery<{ id: string }>(
       `WITH saved AS (
-         INSERT INTO bookmarks (url, url_digest, domain, title, tags) VALUES ($1, $2, $3, $4, $5)
+         INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at)
+         VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN NULL ELSE now() END)
          ON CONFLICT (owner_id, url_digest) DO NOTHING RETURNING id
        )
        INSERT INTO jobs (type, bookmark_id, source)
        SELECT 'article_capture', id, 'save' FROM saved RETURNING bookmark_id AS id`,
-      [url, digest, domain, title || url, tags],
+      [url, digest, domain, title || url, tags, readLater],
     );
     if (saved.rows[0]) {
       return {
         ...saved.rows[0],
         created: true,
-        message: "Saved to Read later.",
+        message: readLater ? "Saved to Read later." : "Added to your library.",
       };
     }
     const existing = await libraryQuery<
