@@ -36,10 +36,13 @@ const refresh = () =>
     assert.equal(url, feedUrl);
     if (requests === 2) assert.equal(validators?.etag, '"feed-one"');
     return Promise.resolve({
-      source: Buffer.from(`<rss><channel><title>Example</title>
-      <item><guid>stable-one</guid><title>Story ${requests}</title><link>${article}</link></item>
+      source: Buffer.from(
+        `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Example</title>
+      <item><guid>stable-one</guid><title>Story ${requests}</title><link>${article}</link>
+      <description>Short description</description><content:encoded><![CDATA[<p>Full feed entry ${requests}.</p>]]></content:encoded></item>
       <item><guid>stable-two</guid><title>Another story</title><link>${secondArticle}</link></item>
-    </channel></rss>`),
+    </channel></rss>`,
+      ),
       url,
       contentType: "application/rss+xml",
       encoding: "identity",
@@ -69,6 +72,11 @@ try {
     assert.equal((await feedReadingItem(older.id, id))?.previous_id, newer.id);
     assert.equal((await feedReadingItem(newer.id, id))?.bookmark_id, null);
     const entry = inbox.items.find((item) => item.url === article)!;
+    assert.equal(entry.summary, "Short description");
+    assert.equal(
+      (await feedReadingItem(entry.id, id))?.reader_text,
+      "Full feed entry 1.",
+    );
     assert.equal((await markFeedItem(entry.id, true))?.url, article);
     assert.equal((await feedInbox(id, "unread", 1)).items.length, 1);
     assert.equal((await refresh()).checked, 0);

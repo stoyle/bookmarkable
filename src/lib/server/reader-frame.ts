@@ -1,5 +1,5 @@
 import { commandPaletteEvent } from "../navigation-commands.ts";
-import { assetModes } from "../reader-assets.ts";
+import { assetModes, feedFrameFailureEvent } from "../reader-assets.ts";
 
 const modeKeys = assetModes.map(({ shortcut }) => shortcut);
 
@@ -59,11 +59,18 @@ export function attachFeedFrameShortcuts(
   html: string,
   origin: string,
   nonce: string,
+  failure?: { itemId: string; error: string; publisherRestriction?: string },
 ) {
   const target = JSON.stringify(origin).replaceAll("<", "\\u003c");
   const keys = [...modeKeys, "n", "p", "m", "o", "Escape", "?"];
-  const script = `<script nonce="${nonce}">${
-    forwardShortcuts(keys, target)
+  const message = failure
+    ? JSON.stringify({ ...failure, type: feedFrameFailureEvent }).replaceAll(
+      "<",
+      "\\u003c",
+    )
+    : undefined;
+  const script = `<script nonce="${nonce}">${forwardShortcuts(keys, target)}${
+    message ? `parent.postMessage(${message}, ${target});` : ""
   }</script>`;
   return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
 }

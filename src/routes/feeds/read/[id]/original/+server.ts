@@ -23,19 +23,30 @@ const unavailableMessage =
 
 function unavailable(
   status: number,
-  message = unavailableMessage,
-  origin?: string,
+  failure: ReturnType<typeof feedArticleFailure> = {
+    error: unavailableMessage,
+  },
+  frame?: { origin: string; itemId: string },
 ) {
-  const nonce = origin ? randomBytes(18).toString("base64") : "";
+  const nonce = frame ? randomBytes(18).toString("base64") : "";
+  const message = failure.error.replaceAll("&", "&amp;").replaceAll(
+    "<",
+    "&lt;",
+  );
   const html =
     `<!doctype html><html><head><meta charset="utf-8"></head><body><p>${message}</p></body></html>`;
   return new Response(
-    origin ? attachFeedFrameShortcuts(html, origin, nonce) : html,
+    frame
+      ? attachFeedFrameShortcuts(html, frame.origin, nonce, {
+        ...failure,
+        itemId: frame.itemId,
+      })
+      : html,
     {
       status,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": origin
+        "Content-Security-Policy": frame
           ? snapshotAssetPolicy("proxied", nonce)
           : "sandbox; default-src 'none'; frame-ancestors 'self'",
         "Cache-Control": "private, no-store",
@@ -54,15 +65,16 @@ export const GET: RequestHandler = async (
     !locals.account || !id.success || mode === "private" ||
     (site && site !== "same-origin" && site !== "none")
   ) return unavailable(404);
+  const frame = { origin: url.origin, itemId: id.data };
   const release = slot(locals.account.id);
-  if (!release) return unavailable(429);
+  if (!release) return unavailable(429, undefined, frame);
   try {
     const item = await findFeedItem(id.data);
     if (!item) return unavailable(404);
     const policy = publisherDomainPolicy(preferredTrackerFiltering(cookies));
     const document = await fetchPublicPage(item.url, request.signal);
     const original = extractOriginalArticle(document);
-    if (!original) return unavailable(422, unavailableMessage, url.origin);
+    if (!original) return unavailable(422, undefined, frame);
     const direct = mode === "direct"
       ? filterDirectSnapshot(original, document.url, policy)
       : undefined;
@@ -88,8 +100,8 @@ export const GET: RequestHandler = async (
   } catch (error) {
     return unavailable(
       422,
-      feedArticleFailure(error, unavailableMessage).error,
-      url.origin,
+      feedArticleFailure(error, unavailableMessage),
+      frame,
     );
   } finally {
     release();

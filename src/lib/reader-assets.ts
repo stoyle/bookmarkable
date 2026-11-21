@@ -44,3 +44,4 @@ export function readerAssetShortcuts(
     },
   ]));
 }
+export const feedFrameFailureEvent = "bookmarkable-feed-unavailable";

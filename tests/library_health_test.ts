@@ -35,18 +35,22 @@ Deno.test("capture explanations distinguish download, parsing, and publisher fai
   );
   assert.match(
     issueExplanation(archiveBlockCode("header", "nocache")),
-    /nocache directive in the X-Robots-Tag HTTP header/,
+    /leave this article on its site/,
   );
-  assert.match(
-    issueExplanation(archiveBlockCode("meta", "noarchive")),
-    /noarchive directive in an HTML robots meta tag/,
+  assert.deepEqual(
+    publisherCaptureNotice(archiveBlockCode("header", "nocache"))?.technical,
+    { directive: "nocache", source: "X-Robots-Tag HTTP header" },
   );
-  assert.match(
-    issueExplanation("robots_disallowed"),
-    /Disallow rule in robots.txt/,
+  assert.deepEqual(
+    publisherCaptureNotice(archiveBlockCode("meta", "noarchive"))?.technical,
+    { directive: "noarchive", source: "HTML robots meta tag" },
   );
   assert.equal(
-    publisherCaptureNotice("publisher_archive_blocked")?.directive,
+    publisherCaptureNotice("robots_disallowed")?.technical?.directive,
+    "Disallow",
+  );
+  assert.equal(
+    publisherCaptureNotice("publisher_archive_blocked")?.technical?.directive,
     undefined,
   );
 });

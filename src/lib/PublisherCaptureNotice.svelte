@@ -14,9 +14,15 @@ let { notice, hint, originalUrl }: {
     aria-hidden="true"><Icon name="info" size={18} /></span>
   <div class="notice-content">
     <strong>{notice.title}</strong>
-    <p>{#if notice.directive}<code>{notice.directive}</code>{" "}{/if}{notice.detail}{notice.directive ? "." : ""}</p>
+    <p>{notice.detail}</p>
     {#if hint}<p>{hint}</p>{/if}
     {#if originalUrl}<p><a href={originalUrl} target="_blank" rel="noreferrer">Open the original</a></p>{/if}
+    {#if notice.technical}
+      <details>
+        <summary>Technical details</summary>
+        <p>{#if notice.technical.directive}<code>{notice.technical.directive}</code>{" · "}{/if}{notice.technical.source}</p>
+      </details>
+    {/if}
   </div>
 </div>
 
@@ -51,5 +57,13 @@ code {
   border-radius: 4px;
   color: var(--ink);
   background: var(--accent);
+}
+details {
+  margin-top: 6px;
+  color: var(--muted);
+}
+summary {
+  width: fit-content;
+  cursor: pointer;
 }
 </style>

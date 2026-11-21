@@ -108,11 +108,7 @@ const explanations: Record<string, string> = {
 
 export function issueExplanation(code: string | null) {
   const notice = publisherCaptureNotice(code);
-  if (notice) {
-    return notice.directive
-      ? `The publisher set a ${notice.directive} ${notice.detail}.`
-      : notice.detail;
-  }
+  if (notice) return notice.detail;
   if (code && Object.hasOwn(explanations, code)) return explanations[code];
   if (code && /^http_5\d{2}$/.test(code)) {
     return "The publisher reported a server error. Try again later.";

@@ -6,7 +6,10 @@ import Icon from "#lib/Icon.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
-import { readerAssetShortcuts } from "#lib/reader-assets.ts";
+import {
+  feedFrameFailureEvent,
+  readerAssetShortcuts,
+} from "#lib/reader-assets.ts";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -23,6 +26,9 @@ let article = $state<
   }
 >();
 let retry = $state(0);
+let originalFailure = $state<
+  { error: string; publisherRestriction?: string }
+>();
 let itemId = $derived(data.item.id);
 let mode = $derived(data.assetMode);
 let style = $derived(data.style);
@@ -32,6 +38,10 @@ let cleanUrl = $derived.by(() => {
   return `?${query}`;
 });
 let originalUrl = $derived(`/feeds/read/${itemId}/original?assets=${mode}`);
+let failure = $derived(
+  style === "original" ? originalFailure : article?.error ? article : undefined,
+);
+let feedText = $derived(data.item.reader_text || data.item.summary);
 let backLink: HTMLAnchorElement;
 let previousLink = $state<HTMLAnchorElement>();
 let nextLink = $state<HTMLAnchorElement>();
@@ -83,13 +93,30 @@ const shortcuts = {
 
 $effect(() => {
   originalUrl;
+  retry;
   slowOriginal = false;
+  originalFailure = undefined;
   if (!mounted || style !== "original") return;
   const timeout = window.setTimeout(() => {
     if (!frame || frame !== loadedFrame) slowOriginal = true;
   }, 22_000);
   return () => window.clearTimeout(timeout);
 });
+
+function receiveOriginalFailure(event: MessageEvent) {
+  if (
+    event.source !== frame?.contentWindow || event.origin !== "null" ||
+    event.data?.type !== feedFrameFailureEvent ||
+    event.data.itemId !== itemId ||
+    typeof event.data.error !== "string"
+  ) return;
+  originalFailure = {
+    error: event.data.error,
+    publisherRestriction: typeof event.data.publisherRestriction === "string"
+      ? event.data.publisherRestriction
+      : undefined,
+  };
+}
 
 $effect(() => {
   const id = itemId;
@@ -132,8 +159,9 @@ $effect(() => {
 <svelte:head>
   <title>{article?.title || data.item.title} · Bookmarkable</title>
 </svelte:head>
+<svelte:window onmessage={receiveOriginalFailure} />
 
-<div class:original-feed-reader={style === "original"}>
+<div class:original-feed-reader={style === "original" && !originalFailure}>
 <nav class="reader-bar feed-reader-nav" aria-label="Feed reader navigation">
   <a class="reader-back" href={data.back} bind:this={backLink}
     data-sveltekit-reload aria-keyshortcuts="Escape">
@@ -157,7 +185,7 @@ $effect(() => {
   </div>
 </nav>
 
-{#if style === "original"}
+{#if style === "original" && !originalFailure}
   <div class="feed-original-actions">
     {@render articleActions()}
     {@render feedback()}
@@ -177,7 +205,7 @@ $effect(() => {
       </div>
     {/if}
     {#if mounted && !slowOriginal}
-    {#key originalUrl}
+    {#key `${originalUrl}:${retry}`}
       <iframe bind:this={frame} onload={(event) => { if (event.currentTarget instanceof HTMLIFrameElement) loadedFrame = event.currentTarget; }} src={originalUrl} title={`Original layout for ${data.item.title}`}
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
     {/key}
@@ -200,15 +228,22 @@ $effect(() => {
   {#if article?.notice}<p class="status" role="status">{article.notice}</p>{/if}
   {#if article?.html}
     <article class="article-body">{@html article.html}</article>
-  {:else if article?.error}
-    {@const restriction = publisherCaptureNotice(article.publisherRestriction)}
+  {:else if failure}
+    {@const restriction = publisherCaptureNotice(failure.publisherRestriction)}
     {#if restriction}
       <div role="status"><PublisherCaptureNotice notice={restriction} /></div>
     {:else}
-      <p class="status" role="status">{article.error}</p>
+      <p class="status" role="status">{failure.error}</p>
     {/if}
-    {#if data.item.summary}<p class="article-body">{data.item.summary}</p>{/if}
-    <button type="button" class="button quiet" onclick={() => retry++}>Retry</button>
+    {#if feedText}
+      <section class="feed-excerpt" aria-label="From the feed">
+        <h2>From the feed</h2>
+        <div class="article-body">{feedText}</div>
+      </section>
+    {/if}
+    {#if !restriction || failure.publisherRestriction === "robots_unavailable"}
+      <button type="button" class="button quiet" onclick={() => retry++}>Retry</button>
+    {/if}
   {:else}
     <p class="status" role="status">Loading article…</p>
     <noscript><p>Open the original article to read it.</p></noscript>
@@ -273,5 +308,16 @@ $effect(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.feed-excerpt {
+  margin-block: 1.5rem;
+}
+.feed-excerpt h2 {
+  font-size: 1rem;
+  color: var(--muted);
+}
+.feed-excerpt .article-body {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 </style>

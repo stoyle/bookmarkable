@@ -11,27 +11,35 @@ export function archiveBlockCode(
 export interface PublisherNotice {
   title: string;
   detail: string;
-  directive?: ArchiveDirective | "Disallow";
+  technical?: {
+    directive?: ArchiveDirective | "Disallow";
+    source: string;
+  };
 }
 
 const notices: Record<string, PublisherNotice> = {
   publisher_opt_out: {
-    title: "Publisher opted out",
-    detail: "This domain is on Bookmarkable’s publisher opt-out list.",
+    title: "Reading copy unavailable",
+    detail: "The publisher has opted out of reading copies for this site.",
   },
   robots_disallowed: {
-    title: "Publisher blocks downloads",
-    detail: "rule in robots.txt",
-    directive: "Disallow",
+    title: "Reading copy unavailable",
+    detail: "The publisher blocks Bookmarkable from downloading this page.",
+    technical: { directive: "Disallow", source: "Rule in robots.txt" },
   },
   robots_unavailable: {
     title: "Publisher rules unavailable",
-    detail: "Bookmarkable couldn’t check robots.txt. A retry may succeed.",
+    detail:
+      "Bookmarkable couldn’t check whether the publisher allows reading copies. Try again later.",
+    technical: { source: "The publisher’s robots.txt could not be checked." },
   },
   publisher_archive_blocked: {
-    title: "Publisher blocks saved copies",
+    title: "Reading copy unavailable",
     detail:
-      "The publisher set an archive restriction. The original capture log did not record the exact directive.",
+      "The publisher asks reading services to leave this article on its site.",
+    technical: {
+      source: "The original capture did not record the exact directive.",
+    },
   },
 };
 
@@ -46,10 +54,14 @@ export function publisherCaptureNotice(
   if (!match) return;
   const [, source, directive] = match;
   return {
-    title: "Publisher blocks saved copies",
-    detail: source === "header"
-      ? "directive in the X-Robots-Tag HTTP header"
-      : "directive in an HTML robots meta tag",
-    directive: directive as ArchiveDirective,
+    title: "Reading copy unavailable",
+    detail:
+      "The publisher asks reading services to leave this article on its site.",
+    technical: {
+      directive: directive as ArchiveDirective,
+      source: source === "header"
+        ? "X-Robots-Tag HTTP header"
+        : "HTML robots meta tag",
+    },
   };
 }

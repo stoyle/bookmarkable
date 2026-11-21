@@ -6,12 +6,14 @@ import {
 } from "./feed-subscriptions.ts";
 
 const xmlNamespace = "http://www.w3.org/XML/1998/namespace";
+const rssContentNamespace = "http://purl.org/rss/1.0/modules/content/";
 
 export interface FeedEntry {
   key: string;
   url: string;
   title: string;
   summary: string;
+  readerText: string;
   publishedAt: string | null;
 }
 
@@ -57,19 +59,65 @@ function entryUrl(
     : null;
 }
 
-function plainSummary(item: Element, atom: boolean) {
-  const element = atom
-    ? field(item, "summary") ?? field(item, "content")
-    : field(item, "description");
+function plainFeedText(element: Element | undefined, atom: boolean) {
   if (!element) return "";
+  const type = element.getAttribute("type")?.toLowerCase() || "text";
+  if (
+    atom &&
+    (element.hasAttribute("src") ||
+      ![
+        "text",
+        "text/plain",
+        "html",
+        "text/html",
+        "xhtml",
+        "application/xhtml+xml",
+      ].includes(type))
+  ) return "";
   const text = element.textContent ?? "";
-  return compact(
-    !element.childElementCount &&
-      (!atom || element.getAttribute("type") === "html") && text.includes("<")
-      ? JSDOM.fragment(text.slice(0, 4000)).textContent ?? ""
-      : text,
-    320,
+  const markup = element.childElementCount
+    ? element.cloneNode(true) as Element
+    : (!atom || type === "html" || type === "text/html") && text.includes("<")
+    ? JSDOM.fragment(text.slice(0, 32_000))
+    : undefined;
+  if (markup) {
+    for (
+      const node of markup.querySelectorAll("script, style, template, iframe")
+    ) node.remove();
+    const walker = markup.ownerDocument.createTreeWalker(markup, 4);
+    while (walker.nextNode()) {
+      walker.currentNode.textContent =
+        walker.currentNode.textContent?.replace(/\s+/gu, " ") ?? "";
+    }
+    for (
+      const node of markup.querySelectorAll(
+        "p, div, li, ul, ol, blockquote, h1, h2, h3, br",
+      )
+    ) {
+      node.before("\n\n");
+      node.after("\n\n");
+    }
+  }
+  return (markup?.textContent ?? text).trim()
+    .replace(/[^\S\r\n]+/gu, " ")
+    .replace(/\s*[\r\n]+\s*/gu, "\n\n")
+    .slice(0, 8000).trimEnd().toWellFormed();
+}
+
+function feedText(item: Element, atom: boolean) {
+  const description = plainFeedText(
+    field(item, atom ? "summary" : "description"),
+    atom,
   );
+  const content = plainFeedText(
+    atom ? field(item, "content") : children(item, "encoded").find(
+      (node) => node.namespaceURI === rssContentNamespace,
+    ),
+    atom,
+  );
+  const summary = compact(description || content, 320);
+  const reader = content || description;
+  return { summary, readerText: reader === summary ? "" : reader };
 }
 
 function openFeedXml(source: Buffer) {
@@ -172,7 +220,7 @@ export function parseFeed(source: Buffer, url: string) {
         key,
         url: target,
         title: compact(value(child, "title") || target, 500),
-        summary: plainSummary(child, atom),
+        ...feedText(child, atom),
         publishedAt: Number.isFinite(date)
           ? new Date(date).toISOString()
           : null,

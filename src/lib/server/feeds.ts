@@ -261,6 +261,7 @@ async function refreshFeed(
     url: entry.url,
     title: entry.title,
     summary: entry.summary,
+    reader_text: entry.readerText,
     published_at: entry.publishedAt,
   })) ?? [];
   await libraryQuery(
@@ -270,15 +271,15 @@ async function refreshFeed(
          next_refresh_at = now() + interval '15 minutes', refresh_error = NULL
        WHERE id = $1 AND next_refresh_at = $2::timestamptz RETURNING id
      )
-     INSERT INTO feed_items (feed_id, item_key, url, url_digest, title, summary, published_at)
-     SELECT f.id, decode(i.item_key, 'hex'), i.url, decode(i.url_digest, 'hex'), i.title, i.summary, i.published_at
+     INSERT INTO feed_items (feed_id, item_key, url, url_digest, title, summary, reader_text, published_at)
+     SELECT f.id, decode(i.item_key, 'hex'), i.url, decode(i.url_digest, 'hex'), i.title, i.summary, i.reader_text, i.published_at
      FROM refreshed f CROSS JOIN jsonb_to_recordset($7::jsonb) AS i (
-       item_key text, url text, url_digest text, title text, summary text, published_at timestamptz
+       item_key text, url text, url_digest text, title text, summary text, reader_text text, published_at timestamptz
      )
      ON CONFLICT (feed_id, item_key) DO UPDATE SET url = excluded.url, url_digest = excluded.url_digest,
-       title = excluded.title, summary = excluded.summary, published_at = excluded.published_at
-     WHERE (feed_items.url, feed_items.title, feed_items.summary, feed_items.published_at)
-       IS DISTINCT FROM (excluded.url, excluded.title, excluded.summary, excluded.published_at)`,
+       title = excluded.title, summary = excluded.summary, reader_text = excluded.reader_text, published_at = excluded.published_at
+     WHERE (feed_items.url, feed_items.title, feed_items.summary, feed_items.reader_text, feed_items.published_at)
+       IS DISTINCT FROM (excluded.url, excluded.title, excluded.summary, excluded.reader_text, excluded.published_at)`,
     [
       feed.id,
       feed.lease,
@@ -321,6 +322,7 @@ export async function refreshDueFeeds(
 }
 
 interface ReadingItem extends Item {
+  reader_text: string;
   feed_title: string;
   feed_url: string;
   previous_id: string | null;
@@ -334,7 +336,7 @@ export async function feedReadingItem(
   folder: string | null = null,
 ) {
   const { rows } = await libraryQuery<ReadingItem>(
-    `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.read_at,
+    `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.reader_text, i.read_at,
        coalesce(i.published_at, i.discovered_at) AS displayed_at,
        f.title AS feed_title, f.url AS feed_url,
        b.id AS bookmark_id, b.read_at AS bookmark_read_at,

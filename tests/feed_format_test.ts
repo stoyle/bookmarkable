@@ -69,8 +69,53 @@ Deno.test("RSS preserves item identity, resolves links, and returns plain summar
     title: "A story",
     url: "https://example.org/story",
     summary: "Plain description.",
+    readerText: "",
     publishedAt: "2026-11-21T08:00:00.000Z",
   }]);
+});
+
+Deno.test("retains feed-supplied reading text separately from the list summary", () => {
+  const rss = parseFeed(
+    Buffer.from(`
+    <rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+      <item><link>/story</link><description>Teaser</description>
+        <content:encoded><![CDATA[<p>First <strong>paragraph</strong>.</p>
+          <script>omit script</script><p>Second paragraph.</p>]]></content:encoded>
+      </item>
+      <item><link>/long</link><description>${
+      "a".repeat(8500)
+    }</description></item>
+    </channel></rss>`),
+    "https://example.org/rss",
+  );
+  assert.equal(rss.entries[0].summary, "Teaser");
+  assert.equal(
+    rss.entries[0].readerText,
+    "First paragraph.\n\nSecond paragraph.",
+  );
+  assert.equal(rss.entries[1].summary.length, 320);
+  assert.equal(rss.entries[1].readerText.length, 8000);
+
+  const atom = parseFeed(
+    Buffer.from(`
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><link href="/story"/><summary>Teaser</summary>
+        <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">
+          <p>Full feed text.</p><p>Another paragraph.</p></div></content>
+      </entry>
+      <entry><link href="/remote"/><summary>Local text.</summary>
+        <content src="https://example.org/remote-content" type="text/html"/>
+      </entry>
+    </feed>`),
+    "https://example.org/atom",
+  );
+  assert.equal(atom.entries[0].summary, "Teaser");
+  assert.equal(
+    atom.entries[0].readerText,
+    "Full feed text.\n\nAnother paragraph.",
+  );
+  assert.equal(atom.entries[1].summary, "Local text.");
+  assert.equal(atom.entries[1].readerText, "");
 });
 
 Deno.test("Atom resolves inherited XML bases and chooses alternate article links", () => {
