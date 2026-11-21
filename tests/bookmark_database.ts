@@ -243,9 +243,6 @@ try {
   assert.equal(await setRead(oldest.id, true, 2), false);
   assert.equal(await setRead(newer.id, true, 1), false);
   assert.equal((await findBookmark(oldest.id))?.read_at, null);
-  assert.equal(await setRead(oldest.id, true, 1), true);
-  assert.equal(await setRead(oldest.id, true, 1), false);
-  assert.equal(await findReadingProgress(), null);
   await saveReadingProgress(oldest.id, 1, 250, "original", 600);
   assert.deepEqual(
     (await readingPositions(oldest.id, 1)).sort((a, b) =>
@@ -266,6 +263,23 @@ try {
       offset: 0,
       extent: 700,
     },
+  );
+  assert.equal(await changeBookmarkLifecycle(oldest.id, "archive"), true);
+  await saveReadingProgress(oldest.id, 1, 510, "reader", 700);
+  assert.equal(await findReadingProgress(oldest.id), null);
+  assert.equal(await changeBookmarkLifecycle(oldest.id, "unarchive"), true);
+  assert.equal(await changeBookmarkLifecycle(oldest.id, "trash"), true);
+  await saveReadingProgress(oldest.id, 1, 530, "reader", 700);
+  assert.equal(await changeBookmarkLifecycle(oldest.id, "restore"), true);
+  assert.equal(await setRead(oldest.id, true, 1), true);
+  assert.equal(await setRead(oldest.id, true, 1), false);
+  assert.equal(await findReadingProgress(), null);
+  await saveReadingProgress(oldest.id, 1, 550, "reader", 700);
+  assert.equal(
+    (await readingPositions(oldest.id, 1)).find(({ layout }) =>
+      layout === "reader"
+    )?.offset,
+    0,
   );
   assert.deepEqual(
     (await listBookmarks(filters("host=example.org&status=read"))).bookmarks

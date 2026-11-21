@@ -520,6 +520,7 @@ let frameReady = false;
 let positionReady = false;
 let pendingPosition: {
   id: string;
+  from: string;
   version: number;
   layout: ReaderStyle;
   offset: number;
@@ -544,6 +545,7 @@ function flushPosition(refresh = false) {
   void fetch(`/read/${position.id}/progress`, {
     method: "POST",
     body: new URLSearchParams({
+      from: position.from,
       version: String(position.version),
       layout: position.layout,
       offset: String(position.offset),
@@ -558,10 +560,13 @@ function flushPosition(refresh = false) {
 function measurePosition(offset: number, extent: number, save = false) {
   offset = Math.min(offset, extent);
   percentage = progressPercent(offset, extent);
-  if (!save || !progressVersion || lastPosition === offset) return;
+  if (
+    !save || !data.trackPosition || !progressVersion || lastPosition === offset
+  ) return;
   lastPosition = offset;
   pendingPosition = {
     id: bookmark.id,
+    from: data.back,
     version: progressVersion,
     layout,
     offset,

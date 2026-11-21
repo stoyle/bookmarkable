@@ -41,8 +41,10 @@ export async function saveReadingProgress(
     `INSERT INTO reading_progress (bookmark_id, version, offset_px, layout, extent_px)
      SELECT b.id, v.version, $3, $4, $5
      FROM bookmarks AS b JOIN bookmark_versions AS v ON v.bookmark_id = b.id
-     WHERE b.id = $1 AND v.version = $2 AND b.trashed_at IS NULL
+     WHERE b.id = $1 AND v.version = $2 AND b.read_at IS NULL
+       AND b.archived_at IS NULL AND b.trashed_at IS NULL
        AND CASE WHEN $4 = 'reader' THEN v.article_html IS NOT NULL ELSE v.original_html IS NOT NULL END
+     FOR SHARE OF b
      ON CONFLICT (bookmark_id, version, layout) DO UPDATE
        SET offset_px = excluded.offset_px, extent_px = excluded.extent_px, updated_at = now()`,
     [id, version, offset, layout, extent],

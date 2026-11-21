@@ -500,7 +500,7 @@ function actionUrl(name: string) {
       </div>
     {/if}
 
-    {#if data.resume && (filters.view === "queue" || filters.view === "library") && !hasFilters}
+    {#if data.resume && filters.view === "queue" && !hasFilters}
       <a class="continue-reading" href={readerUrl(data.resume.id, activeUrl, data.resume.layout)}>
         <span>Continue reading</span>
         <strong>{bookmarkTitle(data.resume.title, data.resume.url)}</strong>

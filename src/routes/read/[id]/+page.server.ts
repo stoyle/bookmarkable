@@ -84,6 +84,7 @@ export const load: PageServerLoad = async (
     previous,
     versions,
     positions,
+    trackPosition,
     suggestedTags,
     highlights,
     unread,
@@ -112,8 +113,11 @@ export const load: PageServerLoad = async (
     const previous = selected && compared && compared < selected
       ? await findVersion(id, compared, "omit")
       : null;
+    const trackPosition = filters.view === "queue" && !bookmark.read_at &&
+      !bookmark.archived_at && !bookmark.trashed_at && !previous;
     return {
       bookmark,
+      trackPosition,
       captureRestriction: !selected && bookmark.capture_state === "unavailable"
         ? publisherCaptureNotice(await latestCaptureFailureCode(id))
         : undefined,
@@ -123,7 +127,7 @@ export const load: PageServerLoad = async (
       versions: bookmark.latest_version
         ? await listVersions(id, bookmark.latest_version)
         : [],
-      positions: selected && !bookmark.trashed_at && !previous
+      positions: selected && trackPosition
         ? await readingPositions(id, selected)
         : [],
       suggestedTags: await listTags(),
@@ -222,6 +226,7 @@ export const load: PageServerLoad = async (
       ? readerUrl(neighbors.previous, back)
       : null,
     nextArticle: neighbors.next ? readerUrl(neighbors.next, back) : null,
+    trackPosition,
     resumePosition: comparison
       ? null
       : positions.find(({ layout }) =>

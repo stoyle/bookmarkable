@@ -1,6 +1,7 @@
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { readerStyle } from "#lib/reader-style.ts";
+import { libraryReturn, libraryView } from "#lib/library-url.ts";
 import { readingOffset } from "#lib/reading-progress.ts";
 import { saveReadingProgress } from "#lib/server/reading-progress.ts";
 import type { RequestHandler } from "./$types";
@@ -24,6 +25,10 @@ export const POST: RequestHandler = async ({ request, params, url }) => {
     (extentInput != null && (extent === null || offset > extent))
   ) {
     return new Response(null, { status: 400 });
+  }
+  const from = new URL(libraryReturn(form?.get("from")), url);
+  if (libraryView(from.searchParams.get("view")) !== "queue") {
+    return new Response(null, { status: 204 });
   }
   await saveReadingProgress(id.data, parsedVersion, offset, layout, extent);
   return new Response(null, { status: 204 });

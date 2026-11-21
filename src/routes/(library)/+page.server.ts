@@ -56,7 +56,7 @@ export const load: PageServerLoad = async (
     library: await listBookmarks(filters),
     tags: await listTags(),
     hosts: await listHosts(filters.view),
-    resume: await findReadingProgress(),
+    resume: filters.view === "queue" ? await findReadingProgress() : null,
     captureQueued: await hasImportCaptureWork(),
     savedSearches: await listSavedSearches(6),
   }));

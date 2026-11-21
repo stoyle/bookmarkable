@@ -40,10 +40,10 @@ hosting it on the web.
   them. Provide reader shortcuts for returning to the list, opening the
   original, and changing the reading state. Read later has an oldest-first sort,
   reading-time estimates, and a read-and-advance action. Keep one resumable
-  position per bookmark, version, and layout. Continue reading opens the most
-  recent unfinished article. Keep the progress display optional per browser.
-  Marking read at the end of the clean Reader view is an opt-in preference and
-  requires a user scroll.
+  position per bookmark, version, and layout while reading from Read later.
+  Continue reading opens the most recent unfinished article in Read later. Keep
+  the progress display optional per browser. Marking read at the end of the
+  clean Reader view is an opt-in preference and requires a user scroll.
 - Store sanitized article HTML that preserves the structure of headings,
   paragraphs, lists, code blocks, figures, and captions. Images load from their
   original URLs. Keep the reader usable when an image is unavailable.
