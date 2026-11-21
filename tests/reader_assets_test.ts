@@ -183,6 +183,50 @@ Deno.test("Original feed frame forwards supported shortcuts to the app origin", 
   }
 });
 
+Deno.test("a feed frame reports scroll measurements only at phone widths", () => {
+  const origin = "https://bookmarkable.test";
+  const dom = new JSDOM(
+    attachFeedFrameShortcuts(
+      "<html><body>Article</body></html>",
+      origin,
+      "test",
+    ),
+    { runScripts: "outside-only" },
+  );
+  try {
+    const { window } = dom;
+    const messages: unknown[] = [];
+    let phone = false;
+    Object.defineProperty(window, "matchMedia", {
+      value: () => ({ matches: phone }),
+    });
+    Object.defineProperty(window, "parent", {
+      value: {
+        postMessage(message: unknown, target: string) {
+          assert.equal(target, origin);
+          messages.push(message);
+        },
+      },
+    });
+    Object.defineProperty(window.document, "scrollingElement", {
+      value: { scrollTop: 120, scrollHeight: 1600, clientHeight: 800 },
+    });
+    window.eval(window.document.querySelector("script")!.textContent);
+    window.dispatchEvent(new window.Event("scroll"));
+    assert.equal(messages.length, 0);
+    phone = true;
+    window.dispatchEvent(new window.Event("scroll"));
+    assert.deepEqual(JSON.parse(JSON.stringify(messages)), [{
+      type: "bookmarkable-position",
+      kind: "scroll",
+      extent: 800,
+      offset: 120,
+    }]);
+  } finally {
+    dom.window.close();
+  }
+});
+
 Deno.test("publisher proxying is the default and preserves an existing Private Reader preference", () => {
   const cookies = new Map<string, string>();
   assert.equal(preferredReaderAssets(cookies), "proxied");

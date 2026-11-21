@@ -1,6 +1,5 @@
 import { commandPaletteEvent } from "../navigation-commands.ts";
 import { assetModes, feedFrameFailureEvent } from "../reader-assets.ts";
-
 import { readerNeighborKeys, savedReaderFrameKeys } from "../shortcuts.ts";
 
 const modeKeys = assetModes.map(({ shortcut }) => shortcut);
@@ -81,7 +80,18 @@ export function attachFeedFrameShortcuts(
     )
     : undefined;
   const script = `<script nonce="${nonce}">${forwardShortcuts(keys, target)}${
-    message ? `parent.postMessage(${message}, ${target});` : ""
+    message
+      ? `parent.postMessage(${message}, ${target});`
+      : `addEventListener("scroll", () => {
+          if (!matchMedia("(max-width: 700px)").matches) return;
+          const root = document.scrollingElement;
+          if (!root) return;
+          parent.postMessage({
+            type: "bookmarkable-position", kind: "scroll",
+            offset: Math.max(0, Math.round(root.scrollTop)),
+            extent: Math.max(0, root.scrollHeight - root.clientHeight)
+          }, ${target});
+        }, { passive: true });`
   }</script>`;
   return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
 }

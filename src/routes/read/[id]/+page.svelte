@@ -18,6 +18,10 @@ import Icon from "#lib/Icon.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
+  mobileReaderToolbar,
+  readerToolbarRestored,
+} from "#lib/mobile-reader-toolbar.ts";
+import {
   passageNoteInput,
   type ReaderHighlight,
   readerHighlightInput,
@@ -766,6 +770,9 @@ afterNavigate(async () => {
   if (!jumped && data.resumePosition) {
     window.scrollTo({ top: offset, behavior: "instant" });
   }
+  readerLayout.querySelector(".reader-chrome")?.dispatchEvent(
+    new Event(readerToolbarRestored),
+  );
   previousScroll = Math.max(0, Math.round(window.scrollY));
   lastPosition = previousScroll;
   positionReady = true;
@@ -961,6 +968,7 @@ $effect(() => {
 <a class="skip-link" href="#article">Skip to article</a>
 <div class="reading-layout" class:original-view={originalView}
   bind:this={readerLayout}>
+<div class="reader-chrome" use:mobileReaderToolbar={originalView ? frame : undefined}>
 <div class="reader-bar">
   <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}>
     <Icon name="arrow-left" size={18} />
@@ -1118,6 +1126,7 @@ $effect(() => {
     </form>
   </div>
 {/if}
+</div>
 <p class="reader-notice" class:visually-hidden={!notice} class:failure={notice?.error} role="status">
   {notice?.text ?? ""}
 </p>

@@ -723,6 +723,10 @@ mark {
   align-items: center;
 }
 
+.reader-chrome {
+  display: contents;
+}
+
 .reader-bar {
   position: sticky;
   z-index: 4;
@@ -778,6 +782,27 @@ mark {
   font-size: 13px;
 }
 @media (max-width: 700px) {
+  .original-view,
+  .original-feed-reader {
+    position: relative;
+  }
+  .reader-chrome {
+    display: block;
+    position: sticky;
+    z-index: 4;
+    top: 0;
+    flex: none;
+  }
+  .reader-chrome-hidden:not(:focus-within) {
+    transform: translateY(-100%);
+  }
+  :is(.original-view, .original-feed-reader) > .reader-chrome-hidden:not(:focus-within) {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  .reader-bar {
+    position: relative;
+  }
   .reader-asset-notice .button {
     min-height: 44px;
   }

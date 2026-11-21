@@ -3,6 +3,7 @@ import { enhance } from "$app/forms";
 import { onMount, untrack } from "svelte";
 import { invalidate } from "$app/navigation";
 import Icon from "#lib/Icon.svelte";
+import { mobileReaderToolbar } from "#lib/mobile-reader-toolbar.ts";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
@@ -164,6 +165,7 @@ $effect(() => {
 <svelte:window onmessage={receiveOriginalFailure} />
 
 <div class:original-feed-reader={style === "original" && !originalFailure}>
+<div class="reader-chrome" use:mobileReaderToolbar={style === "original" && !originalFailure ? frame : undefined}>
 <nav class="reader-bar feed-reader-nav" aria-label="Feed reader navigation">
   <a class="reader-back" href={data.back} bind:this={backLink}
     data-sveltekit-reload aria-keyshortcuts="Escape">
@@ -192,6 +194,10 @@ $effect(() => {
     {@render articleActions()}
     {@render feedback()}
   </div>
+{/if}
+</div>
+
+{#if style === "original" && !originalFailure}
   <main class="original-page">
     <h1 class="visually-hidden">{data.item.title}</h1>
     {#if !frame || loadedFrame !== frame}
