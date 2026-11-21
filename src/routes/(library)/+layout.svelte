@@ -1,7 +1,7 @@
 <script lang="ts">
 import { afterNavigate } from "$app/navigation";
 import { page } from "$app/state";
-import { onMount } from "svelte";
+import { onMount, tick } from "svelte";
 import Icon from "#lib/Icon.svelte";
 import { openCommandPalette } from "#lib/navigation-commands.ts";
 import ThemePicker from "#lib/ThemePicker.svelte";
@@ -23,6 +23,12 @@ onMount(() => {
   } catch {
     // The sidebar can still be toggled when storage is unavailable.
   }
+  const mobile = matchMedia("(max-width: 700px)");
+  const closeOnDesktop = () => {
+    if (!mobile.matches) mobileMenuOpen = false;
+  };
+  mobile.addEventListener("change", closeOnDesktop);
+  return () => mobile.removeEventListener("change", closeOnDesktop);
 });
 
 function toggleSidebar() {
@@ -44,6 +50,15 @@ const navigation = [
   { view: "archive", label: "Archived", icon: "archive" },
   { view: "trash", label: "Trash", icon: "trash" },
 ] as const;
+const mobileMenuViews = ["archive", "trash"] as const;
+
+async function toggleMobileMenu() {
+  mobileMenuOpen = !mobileMenuOpen;
+  if (!mobileMenuOpen) return;
+  await tick();
+  if (mobileMenuOpen) mobileMenu.querySelector<HTMLElement>("a")?.focus();
+}
+
 const sidebarGroups = [
   {
     label: "Library tools",
@@ -110,7 +125,7 @@ function closeMenuOnEscape(event: KeyboardEvent) {
           class:desktop-sidebar-label-hidden={sidebarCollapsed}>Bookmarkable</span>
       </a>
       {#if page.url.pathname !== "/onboarding"}
-        <button type="button" class="button icon-only" aria-label="Open command palette" title="Go to (⌘K or Ctrl+K)"
+        <button type="button" class="button icon-only sidebar-palette" aria-label="Open command palette" title="Go to (⌘K or Ctrl+K)"
           aria-keyshortcuts="Meta+K Control+K" onclick={openCommandPalette}><Icon name="search" size={17} /></button>
       {/if}
       <button type="button" class="button icon-only sidebar-toggle"
@@ -121,36 +136,24 @@ function closeMenuOnEscape(event: KeyboardEvent) {
       <button type="button" class="button quiet mobile-menu-toggle"
         bind:this={mobileMenuToggle}
         aria-expanded={mobileMenuOpen} aria-controls="sidebar-secondary"
-        onclick={() => mobileMenuOpen = !mobileMenuOpen}>
+        onclick={toggleMobileMenu}>
         <Icon name={mobileMenuOpen ? "close" : "menu"} size={18} /> Menu
       </button>
     </div>
 
     <nav id="library-navigation" aria-label="Library" class="nav">
       {#each navigation as item (item.view)}
-        {@const active = item.view === "feeds"
-          ? page.url.pathname === "/feeds" || page.url.pathname.startsWith("/feeds/")
-          : libraryPage && filters.view === item.view}
-        <a class:active aria-current={active ? "page" : undefined}
-          title={sidebarCollapsed ? item.label : undefined}
-          href={item.view === "feeds" ? "/feeds" : libraryUrl(libraryPage && (item.view === "library" || item.view === "queue")
-            ? { ...filters, view: item.view, page: 1 }
-            : { view: item.view })}>
-          <Icon name={item.icon} size={17} />
-          <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
-          {#if item.view === "queue"}
-            <span class="unread-badge">{data.unread}<span class="visually-hidden"> unread</span></span>
-          {:else if item.view === "feeds" && data.unreadFeeds}
-            <span class="unread-badge" title={`${data.unreadFeeds} unread feed items`}>
-              {data.unreadFeeds > 99 ? "99+" : data.unreadFeeds}<span class="visually-hidden"> unread</span>
-            </span>
-          {/if}
-        </a>
+        {@render destination(item, item.view === "archive" || item.view === "trash")}
       {/each}
     </nav>
 
     <div id="sidebar-secondary" class="sidebar-secondary"
       class:mobile-open={mobileMenuOpen} bind:this={mobileMenu}>
+    <nav class="nav sidebar-group mobile-library-secondary" aria-label="More library views">
+      {#each navigation.filter(({ view }) => mobileMenuViews.some((item) => item === view)) as item (item.view)}
+        {@render destination(item)}
+      {/each}
+    </nav>
     {#each sidebarGroups as group (group.label)}
       <nav class="nav sidebar-group" aria-label={group.label}>
         {#each group.items as item (item.href)}
@@ -198,3 +201,29 @@ function closeMenuOnEscape(event: KeyboardEvent) {
     {@render children()}
   </div>
 </div>
+
+{#snippet destination(item: typeof navigation[number], desktopOnly = false)}
+        {@const active = item.view === "feeds"
+          ? page.url.pathname === "/feeds" || page.url.pathname.startsWith("/feeds/")
+          : libraryPage && filters.view === item.view}
+        <a class:active class:desktop-library-link={desktopOnly}
+  aria-current={active ? "page" : undefined}
+  title={sidebarCollapsed ? item.label : undefined}
+  href={item.view === "feeds" ? "/feeds" : libraryUrl(libraryPage && (item.view === "library" || item.view === "queue")
+            ? { ...filters, view: item.view, page: 1 }
+            : { view: item.view })}>
+          <Icon name={item.icon} size={17} />
+          <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
+          {#if item.view === "queue"}
+            <span class="unread-badge" class:empty-unread-badge={!data.unread}>
+              <span class="desktop-unread-count" aria-hidden="true">{data.unread}</span>
+              <span class="mobile-unread-count" aria-hidden="true">{data.unread > 99 ? "99+" : data.unread}</span>
+              <span class="visually-hidden">{data.unread} unread</span>
+            </span>
+          {:else if item.view === "feeds" && data.unreadFeeds}
+            <span class="unread-badge" title={`${data.unreadFeeds} unread feed items`}>
+              {data.unreadFeeds > 99 ? "99+" : data.unreadFeeds}<span class="visually-hidden"> unread</span>
+            </span>
+          {/if}
+        </a>
+{/snippet}

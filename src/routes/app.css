@@ -311,6 +311,8 @@ button {
 }
 
 .button.mobile-menu-toggle,
+.mobile-library-secondary,
+.mobile-unread-count,
 .reader-layout-icon {
   display: none;
 }
@@ -2064,41 +2066,61 @@ mark {
     border-block-end: 1px solid var(--line);
   }
   .sidebar-heading {
-    margin: 0 0 5px;
+    justify-content: flex-end;
+    gap: 6px;
+    margin: 0 0 6px;
+  }
+  .sidebar-heading .brand {
+    margin-inline-end: auto;
   }
   .button.sidebar-toggle {
     display: none;
   }
+  .button.sidebar-palette,
+  .button.mobile-menu-toggle {
+    flex: none;
+    min-height: 44px;
+    min-width: 44px;
+  }
   .button.mobile-menu-toggle {
     display: inline-flex;
-    min-height: 44px;
   }
   #library-navigation {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 3px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
   }
   #library-navigation a {
     justify-content: center;
     gap: 5px;
     min-height: 44px;
     padding-inline: 3px;
-    font-size: clamp(11px, 3.3vw, 14px);
+    font-size: clamp(12px, 3.6vw, 14px);
     white-space: nowrap;
   }
-  #library-navigation svg {
-    width: 15px;
-    height: 15px;
+  #library-navigation a > span:not(.unread-badge) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  #library-navigation a:has(.unread-badge) svg {
+  #library-navigation .desktop-library-link,
+  #library-navigation svg,
+  #library-navigation .empty-unread-badge,
+  .desktop-unread-count {
     display: none;
+  }
+  .mobile-unread-count {
+    display: inline;
+  }
+  #library-navigation .unread-badge {
+    flex: none;
+    margin-inline-start: 0;
   }
   .sidebar-secondary {
     display: none;
     position: absolute;
-    inset-block-start: 52px;
-    inset-inline-end: 14px;
-    width: min(360px, calc(100% - 28px));
-    max-height: min(72dvh, 32rem);
+    inset-block-start: calc(100% - 1px);
+    inset-inline: 14px;
+    max-height: min(32rem, calc(100dvh - 114px));
     overflow: auto;
     overscroll-behavior: contain;
     padding: 8px;
@@ -2110,8 +2132,8 @@ mark {
   .sidebar-secondary.mobile-open {
     display: block;
   }
-  .sidebar-secondary .nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .sidebar-secondary .mobile-library-secondary {
+    display: grid;
   }
   .sidebar-secondary > .sidebar-group:first-child {
     margin: 0;
@@ -2334,21 +2356,9 @@ mark {
   .reader-actions:has(.reader-neighbors) .reader-layout-label {
     display: none;
   }
-  #library-navigation a:has(.unread-badge) {
-    flex-direction: column;
-    gap: 2px;
-  }
-  #library-navigation .unread-badge {
-    margin-inline-start: 0;
-  }
 }
 
 @media (max-width: 360px) {
-  #library-navigation a {
-    flex-direction: column;
-    gap: 2px;
-    font-size: 12px;
-  }
   .reader-layout-icon {
     display: inline-flex;
   }
