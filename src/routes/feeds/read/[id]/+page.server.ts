@@ -1,5 +1,7 @@
 import { error, fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
+import { feedView } from "#lib/feed-view.ts";
+import { feedDay } from "#lib/server/feed-day.ts";
 import { feedReaderStyle, readerStyle } from "#lib/reader-style.ts";
 import { readerAssets } from "#lib/reader-assets.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
@@ -19,12 +21,17 @@ export const load: PageServerLoad = async (
   const id = bookmarkId.safeParse(params.id);
   if (!id.success) error(404, "Feed item not found.");
   const feed = bookmarkId.safeParse(url.searchParams.get("feed")).data ?? null;
-  const item = await feedReadingItem(id.data, feed);
+  const view = feedView(url.searchParams.get("view"));
+  const day = view === "today"
+    ? feedDay(url.searchParams.get("tz"))
+    : undefined;
+  const item = await feedReadingItem(id.data, feed, day);
   if (!item) error(404, "Feed item not found.");
 
   const context = new URLSearchParams();
   if (feed) context.set("feed", feed);
-  if (url.searchParams.get("view") === "unread") context.set("view", "unread");
+  if (view !== "all") context.set("view", view);
+  if (day && day.zone !== "UTC") context.set("tz", day.zone);
   const page = Number(url.searchParams.get("page"));
   if (Number.isSafeInteger(page) && page > 1 && page <= 1000) {
     context.set("page", String(page));
@@ -38,6 +45,7 @@ export const load: PageServerLoad = async (
   }
   return {
     item,
+    timeZone: day?.zone,
     back,
     context: context.size ? `?${context}` : "",
     assetMode,

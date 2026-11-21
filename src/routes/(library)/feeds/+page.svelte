@@ -1,7 +1,9 @@
 <script lang="ts">
+import { onMount } from "svelte";
 import { enhance } from "$app/forms";
 import { afterNavigate, goto } from "$app/navigation";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
+import type { FeedView } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -37,18 +39,31 @@ let panel = $derived(
       ? "add"
       : "closed"),
 );
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+let browserTimeZone = $state("UTC");
+onMount(() => {
+  browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+});
+let date = $derived(
+  new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeZone: data.timeZone,
+  }),
+);
 
-function parameters(unread = data.unread, page = data.page, feed = data.feed) {
+function parameters(view = data.view, page = data.page, feed = data.feed) {
   const params = new URLSearchParams();
   if (feed) params.set("feed", feed);
-  if (unread) params.set("view", "unread");
+  if (view !== "all") params.set("view", view);
+  if (view === "today") {
+    const zone = data.timeZone ?? browserTimeZone;
+    if (zone !== "UTC") params.set("tz", zone);
+  }
   if (page > 1) params.set("page", String(page));
   return params.toString();
 }
 
-function filtersUrl(unread: boolean, page: number, feed = data.feed) {
-  const query = parameters(unread, page, feed);
+function filtersUrl(view: FeedView, page: number, feed = data.feed) {
+  const query = parameters(view, page, feed);
   return query ? `/feeds?${query}` : "/feeds";
 }
 
@@ -82,7 +97,7 @@ function rememberPosition(event: MouseEvent) {
     sessionStorage.setItem(
       scrollKey,
       JSON.stringify({
-        url: filtersUrl(data.unread, data.page),
+        url: filtersUrl(data.view, data.page),
         top: window.scrollY,
       }),
     );
@@ -156,11 +171,12 @@ function rememberPosition(event: MouseEvent) {
       <div class="feed-picker">
         <ChoicePicker name="feed" label="Feed" options={feedOptions} value={data.feed ?? ""}
           searchPlaceholder={feedOptions.length > 8 ? "Find a feed" : undefined}
-          onchange={(feed) => { void goto(filtersUrl(data.unread, 1, feed), { reset: false }); }} />
+          onchange={(feed) => { void goto(filtersUrl(data.view, 1, feed), { reset: false }); }} />
       </div>
       <nav aria-label="Feed reading state" class="utility-nav">
-        <a class="button quiet" href={filtersUrl(false, 1)} aria-current={!data.unread ? "page" : undefined}>All items</a>
-        <a class="button quiet" href={filtersUrl(true, 1)} aria-current={data.unread ? "page" : undefined}>Unread ({unreadCount})</a>
+        <a class="button quiet" href={filtersUrl("all", 1)} aria-current={data.view === "all" ? "page" : undefined}>All items</a>
+        <a class="button quiet" href={filtersUrl("unread", 1)} aria-current={data.view === "unread" ? "page" : undefined}>Unread ({unreadCount})</a>
+        <a class="button quiet" href={filtersUrl("today", 1)} aria-current={data.view === "today" ? "page" : undefined}>New today</a>
       </nav>
       {#if source}
         <form method="POST" action={action("unsubscribe")}>
@@ -214,12 +230,12 @@ function rememberPosition(event: MouseEvent) {
         {/each}
       </ul>
     {:else}
-      <p class="feed-empty">{data.unread ? "No unread items." : "No feed items yet."}</p>
+      <p class="feed-empty">{data.view === "unread" ? "No unread items." : data.view === "today" ? "No new items today." : "No feed items yet."}</p>
     {/if}
     {#if data.page > 1 || data.hasNext}
       <nav class="utility-nav" aria-label="Feed pages">
-        {#if data.page > 1}<a class="button quiet" href={filtersUrl(data.unread, data.page - 1)}>Previous</a>{/if}
-        {#if data.hasNext}<a class="button quiet" href={filtersUrl(data.unread, data.page + 1)}>Next</a>{/if}
+        {#if data.page > 1}<a class="button quiet" href={filtersUrl(data.view, data.page - 1)}>Previous</a>{/if}
+        {#if data.hasNext}<a class="button quiet" href={filtersUrl(data.view, data.page + 1)}>Next</a>{/if}
       </nav>
     {/if}
   {:else}

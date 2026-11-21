@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer";
 import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
+import { feedView } from "#lib/feed-view.ts";
+import { feedDay } from "#lib/server/feed-day.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
 import { parseOpml } from "#lib/server/feed-format.ts";
 import {
@@ -21,16 +23,22 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ url, depends }) => {
   depends("app:feeds");
   const feed = bookmarkId.safeParse(url.searchParams.get("feed")).data ?? null;
-  const unread = url.searchParams.get("view") === "unread";
+  const view = feedView(url.searchParams.get("view"));
+  const day = view === "today"
+    ? feedDay(url.searchParams.get("tz"))
+    : undefined;
   const requested = Number(url.searchParams.get("page"));
   const page = Number.isSafeInteger(requested)
     ? Math.min(Math.max(requested, 1), 1000)
     : 1;
-  const inbox = await feedInbox(feed, unread, page);
+  const inbox = await feedInbox(feed, view, page, day);
   if (feed && !inbox.subscriptions.some(({ id }) => id === feed)) {
-    redirect(303, unread ? "/feeds?view=unread" : "/feeds");
+    const context = new URLSearchParams();
+    if (view !== "all") context.set("view", view);
+    if (day && day.zone !== "UTC") context.set("tz", day.zone);
+    redirect(303, context.size ? `/feeds?${context}` : "/feeds");
   }
-  return { ...inbox, feed, unread, page };
+  return { ...inbox, feed, view, page, timeZone: day?.zone };
 };
 
 const validationSlot = requestSlots(2);

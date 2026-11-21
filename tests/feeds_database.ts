@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { findBookmark, saveBookmark } from "../src/lib/server/bookmarks.ts";
 import { database } from "../src/lib/server/db.ts";
+import { feedDay } from "../src/lib/server/feed-day.ts";
 import {
   feedInbox,
   feedReadingItem,
@@ -47,10 +48,10 @@ try {
     const id = await subscribeToFeed(feedUrl);
     assert.ok(id);
     assert.equal(await subscribeToFeed(feedUrl), undefined);
-    assert.equal((await feedInbox(id, false, 1)).items.length, 0);
+    assert.equal((await feedInbox(id, "all", 1)).items.length, 0);
     assert.equal(requests, 0);
     assert.equal((await refresh()).checked, 1);
-    const inbox = await feedInbox(id, true, 1);
+    const inbox = await feedInbox(id, "unread", 1);
     assert.equal(inbox.subscriptions[0].unread, 2);
     const [newer, older] = inbox.items;
     assert.equal((await feedReadingItem(newer.id, id))?.next_id, older.id);
@@ -58,12 +59,12 @@ try {
     assert.equal((await feedReadingItem(newer.id, id))?.bookmark_id, null);
     const entry = inbox.items.find((item) => item.url === article)!;
     assert.equal((await markFeedItem(entry.id, true))?.url, article);
-    assert.equal((await feedInbox(id, true, 1)).items.length, 1);
+    assert.equal((await feedInbox(id, "unread", 1)).items.length, 1);
     assert.equal((await refresh()).checked, 0);
     return { id, entry: entry.id };
   });
   await withLibrary(ownerId, async () => {
-    assert.equal((await feedInbox(null, false, 1)).subscriptions.length, 0);
+    assert.equal((await feedInbox(null, "all", 1)).subscriptions.length, 0);
     assert.equal(await markFeedItem(feed.entry, false), undefined);
     assert.equal(await feedReadingItem(feed.entry, null), undefined);
     assert.equal(await unsubscribeFromFeed(feed.id), false);
@@ -74,11 +75,40 @@ try {
   );
   await withLibrary(subscriber, async () => {
     assert.equal((await refresh()).checked, 1);
-    const updated = (await feedInbox(feed.id, false, 1)).items.find((item) =>
+    const updated = (await feedInbox(feed.id, "all", 1)).items.find((item) =>
       item.id === feed.entry
     )!;
     assert.equal(updated.title, "Story 2");
     assert.ok(updated.read_at);
+    const day = feedDay(
+      "Europe/Oslo",
+      Temporal.Instant.from("2026-11-21T20:00Z"),
+    );
+    await database().query(
+      `UPDATE feed_items SET
+         published_at = CASE WHEN id = $1 THEN $2::timestamptz ELSE NULL END,
+         discovered_at = CASE WHEN id = $1 THEN $3::timestamptz ELSE $2::timestamptz END
+       WHERE feed_id = $4`,
+      [updated.id, day.start, day.end, feed.id],
+    );
+    let today = (await feedInbox(feed.id, "today", 1, day)).items;
+    assert.equal(today.length, 2);
+    assert.ok(today.some((item) => item.id === updated.id && item.read_at));
+    const other = today.find((item) => item.id !== updated.id)!;
+    await database().query(
+      "UPDATE feed_items SET discovered_at = $2 WHERE id = $1",
+      [other.id, day.end],
+    );
+    today = (await feedInbox(feed.id, "today", 1, day)).items;
+    assert.deepEqual(today.map(({ id }) => id), [updated.id]);
+    assert.equal(
+      (await feedReadingItem(updated.id, feed.id, day))?.previous_id,
+      null,
+    );
+    assert.equal(
+      (await feedReadingItem(updated.id, feed.id))?.previous_id,
+      other.id,
+    );
     const direct = await saveBookmark({ url: article, readLater: false });
     assert.ok((await findBookmark(direct.id))?.read_at);
     const queued = await saveBookmark({ url: secondArticle });
@@ -101,7 +131,7 @@ try {
     assert.equal(imported.inserted.length, 49);
     assert.equal(imported.existing, 1);
     assert.equal(imported.overLimit, 1);
-    const inbox = await feedInbox(null, false, 1);
+    const inbox = await feedInbox(null, "all", 1);
     assert.equal(inbox.subscriptions.length, 50);
     assert.equal(
       inbox.subscriptions.find(({ url }) => url === feedUrl)?.title,

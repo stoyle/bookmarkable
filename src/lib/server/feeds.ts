@@ -1,3 +1,5 @@
+import type { FeedView } from "../feed-view.ts";
+import type { FeedDay } from "./feed-day.ts";
 import { bookmarkDigest } from "./bookmarks.ts";
 import { parseFeed } from "./feed-format.ts";
 import type { NewFeedSubscription } from "./feed-subscriptions.ts";
@@ -34,7 +36,12 @@ interface Item {
 const pageSize = 30;
 const refreshBatch = 4;
 
-export function feedInbox(feed: string | null, unread: boolean, page: number) {
+export function feedInbox(
+  feed: string | null,
+  view: FeedView,
+  page: number,
+  day?: FeedDay,
+) {
   return withLibraryRead(async () => {
     const { rows: subscriptions } = await libraryQuery<Subscription>(
       `SELECT f.id, f.title, f.url, f.refreshed_at, f.refresh_error,
@@ -51,8 +58,17 @@ export function feedInbox(feed: string | null, unread: boolean, page: number) {
        LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
          AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
        WHERE ($1::uuid IS NULL OR i.feed_id = $1) AND (NOT $2::boolean OR i.read_at IS NULL)
+         AND ($5::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $5
+           AND coalesce(i.published_at, i.discovered_at) < $6::timestamptz)
        ORDER BY displayed_at DESC, i.id DESC LIMIT $3 OFFSET $4`,
-      [feed, unread, pageSize + 1, (page - 1) * pageSize],
+      [
+        feed,
+        view === "unread",
+        pageSize + 1,
+        (page - 1) * pageSize,
+        day?.start ?? null,
+        day?.end ?? null,
+      ],
     );
     return {
       subscriptions,
@@ -267,7 +283,11 @@ interface ReadingItem extends Item {
   next_id: string | null;
 }
 
-export async function feedReadingItem(id: string, feed: string | null) {
+export async function feedReadingItem(
+  id: string,
+  feed: string | null,
+  day?: FeedDay,
+) {
   const { rows } = await libraryQuery<ReadingItem>(
     `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.read_at,
        coalesce(i.published_at, i.discovered_at) AS displayed_at,
@@ -276,12 +296,16 @@ export async function feedReadingItem(id: string, feed: string | null) {
        b.archived_at AS bookmark_archived_at, b.trashed_at AS bookmark_trashed_at,
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
          WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
+           AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3
+             AND coalesce(j.published_at, j.discovered_at) < $4::timestamptz)
            AND (coalesce(j.published_at, j.discovered_at), j.id)
              > (coalesce(i.published_at, i.discovered_at), i.id)
          ORDER BY coalesce(j.published_at, j.discovered_at), j.id
          LIMIT 1) AS previous_id,
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
          WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id) AND j.read_at IS NULL
+           AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3
+             AND coalesce(j.published_at, j.discovered_at) < $4::timestamptz)
            AND (coalesce(j.published_at, j.discovered_at), j.id)
              < (coalesce(i.published_at, i.discovered_at), i.id)
          ORDER BY coalesce(j.published_at, j.discovered_at) DESC, j.id DESC
@@ -290,7 +314,7 @@ export async function feedReadingItem(id: string, feed: string | null) {
      LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
        AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
      WHERE i.id = $1 AND ($2::uuid IS NULL OR i.feed_id = $2)`,
-    [id, feed],
+    [id, feed, day?.start ?? null, day?.end ?? null],
   );
   return rows[0];
 }

@@ -35,7 +35,12 @@ let modePicker = $state<HTMLDetailsElement>();
 let openedItem = $state<string>();
 let resume = $derived(data.resume);
 let actionContext = $derived(data.context ? `&${data.context.slice(1)}` : "");
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
+let date = $derived(
+  new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeZone: data.timeZone,
+  }),
+);
 
 function itemUrl(id: string) {
   return `/feeds/read/${id}${data.context}`;
