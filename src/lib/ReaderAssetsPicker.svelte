@@ -39,12 +39,14 @@ let menuLabel = $derived(
 let panel: HTMLDivElement;
 
 function alignPanel() {
-  if (!layout || !element?.open || !panel) return;
+  if (!element?.open || !panel) return;
   const anchor = element.getBoundingClientRect();
   const right = document.documentElement.clientWidth - panel.offsetWidth - 8;
-  panel.style.left = `${
-    Math.max(8, Math.min(anchor.left, right)) - anchor.left
-  }px`;
+  const left = layout || matchMedia("(max-width: 700px)").matches
+    ? anchor.left
+    : anchor.right - panel.offsetWidth;
+  panel.style.left = `${Math.max(8, Math.min(left, right)) - anchor.left}px`;
+  panel.style.right = "auto";
 }
 </script>
 

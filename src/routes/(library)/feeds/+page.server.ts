@@ -26,7 +26,11 @@ export const load: PageServerLoad = async ({ url, depends }) => {
   const page = Number.isSafeInteger(requested)
     ? Math.min(Math.max(requested, 1), 1000)
     : 1;
-  return { ...await feedInbox(feed, unread, page), feed, unread, page };
+  const inbox = await feedInbox(feed, unread, page);
+  if (feed && !inbox.subscriptions.some(({ id }) => id === feed)) {
+    redirect(303, unread ? "/feeds?view=unread" : "/feeds");
+  }
+  return { ...inbox, feed, unread, page };
 };
 
 const validationSlot = requestSlots(2);

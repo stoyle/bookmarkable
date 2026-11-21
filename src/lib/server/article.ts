@@ -79,7 +79,10 @@ export function extractArticle(
     url: string;
     contentType: string;
   },
-  { temporary = false } = {},
+  { temporary = false, includeImages = !temporary }: {
+    temporary?: boolean;
+    includeImages?: boolean;
+  } = {},
 ) {
   const dom = new JSDOM(source, { url, contentType });
   try {
@@ -102,10 +105,10 @@ export function extractArticle(
       : articleThumbnail(article.content, url, metadata);
 
     const fragment = purifier.sanitize(article.content.innerHTML, {
-      ALLOWED_TAGS: temporary ? readerTags : [...readerTags, "img"],
-      ALLOWED_ATTR: temporary
-        ? readerAttributes
-        : [...readerAttributes, "src", "alt"],
+      ALLOWED_TAGS: includeImages ? [...readerTags, "img"] : readerTags,
+      ALLOWED_ATTR: includeImages
+        ? [...readerAttributes, "src", "alt"]
+        : readerAttributes,
       ALLOW_DATA_ATTR: false,
       ALLOW_ARIA_ATTR: false,
       RETURN_DOM_FRAGMENT: true,

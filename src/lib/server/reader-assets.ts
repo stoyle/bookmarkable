@@ -8,6 +8,24 @@ import {
   readerAssetsCookie,
 } from "../reader-assets.ts";
 
+const feedDirectCookie = "bookmarkable-feed-reader-direct";
+
+export function feedReaderAssets(url: URL, cookies: Pick<Cookies, "get">) {
+  const mode = readerAssets(url.searchParams.get("assets"));
+  if (mode === "direct" && cookies.get(feedDirectCookie) !== "on") {
+    return "private";
+  }
+  return mode ?? "private";
+}
+
+export function allowDirectFeedAssets(cookies: Pick<Cookies, "set">) {
+  cookies.set(feedDirectCookie, "on", {
+    path: "/feeds/read",
+    sameSite: "strict",
+    maxAge: 24 * 60 * 60,
+  });
+}
+
 const originalDirectCookie = "bookmarkable-original-direct";
 const trackerFilterCookie = "bookmarkable-filter-trackers";
 

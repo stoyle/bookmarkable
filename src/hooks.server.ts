@@ -26,6 +26,7 @@ import {
 import { deleteDueMemberAccounts } from "#lib/server/account-deletion.ts";
 import {
   appAssetPolicy,
+  feedReaderAssets,
   preferredReaderAssets,
 } from "#lib/server/reader-assets.ts";
 
@@ -148,7 +149,11 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
   if (appDocument) {
     const policy = appAssetPolicy(
-      sharedPage ? "private" : preferredReaderAssets(event.cookies),
+      sharedPage
+        ? "private"
+        : event.route.id === "/feeds/read/[id]"
+        ? feedReaderAssets(event.url, event.cookies)
+        : preferredReaderAssets(event.cookies),
     );
     if (policy) response.headers.append("Content-Security-Policy", policy);
   }

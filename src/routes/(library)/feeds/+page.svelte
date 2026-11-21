@@ -1,6 +1,7 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
-import { afterNavigate } from "$app/navigation";
+import { afterNavigate, goto } from "$app/navigation";
+import ChoicePicker from "#lib/ChoicePicker.svelte";
 import Icon from "#lib/Icon.svelte";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -14,6 +15,13 @@ let sources = $derived(
     ) => [feed.id, feed.title || new URL(feed.url).hostname]),
   ),
 );
+let feedOptions = $derived([
+  { value: "", label: "All feeds" },
+  ...data.subscriptions.map((feed) => ({
+    value: feed.id,
+    label: `${sources.get(feed.id)} (${feed.unread})`,
+  })),
+]);
 let unreadCount = $derived(
   source?.unread ??
     data.subscriptions.reduce((total, feed) => total + feed.unread, 0),
@@ -31,12 +39,17 @@ let panel = $derived(
 );
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
-function parameters(unread = data.unread, page = data.page) {
+function parameters(unread = data.unread, page = data.page, feed = data.feed) {
   const params = new URLSearchParams();
-  if (data.feed) params.set("feed", data.feed);
+  if (feed) params.set("feed", feed);
   if (unread) params.set("view", "unread");
   if (page > 1) params.set("page", String(page));
   return params.toString();
+}
+
+function filtersUrl(unread: boolean, page: number, feed = data.feed) {
+  const query = parameters(unread, page, feed);
+  return query ? `/feeds?${query}` : "/feeds";
 }
 
 function action(name: string) {
@@ -46,7 +59,12 @@ function action(name: string) {
 
 const scrollKey = "bookmarkable.feed-return";
 afterNavigate(({ from, to }) => {
-  if (!to || !from?.url.pathname.startsWith("/feeds/read/")) return;
+  if (!to) return;
+  const previous = from?.url ?? URL.parse(document.referrer);
+  if (
+    previous?.origin !== to.url.origin ||
+    !previous.pathname.startsWith("/feeds/read/")
+  ) return;
   try {
     const saved = JSON.parse(sessionStorage.getItem(scrollKey) ?? "null");
     if (saved?.url === to.url.pathname + to.url.search) {
@@ -64,7 +82,7 @@ function rememberPosition(event: MouseEvent) {
     sessionStorage.setItem(
       scrollKey,
       JSON.stringify({
-        url: `/feeds${parameters() ? `?${parameters()}` : ""}`,
+        url: filtersUrl(data.unread, data.page),
         top: window.scrollY,
       }),
     );
@@ -135,20 +153,14 @@ function rememberPosition(event: MouseEvent) {
 
   {#if data.subscriptions.length}
     <div class="feed-controls utility-nav">
-      <form action="/feeds" class="utility-nav">
-        <label class="visually-hidden" for="feed-source">Feed</label>
-        <select id="feed-source" name="feed" value={data.feed ?? ""}>
-          <option value="">All feeds</option>
-          {#each data.subscriptions as feed (feed.id)}
-            <option value={feed.id}>{sources.get(feed.id)} ({feed.unread})</option>
-          {/each}
-        </select>
-        {#if data.unread}<input type="hidden" name="view" value="unread">{/if}
-        <button class="button quiet">Show</button>
-      </form>
+      <div class="feed-picker">
+        <ChoicePicker name="feed" label="Feed" options={feedOptions} value={data.feed ?? ""}
+          searchPlaceholder={feedOptions.length > 8 ? "Find a feed" : undefined}
+          onchange={(feed) => { void goto(filtersUrl(data.unread, 1, feed), { reset: false }); }} />
+      </div>
       <nav aria-label="Feed reading state" class="utility-nav">
-        <a class="button quiet" href={`/feeds?${parameters(false, 1)}`} aria-current={!data.unread ? "page" : undefined}>All items</a>
-        <a class="button quiet" href={`/feeds?${parameters(true, 1)}`} aria-current={data.unread ? "page" : undefined}>Unread ({unreadCount})</a>
+        <a class="button quiet" href={filtersUrl(false, 1)} aria-current={!data.unread ? "page" : undefined}>All items</a>
+        <a class="button quiet" href={filtersUrl(true, 1)} aria-current={data.unread ? "page" : undefined}>Unread ({unreadCount})</a>
       </nav>
       {#if source}
         <form method="POST" action={action("unsubscribe")}>
@@ -171,16 +183,15 @@ function rememberPosition(event: MouseEvent) {
         {#each data.items as item (item.id)}
           <li class:feed-unread={!item.read_at}>
             <div class="bookmark-meta">
-              <a href={`/feeds?feed=${item.feed_id}`}>{sources.get(item.feed_id)}</a>
+              <span>{sources.get(item.feed_id)}</span>
               <span aria-hidden="true">·</span>
               <time datetime={item.displayed_at.toISOString()}>{date.format(item.displayed_at)}</time>
               {#if !item.read_at}<span class="unread-indicator">Unread</span>{/if}
             </div>
-            <h2>{item.title}</h2>
+            <h2><a class="feed-open" href={`/feeds/read/${item.id}${parameters() ? `?${parameters()}` : ""}`}
+              data-sveltekit-reload onclick={rememberPosition}>{item.title}</a></h2>
             {#if item.summary}<p>{item.summary}</p>{/if}
             <div class="utility-nav feed-actions">
-              <a class="button quiet" href={`/feeds/read/${item.id}${parameters() ? `?${parameters()}` : ""}`}
-                data-sveltekit-preload-data="tap" onclick={rememberPosition}>Read</a>
               {#if item.bookmark_id}
                 <a class="button quiet" href={readerUrl(item.bookmark_id, "/")}>
                   {item.bookmark_trashed_at ? "In Trash" : item.bookmark_archived_at ? "Archived" : item.bookmark_read_at ? "In Library" : "In Read later"}
@@ -207,8 +218,8 @@ function rememberPosition(event: MouseEvent) {
     {/if}
     {#if data.page > 1 || data.hasNext}
       <nav class="utility-nav" aria-label="Feed pages">
-        {#if data.page > 1}<a class="button quiet" href={`/feeds?${parameters(data.unread, data.page - 1)}`}>Previous</a>{/if}
-        {#if data.hasNext}<a class="button quiet" href={`/feeds?${parameters(data.unread, data.page + 1)}`}>Next</a>{/if}
+        {#if data.page > 1}<a class="button quiet" href={filtersUrl(data.unread, data.page - 1)}>Previous</a>{/if}
+        {#if data.hasNext}<a class="button quiet" href={filtersUrl(data.unread, data.page + 1)}>Next</a>{/if}
       </nav>
     {/if}
   {:else}
@@ -243,8 +254,12 @@ function rememberPosition(event: MouseEvent) {
 .feed-controls {
   margin-block: 18px;
 }
-.feed-controls select {
-  max-width: min(48vw, 270px);
+.feed-picker {
+  max-width: min(68vw, 270px);
+  min-width: min(150px, 68vw);
+}
+.feed-picker :global(.choice-panel) {
+  inset-inline: 0 auto;
 }
 .feed-controls a[aria-current="page"] {
   background: var(--nav-active);
@@ -255,6 +270,7 @@ function rememberPosition(event: MouseEvent) {
   list-style: none;
 }
 .feed-items li {
+  position: relative;
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
 }
@@ -263,6 +279,26 @@ function rememberPosition(event: MouseEvent) {
   font-size: 1.2rem;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+.feed-open {
+  color: inherit;
+  text-decoration: none;
+}
+.feed-open:hover {
+  text-decoration: underline;
+}
+.feed-open::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.feed-items li:has(.feed-open:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+.feed-actions :is(a, button) {
+  position: relative;
+  z-index: 1;
 }
 .feed-unread h2 {
   font-weight: 750;

@@ -7,8 +7,10 @@ import {
   readerAssetsCookie,
 } from "../src/lib/reader-assets.ts";
 import {
+  allowDirectFeedAssets,
   allowOriginalAssets,
   appAssetPolicy,
+  feedReaderAssets,
   preferredReaderAssets,
   restoreOriginalProxy,
   snapshotAssetPolicy,
@@ -18,6 +20,12 @@ import {
   renderReaderImages,
   savedReaderImage,
 } from "../src/lib/server/reader-images.ts";
+import {
+  feedReaderImage,
+  registerFeedImages,
+} from "../src/lib/server/feed-reader-images.ts";
+import { renderProxiedReader } from "../src/lib/server/reader-document.ts";
+import { domainPolicy } from "../src/lib/server/publisher-domains.ts";
 import { proxyOriginalSnapshot } from "../src/lib/server/proxied-snapshot.ts";
 import { attachReaderFrameTracking } from "../src/lib/server/reader-frame.ts";
 import {
@@ -121,6 +129,49 @@ Deno.test("a temporary Original grant requires a matching browser token and is s
   restoreOriginalProxy(cookies, id);
   assert.equal(temporaryOriginalToken(cookies, token), null);
   assert.equal(preferredReaderAssets(cookies), "proxied");
+});
+
+Deno.test("feed Reader defaults to Private and keeps Direct opt-in separate from saved articles", () => {
+  const url = new URL("https://bookmarkable.test/feeds/read/article");
+  const preferences = new Map([[readerAssetsCookie, "direct"]]);
+  const cookies: Pick<Cookies, "get" | "set"> = {
+    get: (name) => preferences.get(name),
+    set(name, value, options) {
+      assert.equal(options?.path, "/feeds/read");
+      assert.equal(options?.sameSite, "strict");
+      preferences.set(name, value);
+    },
+  };
+  assert.equal(feedReaderAssets(url, cookies), "private");
+  url.searchParams.set("assets", "direct");
+  assert.equal(feedReaderAssets(url, cookies), "private");
+  allowDirectFeedAssets(cookies);
+  assert.equal(feedReaderAssets(url, cookies), "direct");
+  url.searchParams.set("assets", "proxied");
+  assert.equal(feedReaderAssets(url, cookies), "proxied");
+  url.searchParams.delete("assets");
+  assert.equal(feedReaderAssets(url, cookies), "private");
+  assert.equal(preferredReaderAssets(cookies), "direct");
+});
+
+Deno.test("proxied feed images require an account and item-scoped document token", () => {
+  const sources = [
+    "https://publisher.test/photo.png",
+    "https://tracker.test/pixel.png",
+  ];
+  const token = registerFeedImages("owner", "item", sources);
+  const { html } = renderProxiedReader(
+    sources.map((url) => `<img src="${url}">`).join(""),
+    (index) => `/image/${index}?token=${token}`,
+    "https://publisher.test/article",
+    domainPolicy(new Set(["tracker.test"]), new Set(), new Set(), true, "test"),
+  );
+  assert.match(html, /src="\/image\/0\?token=/);
+  assert.doesNotMatch(html, /tracker\.test|publisher\.test|image\/1/);
+  assert.equal(feedReaderImage("owner", "item", token, 0), sources[0]);
+  assert.equal(feedReaderImage("owner", "other-item", token, 0), null);
+  assert.equal(feedReaderImage("other-owner", "item", token, 0), null);
+  assert.equal(feedReaderImage("owner", "item", token, 2), null);
 });
 
 Deno.test("Reader image paths resolve only indexed images from the saved version", () => {

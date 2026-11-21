@@ -43,7 +43,12 @@ export function renderSavedReader(
   const result = mode === "private"
     ? { html: privateReaderHtml(html), notice: "" }
     : mode === "proxied"
-    ? renderProxiedReader(html, id, version, source, policy)
+    ? renderProxiedReader(
+      html,
+      (index) => `/read/${id}/image/${index}?version=${version}`,
+      source,
+      policy,
+    )
     : filterDirectReader(html, source, policy);
   const size = html.length + result.html.length;
   if (account && size <= cacheLimit) {
@@ -58,17 +63,16 @@ export function renderSavedReader(
   return result;
 }
 
-function renderProxiedReader(
+export function renderProxiedReader(
   html: string,
-  id: string,
-  version: number | null,
+  localUrl: (index: number) => string,
   source: string,
   policy: ReturnType<typeof publisherDomainPolicy>,
 ) {
   const blocked = new Set<string>();
   const result = renderReaderImages(
     html,
-    (index) => `/read/${id}/image/${index}?version=${version}`,
+    localUrl,
     (image) => {
       const url = URL.parse(image, source);
       if (!url || !policy.block(url.hostname, true)) return true;
