@@ -11,10 +11,20 @@ type CaptureIssue = Exclude<HealthView, "duplicates">;
 
 export const goneCaptureCodes = ["http_404", "http_410"];
 export const timeoutCaptureCodes = ["timeout", "http_408", "http_504"];
+const publisherCaptureCodes = new Set([
+  "publisher_opt_out",
+  "robots_disallowed",
+  "publisher_archive_blocked",
+]);
+
+export function publisherBlockedCapture(code: string) {
+  return publisherCaptureCodes.has(code);
+}
 
 export function captureIssue(code: string | null): CaptureIssue {
   if (code && goneCaptureCodes.includes(code)) return "gone";
   if (
+    (code !== null && publisherBlockedCapture(code)) ||
     code === "threat_domain" ||
     code === "http_401" || code === "http_403" || code === "http_429" ||
     code === "http_451"
@@ -51,6 +61,14 @@ export function issueLabel(code: string | null) {
       return "Saved article storage is full";
     case "threat_domain":
       return "Blocked by the threat list";
+    case "publisher_opt_out":
+      return "Publisher opted out";
+    case "robots_disallowed":
+      return "Blocked by the publisher’s robots.txt";
+    case "robots_unavailable":
+      return "Publisher’s robots.txt unavailable";
+    case "publisher_archive_blocked":
+      return "Publisher disallows saved copies";
     case "threat_feed_unavailable":
       return "Threat list unavailable";
     default:
@@ -100,6 +118,13 @@ const explanations: Record<string, string> = {
     "A domain on the capture path appeared on the malware and phishing list. The bookmark remains available. Ask the operator to review the domain if you believe it was listed by mistake.",
   threat_feed_unavailable:
     "Server downloads are paused until Bookmarkable can load the threat list. Your bookmark and any old copies stay available.",
+  publisher_opt_out: "This publisher has opted out of Bookmarkable downloads.",
+  robots_disallowed:
+    "The publisher’s robots.txt blocks Bookmarkable from downloading this page.",
+  robots_unavailable:
+    "Bookmarkable could not check the publisher’s robots.txt. A retry may succeed.",
+  publisher_archive_blocked:
+    "The publisher asks reading services not to save a copy of this page.",
 };
 
 export function issueExplanation(code: string | null) {

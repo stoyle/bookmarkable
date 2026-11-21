@@ -184,6 +184,16 @@ requests contain no bookmark URLs. To exempt a false positive, set
 `PUBLISHER_DOMAIN_ALLOWLIST` to comma-separated exact hostnames and restart the
 app. Exceptions apply to both lists.
 
+Publisher downloads use the `Bookmarkable` crawler token and follow `robots.txt`
+on each request destination, including redirects. An absent file (404 or 410)
+permits downloads. Other failures to read the rules pause downloads for that
+origin. Bookmarkable skips article capture and preview when a page specifies
+`noarchive` or `nocache` for all crawlers or for Bookmarkable. Set
+`PUBLISHER_CAPTURE_DENYLIST` to comma-separated publisher hostnames and restart
+the app to block downloads from those hosts and their subdomains. Publisher
+opt-outs take precedence over threat and tracker exceptions. Saved URLs still
+work as bookmarks.
+
 When upgrading from the old capture queue, stop the old backend processes before
 applying the jobs migrations. Then start the upgraded processes against the same
 database. The migrations carry over pending imports and their outcomes.

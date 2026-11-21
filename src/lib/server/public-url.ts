@@ -7,6 +7,8 @@ import { type Readable, Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createBrotliDecompress, createGunzip } from "node:zlib";
 import ipaddr from "ipaddr.js";
+import { archiveBlockedByHeaders } from "./archive-directives.ts";
+import { crawlerName, parseRobots } from "./robots.ts";
 import {
   type PublisherDomainPolicy,
   publisherDomainPolicy,
@@ -15,6 +17,7 @@ import {
   cachePublisherAsset,
   type PublisherCache,
   publisherCache,
+  publisherExpiry,
 } from "./publisher-cache.ts";
 
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
@@ -61,7 +64,7 @@ function requestPublicUrl(
         host: url.host,
         accept,
         "accept-encoding": acceptEncoding,
-        "user-agent": "Bookmarkable/0.1",
+        "user-agent": `${crawlerName}/0.1`,
       },
     }, resolve);
     outgoing.on("error", reject);
@@ -76,6 +79,8 @@ type Download = {
   maxBytes: number;
   timeoutMs: number;
   asset?: boolean;
+  robotsFile?: boolean;
+  article?: boolean;
   validators?: {
     url: string;
     etag: string | null;
@@ -92,6 +97,8 @@ async function downloadPublicUrl(
     maxBytes,
     timeoutMs,
     asset = false,
+    robotsFile = false,
+    article = false,
     validators,
   }: Download,
   signal?: AbortSignal,
@@ -107,7 +114,7 @@ async function downloadPublicUrl(
   signal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let url = new URL(input);
 
-  for (let redirects = 0; redirects <= 4; redirects += 1) {
+  for (let redirects = 0; redirects <= (robotsFile ? 5 : 4); redirects += 1) {
     signal.throwIfAborted();
     if (
       !["http:", "https:"].includes(url.protocol) || url.username ||
@@ -153,6 +160,9 @@ async function downloadPublicUrl(
     const [{ address }] = addresses.sort((left, right) =>
       left.family - right.family
     );
+    if (!robotsFile && (url.pathname !== "/robots.txt" || url.search)) {
+      await requireRobotsPermission(url, signal, policy);
+    }
     signal.throwIfAborted();
     const conditional: Record<string, string> = {};
     if (validators?.url === url.href) {
@@ -176,6 +186,17 @@ async function downloadPublicUrl(
       response.destroy();
       url = new URL(location, url);
       continue;
+    }
+
+    if (
+      article && status === 200 && archiveBlockedByHeaders(response.rawHeaders)
+    ) {
+      response.destroy();
+      throw new PublicDownloadError(
+        "publisher_archive_blocked",
+        "The publisher asks reading services not to save this page.",
+        hostname,
+      );
     }
 
     const contentType = response.headers["content-type"] || "";
@@ -236,6 +257,89 @@ async function downloadPublicUrl(
     "too_many_redirects",
     "Too many article redirects.",
   );
+}
+
+type RobotsRules = ReturnType<typeof parseRobots> | "unavailable";
+const robotsCache = new Map<
+  string,
+  { rules: Promise<RobotsRules>; expiresAt: number }
+>();
+
+async function requireRobotsPermission(
+  url: URL,
+  signal: AbortSignal,
+  policy: PublisherDomainPolicy,
+) {
+  const key = `${policy.key}:${url.origin}`;
+  let entry = robotsCache.get(key);
+  if (!entry || entry.expiresAt <= Date.now()) {
+    robotsCache.delete(key);
+    if (robotsCache.size >= 256) {
+      robotsCache.delete(robotsCache.keys().next().value!);
+    }
+    const rules = downloadPublicUrl(
+      new URL("/robots.txt", url.origin).href,
+      {
+        accept: "text/plain,*/*;q=0.1",
+        acceptEncoding: "br, gzip",
+        acceptsType: (type) =>
+          !mimeType(type) || [
+            "text/plain",
+            "application/octet-stream",
+          ].includes(mimeType(type)),
+        maxBytes: 512 * 1024,
+        timeoutMs: 4_000,
+        robotsFile: true,
+      },
+      undefined,
+      policy,
+    )
+      .then(({ source, headers }) => {
+        cached.expiresAt = publisherExpiry(
+          publisherCache(headers),
+          cached.expiresAt,
+        );
+        return parseRobots(source.toString("utf8"));
+      })
+      .catch((error) =>
+        error instanceof PublicDownloadError &&
+          ["http_404", "http_410"].includes(error.code) &&
+          !error.verificationRequired
+          ? () => true
+          : "unavailable" as const
+      );
+    entry = { rules, expiresAt: Date.now() + 15 * 60_000 };
+    const cached = entry;
+    robotsCache.set(key, cached);
+    void rules.then((result) => {
+      if (result === "unavailable") cached.expiresAt = Date.now() + 30_000;
+    });
+  }
+  const aborted = Promise.withResolvers<never>();
+  const listener = addAbortListener(
+    signal,
+    () => aborted.reject(signal.reason),
+  );
+  try {
+    const rules = await Promise.race([entry.rules, aborted.promise]);
+    signal.throwIfAborted();
+    if (rules === "unavailable") {
+      throw new PublicDownloadError(
+        "robots_unavailable",
+        "The publisher's robots.txt could not be checked.",
+        url.hostname,
+      );
+    }
+    if (!rules(url)) {
+      throw new PublicDownloadError(
+        "robots_disallowed",
+        "The publisher blocks this URL in robots.txt.",
+        url.hostname,
+      );
+    }
+  } finally {
+    listener[Symbol.dispose]();
+  }
 }
 
 export async function readResponseBody(
@@ -306,6 +410,7 @@ export function fetchPublicPage(
         /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type),
       maxBytes: 3 * 1024 * 1024,
       timeoutMs: 12_000,
+      article: true,
     },
     signal,
     policy,

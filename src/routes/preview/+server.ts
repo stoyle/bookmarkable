@@ -1,4 +1,8 @@
 import { json } from "@sveltejs/kit";
+import {
+  issueExplanation,
+  publisherBlockedCapture,
+} from "#lib/library-health.ts";
 import { saveInput } from "#lib/bookmark-input.ts";
 import {
   preferredReaderAssets,
@@ -67,6 +71,23 @@ export const POST: RequestHandler = async (
       },
     });
   } catch (error) {
+    if (
+      error instanceof PublicDownloadError &&
+      publisherBlockedCapture(error.code)
+    ) {
+      return json({
+        error: `${issueExplanation(error.code)} You can still save the link.`,
+      }, { status: 422 });
+    }
+    if (
+      error instanceof PublicDownloadError &&
+      error.code === "robots_unavailable"
+    ) {
+      return json({
+        error:
+          "Bookmarkable could not check the publisher’s robots.txt. You can still save the link.",
+      }, { status: 503 });
+    }
     if (
       error instanceof PublicDownloadError &&
       error.code === "threat_feed_unavailable"

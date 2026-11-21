@@ -1,6 +1,7 @@
 import { JSDOM } from "jsdom";
 import type { LinkPreview } from "../link-preview.ts";
 import { articleThumbnail } from "./thumbnail.ts";
+import { requireArchivableDocument } from "./article-archive.ts";
 
 export function readLinkPreview(
   { source, url, contentType }: {
@@ -12,6 +13,7 @@ export function readLinkPreview(
   const dom = new JSDOM(source, { url, contentType });
   try {
     const { document } = dom.window;
+    requireArchivableDocument(document, url);
     const domain = new URL(url).hostname;
     const meta = (name: string) =>
       document.head?.querySelector(

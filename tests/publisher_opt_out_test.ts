@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import { EventEmitter } from "node:events";
+import https from "node:https";
+import { Readable } from "node:stream";
+import { extractArticle } from "../src/lib/server/article.ts";
+import { archiveBlockedByHeaders } from "../src/lib/server/archive-directives.ts";
+import { readLinkPreview } from "../src/lib/server/link-preview.ts";
+import { domainPolicy } from "../src/lib/server/publisher-domains.ts";
+import {
+  fetchPublicPage,
+  PublicDownloadError,
+} from "../src/lib/server/public-url.ts";
+import { parseRobots } from "../src/lib/server/robots.ts";
+
+Deno.test("robots rules merge matching groups and compare paths and queries", () => {
+  const allowed = parseRobots(`
+    User-agent: *
+    Disallow: /
+    User-agent: bookmarkable
+    Disallow: /private
+    Allow: /private/public$
+    Disallow: /*?secret=*
+    User-agent: Bookmarkable
+    Disallow: /caf%C3%A9
+    Disallow: /K
+    Disallow: /same
+    Allow: /same
+    User-agent: Another
+    Disallow: /ordinary
+  `);
+  for (
+    const [path, expected] of [
+      ["/ordinary", true],
+      ["/private/public", true],
+      ["/private/public?show=1", false],
+      ["/private/thing", false],
+      ["/ordinary?secret=1", false],
+      ["/café", false],
+      ["/K", false],
+      ["/s%61me", true],
+    ] as const
+  ) {
+    assert.equal(allowed(new URL(path, "https://example.org")), expected, path);
+  }
+  assert.equal(
+    parseRobots("User-agent: *\nDisallow: /")(new URL("https://example.org")),
+    false,
+  );
+});
+
+Deno.test("publisher opt-outs apply to subdomains even on the security allowlist", () => {
+  const policy = domainPolicy(
+    new Set(),
+    new Set(),
+    new Set(["news.example.org"]),
+    false,
+    "test",
+    true,
+    new Set(["example.org"]),
+  );
+  assert.equal(policy.block("News.Example.org.", false), "publisher_opt_out");
+  assert.equal(policy.block("example.org", true), "publisher_opt_out");
+  assert.equal(policy.block("otherexample.org", false), null);
+});
+
+Deno.test("article and preview extraction honor publisher archive directives", () => {
+  assert.equal(
+    archiveBlockedByHeaders([
+      "X-Robots-Tag",
+      "googlebot: noarchive, nocache",
+    ]),
+    false,
+  );
+  assert.equal(
+    archiveBlockedByHeaders([
+      "X-Robots-Tag",
+      "googlebot: noarchive",
+      "x-robots-tag",
+      "Bookmarkable: noindex, nocache",
+    ]),
+    true,
+  );
+  const page = {
+    source: Buffer.from(
+      '<meta name="robots" content="noarchive"><article>Example</article>',
+    ),
+    url: "https://example.org/article",
+    contentType: "text/html",
+  };
+  for (const extract of [extractArticle, readLinkPreview]) {
+    assert.throws(() => extract(page), { code: "publisher_archive_blocked" });
+  }
+});
+
+Deno.test("publisher downloads check redirect destinations and handle missing or unavailable robots files", async () => {
+  const requests: string[] = [];
+  const original = https.request;
+  https.request = ((
+    options: { path: string; headers: { host: string } },
+    respond: (response: Readable) => void,
+  ) => {
+    const { path, headers } = options;
+    requests.push(headers.host + path);
+    const response = Readable.from([Buffer.from(
+      headers.host === "93.184.216.35"
+        ? "User-agent: *\nDisallow: /private"
+        : "",
+    )]);
+    const fields = path === "/source"
+      ? {
+        statusCode: 302,
+        headers: { location: "https://93.184.216.35/private" },
+      }
+      : headers.host === "93.184.216.36"
+      ? { statusCode: 503, headers: {} }
+      : headers.host === "93.184.216.37"
+      ? (path === "/robots.txt" ? { statusCode: 404, headers: {} } : {
+        statusCode: 200,
+        headers: { "content-type": "text/html" },
+        rawHeaders: ["X-Robots-Tag", "Bookmarkable: noarchive"],
+      })
+      : { statusCode: 200, headers: { "content-type": "text/plain" } };
+    Object.assign(response, { rawHeaders: [] }, fields);
+    return Object.assign(new EventEmitter(), {
+      end: () => respond(response),
+    });
+  }) as typeof https.request;
+  try {
+    await assert.rejects(
+      () => fetchPublicPage("https://93.184.216.34/source"),
+      (error) =>
+        error instanceof PublicDownloadError &&
+        error.code === "robots_disallowed",
+    );
+    assert.deepEqual(requests, [
+      "93.184.216.34/robots.txt",
+      "93.184.216.34/source",
+      "93.184.216.35/robots.txt",
+    ]);
+    requests.length = 0;
+    await assert.rejects(
+      () => fetchPublicPage("https://93.184.216.36/article"),
+      { code: "robots_unavailable" },
+    );
+    await assert.rejects(
+      () => fetchPublicPage("https://93.184.216.37/article"),
+      { code: "publisher_archive_blocked" },
+    );
+    assert.deepEqual(requests, [
+      "93.184.216.36/robots.txt",
+      "93.184.216.37/robots.txt",
+      "93.184.216.37/article",
+    ]);
+  } finally {
+    https.request = original;
+  }
+});

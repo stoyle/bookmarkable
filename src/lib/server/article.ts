@@ -5,6 +5,7 @@ import { articleThumbnail } from "./thumbnail.ts";
 import { articleMetadata } from "./article-metadata.ts";
 import { originalArticle } from "./original-article.ts";
 import { readerImageSources } from "./reader-images.ts";
+import { requireArchivableDocument } from "./article-archive.ts";
 
 const readerTags = [
   "a",
@@ -84,6 +85,7 @@ export function extractOriginalArticle(
 ) {
   const dom = new JSDOM(source, { url, contentType });
   try {
+    requireArchivableDocument(dom.window.document, url);
     return originalArticle(
       dom.window.document,
       createDOMPurify(dom.window),
@@ -103,6 +105,7 @@ export function extractArticle(
 ) {
   const dom = new JSDOM(source, { url, contentType });
   try {
+    requireArchivableDocument(dom.window.document, url);
     const purifier = createDOMPurify(dom.window);
     const originalHtml = temporary
       ? ""

@@ -8,7 +8,7 @@ import {
 } from "./domain-feeds.ts";
 
 type Feed = keyof typeof domainFeeds;
-type Block = "threat_domain" | "tracker_domain";
+type Block = "threat_domain" | "tracker_domain" | "publisher_opt_out";
 
 export interface PublisherDomainPolicy {
   key: string;
@@ -33,12 +33,14 @@ export function domainPolicy(
   filterTrackers: boolean,
   key: string,
   fetchAllowed = true,
+  publisherOptOuts: ReadonlySet<string> = new Set(),
 ): PublisherDomainPolicy {
   return {
     key,
     fetchAllowed,
     block(input, asset) {
       const host = normalizeHostname(input);
+      if (matches(publisherOptOuts, host)) return "publisher_opt_out";
       if (allowlist.has(host)) return null;
       if (matches(threats, host)) return "threat_domain";
       if (asset && filterTrackers && matches(trackers, host)) {
@@ -56,6 +58,9 @@ const lists: Record<Feed, ReadonlySet<string>> = {
 const allowlist = parseDomainFeed(
   (env.PUBLISHER_DOMAIN_ALLOWLIST ?? "").replaceAll(",", "\n"),
 );
+const publisherOptOuts = parseDomainFeed(
+  (env.PUBLISHER_CAPTURE_DENYLIST ?? "").replaceAll(",", "\n"),
+);
 let revision = 0;
 let requireThreatFeed = false;
 
@@ -67,6 +72,7 @@ export function publisherDomainPolicy(filterTrackers = true) {
     filterTrackers,
     `${revision}:${filterTrackers}`,
     !requireThreatFeed || lists.threats.size > 0,
+    publisherOptOuts,
   );
 }
 

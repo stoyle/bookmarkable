@@ -1,7 +1,16 @@
 import { PublicDownloadError } from "./public-url.ts";
+import {
+  issueExplanation,
+  publisherBlockedCapture,
+} from "../library-health.ts";
 
 export function feedArticleFailure(error: unknown, fallback: string) {
   if (!(error instanceof PublicDownloadError)) return fallback;
+  if (
+    publisherBlockedCapture(error.code) || error.code === "robots_unavailable"
+  ) {
+    return issueExplanation(error.code);
+  }
   if (error.verificationRequired) {
     return "The publisher requires human verification. Open original to continue on the publisher’s site.";
   }

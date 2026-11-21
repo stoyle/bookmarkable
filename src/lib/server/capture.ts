@@ -58,10 +58,10 @@ export async function runArticleCapture(
     article = extractArticle(page);
   } catch (error) {
     const reason = error instanceof Error ? error.cause ?? error : error;
-    const code = page
-      ? "extraction_failed"
-      : error instanceof PublicDownloadError
+    const code = error instanceof PublicDownloadError
       ? error.code
+      : page
+      ? "extraction_failed"
       : reason instanceof Error && reason.name === "TimeoutError"
       ? "timeout"
       : "download_failed";
