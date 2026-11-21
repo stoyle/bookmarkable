@@ -24,7 +24,9 @@ import {
 } from "#lib/bookmark-input.ts";
 import {
   passageEdge,
+  passagePopoverPosition,
   passageRange,
+  passageRangeContainsPoint,
   selectedPassage,
 } from "#lib/passage-range.ts";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
@@ -199,8 +201,13 @@ let passageRoot: HTMLDivElement | undefined = $state();
 let selection = $state<ReaderHighlight | null>(null);
 let selectionAnchor = $state<{ x: number; y: number; below: boolean }>();
 let selectingWithPointer = $state(false);
-let noteMarkers = $state<{ id: string; note: string; x: number; y: number }[]>(
-  [],
+let paintedPassages: { id: string; range: Range }[] = [];
+let passageAnchor = $state<
+  { id: string; x: number; y: number; link?: string }
+>();
+let passagePopover = $state<HTMLElement>();
+let activePassage = $derived(
+  data.highlights.find(({ id }) => id === passageAnchor?.id),
 );
 let passageBusy = $state(false);
 let passageMessage = $state("");
@@ -254,30 +261,82 @@ function readSelection(pointer?: PointerEvent) {
   positionSelection(pointer);
 }
 
-async function openPassageNote(id: string, note: string) {
-  toolsOpen = false;
-  layoutMenuOpen = false;
-  passagesOpen = true;
-  editingPassage = !note && !bookmark.trashed_at ? id : null;
+function closePassagePopover(restoreFocus = false) {
+  if (!passageAnchor) return;
+  passageAnchor = undefined;
+  editingPassage = null;
+  if (restoreFocus) passageRoot?.focus({ preventScroll: true });
+}
+
+function clickPassage(event: MouseEvent) {
+  if (
+    event.defaultPrevented || event.detail !== 1 || event.altKey ||
+    event.ctrlKey || event.metaKey || event.shiftKey ||
+    !(event.target instanceof Element) ||
+    !passageRoot?.contains(event.target) ||
+    event.target.closest("button, input, select, textarea, summary") ||
+    window.getSelection()?.isCollapsed === false
+  ) return;
+  const { clientX: x, clientY: y } = event;
+  const match = paintedPassages.findLast(({ range }) =>
+    passageRangeContainsPoint(range, x, y)
+  );
+  if (!match) return;
+  const link = event.target.closest<HTMLAnchorElement>("a[href]");
+  if (link && link.protocol !== "https:" && link.protocol !== "http:") return;
+  event.preventDefault();
+  closeReaderPopovers();
+  editingPassage = null;
+  passageAnchor = { id: match.id, x, y, link: link?.href };
+  void tick().then(() => passagePopover?.focus({ preventScroll: true }));
+}
+
+$effect(() => {
+  const anchor = passageAnchor;
+  const popup = passagePopover;
+  if (!anchor || !popup) return;
+  const position = () => {
+    const { x, y } = passagePopoverPosition(
+      anchor,
+      popup.offsetWidth,
+      popup.offsetHeight,
+      document.documentElement.clientWidth,
+      window.innerHeight,
+    );
+    popup.style.left = `${x}px`;
+    popup.style.top = `${y}px`;
+  };
+  position();
+  const resize = new ResizeObserver(position);
+  resize.observe(popup);
+  window.addEventListener("resize", position);
+  return () => {
+    resize.disconnect();
+    window.removeEventListener("resize", position);
+  };
+});
+
+async function editPassageNote(id: string, note: string, inputId: string) {
+  editingPassage = id;
   passageNote = note;
   await tick();
-  document.getElementById(
-    editingPassage === id ? `note-${id}` : `saved-note-${id}`,
-  )?.focus();
+  document.getElementById(inputId)?.focus({
+    preventScroll: passageAnchor?.id === id,
+  });
 }
 
 $effect(() => {
   const root = passageRoot;
   const version = data.selected;
-  noteMarkers = [];
+  paintedPassages = [];
   if (!root || !version || !article.article_html) return;
+  root.addEventListener("click", clickPassage);
   const highlights = data.highlights;
   const canPaint = typeof Highlight !== "undefined" && CSS.highlights;
   const paint = canPaint ? new Highlight() : undefined;
   if (paint) paint.type = "highlight";
   const active = canPaint ? new Highlight() : undefined;
   if (active) active.priority = 1;
-  const ranges: { id: string; note: string; range: Range }[] = [];
   for (const passage of highlights) {
     if (
       passage.version !== version || passage.start_offset === null ||
@@ -292,39 +351,16 @@ $effect(() => {
     if (range) {
       paint?.add(range);
       if (passage.id === data.passageId) active?.add(range);
-      if (!bookmark.trashed_at || passage.note) {
-        ranges.push({ id: passage.id, note: passage.note, range });
-      }
+      if (paint) paintedPassages.push({ id: passage.id, range });
     }
   }
   if (paint && active) {
     CSS.highlights.set("bookmarkable-passages", paint);
     CSS.highlights.set("bookmarkable-active-passage", active);
   }
-  const container = root.parentElement!;
-  function placeNotes() {
-    const bounds = container.getBoundingClientRect();
-    noteMarkers = ranges.flatMap(({ id, note, range }) => {
-      const rect = passageEdge(range);
-      if (!rect) return [];
-      return [{
-        id,
-        note,
-        x: Math.max(
-          0,
-          Math.min(rect.right - bounds.left + 4, bounds.width - 26),
-        ),
-        y: (rect.top + rect.bottom) / 2 - bounds.top,
-      }];
-    });
-  }
-  const resize = new ResizeObserver(placeNotes);
-  if (ranges.length) resize.observe(root);
-  root.addEventListener("load", placeNotes, true);
-  placeNotes();
   return () => {
-    resize.disconnect();
-    root.removeEventListener("load", placeNotes, true);
+    root.removeEventListener("click", clickPassage);
+    paintedPassages = [];
     CSS.highlights?.delete("bookmarkable-passages");
     CSS.highlights?.delete("bookmarkable-active-passage");
   };
@@ -373,8 +409,10 @@ async function updatePassage(
       } else if (method === "PATCH") {
         editingPassage = null;
         passageMessage = "Note saved.";
+        if (passageAnchor?.id === highlightId) passagePopover?.focus();
       } else {
         passageMessage = "Passage removed.";
+        if (passageAnchor?.id === highlightId) closePassagePopover(true);
       }
     }
     await invalidate("app:reader");
@@ -394,6 +432,7 @@ afterNavigate(({ from, to }) => {
     selection = null;
     selectionAnchor = undefined;
     selectingWithPointer = false;
+    closePassagePopover();
     passageMessage = "";
     editingPassage = null;
     passagesOpen = data.showPassages;
@@ -804,6 +843,7 @@ let changingState = $state(false);
 let readerLayout: HTMLDivElement;
 
 function closeReaderPopovers() {
+  closePassagePopover();
   passagesOpen = false;
   toolsOpen = false;
   layoutMenuOpen = false;
@@ -826,11 +866,22 @@ function toggleReaderPopover(menu?: HTMLDetailsElement) {
   summary.focus();
 }
 
+function editTags() {
+  if (bookmark.trashed_at) return false;
+  closeReaderPopovers();
+  toolsOpen = true;
+  detailsOpen = true;
+  void tick().then(() => document.getElementById("tags")?.focus());
+}
+
 const shortcuts = {
   ...readerAssetShortcuts(() => layoutMenu),
   m: () => activate(stateButton),
   n: () => browseArticle(data.nextArticle),
   p: () => browseArticle(data.previousArticle),
+  ArrowRight: () => browseArticle(data.nextArticle),
+  ArrowLeft: () => browseArticle(data.previousArticle),
+  t: editTags,
   r: () => activate(nextReadButton),
   l: () =>
     activate(
@@ -864,7 +915,10 @@ $effect(() => {
 </script>
 
 <svelte:window
-  onscroll={readerScrolled}
+  onscroll={() => {
+    readerScrolled();
+    if (!editingPassage) closePassagePopover();
+  }}
   onmessage={framePosition}
   onwheel={(event) => {
     if (event.deltaY > 0 && !event.ctrlKey) observeScrollIntent(event);
@@ -876,6 +930,7 @@ $effect(() => {
     if (frame && document.activeElement === frame) closeReaderPopovers();
   }}
   onpointerdown={(event) => {
+    if (event.target instanceof Node && !passagePopover?.contains(event.target)) closePassagePopover();
     if (event.button === 0 && event.pointerType === "mouse" && event.target instanceof Node && passageRoot?.contains(event.target)) {
       selectingWithPointer = true;
     }
@@ -892,6 +947,11 @@ $effect(() => {
 />
 
 <svelte:document
+  onkeydown={(event) => {
+    if (!passageAnchor || event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    closePassagePopover(true);
+  }}
   onselectionchange={() => { if (!selectingWithPointer) readSelection(); }} />
 
 <svelte:head>
@@ -950,7 +1010,7 @@ $effect(() => {
         {#each articleNeighbors as { label, previous, href } (label)}
           {#if href}
             <a class="button icon-only" {href} aria-label={label} title={label}
-              aria-keyshortcuts={previous ? "P" : "N"}
+              aria-keyshortcuts={previous ? "P ArrowLeft" : "N ArrowRight"}
               data-sveltekit-preload-data="tap">
               <span class="reader-chevron" class:previous aria-hidden="true"></span>
             </a>
@@ -1141,13 +1201,35 @@ $effect(() => {
           disabled={passageBusy} onmousedown={(event) => event.preventDefault()}
           onclick={() => updatePassage()}>Highlight selection</button>
       {/if}
-      {#each noteMarkers as marker (marker.id)}
-        <button type="button" class="button icon-only passage-note-marker"
-          class:has-note={marker.note} style:left={`${marker.x}px`} style:top={`${marker.y}px`}
-          aria-label={marker.note ? "View highlight note" : "Add highlight note"}
-          title={marker.note ? "View note" : "Add note"}
-          onclick={() => openPassageNote(marker.id, marker.note)}><Icon name="note" size={14} /></button>
-      {/each}
+      {#if passageAnchor && activePassage}
+        <div class="passage-popover" role="dialog" aria-label="Highlighted text"
+          tabindex="-1" bind:this={passagePopover}>
+          {#if editingPassage === activePassage.id}
+            {@render noteEditor(activePassage.id, "highlight-note", () => passagePopover?.focus())}
+          {:else}
+            {#if activePassage.note}
+              <p class="passage-note">{activePassage.note}</p>
+            {/if}
+            <div class="passage-actions">
+              {#if !bookmark.trashed_at}
+                <button type="button" class="button quiet" disabled={passageBusy}
+                  onclick={() => activePassage && editPassageNote(activePassage.id, activePassage.note, "highlight-note")}>
+                  {activePassage.note ? "Edit note" : "Add note"}
+                </button>
+                <button type="button" class="button quiet" disabled={passageBusy}
+                  onclick={() => activePassage && updatePassage({ remove: activePassage.id })}>Delete highlight</button>
+              {/if}
+              {#if passageAnchor.link}
+                <a class="button quiet" href={passageAnchor.link} target="_blank" rel="noreferrer noopener">
+                  Open link <Icon name="external" size={13} />
+                </a>
+              {/if}
+              <button type="button" class="button icon-only quiet" aria-label="Close highlight actions"
+                onclick={() => closePassagePopover(true)}><Icon name="close" size={15} /></button>
+            </div>
+          {/if}
+        </div>
+      {/if}
     </article>
   {:else if data.captureRestriction}
     <div role="status"><PublisherCaptureNotice notice={data.captureRestriction} originalUrl={bookmark.url} /></div>
@@ -1179,18 +1261,7 @@ $effect(() => {
         <li>
           <blockquote>{passage.quote}</blockquote>
           {#if editingPassage === passage.id}
-            <form class="passage-note-form" onsubmit={(event) => {
-              event.preventDefault();
-              void updatePassage({ note: passage.id });
-            }}>
-              <label for={`note-${passage.id}`}>Passage note</label>
-              <textarea id={`note-${passage.id}`} maxlength="2000" rows="3" bind:value={passageNote}></textarea>
-              <div class="passage-actions">
-                <button class="button primary" disabled={passageBusy}>Save note</button>
-                <button type="button" class="button quiet" disabled={passageBusy}
-                  onclick={() => editingPassage = null}>Cancel</button>
-              </div>
-            </form>
+            {@render noteEditor(passage.id, `note-${passage.id}`)}
           {:else if passage.note}
             <p class="passage-note" id={`saved-note-${passage.id}`} tabindex="-1">{passage.note}</p>
           {/if}
@@ -1210,12 +1281,7 @@ $effect(() => {
             {/if}
             {#if !bookmark.trashed_at && editingPassage !== passage.id}
               <button type="button" class="button quiet" disabled={passageBusy}
-                onclick={async () => {
-                  editingPassage = passage.id;
-                  passageNote = passage.note;
-                  await tick();
-                  document.getElementById(`note-${passage.id}`)?.focus();
-                }}>{passage.note ? "Edit note" : "Add note"}</button>
+                onclick={() => editPassageNote(passage.id, passage.note, `note-${passage.id}`)}>{passage.note ? "Edit note" : "Add note"}</button>
               <button type="button" class="button quiet" disabled={passageBusy}
                 onclick={() => updatePassage({ remove: passage.id })}>Remove</button>
             {/if}
@@ -1257,9 +1323,25 @@ $effect(() => {
 }
 </style>
 
+{#snippet noteEditor(id: string, inputId: string, onCancel?: () => void)}
+  <form class="passage-note-form" onsubmit={(event) => {
+    event.preventDefault();
+    void updatePassage({ note: id });
+  }}>
+  <label for={inputId}>Passage note</label>
+  <textarea id={inputId} maxlength="2000" rows="3"
+    bind:value={passageNote}></textarea>
+  <div class="passage-actions">
+    <button class="button primary" disabled={passageBusy}>Save note</button>
+    <button type="button" class="button quiet" disabled={passageBusy}
+      onclick={() => { editingPassage = null; onCancel?.(); }}>Cancel</button>
+  </div>
+</form>
+{/snippet}
+
 {#snippet bookmarkDetails()}
   <details class="bookmark-details" bind:open={detailsOpen}>
-  <summary>Title, tags and notes</summary>
+  <summary aria-keyshortcuts="T">Title, tags and notes</summary>
   <form method="POST" action={`?/details&${viewParams}`}
     use:enhance={() => async ({ result, update }) => {
         await update({ reset: false });

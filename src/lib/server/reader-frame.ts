@@ -1,6 +1,8 @@
 import { commandPaletteEvent } from "../navigation-commands.ts";
 import { assetModes, feedFrameFailureEvent } from "../reader-assets.ts";
 
+import { readerNeighborKeys, savedReaderFrameKeys } from "../shortcuts.ts";
+
 const modeKeys = assetModes.map(({ shortcut }) => shortcut);
 
 export function attachReaderFrameTracking(
@@ -13,7 +15,7 @@ export function attachReaderFrameTracking(
   const source = JSON.stringify(origin).replaceAll("<", "\\u003c");
   const script = `<script nonce="${nonce}">(() => {
     const origin = ${source};
-    ${forwardShortcuts(modeKeys, "origin")}
+    ${forwardShortcuts([...modeKeys, ...savedReaderFrameKeys], "origin")}
     if (${fitProxiedPhotos}) {
       for (const photo of document.querySelectorAll("img[data-bookmarkable-photo]")) {
         const fit = () => {
@@ -62,7 +64,16 @@ export function attachFeedFrameShortcuts(
   failure?: { itemId: string; error: string; publisherRestriction?: string },
 ) {
   const target = JSON.stringify(origin).replaceAll("<", "\\u003c");
-  const keys = [...modeKeys, "n", "p", "m", "o", "Escape", "?"];
+  const keys = [
+    ...modeKeys,
+    ...readerNeighborKeys,
+    "n",
+    "p",
+    "m",
+    "o",
+    "Escape",
+    "?",
+  ];
   const message = failure
     ? JSON.stringify({ ...failure, type: feedFrameFailureEvent }).replaceAll(
       "<",
@@ -87,6 +98,7 @@ function forwardShortcuts(keys: readonly string[], target: string) {
     }
     if (!${JSON.stringify(keys)}.includes(event.key) ||
       event.ctrlKey || event.metaKey || (event.shiftKey && event.key !== "?")) return;
+    if (event.key.startsWith("Arrow") && getSelection()?.isCollapsed === false) return;
     event.preventDefault();
     parent.postMessage({ type: "bookmarkable-reader-shortcut", key: event.key }, ${target});
   });`;

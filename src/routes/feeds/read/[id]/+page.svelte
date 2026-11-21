@@ -81,6 +81,8 @@ const shortcuts = {
   ...readerAssetShortcuts(() => modePicker),
   n: () => activate(nextLink),
   p: () => activate(previousLink),
+  ArrowRight: () => activate(nextLink),
+  ArrowLeft: () => activate(previousLink),
   o: () => activate(originalLink),
   m: () => activate(stateButton),
   Escape: () => {
@@ -172,12 +174,12 @@ $effect(() => {
       filtering={data.trackerFiltering} showMode bind:element={modePicker}
       layout={{ current: style, action: mode !== "private" ? `?/style${actionContext}` : undefined }} />
     {#if data.item.previous_id}
-      <a class="button icon-only" href={itemUrl(data.item.previous_id)} title="Previous" aria-label="Previous" aria-keyshortcuts="P" bind:this={previousLink}>
+      <a class="button icon-only" href={itemUrl(data.item.previous_id)} title="Previous" aria-label="Previous" aria-keyshortcuts="P ArrowLeft" bind:this={previousLink}>
         <span class="reader-chevron previous" aria-hidden="true"></span>
       </a>
     {/if}
     {#if data.item.next_id}
-      <a class="button icon-only" href={itemUrl(data.item.next_id)} title="Next unread" aria-label="Next unread" aria-keyshortcuts="N" bind:this={nextLink}>
+      <a class="button icon-only" href={itemUrl(data.item.next_id)} title="Next unread" aria-label="Next unread" aria-keyshortcuts="N ArrowRight" bind:this={nextLink}>
         <span class="reader-chevron" aria-hidden="true"></span>
       </a>
     {/if}

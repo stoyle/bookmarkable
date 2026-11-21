@@ -7,7 +7,7 @@ import {
   openCommandPalette,
 } from "./navigation-commands.ts";
 import { assetModes } from "./reader-assets.ts";
-import { shortcutKey } from "./shortcuts.ts";
+import { savedReaderFrameKeys, shortcutKey } from "./shortcuts.ts";
 
 const modeShortcuts = [...assetModes].sort((a, b) =>
   a.shortcut.localeCompare(b.shortcut)
@@ -18,9 +18,10 @@ const modeShortcuts = [...assetModes].sort((a, b) =>
   }));
 
 type Actions = Record<string, () => boolean | void>;
-let { actions, feedReader = false, frame }: {
+let { actions, feedReader = false, feedList = false, frame }: {
   actions: Actions;
   feedReader?: boolean;
+  feedList?: boolean;
   frame?: HTMLIFrameElement;
 } = $props();
 let dialog: HTMLDialogElement;
@@ -44,7 +45,12 @@ const groups = [
   {
     name: "Reader",
     shortcuts: [
-      { keys: ["N", "P"], label: "Next or previous article" },
+      {
+        keys: ["→", "←"],
+        alternative: ["N", "P"],
+        label: "Next or previous article",
+      },
+      { keys: ["T"], label: "Edit article tags" },
       { keys: ["M"], label: "Mark read or unread" },
       { keys: ["R"], label: "Mark read and open next" },
       { keys: ["L"], label: "Switch article layout" },
@@ -73,8 +79,8 @@ const feedGroups = [
   {
     name: "Feed Reader",
     shortcuts: [
-      { keys: ["N"], label: "Next unread item" },
-      { keys: ["P"], label: "Previous item" },
+      { keys: ["→"], alternative: ["N"], label: "Next unread item" },
+      { keys: ["←"], alternative: ["P"], label: "Previous item" },
       { keys: ["M"], label: "Mark read or unread" },
       { keys: ["O"], label: "Open original" },
       ...modeShortcuts,
@@ -83,6 +89,14 @@ const feedGroups = [
   },
   groups[2],
 ];
+
+const feedListGroups = [{
+  name: "Feeds",
+  shortcuts: [
+    { keys: ["↓", "↑"], label: "Next or previous feed item" },
+    { keys: ["Enter"], label: "Open focused feed item" },
+  ],
+}, groups[2]];
 
 onMount(() => {
   try {
@@ -96,13 +110,21 @@ function handle(event: KeyboardEvent) {
   const target = event.target;
   const editing = target instanceof HTMLElement && (
     target.isContentEditable ||
-    Boolean(target.closest("input, textarea, select, [role='textbox']"))
+    Boolean(
+      target.closest(
+        "input, textarea, select, [role='textbox'], [role='dialog']",
+      ),
+    )
   );
   const key = shortcutKey(
     event,
     editing,
     Boolean(document.querySelector("dialog[open]")),
   );
+  if (
+    (key === "ArrowLeft" || key === "ArrowRight") &&
+    window.getSelection()?.isCollapsed === false
+  ) return;
   if (key && runShortcut(key)) event.preventDefault();
 }
 
@@ -130,6 +152,7 @@ function handleFrame(event: MessageEvent) {
   ) return;
   if (
     !feedReader &&
+    !savedReaderFrameKeys.includes(event.data.key) &&
     !assetModes.some(({ shortcut }) => shortcut === event.data.key)
   ) return;
   runShortcut(event.data.key);
@@ -153,7 +176,7 @@ function handleFrame(event: MessageEvent) {
     </button>
   </header>
 
-  {#each (feedReader ? feedGroups : groups) as group (group.name)}
+  {#each (feedReader ? feedGroups : feedList ? feedListGroups : groups) as group (group.name)}
     <section class="shortcut-group">
       <h3>{group.name}</h3>
       <dl>

@@ -5,8 +5,11 @@ import {
   readerHighlightInput,
 } from "../src/lib/bookmark-input.ts";
 import {
+  passageContainsPoint,
   passageEdge,
+  passagePopoverPosition,
   passageRange,
+  passageTextRanges,
   selectedPassage,
 } from "../src/lib/passage-range.ts";
 
@@ -75,6 +78,49 @@ Deno.test("passage controls anchor to the visible edge of a multiline selection"
     });
     assert.equal(passageEdge(range), last);
     assert.equal(passageEdge(range, true), first);
+  } finally {
+    window.close();
+  }
+});
+
+Deno.test("highlight clicks hit the painted lines and skip the gap between them", () => {
+  const lines = [
+    { left: 40, right: 120, top: 20, bottom: 36 },
+    { left: 20, right: 70, top: 44, bottom: 60 },
+  ];
+  assert.equal(passageContainsPoint(lines, 100, 25), true);
+  assert.equal(passageContainsPoint(lines, 30, 52), true);
+  assert.equal(passageContainsPoint(lines, 55, 39), false);
+  assert.equal(passageContainsPoint(lines, 100, 52), false);
+});
+
+Deno.test("the highlight popover stays near the pointer and inside the viewport", () => {
+  assert.deepEqual(
+    passagePopoverPosition({ x: 50, y: 50 }, 200, 100, 400, 300),
+    { x: 58, y: 58 },
+  );
+  assert.deepEqual(
+    passagePopoverPosition({ x: 390, y: 280 }, 200, 100, 400, 300),
+    { x: 192, y: 172 },
+  );
+  assert.deepEqual(
+    passagePopoverPosition({ x: 390, y: 140 }, 200, 280, 400, 300),
+    { x: 192, y: 8 },
+  );
+});
+
+Deno.test("multiline highlights measure just the covered text, including markup", () => {
+  const { window } = new JSDOM(
+    "<article><p>Before a</p><p><b>short</b> line</p><p>ends here after</p></article>",
+  );
+  try {
+    const root = window.document.querySelector("article")!;
+    const quote = "a" + "short line" + "ends here";
+    const range = passageRange(root, 7, 7 + quote.length, quote)!;
+    assert.deepEqual(
+      Array.from(passageTextRanges(range), (part) => part.toString()),
+      ["a", "short", " line", "ends here"],
+    );
   } finally {
     window.close();
   }

@@ -82,7 +82,18 @@ Deno.test("Original reports its first position before the frame's assets finish 
     window.dispatchEvent(
       new window.KeyboardEvent("keydown", { key: "k", metaKey: true }),
     );
-    assert.equal(messages.length, 3);
+    window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "t" }));
+    window.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "ArrowRight" }),
+    );
+    window.dispatchEvent(
+      new window.KeyboardEvent("keydown", { key: "ArrowLeft", repeat: true }),
+    );
+    assert.equal(messages.length, 5);
+    assert.deepEqual(JSON.parse(JSON.stringify(messages.slice(3))), [
+      { type: "bookmarkable-reader-shortcut", key: "t" },
+      { type: "bookmarkable-reader-shortcut", key: "ArrowRight" },
+    ]);
     assert.deepEqual(JSON.parse(JSON.stringify(messages[2])), {
       type: "bookmarkable-command-palette",
     });
@@ -153,6 +164,9 @@ Deno.test("Original feed frame forwards supported shortcuts to the app origin", 
         { key: "?", shiftKey: true },
         { key: "3" },
         { key: "m", repeat: true },
+        { key: "ArrowLeft" },
+        { key: "ArrowRight", shiftKey: true },
+        { key: "t" },
       ]
     ) {
       window.dispatchEvent(new window.KeyboardEvent("keydown", event));
@@ -162,6 +176,7 @@ Deno.test("Original feed frame forwards supported shortcuts to the app origin", 
       { type: "bookmarkable-reader-shortcut", key: "o" },
       { type: "bookmarkable-reader-shortcut", key: "?" },
       { type: "bookmarkable-reader-shortcut", key: "3" },
+      { type: "bookmarkable-reader-shortcut", key: "ArrowLeft" },
     ]);
   } finally {
     dom.window.close();

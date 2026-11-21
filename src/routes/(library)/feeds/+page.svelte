@@ -5,6 +5,8 @@ import { afterNavigate, goto } from "$app/navigation";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import type { FeedView } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
+import ShortcutHelp from "#lib/ShortcutHelp.svelte";
+import { focusAdjacent } from "#lib/shortcuts.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -46,6 +48,7 @@ let unreadCount = $derived(
 );
 let issues = $derived(scopedFeeds.filter((feed) => feed.refresh_error));
 let validating = $state(false);
+let items: HTMLUListElement | undefined = $state();
 let bulkMenu = $state<HTMLDetailsElement>();
 let setup = $state<"add" | "opml" | "closed">();
 let panel = $derived(
@@ -100,6 +103,21 @@ function action(name: string) {
   return `?/${name}${params ? `&${params}` : ""}`;
 }
 
+function moveItem(step: 1 | -1) {
+  const active = document.activeElement;
+  const links = items?.querySelectorAll<HTMLAnchorElement>(".feed-open");
+  return Boolean(
+    links && (active === document.body ||
+      Array.prototype.includes.call(links, active)) &&
+      focusAdjacent(links, step, active),
+  );
+}
+
+const shortcuts = {
+  ArrowDown: () => moveItem(1),
+  ArrowUp: () => moveItem(-1),
+};
+
 const scrollKey = "bookmarkable.feed-return";
 afterNavigate(({ from, to }) => {
   if (!to) return;
@@ -143,6 +161,7 @@ function rememberPosition(event: MouseEvent) {
   <header class="library-title">
     <h1>Feeds</h1>
     <div class="utility-nav">
+      <ShortcutHelp actions={shortcuts} feedList />
       <a class="button quiet" href="/feeds/manage">Manage feeds</a>
       <button type="button" class="button quiet" aria-expanded={panel === "add"} aria-controls="feed-subscribe"
         onclick={() => setup = panel === "add" ? "closed" : "add"}><Icon name="plus" size={16} /> Add feed</button>
@@ -254,7 +273,7 @@ function rememberPosition(event: MouseEvent) {
     {/if}
 
     {#if data.items.length}
-      <ul class="feed-items" aria-label="Feed items">
+      <ul class="feed-items" aria-label="Feed items" bind:this={items}>
         {#each data.items as item (item.id)}
           <li class:feed-unread={!item.read_at}>
             <div class="bookmark-meta">

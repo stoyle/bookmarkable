@@ -1696,16 +1696,32 @@ mark {
   transform: translate(-50%, 8px);
 }
 
-.button.passage-note-marker {
-  position: absolute;
-  width: 26px;
-  min-height: 26px;
-  transform: translateY(-50%);
-  border-radius: 6px;
+.passage-popover {
+  position: fixed;
+  z-index: 5;
+  width: max-content;
+  min-width: min(15rem, calc(100vw - 16px));
+  max-width: min(21rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  padding: .5rem;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  background: var(--surface);
+  box-shadow: 0 3px 12px var(--shadow);
+  font-size: 14px;
+  font-family: "Instrument Sans Variable", system-ui, sans-serif;
 }
 
-.button.passage-note-marker.has-note {
-  background: var(--accent);
+.passage-popover p.passage-note {
+  margin: 0 0 .45rem;
+  padding: .3rem .35rem;
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.passage-popover .passage-actions {
+  flex-wrap: wrap;
 }
 
 .passage-feedback {

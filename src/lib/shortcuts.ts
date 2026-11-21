@@ -1,3 +1,6 @@
+export const readerNeighborKeys = ["ArrowLeft", "ArrowRight"] as const;
+export const savedReaderFrameKeys = [...readerNeighborKeys, "t"];
+
 type KeyEvent = Pick<
   KeyboardEvent,
   | "altKey"
@@ -29,4 +32,16 @@ export function adjacentIndex(current: number, count: number, step: 1 | -1) {
   if (count === 0) return -1;
   if (current < 0) return step === 1 ? 0 : count - 1;
   return Math.max(0, Math.min(count - 1, current + step));
+}
+
+export function focusAdjacent(
+  elements: NodeListOf<HTMLElement>,
+  step: 1 | -1,
+  active: Element | null,
+) {
+  const current = Array.prototype.indexOf.call(elements, active);
+  const next = elements[adjacentIndex(current, elements.length, step)];
+  if (!next) return false;
+  next.focus();
+  return true;
 }

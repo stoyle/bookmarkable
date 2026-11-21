@@ -1,6 +1,7 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import Icon from "./Icon.svelte";
+import { focusAdjacent } from "./shortcuts.ts";
 import { dismissiblePopup } from "./popup-dismissal.ts";
 import { assetModes, type ReaderAssets } from "./reader-assets.ts";
 import type { ReaderStyle } from "./reader-style.ts";
@@ -53,6 +54,34 @@ function alignPanel() {
   panel.style.left = `${Math.max(8, Math.min(left, right)) - anchor.left}px`;
   panel.style.right = "auto";
 }
+$effect(() => {
+  const picker = element;
+  if (!picker) return;
+  const navigate = (event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented || event.isComposing || event.altKey ||
+      event.ctrlKey || event.metaKey || event.shiftKey ||
+      (event.key !== "ArrowDown" && event.key !== "ArrowUp")
+    ) return;
+    if (!picker.open) {
+      onToggle?.();
+      picker.open = true;
+      alignPanel();
+    }
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    if (
+      focusAdjacent(
+        panel.querySelectorAll("button"),
+        step,
+        document.activeElement,
+      )
+    ) {
+      event.preventDefault();
+    }
+  };
+  picker.addEventListener("keydown", navigate);
+  return () => picker.removeEventListener("keydown", navigate);
+});
 </script>
 
 <svelte:window onresize={alignPanel} />

@@ -1,6 +1,7 @@
 <script lang="ts" generics="Value extends string">
 import Icon from "./Icon.svelte";
 import { type Choice, searchChoices } from "./choice-picker.ts";
+import { focusAdjacent } from "./shortcuts.ts";
 import { dismissiblePopup } from "./popup-dismissal.ts";
 
 let {
@@ -49,14 +50,31 @@ function choose(next: Value) {
 }
 
 function handleKey(event: KeyboardEvent) {
-  if (!open) return;
+  if (
+    !open || disabled || event.isComposing || event.altKey || event.ctrlKey ||
+    event.metaKey || event.shiftKey
+  ) return;
   const input = event.target instanceof HTMLInputElement ? event.target : null;
-  if (input === searchField && event.key === "ArrowDown") {
+  const vertical = event.key === "ArrowDown" || event.key === "ArrowUp";
+  const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+  if (vertical || (horizontal && input?.type === "radio")) {
+    const step = event.key === "ArrowDown" || event.key === "ArrowRight"
+      ? 1
+      : -1;
+    if (
+      focusAdjacent(
+        picker.querySelectorAll(".choice-option input"),
+        step,
+        input,
+      )
+    ) {
+      event.preventDefault();
+    }
+  } else if (
+    (event.key === "Enter" || (event.key === " " && input?.type === "radio")) &&
+    input
+  ) {
     event.preventDefault();
-    picker.querySelector<HTMLInputElement>(".choice-option input")?.focus();
-  } else if (event.key === "Enter" && input) {
-    event.preventDefault();
-    if (event.isComposing) return;
     const option = input === searchField
       ? matches[0]
       : matches.find(({ value }) => value === input.value);
