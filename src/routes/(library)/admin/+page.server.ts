@@ -15,11 +15,18 @@ import { accountUsage } from "#lib/server/account-usage.ts";
 import { updateDeletionSchedule } from "#lib/server/account-deletion.ts";
 import { database } from "#lib/server/db.ts";
 import { revokeAccountSessions } from "#lib/server/sessions.ts";
+import { securityEvent } from "#lib/server/security-events.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 function requireAdmin(account?: Account) {
   if (account?.role !== "admin") error(404, "Page not found.");
   return account;
+}
+
+function requireRecentAdmin(account?: Account) {
+  const admin = requireAdmin(account);
+  if (!admin.recent) redirect(303, "/login?next=%2Fadmin");
+  return admin;
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -46,13 +53,14 @@ export const load: PageServerLoad = async ({ locals }) => {
     accounts,
     ready: admin.development || keys.rows.length >= 2,
     canRevokeSessions: Boolean(admin.sessionId),
+    recent: admin.recent,
     now: new Date(),
   };
 };
 
 export const actions: Actions = {
   revokeSessions: async ({ locals, request, cookies, url }) => {
-    const admin = requireAdmin(locals.account);
+    const admin = requireRecentAdmin(locals.account);
     if (!admin.sessionId) error(404, "Page not found.");
     const form = await request.formData();
     const target = form.get("account");
@@ -68,6 +76,12 @@ export const actions: Actions = {
     }
     const result = await revokeAccountSessions(admin, id.data);
     if (!result) error(404, "Page not found.");
+    securityEvent("sessions_revoked", {
+      actor: admin.id,
+      target: id.data ?? "all",
+      count: result.count,
+      alert: target === "all",
+    });
     if (result.signedOut) {
       const options = accountCookieOptions(dev, url);
       cookies.delete(sessionCookie(options.secure), options);
@@ -82,7 +96,7 @@ export const actions: Actions = {
     };
   },
   invite: async ({ locals, request, url }) => {
-    const admin = requireAdmin(locals.account);
+    const admin = requireRecentAdmin(locals.account);
     const form = await request.formData();
     const label = z.string().trim().min(1).max(80).refine((value) =>
       !value.includes("\0")
@@ -102,25 +116,27 @@ export const actions: Actions = {
         error: "Add a backup passkey before creating invitations.",
       });
     }
+    securityEvent("invite_created", { actor: admin.id });
     return {
       link: new URL(`/login#invite=${token}`, passkeyOrigin(dev, url)).href,
     };
   },
   revoke: async ({ locals, request }) => {
-    requireAdmin(locals.account);
+    const admin = requireRecentAdmin(locals.account);
     const key = z.string().regex(tokenPattern).safeParse(
       (await request.formData()).get("key"),
     );
     if (!key.success) return fail(400, { error: "Invalid invitation." });
-    await database().query(
+    const result = await database().query(
       `UPDATE app_invites SET revoked_at = now()
        WHERE token_hash = $1 AND setup_user_id IS NULL AND used_at IS NULL AND revoked_at IS NULL`,
       [key.data],
     );
+    if (result.rowCount) securityEvent("invite_revoked", { actor: admin.id });
     return { message: "Invitation revoked." };
   },
   access: async ({ locals, request }) => {
-    requireAdmin(locals.account);
+    const admin = requireRecentAdmin(locals.account);
     const form = await request.formData();
     const id = bookmarkId.safeParse(form.get("id"));
     const access = z.enum(["enable", "disable"]).safeParse(form.get("access"));
@@ -141,6 +157,13 @@ export const actions: Actions = {
     if (!result.rowCount) {
       return fail(404, { error: "Member account unavailable." });
     }
+    securityEvent(
+      access.data === "disable" ? "account_suspended" : "account_restored",
+      {
+        actor: admin.id,
+        target: id.data,
+      },
+    );
     return {
       message: access.data === "disable"
         ? "Account disabled."
@@ -148,7 +171,7 @@ export const actions: Actions = {
     };
   },
   deletionSchedule: async ({ locals, request }) => {
-    requireAdmin(locals.account);
+    const admin = requireRecentAdmin(locals.account);
     const form = await request.formData();
     const id = bookmarkId.safeParse(form.get("id"));
     const operation = form.get("operation");
@@ -166,6 +189,12 @@ export const actions: Actions = {
           "The account must be suspended and the deletion date must be in the future.",
       });
     }
+    securityEvent(
+      operation === "schedule"
+        ? "account_deletion_scheduled"
+        : "account_deletion_canceled",
+      { actor: admin.id, target: id.data, alert: operation === "schedule" },
+    );
     return {
       message: operation === "schedule"
         ? "Account deletion scheduled."

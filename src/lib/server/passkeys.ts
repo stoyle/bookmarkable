@@ -65,7 +65,7 @@ export async function beginCeremony(
     userId = rows[0].setup_user_id ?? randomUUID();
     name = invitation.name;
   } else if (kind === "add") {
-    if (!account?.recent || account.development) return;
+    if (!account?.recent || !account.sessionId || account.development) return;
     userId = account.id;
     name = account.name;
     const { rows } = await db.query<{ id: string }>(
@@ -118,7 +118,7 @@ async function saveSession(
       sessionBrowserLabel(userAgent) ?? null,
     ],
   );
-  return { token, onboardingPending: rows[0].onboarding_pending };
+  return { token, onboardingPending: rows[0].onboarding_pending, userId };
 }
 
 export async function finishCeremony(
@@ -149,16 +149,21 @@ export async function finishCeremony(
     await client.query("BEGIN");
     let result;
     if (ceremony.kind === "login") {
+      const active = await client.query<{ id: string }>(
+        `SELECT u.id FROM app_users AS u JOIN app_passkeys AS p ON p.user_id = u.id
+         WHERE p.id = $1 AND u.disabled_at IS NULL FOR UPDATE OF u`,
+        [response.id],
+      );
+      if (!active.rowCount) return;
       const { rows } = await client.query<{
         id: string;
         user_id: string;
         public_key: Uint8Array;
         sign_count: string;
       }>(
-        `SELECT p.id, p.user_id, p.public_key, p.sign_count
-         FROM app_passkeys AS p JOIN app_users AS u ON u.id = p.user_id
-         WHERE p.id = $1 AND u.disabled_at IS NULL FOR UPDATE OF p, u`,
-        [response.id],
+        `SELECT id, user_id, public_key, sign_count
+         FROM app_passkeys WHERE id = $1 AND user_id = $2`,
+        [response.id, active.rows[0].id],
       );
       const key = rows[0];
       const signed = response as AuthenticationResponseJSON;
@@ -178,7 +183,7 @@ export async function finishCeremony(
       }).catch(() => null);
       if (!verified?.verified) return;
       await client.query(
-        "UPDATE app_passkeys SET sign_count = $1 WHERE id = $2",
+        "UPDATE app_passkeys SET sign_count = $1, last_used_at = now() WHERE id = $2",
         [
           verified.authenticationInfo.newCounter,
           key.id,
@@ -219,7 +224,7 @@ export async function finishCeremony(
         }
       } else {
         if (
-          !account?.recent || account.development ||
+          !account?.recent || !account.sessionId || account.development ||
           account.id !== ceremony.user_id
         ) return;
         const active = await client.query(
@@ -227,19 +232,37 @@ export async function finishCeremony(
           [account.id],
         );
         if (!active.rowCount) return;
+        const session = await client.query(
+          `SELECT id FROM app_sessions WHERE id = $1 AND user_id = $2
+           AND expires_at > now() AND authenticated_at > now() - interval '5 minutes'
+           FOR UPDATE`,
+          [account.sessionId, account.id],
+        );
+        if (!session.rowCount) return;
       }
       const key = verified.registrationInfo.credential;
       await client.query(
-        "INSERT INTO app_passkeys (id, user_id, public_key, sign_count) VALUES ($1, $2, $3, $4)",
-        [key.id, ceremony.user_id, Buffer.from(key.publicKey), key.counter],
+        `INSERT INTO app_passkeys (id, user_id, public_key, sign_count, browser_label)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [
+          key.id,
+          ceremony.user_id,
+          Buffer.from(key.publicKey),
+          key.counter,
+          sessionBrowserLabel(userAgent) ?? null,
+        ],
       );
       result = ceremony.kind === "invite"
         ? await saveSession(client, ceremony.user_id, userAgent)
-        : { token: undefined, onboardingPending: false };
+        : {
+          token: undefined,
+          onboardingPending: false,
+          userId: ceremony.user_id,
+        };
     }
     await client.query("COMMIT");
     committed = true;
-    return result;
+    return { ...result, kind: ceremony.kind };
   } finally {
     try {
       if (!committed) await client.query("ROLLBACK");

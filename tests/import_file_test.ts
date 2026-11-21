@@ -1,5 +1,30 @@
 import assert from "node:assert/strict";
-import { parseImportFile } from "../src/lib/server/import-file.ts";
+import {
+  ImportFileError,
+  parseImportFile,
+} from "../src/lib/server/import-file.ts";
+import { parseImport } from "../src/lib/server/parse-import.ts";
+
+Deno.test("bookmark parser runs in a worker and preserves validation errors", async () => {
+  const signal = AbortSignal.timeout(10_000);
+  const result = await parseImport("https://example.org", true, signal);
+  assert.equal(result.bookmarks[0].url, "https://example.org/");
+  assert.equal(result.bookmarks[0].unread, true);
+  await assert.rejects(
+    () =>
+      parseImport(
+        '<?xml version="1.0"?><!DOCTYPE posts><posts/>',
+        false,
+        signal,
+      ),
+    ImportFileError,
+  );
+  const reason = new DOMException("Canceled", "AbortError");
+  await assert.rejects(
+    () => parseImport("", false, AbortSignal.abort(reason)),
+    { name: "AbortError" },
+  );
+});
 
 Deno.test("Pinboard JSON keeps original metadata and explicit reading state", () => {
   const result = parseImportFile(

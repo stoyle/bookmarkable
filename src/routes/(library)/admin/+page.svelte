@@ -42,7 +42,9 @@ async function copyInvitation(link: string) {
   <header class="reader-heading">
     <h1>Invitations</h1>
   </header>
-  {#if data.ready}
+  {#if !data.recent}
+    <p><a href="/login?next=%2Fadmin">Sign in again to manage invitations, accounts, and sessions</a>.</p>
+  {:else if data.ready}
     <form class="save-form" method="POST" action="?/invite" use:enhance>
       <label for="invite-label">Invite label</label>
       <input id="invite-label" name="label" required maxlength="80" placeholder="Who is this for?">
@@ -68,7 +70,7 @@ async function copyInvitation(link: string) {
         {#each data.invitations as invite (invite.token_hash)}
           <li>
             <span>{invite.label} · {invite.used_at ? "Used" : invite.revoked_at ? "Revoked" : invite.expires_at <= data.now ? "Expired" : "Pending"}</span>
-            {#if !invite.used_at && !invite.revoked_at && invite.expires_at > data.now}
+            {#if data.recent && !invite.used_at && !invite.revoked_at && invite.expires_at > data.now}
               <form method="POST" action="?/revoke" use:enhance>
                 <button class="button quiet" name="key" value={invite.token_hash}>Revoke</button>
               </form>
@@ -81,7 +83,7 @@ async function copyInvitation(link: string) {
   <section class="account-section">
     <h2>Accounts and storage</h2>
     <p>Storage estimates cover saved content, including archived bookmarks and recoverable Trash.</p>
-    {#if data.canRevokeSessions}
+    {#if data.recent && data.canRevokeSessions}
       <details>
         <summary>Sign out everyone</summary>
         <form class="save-form" method="POST" action="?/revokeSessions" use:enhance>
@@ -106,7 +108,7 @@ async function copyInvitation(link: string) {
               <span>Deletion scheduled for {deletionDateFormat.format(account.deletion_scheduled_at)} (UTC)</span>
             {/if}
           </div>
-          {#if data.canRevokeSessions || account.role === "member"}
+          {#if data.recent && (data.canRevokeSessions || account.role === "member")}
             <div class="member-actions">
               {#if data.canRevokeSessions}
                 <form method="POST" action="?/revokeSessions" use:enhance>

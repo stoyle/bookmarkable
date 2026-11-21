@@ -71,6 +71,9 @@ function pinboardJson(source: string): SourceBookmark[] {
 }
 
 function pinboardXml(source: string): SourceBookmark[] {
+  if (/<!doctype/i.test(source)) {
+    throw new ImportFileError("XML document types are unsupported.");
+  }
   let dom: JSDOM;
   try {
     dom = new JSDOM(source, { contentType: "text/xml" });

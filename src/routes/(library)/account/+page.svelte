@@ -84,11 +84,35 @@ async function addPasskey() {
     </section>
     <section class="account-section">
       <h2>Passkeys</h2>
-      <p>{data.passkeys} {data.passkeys === 1 ? "passkey" : "passkeys"} registered. Add a backup on another device or a security key.</p>
+      <p>{data.passkeys.length} {data.passkeys.length === 1 ? "passkey" : "passkeys"} registered. Times are in UTC.</p>
+      {#if form?.passkeyError}<p role="alert">{form.passkeyError}</p>{/if}
+      <ul class="account-list">
+        {#each data.passkeys as key (key.management_id)}
+          <li>
+            <div>
+              <strong>{key.browser_label ?? "Passkey"}</strong><br>
+              <small>Added {sessionDate.format(key.created_at)}.{#if key.last_used_at} Last used {sessionDate.format(key.last_used_at)}.{/if}</small>
+            </div>
+            {#if data.account.recent && data.passkeys.length > 1}
+              <details>
+                <summary>Remove passkey</summary>
+                <form class="save-form" method="POST" action="?/removePasskey" use:enhance>
+                  <input type="hidden" name="key" value={key.management_id}>
+                  <label class="confirm-passkey">
+                    <input type="checkbox" name="confirm" value="yes" required>
+                    Sign out everywhere and use a remaining passkey to sign in
+                  </label>
+                  <button class="button quiet">Remove passkey</button>
+                </form>
+              </details>
+            {/if}
+          </li>
+        {/each}
+      </ul>
       {#if data.account.recent}
         <button class="button quiet" type="button" disabled={busy} onclick={addPasskey}>Add a passkey</button>
       {:else}
-        <a href="/login?next=%2Faccount">Sign in again to add a passkey</a>
+        <a href="/login?next=%2Faccount">Sign in again to manage passkeys</a>
       {/if}
       <p role="status">{notice}</p>
     </section>
@@ -119,3 +143,11 @@ async function addPasskey() {
     </ul>
   </section>
 </main>
+
+<style>
+.confirm-passkey {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+</style>

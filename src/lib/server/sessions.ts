@@ -56,7 +56,7 @@ export async function revokeOtherSessions(account: Account, target?: string) {
 }
 
 export async function revokeAccountSessions(admin: Account, userId?: string) {
-  if (admin.role !== "admin" || !admin.sessionId) return;
+  if (admin.role !== "admin" || !admin.sessionId || !admin.recent) return;
   const { rows } = await database().query<
     { count: number; signedOut: boolean }
   >(

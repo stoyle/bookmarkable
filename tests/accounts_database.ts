@@ -34,6 +34,10 @@ import {
 import { libraryExport } from "../src/lib/server/library-export.ts";
 import { beginCeremony, finishCeremony } from "../src/lib/server/passkeys.ts";
 import {
+  listPasskeys,
+  removePasskey,
+} from "../src/lib/server/passkey-management.ts";
+import {
   activeSessions,
   revokeAccountSessions,
   revokeOtherSessions,
@@ -180,11 +184,12 @@ try {
   await registerSetupInvite();
 
   const backup = (await beginCeremony("add", origin, owner))!;
+  const backupKey = authenticator();
   assert.ok(
     await finishCeremony(
       backup.cookie,
       origin,
-      authenticator().registration(backup.options.challenge),
+      backupKey.registration(backup.options.challenge),
       owner,
     ),
   );
@@ -259,6 +264,10 @@ try {
   assert.equal(await revokeOtherSessions(signedInOwner), 1);
   assert.equal(await accountFromSession(otherOwner.token), undefined);
   assert.equal(await revokeAccountSessions(member), undefined);
+  assert.equal(
+    await revokeAccountSessions({ ...signedInOwner, recent: false }),
+    undefined,
+  );
   assert.equal((await activeSessions(member)).length, 1);
 
   const url = "https://isolation.example.com/same-url";
@@ -365,6 +374,51 @@ try {
   });
   assert.equal(await accountFromSession(signedIn.token), undefined);
   assert.equal(await accountFromSession(futureMember.token), undefined);
+
+  const backupLogin = (await beginCeremony("login", origin))!;
+  const backupSession = (await finishCeremony(
+    backupLogin.cookie,
+    origin,
+    backupKey.assertion(backupLogin.options.challenge, ownerId),
+  ))!;
+  const reauthenticated = (await accountFromSession(backupSession.token))!;
+  const keys = await listPasskeys(ownerId);
+  const ownerKeyId = ownerKey.registration("unused").id;
+  const removed = (await db.query<{ management_id: string }>(
+    "SELECT management_id FROM app_passkeys WHERE id = $1",
+    [ownerKeyId],
+  )).rows[0].management_id;
+  const kept = keys.find(({ management_id }) => management_id !== removed)!;
+  assert.ok(kept.last_used_at);
+  assert.equal(
+    await removePasskey({ ...reauthenticated, recent: false }, removed),
+    false,
+  );
+  const unrelated = (await listPasskeys(member.id))[0];
+  assert.equal(
+    await removePasskey(reauthenticated, unrelated.management_id),
+    false,
+  );
+  assert.equal(await removePasskey(reauthenticated, removed), true);
+  assert.equal(await accountFromSession(backupSession.token), undefined);
+  assert.deepEqual(
+    (await listPasskeys(ownerId)).map((key) => key.management_id),
+    [
+      kept.management_id,
+    ],
+  );
+  const freshOwner = await fixtureSession(ownerId);
+  const freshAccount = (await accountFromSession(freshOwner.token))!;
+  assert.equal(await removePasskey(freshAccount, kept.management_id), false);
+  const removedLogin = (await beginCeremony("login", origin))!;
+  assert.equal(
+    await finishCeremony(
+      removedLogin.cookie,
+      origin,
+      ownerKey.assertion(removedLogin.options.challenge, ownerId),
+    ),
+    undefined,
+  );
 } finally {
   await db.end();
 }

@@ -9,20 +9,24 @@ import {
 } from "#lib/server/accounts.ts";
 import { database } from "#lib/server/db.ts";
 import { activeSessions, revokeOtherSessions } from "#lib/server/sessions.ts";
+import { listPasskeys, removePasskey } from "#lib/server/passkey-management.ts";
+import { securityEvent } from "#lib/server/security-events.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals }) => {
   const account = locals.account;
   if (!account) error(401, "Sign in to Bookmarkable.");
-  const { rows } = await database().query<{ count: number; bytes: number }>(
-    `SELECT (SELECT count(*)::int FROM app_passkeys WHERE user_id = $1) AS count,
-        coalesce((SELECT bytes FROM capture_storage WHERE owner_id = $1), 0)::float8 AS bytes`,
-    [account.id],
-  );
-  const sessions = await activeSessions(account);
+  const [{ rows }, sessions, passkeys] = await Promise.all([
+    database().query<{ bytes: number }>(
+      `SELECT coalesce((SELECT bytes FROM capture_storage WHERE owner_id = $1), 0)::float8 AS bytes`,
+      [account.id],
+    ),
+    activeSessions(account),
+    account.sessionId ? listPasskeys(account.id) : [],
+  ]);
   return {
     account,
-    passkeys: rows[0].count,
+    passkeys,
     captureBytes: rows[0].bytes,
     sessions,
   };
@@ -38,11 +42,39 @@ export const actions: Actions = {
       return fail(400, { sessionError: "Invalid session." });
     }
     const count = await revokeOtherSessions(account, id.data);
+    if (count) {
+      securityEvent("sessions_revoked", {
+        actor: account.id,
+        target: account.id,
+        count,
+      });
+    }
     return {
       sessionMessage: count
         ? `Signed out ${count} other ${count === 1 ? "session" : "sessions"}.`
         : "No matching active sessions.",
     };
+  },
+  removePasskey: async ({ locals, request, cookies, url }) => {
+    const account = locals.account;
+    if (!account?.sessionId) error(404, "Page not found.");
+    if (!account.recent) redirect(303, "/login?next=%2Faccount");
+    const form = await request.formData();
+    const key = bookmarkId.safeParse(form.get("key"));
+    if (!key.success || form.get("confirm") !== "yes") {
+      return fail(400, { passkeyError: "Confirm which passkey to remove." });
+    }
+    if (!await removePasskey(account, key.data)) {
+      return fail(409, {
+        passkeyError:
+          "Unable to remove this passkey. Keep at least one passkey and sign in again if needed.",
+      });
+    }
+    securityEvent("passkey_removed", { actor: account.id, target: account.id });
+    const options = accountCookieOptions(dev, url);
+    cookies.delete(sessionCookie(options.secure), options);
+    cookies.delete(ceremonyCookie(options.secure), options);
+    redirect(303, "/login?next=%2Faccount");
   },
   delete: async ({ locals, request, cookies, url }) => {
     const account = locals.account;
@@ -61,6 +93,7 @@ export const actions: Actions = {
     if (!await deleteMemberAccount(account.id)) {
       return fail(409, { error: "This account is no longer available." });
     }
+    securityEvent("account_deleted", { actor: account.id, target: account.id });
     const options = accountCookieOptions(dev, url);
     cookies.delete(sessionCookie(options.secure), options);
     cookies.delete(ceremonyCookie(options.secure), options);
