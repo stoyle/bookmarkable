@@ -25,6 +25,7 @@ COPY --from=dbmate /usr/local/bin/dbmate /usr/local/bin/dbmate
 COPY --from=build /app/build ./build
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY package.json ./
+COPY LICENSE THIRD_PARTY_NOTICES.md ./
 COPY migrations ./migrations
 COPY scripts/start scripts/start-container ./scripts/
 USER deno

@@ -1,5 +1,7 @@
 **
 !Dockerfile
+!LICENSE
+!THIRD_PARTY_NOTICES.md
 !deno.json
 !deno.lock
 !package.json

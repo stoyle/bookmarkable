@@ -1,6 +1,7 @@
 {
   "name": "bookmarkable",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "imports": {
     "#lib/*": "./src/lib/*"

@@ -8,11 +8,9 @@ hosting it on the web.
 
 - See [README.md](README.md) for local setup, routine commands, and
   troubleshooting.
-- See the
-  [EU hosting and sign-in proposal](docs/decisions/0001-hosting-and-accounts.md)
-  for hosting options and prices. See
+- See [Self-hosting](docs/self-hosting.md) for deployment requirements and
   [Invite-only accounts](docs/decisions/0002-invite-only-accounts.md) for the
-  adopted sign-in and library ownership design.
+  sign-in and library ownership design.
 
 ## Product decisions
 

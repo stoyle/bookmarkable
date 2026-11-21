@@ -1,0 +1,87 @@
+# Self-host Bookmarkable
+
+Bookmarkable needs an HTTPS origin, a long-running app process, and a PostgreSQL
+database. Use a direct or session-mode PostgreSQL connection for live updates.
+The example below runs the app and PostgreSQL on one machine. You can also run
+the app with an existing database or deploy it on your own platform.
+
+## Docker Compose quickstart
+
+Install Docker Engine with the Compose plugin. Choose the permanent hostname
+before enrolling passkeys. Point it at an HTTPS reverse proxy on the host and
+proxy requests to `127.0.0.1:3000`. Let the proxy stream responses from
+`/updates` without buffering. Compose keeps PostgreSQL on its internal network.
+
+From a fresh checkout, create a `.env` file for this instance:
+
+```sh
+(
+  umask 077
+  set -C
+  cat > .env <<EOF
+ORIGIN=https://bookmarks.example.org
+DATABASE_PASSWORD=$(openssl rand -hex 32)
+BOOKMARKABLE_SETUP_TOKEN=$(openssl rand -hex 32)
+EOF
+)
+```
+
+Replace the example origin with your HTTPS URL, without a trailing slash. Start
+the app and database:
+
+```sh
+docker compose --env-file .env -f docs/compose.yaml up -d --build
+```
+
+The app waits for PostgreSQL and applies the migrations. Once `/login` responds,
+open `https://your-host/login#invite=<setup token>` using the value from `.env`.
+This single-use link expires after 24 hours. Enroll the owner passkey, remove
+`BOOKMARKABLE_SETUP_TOKEN` from `.env`, and apply the updated configuration:
+
+```sh
+docker compose --env-file .env -f docs/compose.yaml up -d --force-recreate app
+```
+
+Register a backup passkey before inviting members. Check that you can sign in,
+save a link, and see live updates before importing a library.
+
+## Using your own runtime or database
+
+| Setting                    | Value                                                                                                                       |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `ORIGIN`                   | The canonical public HTTPS origin. Passkeys are tied to its hostname.                                                       |
+| `DATABASE_URL`             | A private connection string for a dedicated PostgreSQL database. Use TLS as required by your database and network.          |
+| `BOOKMARKABLE_SETUP_TOKEN` | A 64-character lowercase hex secret for initial owner enrollment. Remove it after use.                                      |
+| `HOST`, `PORT`             | The app’s bind address and port. The container defaults to `0.0.0.0:3000`. Keep the port private behind your HTTPS ingress. |
+
+The migration login needs to own the app database and create the restricted
+`bookmarkable_library` role or have that role provisioned and granted by the
+database administrator. The runtime login must be able to assume it. If you run
+without the container, use `deno install --frozen`, `deno task build`,
+`deno task migrate` with dbmate available, and `deno task start`.
+
+Use `/login` for the readiness check. Configure `ADDRESS_HEADER` and `XFF_DEPTH`
+only for a trusted proxy chain that controls the client-address header. Verify
+that rate limiting sees distinct client networks and that clients cannot spoof
+the selected address. See the
+[instance policy settings](../README.md#instance-policies) for publishing your
+own service policies.
+
+## Backups and upgrades
+
+Keep regular PostgreSQL backups in protected storage outside the app host and
+test restoring one to a separate database. For the Compose example:
+
+```sh
+umask 077
+docker compose --env-file .env -f docs/compose.yaml exec -T db \
+  pg_dump -U bookmarkable --format=custom bookmarkable > ../bookmarkable.dump
+```
+
+Before upgrading, back up the database and stop the old app before applying
+incompatible migrations. Rolling back the image keeps any database changes. On a
+new database cluster, provision `bookmarkable_library` before restoring the
+database’s policies and grants. Before admitting traffic to a restored instance,
+reconcile deleted and suspended accounts and removed passkeys. Invalidate
+restored sessions, unused invites, and passkey challenges. Keep the same public
+hostname so existing passkeys can still be used.

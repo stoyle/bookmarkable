@@ -1,17 +1,21 @@
 # Bookmarkable
 
-A private web library for saving links, reading extracted articles, and finding
-them again. The library links to **How this works** and **How this compares**
-for readers who want to understand what is saved and how other tools approach
-the same job.
+A self-hostable web library for saving links, reading extracted articles, and
+finding them again. Bookmarkable’s source code is open under the
+[MIT license](LICENSE). Each instance is invite-only. Bookmarks and reading
+copies are private to the account that saved them on that instance.
 
+- [Self-host Bookmarkable](docs/self-hosting.md)
+- [Run locally for development](#run-locally)
 - [Reading and saving articles](#reading-and-saving-articles)
 - [PostgreSQL schema diagrams](docs/database-schema.md)
-- [Invite-only deployment](#invite-only-deployment)
+- [Contributing](CONTRIBUTING.md) and [security reports](SECURITY.md)
 
 ## Run locally
 
-Install [mise](https://mise.jdx.dev/) and
+Install [mise](https://mise.jdx.dev/). You can
+[supply your own PostgreSQL database](#database-and-runtime) on any platform.
+For automatic database setup on macOS, install
 [Apple's container runtime](https://github.com/apple/container/releases).
 Homebrew can also install the full runtime with `brew install container`. Run
 `container system start` once to set it up. If it needs a Linux kernel, run
@@ -227,10 +231,11 @@ See the [PostgreSQL schema diagrams](docs/database-schema.md) for table
 relationships and account ownership. Live updates use PostgreSQL
 `LISTEN`/`NOTIFY` and require a session connection.
 
-To use an existing development database, set `DATABASE_URL` before running
-`mise run dev`. The task will use that database for migrations and skip starting
-the container. `mise run down` and `mise run reset` act on the project's local
-container and volume.
+To use your own PostgreSQL server, create a dedicated development database and
+set `DATABASE_URL` before running `mise run dev`. The task applies migrations to
+that database and skips the local container. For a loopback-only development
+session, also set `BOOKMARKABLE_DEV_USER=owner`. The commands `mise run down`
+and `mise run reset` act on the project's local container and volume.
 
 If Postgres is ready inside the container but the published port resets
 connections, check **System Settings → Privacy & Security → Local Network** for
@@ -294,46 +299,14 @@ example, run `base64 < privacy.md | tr -d '\r\n'` and use the output as
 `LEGAL_PRIVACY`. Open `/legal` to check the pages. A missing document displays a
 placeholder, including on a local development server.
 
-### HostStack
-
-1. Connect the Git repository and create one always-on web service from the root
-   `Dockerfile`. Create a managed PostgreSQL database in the same project and
-   link it to the service with the `DATABASE` alias. This injects the private
-   `DATABASE_URL`. Use the direct connection for live updates. If the private
-   database endpoint does not offer TLS, set `PGSSLMODE=disable` in the
-   service's runtime environment so dbmate can connect. Keep database external
-   access off for this setup.
-2. Confirm the linked PostgreSQL login owns the database and can create roles,
-   or have a database administrator provision `bookmarkable_library` and grant
-   membership first. The first deploy needs this grant to enforce library
-   isolation. Start with an empty database for the first deploy check.
-3. Set `ORIGIN` to the canonical HTTPS URL, add the owner setup token as a
-   runtime secret, and set the HTTP health check path to `/login`. Leave the
-   container start command at its image default. It waits for Postgres, applies
-   migrations, then launches Bookmarkable on the platform's `PORT`. For direct
-   HostStack ingress, set `ADDRESS_HEADER=x-forwarded-for` and `XFF_DEPTH=1`.
-   Keep the app port private. Verify the trusted proxy chain before changing the
-   depth for a CDN or additional proxy.
-4. Trigger a deploy in the dashboard or with `hoststack deploy trigger svc_...`.
-   Confirm `/login` responds, then enroll the owner and verify capture and live
-   updates before importing real data.
-
-HostStack can start a new container while the old one is still serving. Stop the
-old app and worker first when deploying a schema change that is incompatible
-with the old version. A container rollback alone keeps the migrated database.
-
-To move providers, stop writes and captures, download a fresh database backup,
-and restore it into the destination Postgres before starting the app there.
-Database dumps omit cluster roles. Recreate `bookmarkable_library` as a
-`NOLOGIN NOSUPERUSER NOBYPASSRLS` role and grant it to the destination login
-before restoring the policies and grants. Keep the same HTTPS hostname for
-passkeys, and update DNS after verifying the restored app.
-
-See [Invite-only accounts](docs/decisions/0002-invite-only-accounts.md) and the
-proposed [EU hosting options](docs/decisions/0001-hosting-and-accounts.md).
+See [Self-hosting](docs/self-hosting.md) for a container example, upgrades,
+backups, and restores.
+[Invite-only accounts](docs/decisions/0002-invite-only-accounts.md) describes
+authentication and library isolation.
 
 Instrument Sans and Instrument Serif are bundled as static WOFF2 assets with
-their SIL Open Font Licenses in `static/fonts/`. The app serves its own styles,
+their SIL Open Font Licenses in `static/fonts/`. See the
+[third-party notices](THIRD_PARTY_NOTICES.md). The app serves its own styles,
 scripts, icons, and fonts. Bookmarkable fetches public raster thumbnails
 server-side for the library and link preview. Captured articles can still load
 publisher assets directly.

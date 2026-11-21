@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: bookmarkable
+      POSTGRES_USER: bookmarkable
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql
+    restart: unless-stopped
+  app:
+    build:
+      context: ..
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgres://bookmarkable:${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}@db:5432/bookmarkable?sslmode=disable
+      ORIGIN: ${ORIGIN:?Set the public HTTPS origin}
+      BOOKMARKABLE_SETUP_TOKEN: ${BOOKMARKABLE_SETUP_TOKEN:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+volumes:
+  postgres:
