@@ -1,6 +1,5 @@
-import { crawlerName } from "./robots.ts";
+import { isReadingService } from "./robots.ts";
 
-const crawler = crawlerName.toLowerCase();
 const parameterized = new Set([
   "max-image-preview",
   "max-snippet",
@@ -21,7 +20,7 @@ export function archiveBlockedByHeaders(rawHeaders: string[]) {
     for (let directive of rawHeaders[index + 1].toLowerCase().split(",")) {
       const scoped = /^\s*([a-z_-]+|\*)\s*:\s*/.exec(directive);
       if (scoped && !parameterized.has(scoped[1])) {
-        applies = scoped[1] === crawler || scoped[1] === "*";
+        applies = isReadingService(scoped[1]) || scoped[1] === "*";
         directive = directive.slice(scoped[0].length);
       }
       if (applies && disallowsArchive(directive)) return true;
@@ -34,7 +33,7 @@ export function archiveBlockedByMeta(document: Document) {
   const tags = document.head?.querySelectorAll("meta[name][content]") ?? [];
   return Array.from(tags).some((tag) => {
     const name = tag.getAttribute("name")?.trim().toLowerCase();
-    return (name === "robots" || name === crawler) &&
+    return (name === "robots" || isReadingService(name ?? "")) &&
       disallowsArchive(tag.getAttribute("content")!.toLowerCase());
   });
 }

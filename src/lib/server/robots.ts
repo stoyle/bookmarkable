@@ -1,5 +1,18 @@
 export const crawlerName = "Bookmarkable";
 const crawlerToken = crawlerName.toLowerCase();
+const readerTokens = new Set([
+  crawlerToken,
+  "instapaper",
+  "instaparser",
+  "pocket",
+  "pocketparser",
+  "readwise",
+  "wallabag",
+]);
+
+export function isReadingService(token: string) {
+  return readerTokens.has(token);
+}
 
 function normalize(target: string) {
   return target.replace(
@@ -39,11 +52,9 @@ function matches(rule: Rule, path: string) {
 }
 
 export function parseRobots(source: string) {
-  const specific: Rule[] = [];
-  const fallback: Rule[] = [];
-  let agents = new Set<string>();
+  const byAgent = new Map<string, Rule[]>();
+  const group = new Set<Rule[]>();
   let hasRules = false;
-  let foundSpecific = false;
   for (const line of source.split(/\r\n?|\n/)) {
     const record = /^\s*([a-z-]+)\s*:\s*([^#]*)/i.exec(line);
     if (!record) continue;
@@ -52,37 +63,46 @@ export function parseRobots(source: string) {
     if (field === "user-agent") {
       if (!/^(?:[a-z_-]+|\*)$/i.test(value)) continue;
       if (hasRules) {
-        agents = new Set();
+        group.clear();
         hasRules = false;
       }
-      agents.add(value.toLowerCase());
-      if (agents.has(crawlerToken)) foundSpecific = true;
+      const token = value.toLowerCase();
+      if (token === "*" || isReadingService(token)) {
+        let rules = byAgent.get(token);
+        if (!rules) {
+          rules = [];
+          byAgent.set(token, rules);
+        }
+        group.add(rules);
+      }
       continue;
     }
     if (field !== "allow" && field !== "disallow") continue;
-    if (!agents.size) continue;
     hasRules = true;
-    const target = agents.has(crawlerToken)
-      ? specific
-      : agents.has("*")
-      ? fallback
-      : undefined;
-    if (!target || !value.startsWith("/")) continue;
+    if (!group.size || !value.startsWith("/")) continue;
     const pattern = normalize(value);
     const anchored = pattern.endsWith("$");
-    target.push({
+    const rule = {
       allow: field === "allow",
       parts: (anchored ? pattern.slice(0, -1) : pattern).split(/\*+/),
       anchored,
       specificity: pattern.length,
-    });
+    };
+    for (const rules of group) rules.push(rule);
   }
-  const rules = foundSpecific ? specific : fallback;
-  rules.sort((a, b) =>
-    b.specificity - a.specificity || Number(b.allow) - Number(a.allow)
-  );
+  const ownRules = byAgent.get(crawlerToken);
+  const ruleSets = ownRules ? [ownRules] : [...byAgent.values()];
+  for (const rules of ruleSets) {
+    rules.sort((a, b) =>
+      b.specificity - a.specificity || Number(b.allow) - Number(a.allow)
+    );
+  }
   return (url: URL) => {
     const path = normalize(url.pathname + url.search);
-    return rules.find((rule) => matches(rule, path))?.allow ?? true;
+    // Evaluate each service independently so one service's allowance cannot
+    // override a restriction written for a separate service or for all crawlers.
+    return ruleSets.every((rules) =>
+      rules.find((rule) => matches(rule, path))?.allow ?? true
+    );
   };
 }

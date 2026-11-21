@@ -64,6 +64,40 @@ Deno.test("publisher opt-outs apply to subdomains even on the security allowlist
   assert.equal(policy.block("otherexample.org", false), null);
 });
 
+Deno.test("known reading service restrictions supplement the wildcard group", () => {
+  const rules = `
+    User-agent: *
+    Disallow: /default-private
+    User-agent: Instapaper
+    Disallow: /articles/
+    Allow: /articles/free/
+    User-agent: PocketParser
+    Disallow: /articles/free/member/
+    User-agent: Readwise
+    Allow: /default-private/
+    Allow: /articles/
+    User-agent: wallabag
+    Disallow: /archive/
+    User-agent: UnrelatedBot
+    Disallow: /ordinary
+  `;
+  const allows = parseRobots(rules);
+  for (
+    const [path, expected] of [
+      ["/default-private/news", false],
+      ["/articles/story", false],
+      ["/articles/free/story", true],
+      ["/articles/free/member/story", false],
+      ["/archive/story", false],
+      ["/ordinary", true],
+    ] as const
+  ) {
+    assert.equal(allows(new URL(path, "https://example.org")), expected, path);
+  }
+  const own = parseRobots(rules + "\nUser-agent: Bookmarkable\nAllow: /");
+  assert.equal(own(new URL("https://example.org/articles/story")), true);
+});
+
 Deno.test("article and preview extraction honor publisher archive directives", () => {
   assert.equal(
     archiveBlockedByHeaders([
@@ -77,13 +111,13 @@ Deno.test("article and preview extraction honor publisher archive directives", (
       "X-Robots-Tag",
       "googlebot: noarchive",
       "x-robots-tag",
-      "Bookmarkable: noindex, nocache",
+      "Instapaper: noindex, nocache",
     ]),
     true,
   );
   const page = {
     source: Buffer.from(
-      '<meta name="robots" content="noarchive"><article>Example</article>',
+      '<meta name="Readwise" content="noarchive"><article>Example</article>',
     ),
     url: "https://example.org/article",
     contentType: "text/html",
@@ -97,14 +131,15 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
   const requests: string[] = [];
   const original = https.request;
   https.request = ((
-    options: { path: string; headers: { host: string } },
+    options: { path: string; headers: { host: string; "user-agent": string } },
     respond: (response: Readable) => void,
   ) => {
     const { path, headers } = options;
+    assert.match(headers["user-agent"], /^Bookmarkable\//);
     requests.push(headers.host + path);
     const response = Readable.from([Buffer.from(
       headers.host === "93.184.216.35"
-        ? "User-agent: *\nDisallow: /private"
+        ? "User-agent: Instapaper\nDisallow: /private"
         : "",
     )]);
     const fields = path === "/source"

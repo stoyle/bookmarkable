@@ -187,8 +187,12 @@ app. Exceptions apply to both lists.
 Publisher downloads use the `Bookmarkable` crawler token and follow `robots.txt`
 on each request destination, including redirects. An absent file (404 or 410)
 permits downloads. Other failures to read the rules pause downloads for that
-origin. Bookmarkable skips article capture and preview when a page specifies
-`noarchive` or `nocache` for all crawlers or for Bookmarkable. Set
+origin. A Bookmarkable-specific group takes precedence. Otherwise, a restriction
+in the wildcard group or any of the `Instapaper`, `Instaparser`, `Pocket`,
+`PocketParser`, `Readwise`, or `wallabag` groups blocks the download. Rules
+within each group use the most specific matching path. Bookmarkable skips
+article capture and preview when a page specifies `noarchive` or `nocache` for
+all crawlers or for any of these reading services, including Bookmarkable. Set
 `PUBLISHER_CAPTURE_DENYLIST` to comma-separated publisher hostnames and restart
 the app to block downloads from those hosts and their subdomains. Publisher
 opt-outs take precedence over threat and tracker exceptions. Saved URLs still
