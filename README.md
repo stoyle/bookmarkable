@@ -271,6 +271,15 @@ the setup link. Remove the setup secret from the deployed config after
 enrollment. Add a passkey on a second device or security key, then use
 **Invitations** to create, copy, or revoke member invite links.
 
+### Instance policies
+
+The sign-in page links to public terms, privacy, and browser-storage pages. Set
+`LEGAL_TERMS`, `LEGAL_PRIVACY`, and `LEGAL_COOKIES` as runtime variables with
+your own UTF-8 Markdown documents encoded in standard Base64 on one line. For
+example, run `base64 < privacy.md | tr -d '\r\n'` and use the output as
+`LEGAL_PRIVACY`. Open `/legal` to check the pages. A missing document displays a
+placeholder, including on a local development server.
+
 ### HostStack
 
 1. Connect the Git repository and create one always-on web service from the root

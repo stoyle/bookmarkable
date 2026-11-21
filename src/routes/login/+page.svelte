@@ -69,5 +69,6 @@ async function submit(event: SubmitEvent) {
     </form>
     {#if !invite}<p>New to Bookmarkable? Ask for an invitation.</p>{/if}
     <p role="status">{notice}</p>
+    <p><a href="/legal" target="_blank" rel="noreferrer">Terms, privacy and cookies (opens in a new tab)</a></p>
   </div>
 </main>

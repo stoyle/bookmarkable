@@ -92,10 +92,13 @@ export async function init() {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const sharedPage = event.route.id === "/share/[token]" &&
-    (event.request.method === "GET" || event.request.method === "HEAD");
+  const readingPage = event.request.method === "GET" ||
+    event.request.method === "HEAD";
+  const sharedPage = readingPage && event.route.id === "/share/[token]";
+  const legalPage = readingPage && event.route.id === "/legal/[[document]]";
+  const standalonePage = sharedPage || legalPage;
   let account;
-  if (!sharedPage) {
+  if (!standalonePage) {
     const session = await accountFromSession(
       event.cookies.get(sessionCookie(event.url.protocol === "https:")),
     );
@@ -109,7 +112,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
   event.locals.account = account;
   const path = event.url.pathname;
-  const publicPage = sharedPage || path === "/login" || path === "/auth" ||
+  const publicPage = standalonePage || path === "/login" || path === "/auth" ||
     (path === "/capture" && event.request.method === "GET");
   let response: Response;
   if (account) {
@@ -136,7 +139,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   // Native POST forms need a real Origin for SvelteKit's CSRF check.
   response.headers.set(
     "Referrer-Policy",
-    appDocument && !sharedPage ? "same-origin" : "no-referrer",
+    appDocument && !standalonePage ? "same-origin" : "no-referrer",
   );
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
@@ -149,7 +152,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
   if (appDocument) {
     const policy = appAssetPolicy(
-      sharedPage
+      standalonePage
         ? "private"
         : event.route.id === "/feeds/read/[id]"
         ? feedReaderAssets(event.url, event.cookies)
