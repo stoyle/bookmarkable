@@ -1,10 +1,10 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
-import { untrack } from "svelte";
+import { onMount, untrack } from "svelte";
 import { invalidate } from "$app/navigation";
 import Icon from "#lib/Icon.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
-import { shortcutKey } from "#lib/shortcuts.ts";
+import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
@@ -29,6 +29,12 @@ let cleanUrl = $derived.by(() => {
 });
 let originalUrl = $derived(`/feeds/read/${itemId}/original?assets=${mode}`);
 let backLink: HTMLAnchorElement;
+let previousLink = $state<HTMLAnchorElement>();
+let nextLink = $state<HTMLAnchorElement>();
+let originalLink: HTMLAnchorElement | undefined;
+let stateButton: HTMLButtonElement | undefined;
+let mounted = $state(false);
+let slowOriginal = $state(false);
 let frame = $state<HTMLIFrameElement>();
 let loadedFrame = $state<HTMLIFrameElement>();
 let modePicker = $state<HTMLDetailsElement>();
@@ -46,34 +52,39 @@ function itemUrl(id: string) {
   return `/feeds/read/${id}${data.context}`;
 }
 
-function backOnEscape(event: KeyboardEvent) {
-  const editing = event.target instanceof HTMLElement &&
-    (event.target.isContentEditable ||
-      Boolean(event.target.closest("input, textarea, select")));
-  if (
-    shortcutKey(
-      event,
-      editing,
-      Boolean(document.querySelector("dialog[open]")),
-    ) !== "Escape"
-  ) return;
-  event.preventDefault();
-  backLink.click();
+onMount(() => {
+  mounted = true;
+});
+
+function activate(element?: HTMLAnchorElement | HTMLButtonElement) {
+  if (!element || (element instanceof HTMLButtonElement && element.disabled)) {
+    return false;
+  }
+  element.click();
 }
 
-function frameEscape(event: MessageEvent) {
-  if (
-    !frame || event.source !== frame.contentWindow || event.origin !== "null" ||
-    event.data !== "bookmarkable-reader-escape" ||
-    document.querySelector("dialog[open]")
-  ) return;
-  if (modePicker?.open) {
-    modePicker.open = false;
-    modePicker.querySelector<HTMLElement>("summary")?.focus();
-  } else {
-    backLink.click();
-  }
-}
+const shortcuts = {
+  n: () => activate(nextLink),
+  p: () => activate(previousLink),
+  o: () => activate(originalLink),
+  m: () => activate(stateButton),
+  Escape: () => {
+    if (modePicker?.open) {
+      modePicker.open = false;
+      modePicker.querySelector<HTMLElement>("summary")?.focus();
+    } else backLink.click();
+  },
+};
+
+$effect(() => {
+  originalUrl;
+  slowOriginal = false;
+  if (!mounted || style !== "original") return;
+  const timeout = window.setTimeout(() => {
+    if (!frame || frame !== loadedFrame) slowOriginal = true;
+  }, 22_000);
+  return () => window.clearTimeout(timeout);
+});
 
 $effect(() => {
   const id = itemId;
@@ -113,8 +124,6 @@ $effect(() => {
 });
 </script>
 
-<svelte:window onkeydown={backOnEscape} onmessage={frameEscape} />
-
 <svelte:head>
   <title>{article?.title || data.item.title} · Bookmarkable</title>
 </svelte:head>
@@ -130,15 +139,16 @@ $effect(() => {
       filtering={data.trackerFiltering} showMode bind:element={modePicker}
       layout={{ current: style, action: mode !== "private" ? `?/style${actionContext}` : undefined }} />
     {#if data.item.previous_id}
-      <a class="button icon-only" href={itemUrl(data.item.previous_id)} title="Previous" aria-label="Previous">
+      <a class="button icon-only" href={itemUrl(data.item.previous_id)} title="Previous" aria-label="Previous" aria-keyshortcuts="P" bind:this={previousLink}>
         <span class="reader-chevron previous" aria-hidden="true"></span>
       </a>
     {/if}
     {#if data.item.next_id}
-      <a class="button icon-only" href={itemUrl(data.item.next_id)} title="Next unread" aria-label="Next unread">
+      <a class="button icon-only" href={itemUrl(data.item.next_id)} title="Next unread" aria-label="Next unread" aria-keyshortcuts="N" bind:this={nextLink}>
         <span class="reader-chevron" aria-hidden="true"></span>
       </a>
     {/if}
+    <ShortcutHelp actions={shortcuts} feedReader {frame} />
   </div>
 </nav>
 
@@ -151,15 +161,22 @@ $effect(() => {
     <h1 class="visually-hidden">{data.item.title}</h1>
     {#if !frame || loadedFrame !== frame}
       <div class="reader-asset-loading">
-        <span class="reader-asset-spinner" aria-hidden="true"></span>
-        <span role="status">Preparing original layout…</span>
+        {#if slowOriginal}
+          <span role="status">Original layout timed out.</span>
+        {:else}
+          <span class="reader-asset-spinner" aria-hidden="true"></span>
+          <span role="status">Preparing original layout…</span>
+        {/if}
+        {#if slowOriginal}<a class="button quiet" href={data.item.url} target="_blank" rel="noreferrer">Open original</a>{/if}
         <a class="button quiet" href={cleanUrl}>Open Reader view</a>
       </div>
     {/if}
+    {#if mounted && !slowOriginal}
     {#key originalUrl}
       <iframe bind:this={frame} onload={(event) => { if (event.currentTarget instanceof HTMLIFrameElement) loadedFrame = event.currentTarget; }} src={originalUrl} title={`Original layout for ${data.item.title}`}
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
     {/key}
+    {/if}
   </main>
 {:else}
 <main class="reader">
@@ -193,7 +210,7 @@ $effect(() => {
 
 {#snippet articleActions()}
 <div class="utility-nav feed-reader-actions">
-      <a class="button quiet" href={data.item.url} target="_blank" rel="noreferrer">
+      <a class="button quiet" href={data.item.url} target="_blank" rel="noreferrer" bind:this={originalLink} aria-keyshortcuts="O">
         <Icon name="external" size={14} /> Open original
       </a>
       {#if data.item.bookmark_id}
@@ -209,7 +226,7 @@ $effect(() => {
       {/if}
       <form method="POST" action={`?/mark${actionContext}`} use:enhance>
         <input type="hidden" name="item" value={data.item.id}>
-        <button class="button quiet" name="state" value={data.item.read_at ? "unread" : "read"} disabled={!article && openedItem !== itemId}>
+        <button class="button quiet" name="state" value={data.item.read_at ? "unread" : "read"} disabled={!article && openedItem !== itemId} bind:this={stateButton} aria-keyshortcuts="M">
           {data.item.read_at ? "Mark unread" : "Mark read"}
         </button>
       </form>

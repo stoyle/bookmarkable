@@ -2,6 +2,7 @@ import { json } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { extractArticle } from "#lib/server/article.ts";
 import { filterDirectReader } from "#lib/server/direct-assets.ts";
+import { feedArticleFailure } from "#lib/server/feed-article.ts";
 import { registerFeedImages } from "#lib/server/feed-reader-images.ts";
 import { findFeedItem, markFeedItem } from "#lib/server/feeds.ts";
 import { fetchPublicPage } from "#lib/server/public-url.ts";
@@ -67,10 +68,12 @@ export const POST: RequestHandler = async (
         );
       }
       return json({ ...rendered, title, byline, read: mark }, { headers });
-    } catch {
+    } catch (error) {
       return json({
-        error:
+        error: feedArticleFailure(
+          error,
           "Reader couldn’t load this article. You can still open it on the publisher’s site.",
+        ),
         read: mark,
       }, { status: 422, headers });
     }

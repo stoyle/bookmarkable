@@ -5,6 +5,7 @@ import { afterNavigate, goto } from "$app/navigation";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import type { FeedView } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
+import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
@@ -30,6 +31,7 @@ let unreadCount = $derived(
 );
 let issues = $derived(data.subscriptions.filter((feed) => feed.refresh_error));
 let validating = $state(false);
+let bulkMenu = $state<HTMLDetailsElement>();
 let setup = $state<"add" | "opml" | "closed">();
 let panel = $derived(
   setup ??
@@ -119,6 +121,16 @@ function rememberPosition(event: MouseEvent) {
         onclick={() => setup = panel === "add" ? "closed" : "add"}><Icon name="plus" size={16} /> Add feed</button>
       <button type="button" class="button quiet" aria-expanded={panel === "opml"} aria-controls="feed-opml"
         onclick={() => setup = panel === "opml" ? "closed" : "opml"}><Icon name="upload" size={16} /> Import OPML</button>
+      <details class="feed-menu feed-settings" use:dismissiblePopup>
+        <summary class="button quiet">Feed settings</summary>
+        <form class="feed-menu-panel" method="POST" action={action("unreadBadge")} use:enhance>
+          <button class="button quiet" name="badge" value={data.showUnreadBadge ? "off" : "on"}
+            aria-pressed={data.showUnreadBadge}>
+            <span>Show unread count in sidebar</span>
+            {#if data.showUnreadBadge}<Icon name="check" size={16} />{/if}
+          </button>
+        </form>
+      </details>
     </div>
   </header>
 
@@ -178,6 +190,23 @@ function rememberPosition(event: MouseEvent) {
         <a class="button quiet" href={filtersUrl("unread", 1)} aria-current={data.view === "unread" ? "page" : undefined}>Unread ({unreadCount})</a>
         <a class="button quiet" href={filtersUrl("today", 1)} aria-current={data.view === "today" ? "page" : undefined}>New today</a>
       </nav>
+      {#if unreadCount}
+        <details class="feed-menu" bind:this={bulkMenu} use:dismissiblePopup>
+          <summary class="button quiet">Mark all read</summary>
+          <form class="feed-menu-panel" method="POST" action={action("markAll")}
+            use:enhance={() => async ({ result, update }) => {
+              await update();
+              if (result.type === "success" && bulkMenu?.isConnected) {
+                bulkMenu.open = false;
+                bulkMenu.querySelector("summary")?.focus();
+              }
+            }}>
+            <p>Mark all unread items{data.view === "today" ? " from today" : ""}
+              {source ? ` in ${sources.get(source.id)}` : " across all feeds"} as read?</p>
+            <button class="button primary">Mark all read</button>
+          </form>
+        </details>
+      {/if}
       {#if source}
         <form method="POST" action={action("unsubscribe")}>
           <input type="hidden" name="feed" value={source.id}>
@@ -266,6 +295,45 @@ function rememberPosition(event: MouseEvent) {
 }
 .feed-choices small {
   display: block;
+}
+.feed-menu {
+  position: relative;
+}
+.feed-menu > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.feed-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.feed-menu-panel {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + 5px);
+  inset-inline-end: 0;
+  width: min(240px, calc(100vw - 48px));
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 5px 16px var(--shadow);
+}
+@media (max-width: 700px) {
+  .feed-menu-panel {
+    position: static;
+    margin-top: 5px;
+  }
+}
+.feed-menu-panel p {
+  margin: 0 0 8px;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.feed-settings button {
+  justify-content: space-between;
+  width: 100%;
+  text-align: start;
 }
 .feed-controls {
   margin-block: 18px;

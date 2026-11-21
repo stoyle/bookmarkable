@@ -28,7 +28,7 @@ import { renderProxiedReader } from "../src/lib/server/reader-document.ts";
 import { domainPolicy } from "../src/lib/server/publisher-domains.ts";
 import { proxyOriginalSnapshot } from "../src/lib/server/proxied-snapshot.ts";
 import {
-  attachReaderFrameEscape,
+  attachFeedFrameShortcuts,
   attachReaderFrameTracking,
 } from "../src/lib/server/reader-frame.ts";
 import {
@@ -81,10 +81,10 @@ Deno.test("Original reports its first position before the frame's assets finish 
   }
 });
 
-Deno.test("Original feed frame forwards unmodified Escape to the app origin", () => {
+Deno.test("Original feed frame forwards supported shortcuts to the app origin", () => {
   const origin = "https://bookmarkable.test";
   const dom = new JSDOM(
-    attachReaderFrameEscape(
+    attachFeedFrameShortcuts(
       "<html><body>Article</body></html>",
       origin,
       "test",
@@ -106,13 +106,22 @@ Deno.test("Original feed frame forwards unmodified Escape to the app origin", ()
     assert.equal(script.nonce, "test");
     window.eval(script.textContent);
     for (
-      const event of [{ key: "a" }, { key: "Escape", ctrlKey: true }, {
-        key: "Escape",
-      }]
+      const event of [
+        { key: "a" },
+        { key: "Escape", ctrlKey: true },
+        { key: "Escape" },
+        { key: "o" },
+        { key: "?", shiftKey: true },
+        { key: "m", repeat: true },
+      ]
     ) {
       window.dispatchEvent(new window.KeyboardEvent("keydown", event));
     }
-    assert.deepEqual(messages, ["bookmarkable-reader-escape"]);
+    assert.deepEqual(JSON.parse(JSON.stringify(messages)), [
+      { type: "bookmarkable-feed-shortcut", key: "Escape" },
+      { type: "bookmarkable-feed-shortcut", key: "o" },
+      { type: "bookmarkable-feed-shortcut", key: "?" },
+    ]);
   } finally {
     dom.window.close();
   }

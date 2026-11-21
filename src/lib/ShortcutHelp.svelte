@@ -5,7 +5,11 @@ import { dismissibleBackdrop } from "./popup-dismissal.ts";
 import { shortcutKey } from "./shortcuts.ts";
 
 type Actions = Record<string, () => boolean | void>;
-let { actions }: { actions: Actions } = $props();
+let { actions, feedReader = false, frame }: {
+  actions: Actions;
+  feedReader?: boolean;
+  frame?: HTMLIFrameElement;
+} = $props();
 let dialog: HTMLDialogElement;
 let singleKeys = $state(true);
 const storageKey = "bookmarkable-single-key-shortcuts";
@@ -46,6 +50,20 @@ const groups = [
   },
 ];
 
+const feedGroups = [
+  {
+    name: "Feed Reader",
+    shortcuts: [
+      { keys: ["N"], label: "Next unread item" },
+      { keys: ["P"], label: "Previous item" },
+      { keys: ["M"], label: "Mark read or unread" },
+      { keys: ["O"], label: "Open original" },
+      { keys: ["Esc"], label: "Back to Feeds" },
+    ],
+  },
+  groups[2],
+];
+
 onMount(() => {
   try {
     singleKeys = localStorage.getItem(storageKey) !== "off";
@@ -65,18 +83,29 @@ function handle(event: KeyboardEvent) {
     editing,
     Boolean(document.querySelector("dialog[open]")),
   );
-  if (!key || (!singleKeys && key.length === 1)) return;
+  if (key && runShortcut(key)) event.preventDefault();
+}
 
+function runShortcut(key: string) {
+  if (!singleKeys && key.length === 1) return false;
   if (key === "?") {
-    event.preventDefault();
     dialog.showModal();
-  } else if (Object.hasOwn(actions, key) && actions[key]() !== false) {
-    event.preventDefault();
+    return true;
   }
+  return Object.hasOwn(actions, key) && actions[key]() !== false;
+}
+
+function handleFrame(event: MessageEvent) {
+  if (
+    !frame || event.source !== frame.contentWindow || event.origin !== "null" ||
+    event.data?.type !== "bookmarkable-feed-shortcut" ||
+    typeof event.data.key !== "string" || document.querySelector("dialog[open]")
+  ) return;
+  runShortcut(event.data.key);
 }
 </script>
 
-<svelte:window onkeydown={handle} />
+<svelte:window onkeydown={handle} onmessage={handleFrame} />
 
 <button class="button icon-only" type="button" aria-label="Keyboard shortcuts"
   title="Keyboard shortcuts" onclick={() => dialog.showModal()}>
@@ -93,7 +122,7 @@ function handle(event: KeyboardEvent) {
     </button>
   </header>
 
-  {#each groups as group (group.name)}
+  {#each (feedReader ? feedGroups : groups) as group (group.name)}
     <section class="shortcut-group">
       <h3>{group.name}</h3>
       <dl>

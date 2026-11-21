@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { extractOriginalArticle } from "#lib/server/article.ts";
 import { filterDirectSnapshot } from "#lib/server/direct-assets.ts";
+import { feedArticleFailure } from "#lib/server/feed-article.ts";
 import { findFeedItem } from "#lib/server/feeds.ts";
 import { proxyOriginalSnapshot } from "#lib/server/proxied-snapshot.ts";
 import { fetchPublicPage } from "#lib/server/public-url.ts";
@@ -11,21 +12,32 @@ import {
   preferredTrackerFiltering,
   snapshotAssetPolicy,
 } from "#lib/server/reader-assets.ts";
-import { attachReaderFrameEscape } from "#lib/server/reader-frame.ts";
+import { attachFeedFrameShortcuts } from "#lib/server/reader-frame.ts";
 import { requestSlots } from "#lib/server/request-slots.ts";
 import type { RequestHandler } from "./$types";
 
 const slot = requestSlots(2);
 
-function unavailable(status: number) {
+const unavailableMessage =
+  "Original layout is unavailable. Try Reader view or open the article on the publisher’s site.";
+
+function unavailable(
+  status: number,
+  message = unavailableMessage,
+  origin?: string,
+) {
+  const nonce = origin ? randomBytes(18).toString("base64") : "";
+  const html =
+    `<!doctype html><html><head><meta charset="utf-8"></head><body><p>${message}</p></body></html>`;
   return new Response(
-    '<!doctype html><meta charset="utf-8"><p>Original layout is unavailable. Try Reader view or open the article on the publisher’s site.</p>',
+    origin ? attachFeedFrameShortcuts(html, origin, nonce) : html,
     {
       status,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy":
-          "sandbox; default-src 'none'; frame-ancestors 'self'",
+        "Content-Security-Policy": origin
+          ? snapshotAssetPolicy("proxied", nonce)
+          : "sandbox; default-src 'none'; frame-ancestors 'self'",
         "Cache-Control": "private, no-store",
       },
     },
@@ -50,7 +62,7 @@ export const GET: RequestHandler = async (
     const policy = publisherDomainPolicy(preferredTrackerFiltering(cookies));
     const document = await fetchPublicPage(item.url, request.signal);
     const original = extractOriginalArticle(document);
-    if (!original) return unavailable(422);
+    if (!original) return unavailable(422, unavailableMessage, url.origin);
     const direct = mode === "direct"
       ? filterDirectSnapshot(original, document.url, policy)
       : undefined;
@@ -62,7 +74,7 @@ export const GET: RequestHandler = async (
       policy,
     )).html;
     const nonce = randomBytes(18).toString("base64");
-    return new Response(attachReaderFrameEscape(html, url.origin, nonce), {
+    return new Response(attachFeedFrameShortcuts(html, url.origin, nonce), {
       headers: {
         "Cache-Control": "private, no-store",
         "Content-Type": "text/html; charset=utf-8",
@@ -73,8 +85,12 @@ export const GET: RequestHandler = async (
         ),
       },
     });
-  } catch {
-    return unavailable(422);
+  } catch (error) {
+    return unavailable(
+      422,
+      feedArticleFailure(error, unavailableMessage),
+      url.origin,
+    );
   } finally {
     release();
   }

@@ -3,6 +3,10 @@ import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedView } from "#lib/feed-view.ts";
 import { feedDay } from "#lib/server/feed-day.ts";
+import {
+  setFeedUnreadBadge,
+  showFeedUnreadBadge,
+} from "#lib/server/feed-preferences.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
 import { parseOpml } from "#lib/server/feed-format.ts";
 import {
@@ -15,18 +19,24 @@ import {
   feedInbox,
   feedSubscriptionLimit,
   followedFeedUrls,
+  markAllFeedItemsRead,
   subscribeToFeeds,
   unsubscribeFromFeed,
 } from "#lib/server/feeds.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ url, depends }) => {
-  depends("app:feeds");
+function feedSelection(url: URL) {
   const feed = bookmarkId.safeParse(url.searchParams.get("feed")).data ?? null;
   const view = feedView(url.searchParams.get("view"));
   const day = view === "today"
     ? feedDay(url.searchParams.get("tz"))
     : undefined;
+  return { feed, view, day };
+}
+
+export const load: PageServerLoad = async ({ url, depends, cookies }) => {
+  depends("app:feeds");
+  const { feed, view, day } = feedSelection(url);
   const requested = Number(url.searchParams.get("page"));
   const page = Number.isSafeInteger(requested)
     ? Math.min(Math.max(requested, 1), 1000)
@@ -38,12 +48,52 @@ export const load: PageServerLoad = async ({ url, depends }) => {
     if (day && day.zone !== "UTC") context.set("tz", day.zone);
     redirect(303, context.size ? `/feeds?${context}` : "/feeds");
   }
-  return { ...inbox, feed, view, page, timeZone: day?.zone };
+  return {
+    ...inbox,
+    feed,
+    view,
+    page,
+    timeZone: day?.zone,
+    showUnreadBadge: showFeedUnreadBadge(cookies),
+  };
 };
 
 const validationSlot = requestSlots(2);
 
 export const actions: Actions = {
+  markAll: async ({ url }) => {
+    const { feed, view, day } = feedSelection(url);
+    if (url.searchParams.has("feed") && !feed) {
+      return fail(400, { error: "Choose a valid feed." });
+    }
+    const requestedView = url.searchParams.get("view");
+    if (requestedView !== null && requestedView !== view) {
+      return fail(400, { error: "Choose a valid feed view." });
+    }
+    const marked = await markAllFeedItemsRead(feed, day);
+    if (Number(url.searchParams.get("page")) > 1) {
+      url.searchParams.delete("/markAll");
+      url.searchParams.delete("page");
+      redirect(303, url.pathname + url.search);
+    }
+    return {
+      message: marked
+        ? `Marked ${marked} ${marked === 1 ? "item" : "items"} as read.`
+        : "No unread items in this view.",
+    };
+  },
+  unreadBadge: async ({ request, cookies }) => {
+    const value = (await request.formData()).get("badge");
+    if (value !== "on" && value !== "off") {
+      return fail(400, { error: "Choose whether to show the unread count." });
+    }
+    setFeedUnreadBadge(cookies, value);
+    return {
+      message: value === "on"
+        ? "Sidebar unread count shown."
+        : "Sidebar unread count hidden.",
+    };
+  },
   subscribe: async ({ request, locals }) => {
     const fields = await request.formData();
     const url = subscriptionUrl(fields.get("url"));

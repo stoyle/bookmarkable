@@ -52,9 +52,9 @@ hosting it on the web.
 - Default to the original layout when available and remember the browser's
   layout preference. Render the publisher's sanitized HTML and styles in a
   sandboxed frame with an opaque origin. Allow only the app's nonced bridge for
-  numeric scroll messages and the Feed Reader's Escape shortcut. Keep the layout
-  switch in the reader toolbar and bookmark details and history in the same menu
-  in both layouts.
+  numeric scroll messages and the Feed Reader’s supported shortcuts. Keep the
+  layout switch in the reader toolbar and bookmark details and history in the
+  same menu in both layouts.
 - Make tags optional at capture and editable from the library. Search should
   update as the user types, with a debounce and shareable filter URLs. Match
   titles, URLs, notes, and extracted article text, with tag filters and excerpts

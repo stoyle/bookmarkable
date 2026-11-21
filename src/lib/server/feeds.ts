@@ -151,6 +151,27 @@ export async function markFeedItem(id: string, read: boolean) {
   )).rows[0];
 }
 
+export async function feedUnreadCount() {
+  const { rows } = await libraryQuery<{ count: number }>(
+    `SELECT count(*)::int AS count FROM feed_subscriptions f
+     JOIN feed_items i ON i.feed_id = f.id WHERE i.read_at IS NULL`,
+  );
+  return rows[0].count;
+}
+
+export async function markAllFeedItemsRead(feed: string | null, day?: FeedDay) {
+  const { rowCount } = await libraryQuery(
+    `UPDATE feed_items i SET read_at = now()
+     FROM feed_subscriptions f
+     WHERE i.feed_id = f.id AND i.read_at IS NULL
+       AND ($1::uuid IS NULL OR i.feed_id = $1)
+       AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $2
+         AND coalesce(i.published_at, i.discovered_at) < $3::timestamptz)`,
+    [feed, day?.start ?? null, day?.end ?? null],
+  );
+  return rowCount ?? 0;
+}
+
 interface FeedRefresh {
   id: string;
   url: string;

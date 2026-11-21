@@ -49,7 +49,7 @@ export function attachReaderFrameTracking(
   return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
 }
 
-export function attachReaderFrameEscape(
+export function attachFeedFrameShortcuts(
   html: string,
   origin: string,
   nonce: string,
@@ -57,10 +57,11 @@ export function attachReaderFrameEscape(
   const target = JSON.stringify(origin).replaceAll("<", "\\u003c");
   const script =
     `<script nonce="${nonce}">addEventListener("keydown", event => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
-      event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!["n", "p", "m", "o", "Escape", "?"].includes(event.key) ||
+      event.defaultPrevented || event.isComposing || event.repeat || event.altKey ||
+      event.ctrlKey || event.metaKey || (event.shiftKey && event.key !== "?")) return;
     event.preventDefault();
-    parent.postMessage("bookmarkable-reader-escape", ${target});
+    parent.postMessage({ type: "bookmarkable-feed-shortcut", key: event.key }, ${target});
   });</script>`;
   return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
 }

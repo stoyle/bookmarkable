@@ -6,6 +6,8 @@ import { feedDay } from "../src/lib/server/feed-day.ts";
 import {
   feedInbox,
   feedReadingItem,
+  feedUnreadCount,
+  markAllFeedItemsRead,
   markFeedItem,
   refreshDueFeeds,
   subscribeToFeed,
@@ -53,6 +55,7 @@ try {
     assert.equal((await refresh()).checked, 1);
     const inbox = await feedInbox(id, "unread", 1);
     assert.equal(inbox.subscriptions[0].unread, 2);
+    assert.equal(await feedUnreadCount(), 2);
     const [newer, older] = inbox.items;
     assert.equal((await feedReadingItem(newer.id, id))?.next_id, older.id);
     assert.equal((await feedReadingItem(older.id, id))?.previous_id, newer.id);
@@ -66,6 +69,8 @@ try {
   await withLibrary(ownerId, async () => {
     assert.equal((await feedInbox(null, "all", 1)).subscriptions.length, 0);
     assert.equal(await markFeedItem(feed.entry, false), undefined);
+    assert.equal(await feedUnreadCount(), 0);
+    assert.equal(await markAllFeedItemsRead(null), 0);
     assert.equal(await feedReadingItem(feed.entry, null), undefined);
     assert.equal(await unsubscribeFromFeed(feed.id), false);
   });
@@ -109,6 +114,12 @@ try {
       (await feedReadingItem(updated.id, feed.id))?.previous_id,
       other.id,
     );
+    await markFeedItem(updated.id, false);
+    assert.equal(await markAllFeedItemsRead(feed.id, day), 1);
+    assert.equal(await markAllFeedItemsRead(feed.id, day), 0);
+    assert.equal(await feedUnreadCount(), 1);
+    assert.equal(await markAllFeedItemsRead(null), 1);
+    assert.equal(await feedUnreadCount(), 0);
     const direct = await saveBookmark({ url: article, readLater: false });
     assert.ok((await findBookmark(direct.id))?.read_at);
     const queued = await saveBookmark({ url: secondArticle });

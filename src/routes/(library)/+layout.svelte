@@ -135,6 +135,10 @@ function closeMenuOnEscape(event: KeyboardEvent) {
           <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
           {#if item.view === "queue"}
             <span class="unread-badge">{data.unread}<span class="visually-hidden"> unread</span></span>
+          {:else if item.view === "feeds" && data.unreadFeeds}
+            <span class="unread-badge" title={`${data.unreadFeeds} unread feed items`}>
+              {data.unreadFeeds > 99 ? "99+" : data.unreadFeeds}<span class="visually-hidden"> unread</span>
+            </span>
           {/if}
         </a>
       {/each}

@@ -24,6 +24,7 @@ export class PublicDownloadError extends Error {
     readonly code: string,
     message: string,
     readonly hostname?: string,
+    readonly verificationRequired = false,
   ) {
     super(message);
   }
@@ -190,8 +191,10 @@ async function downloadPublicUrl(
         notModified: true,
       };
     }
+    const verificationRequired =
+      response.headers["cf-mitigated"] === "challenge";
     if (
-      status !== 200 ||
+      verificationRequired || status !== 200 ||
       !acceptsType(contentType) ||
       Number(response.headers["content-length"]) > maxBytes
     ) {
@@ -199,10 +202,14 @@ async function downloadPublicUrl(
       throw new PublicDownloadError(
         status !== 200
           ? `http_${status}`
+          : verificationRequired
+          ? "publisher_verification"
           : !acceptsType(contentType)
           ? "unsupported_content"
           : "content_too_large",
         "The site did not return supported content.",
+        undefined,
+        verificationRequired,
       );
     }
 
