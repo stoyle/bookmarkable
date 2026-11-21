@@ -6,9 +6,10 @@ import { dev } from "$app/env";
 import { z } from "zod";
 import {
   ceremonyCookie,
+  ceremonySeconds,
   passkeyOrigin,
   sessionCookie,
-  sessionDays,
+  sessionSeconds,
   tokenHash,
   tokenPattern,
 } from "#lib/server/accounts.ts";
@@ -93,6 +94,7 @@ export const POST: RequestHandler = async (
         | RegistrationResponseJSON
         | AuthenticationResponseJSON,
       locals.account,
+      request.headers.get("user-agent") ?? "",
     );
     if (!result) {
       return failure(400, "The passkey or invitation could not be verified.");
@@ -107,7 +109,7 @@ export const POST: RequestHandler = async (
       }
       cookies.set(sessionName, result.token, {
         ...cookieSettings,
-        maxAge: sessionDays * 86400,
+        maxAge: sessionSeconds,
       });
     }
     return Response.json({ ok: true });
@@ -128,7 +130,7 @@ export const POST: RequestHandler = async (
   }
   cookies.set(ceremonyName, result.cookie, {
     ...cookieSettings,
-    maxAge: 300,
+    maxAge: ceremonySeconds,
   });
   return Response.json(result.options);
 };

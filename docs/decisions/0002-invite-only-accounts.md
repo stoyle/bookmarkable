@@ -18,6 +18,10 @@ is required.
 - Invite and session tokens are stored as hashes. The passkey challenge is
   short-lived and single-use. Require user verification on enrollment and
   sign-in. Additional passkeys require a recent authenticated session.
+- New sessions expire 365 days after sign-in. The Account page lists active
+  sessions and can end any other session or all other sessions. Admins can end
+  all sessions for one account or everyone, including themselves. Existing
+  sessions keep their original expiration dates.
 - Passkeys are scoped to the canonical site hostname. Use a second device or
   security key for recovery. There is no self-service recovery if every passkey
   is lost. Add a backup passkey before creating member invitations.

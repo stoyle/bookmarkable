@@ -10,7 +10,8 @@ export function sessionCookie(https: boolean) {
 export function ceremonyCookie(https: boolean) {
   return https ? "__Host-bookmarkable-ceremony" : "bookmarkable-ceremony";
 }
-export const sessionDays = 30;
+export const sessionSeconds = 365 * 24 * 60 * 60;
+export const ceremonySeconds = 5 * 60;
 export const tokenPattern = /^[a-f0-9]{64}$/;
 export const loopbackHosts = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -20,6 +21,7 @@ export interface Account {
   role: "member" | "admin";
   recent: boolean;
   onboardingPending: boolean;
+  sessionId?: string;
   development?: boolean;
 }
 
@@ -71,7 +73,7 @@ export function developmentUserForRequest(
 export async function accountFromSession(token?: string) {
   if (!token || !tokenPattern.test(token)) return undefined;
   const { rows } = await database().query<Account>(
-    `SELECT u.id, u.name, u.role, u.onboarding_pending AS "onboardingPending",
+    `SELECT u.id, u.name, u.role, u.onboarding_pending AS "onboardingPending", s.id AS "sessionId",
        s.authenticated_at > now() - interval '5 minutes' AS recent
      FROM app_users AS u JOIN app_sessions AS s ON s.user_id = u.id
      WHERE s.token_hash = $1 AND s.expires_at > now() AND u.disabled_at IS NULL`,

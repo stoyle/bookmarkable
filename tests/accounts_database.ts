@@ -33,6 +33,11 @@ import {
 } from "../src/lib/server/library-db.ts";
 import { libraryExport } from "../src/lib/server/library-export.ts";
 import { beginCeremony, finishCeremony } from "../src/lib/server/passkeys.ts";
+import {
+  activeSessions,
+  revokeAccountSessions,
+  revokeOtherSessions,
+} from "../src/lib/server/sessions.ts";
 
 const origin = "https://bookmarks.example.org";
 const rpIdHash = createHash("sha256").update(new URL(origin).hostname).digest();
@@ -113,6 +118,17 @@ function authenticator() {
 }
 
 const db = database();
+
+async function fixtureSession(userId: string, lifetime = "30 days") {
+  const token = secretToken();
+  const { rows } = await db.query<{ id: string }>(
+    `INSERT INTO app_sessions (token_hash, user_id, expires_at)
+     VALUES ($1, $2, now() + $3::interval) RETURNING id`,
+    [tokenHash(token), userId, lifetime],
+  );
+  return { token, id: rows[0].id };
+}
+
 try {
   const setup = secretToken();
   Deno.env.set("BOOKMARKABLE_SETUP_TOKEN", setup);
@@ -218,8 +234,32 @@ try {
     login.cookie,
     origin,
     ownerKey.assertion(login.options.challenge, ownerId),
+    undefined,
+    "Mozilla/5.0 (Windows NT 10.0) Chrome/145.0 Safari/537.36 Edg/145.0",
   ))!;
-  assert.equal((await accountFromSession(signedIn.token))?.id, ownerId);
+  const signedInOwner = (await accountFromSession(signedIn.token))!;
+  assert.equal(signedInOwner.id, ownerId);
+  const expired = await fixtureSession(ownerId, "-1 second");
+  assert.equal(await accountFromSession(expired.token), undefined);
+  const ownerSessions = await activeSessions(signedInOwner);
+  assert.equal(ownerSessions.length, 2);
+  const [current] = ownerSessions;
+  assert.equal(current.current, true);
+  assert.equal(current.browser_label, "Edge on Windows");
+  assert.equal(
+    current.expires_at.getTime() - current.authenticated_at.getTime(),
+    365 * 86_400_000,
+  );
+  assert.equal(await revokeOtherSessions(signedInOwner, current.id), 0);
+  assert.equal(await revokeOtherSessions(signedInOwner, member.sessionId), 0);
+  assert.equal(await revokeOtherSessions(signedInOwner, owner.sessionId), 1);
+  assert.equal(await revokeOtherSessions(signedInOwner, owner.sessionId), 0);
+  assert.equal(await accountFromSession(ownerSession.token), undefined);
+  const otherOwner = await fixtureSession(ownerId);
+  assert.equal(await revokeOtherSessions(signedInOwner), 1);
+  assert.equal(await accountFromSession(otherOwner.token), undefined);
+  assert.equal(await revokeAccountSessions(member), undefined);
+  assert.equal((await activeSessions(member)).length, 1);
 
   const url = "https://isolation.example.com/same-url";
   const one = await withLibrary(
@@ -304,6 +344,27 @@ try {
     await accountFromSession((registered ?? replayed)?.token),
     undefined,
   );
+  await db.query("UPDATE app_users SET disabled_at = NULL WHERE id = $1", [
+    member.id,
+  ]);
+  const otherMember = await fixtureSession(member.id);
+  assert.deepEqual(await revokeAccountSessions(signedInOwner, member.id), {
+    count: 2,
+    signedOut: false,
+  });
+  assert.equal(await accountFromSession(otherMember.token), undefined);
+  assert.equal(
+    await accountFromSession((registered ?? replayed)?.token),
+    undefined,
+  );
+  assert.ok(await accountFromSession(signedIn.token));
+  const futureMember = await fixtureSession(member.id);
+  assert.deepEqual(await revokeAccountSessions(signedInOwner), {
+    count: 2,
+    signedOut: true,
+  });
+  assert.equal(await accountFromSession(signedIn.token), undefined);
+  assert.equal(await accountFromSession(futureMember.token), undefined);
 } finally {
   await db.end();
 }

@@ -81,6 +81,19 @@ async function copyInvitation(link: string) {
   <section class="account-section">
     <h2>Accounts and storage</h2>
     <p>Storage estimates cover saved content, including archived bookmarks and recoverable Trash.</p>
+    {#if data.canRevokeSessions}
+      <details>
+        <summary>Sign out everyone</summary>
+        <form class="save-form" method="POST" action="?/revokeSessions" use:enhance>
+          <input type="hidden" name="account" value="all">
+          <label class="confirm-sign-out">
+            <input type="checkbox" name="confirm" value="yes" required>
+            End every active session, including mine
+          </label>
+          <button class="button quiet">Sign out everyone</button>
+        </form>
+      </details>
+    {/if}
     <ul class="account-list">
       {#each data.accounts as account (account.id)}
         <li>
@@ -93,31 +106,40 @@ async function copyInvitation(link: string) {
               <span>Deletion scheduled for {deletionDateFormat.format(account.deletion_scheduled_at)} (UTC)</span>
             {/if}
           </div>
-          {#if account.role === "member"}
+          {#if data.canRevokeSessions || account.role === "member"}
             <div class="member-actions">
-              <form method="POST" action="?/access" use:enhance>
-                <input type="hidden" name="id" value={account.id}>
-                <button class="button quiet" name="access" value={account.disabled_at ? "enable" : "disable"}>
-                  {account.disabled_at ? "Restore access" : "Suspend account"}
-                </button>
-                {#if account.deletion_scheduled_at}<small>Restoring access cancels deletion.</small>{/if}
-              </form>
-              {#if account.deletion_scheduled_at}
-                <form method="POST" action="?/deletionSchedule" use:enhance>
-                  <input type="hidden" name="id" value={account.id}>
-                  <button class="button quiet" name="operation" value="cancel">Cancel deletion</button>
+              {#if data.canRevokeSessions}
+                <form method="POST" action="?/revokeSessions" use:enhance>
+                  <button class="button quiet" name="account" value={account.id}>
+                    {account.role === "admin" ? `Sign out all sessions for ${account.name}` : "Sign out all sessions"}
+                  </button>
                 </form>
-              {:else if account.disabled_at}
-                <details>
-                  <summary>Schedule deletion</summary>
-                  <form class="save-form" method="POST" action="?/deletionSchedule" use:enhance>
+              {/if}
+              {#if account.role === "member"}
+                <form method="POST" action="?/access" use:enhance>
+                  <input type="hidden" name="id" value={account.id}>
+                  <button class="button quiet" name="access" value={account.disabled_at ? "enable" : "disable"}>
+                    {account.disabled_at ? "Restore access" : "Suspend account"}
+                  </button>
+                  {#if account.deletion_scheduled_at}<small>Restoring access cancels deletion.</small>{/if}
+                </form>
+                {#if account.deletion_scheduled_at}
+                  <form method="POST" action="?/deletionSchedule" use:enhance>
                     <input type="hidden" name="id" value={account.id}>
-                    <label for={`deletion-${account.id}`}>Deletion date (UTC)</label>
-                    <input id={`deletion-${account.id}`} type="date" name="date" min={earliestDeletion} required>
-                    <small>The account and its library are permanently deleted when due.</small>
-                    <button class="button quiet" name="operation" value="schedule">Schedule permanent deletion</button>
+                    <button class="button quiet" name="operation" value="cancel">Cancel deletion</button>
                   </form>
-                </details>
+                {:else if account.disabled_at}
+                  <details>
+                    <summary>Schedule deletion</summary>
+                    <form class="save-form" method="POST" action="?/deletionSchedule" use:enhance>
+                      <input type="hidden" name="id" value={account.id}>
+                      <label for={`deletion-${account.id}`}>Deletion date (UTC)</label>
+                      <input id={`deletion-${account.id}`} type="date" name="date" min={earliestDeletion} required>
+                      <small>The account and its library are permanently deleted when due.</small>
+                      <button class="button quiet" name="operation" value="schedule">Schedule permanent deletion</button>
+                    </form>
+                  </details>
+                {/if}
               {/if}
             </div>
           {/if}
@@ -128,6 +150,14 @@ async function copyInvitation(link: string) {
 </main>
 
 <style>
+.confirm-sign-out {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.confirm-sign-out input {
+  width: auto;
+}
 .member-actions {
   display: grid;
   justify-items: start;

@@ -1,4 +1,4 @@
-import { error, fail } from "@sveltejs/kit";
+import { error, fail, redirect } from "@sveltejs/kit";
 import { dev } from "$app/env";
 import { z } from "zod";
 import { bookmarkId } from "#lib/bookmark-input.ts";
@@ -6,12 +6,14 @@ import {
   type Account,
   passkeyOrigin,
   secretToken,
+  sessionCookie,
   tokenHash,
   tokenPattern,
 } from "#lib/server/accounts.ts";
 import { accountUsage } from "#lib/server/account-usage.ts";
 import { updateDeletionSchedule } from "#lib/server/account-deletion.ts";
 import { database } from "#lib/server/db.ts";
+import { revokeAccountSessions } from "#lib/server/sessions.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 function requireAdmin(account?: Account) {
@@ -42,11 +44,42 @@ export const load: PageServerLoad = async ({ locals }) => {
     invitations: invites.rows,
     accounts,
     ready: admin.development || keys.rows.length >= 2,
+    canRevokeSessions: Boolean(admin.sessionId),
     now: new Date(),
   };
 };
 
 export const actions: Actions = {
+  revokeSessions: async ({ locals, request, cookies, url }) => {
+    const admin = requireAdmin(locals.account);
+    if (!admin.sessionId) error(404, "Page not found.");
+    const form = await request.formData();
+    const target = form.get("account");
+    const id = bookmarkId.safeParse(target);
+    if (target === "all") {
+      if (form.get("confirm") !== "yes") {
+        return fail(400, {
+          error: "Confirm that you want to sign out everyone.",
+        });
+      }
+    } else if (!id.success) {
+      return fail(400, { error: "Invalid account." });
+    }
+    const result = await revokeAccountSessions(admin, id.data);
+    if (!result) error(404, "Page not found.");
+    if (result.signedOut) {
+      const secure = url.protocol === "https:";
+      cookies.delete(sessionCookie(secure), { path: "/", secure });
+      redirect(303, "/login?next=%2Fadmin");
+    }
+    return {
+      message: result.count
+        ? `Signed out ${result.count} ${
+          result.count === 1 ? "session" : "sessions"
+        }.`
+        : "No active sessions.",
+    };
+  },
   invite: async ({ locals, request, url }) => {
     const admin = requireAdmin(locals.account);
     const form = await request.formData();

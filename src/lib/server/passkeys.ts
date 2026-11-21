@@ -12,9 +12,10 @@ import type { PoolClient } from "pg";
 import {
   type Account,
   secretToken,
-  sessionDays,
+  sessionSeconds,
   tokenHash,
 } from "./accounts.ts";
+import { sessionBrowserLabel } from "./sessions.ts";
 import { database } from "./db.ts";
 
 export type CeremonyKind = "invite" | "add" | "login";
@@ -100,11 +101,21 @@ export async function beginCeremony(
   return { options, cookie };
 }
 
-async function saveSession(client: PoolClient, userId: string) {
+async function saveSession(
+  client: PoolClient,
+  userId: string,
+  userAgent: string,
+) {
   const token = secretToken();
   await client.query(
-    "INSERT INTO app_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))",
-    [tokenHash(token), userId, sessionDays],
+    `INSERT INTO app_sessions (token_hash, user_id, expires_at, browser_label)
+     VALUES ($1, $2, now() + make_interval(secs => $3), $4)`,
+    [
+      tokenHash(token),
+      userId,
+      sessionSeconds,
+      sessionBrowserLabel(userAgent) ?? null,
+    ],
   );
   return { token };
 }
@@ -114,6 +125,7 @@ export async function finishCeremony(
   origin: string,
   response: RegistrationResponseJSON | AuthenticationResponseJSON,
   account?: Account,
+  userAgent = "",
 ) {
   const db = database();
   const { rows } = await db.query<Challenge>(
@@ -171,7 +183,7 @@ export async function finishCeremony(
           key.id,
         ],
       );
-      result = await saveSession(client, key.user_id);
+      result = await saveSession(client, key.user_id, userAgent);
     } else {
       if (!ceremony.user_id || !ceremony.display_name) return;
       const verified = await verifyRegistrationResponse({
@@ -218,7 +230,7 @@ export async function finishCeremony(
         [key.id, ceremony.user_id, Buffer.from(key.publicKey), key.counter],
       );
       result = ceremony.kind === "invite"
-        ? await saveSession(client, ceremony.user_id)
+        ? await saveSession(client, ceremony.user_id, userAgent)
         : { token: undefined };
     }
     await client.query("COMMIT");

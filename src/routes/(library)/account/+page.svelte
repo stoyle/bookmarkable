@@ -1,4 +1,5 @@
 <script lang="ts">
+import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
 import { tourPath } from "#lib/onboarding.ts";
 import { usePasskey } from "#lib/passkey-client.ts";
@@ -8,6 +9,11 @@ let { data, form }: PageProps = $props();
 let notice = $state("");
 let busy = $state(false);
 const storage = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+const sessionDate = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
 
 async function addPasskey() {
   busy = true;
@@ -49,6 +55,33 @@ async function addPasskey() {
   {#if data.account.development}
     <p>This is a local development session.</p>
   {:else}
+    <section class="account-section">
+      <h2>Sessions</h2>
+      <p>{data.sessions.length} active {data.sessions.length === 1 ? "session" : "sessions"}. Times are in UTC.</p>
+      {#if form?.sessionError}<p role="alert">{form.sessionError}</p>{/if}
+      {#if form?.sessionMessage}<p role="status">{form.sessionMessage}</p>{/if}
+      <ul class="account-list">
+        {#each data.sessions as session (session.id)}
+          <li>
+            <div>
+              <strong>{session.browser_label ?? "Unknown browser"}</strong>{session.current ? " · This session" : ""}
+              <br>
+              <small>Signed in {sessionDate.format(session.authenticated_at)}. Expires {sessionDate.format(session.expires_at)}.</small>
+            </div>
+            {#if !session.current}
+              <form method="POST" action="?/revokeSession" use:enhance>
+                <button class="button quiet" name="session" value={session.id}>Sign out</button>
+              </form>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {#if data.sessions.length > 1}
+        <form method="POST" action="?/revokeSession" use:enhance>
+          <button class="button quiet" name="session" value="other">Sign out all other sessions</button>
+        </form>
+      {/if}
+    </section>
     <section class="account-section">
       <h2>Passkeys</h2>
       <p>{data.passkeys} {data.passkeys === 1 ? "passkey" : "passkeys"} registered. Add a backup on another device or a security key.</p>
