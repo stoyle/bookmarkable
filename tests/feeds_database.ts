@@ -9,6 +9,7 @@ import {
   removeFeedFolder,
   renameFeedFolder,
 } from "../src/lib/server/feed-folders.ts";
+import { exportFeedOpml } from "../src/lib/server/feed-opml-export.ts";
 import { feedDay } from "../src/lib/server/feed-day.ts";
 import {
   feedInbox,
@@ -93,6 +94,7 @@ try {
     assert.equal(await feedReadingItem(feed.entry, null), undefined);
     assert.equal(await unsubscribeFromFeed(feed.id), false);
     assert.deepEqual(await listFeedFolders(), []);
+    assert.ok(!(await exportFeedOpml()).includes(feedUrl));
     assert.equal(await renameFeedFolder(feed.folder, "Foreign"), false);
     assert.equal(await removeFeedFolder(feed.folder), false);
     assert.equal(await moveFeedSubscriptions([feed.id], null), 0);
@@ -194,6 +196,10 @@ try {
     const inbox = await feedInbox(null, "all", 1);
     assert.equal(inbox.subscriptions.length, 50);
     assert.equal(inbox.folders.length, 1);
+    const opml = await exportFeedOpml();
+    assert.ok(opml.includes(`xmlUrl="${feedUrl}"`));
+    assert.match(opml, /<outline text="tech">/i);
+    assert.ok(!opml.includes(article));
     assert.equal(
       inbox.subscriptions.filter(({ folder_id }) =>
         folder_id === inbox.folders[0].id

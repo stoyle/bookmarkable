@@ -27,4 +27,19 @@ function formatSize(bytes: number) {
   <a class="button primary" href="/export/download" download>
     <Icon name="download" size={17} /> Export as JSON
   </a>
+  <section class="feed-export" aria-labelledby="feed-export-title">
+    <h2 id="feed-export-title">Feed subscriptions</h2>
+    <p>Download your feed subscriptions and their folders in OPML format for another feed reader.</p>
+    <a class="button quiet" href="/export/feeds" download>
+      <Icon name="download" size={17} /> Export feeds as OPML
+    </a>
+  </section>
 </main>
+
+<style>
+.feed-export {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+</style>
