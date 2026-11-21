@@ -1,5 +1,6 @@
 import { error, fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
+import { feedReaderStyle, readerStyle } from "#lib/reader-style.ts";
 import { readerAssets } from "#lib/reader-assets.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
 import { feedReadingItem } from "#lib/server/feeds.ts";
@@ -30,12 +31,17 @@ export const load: PageServerLoad = async (
   }
   const back = context.size ? `/feeds?${context}` : "/feeds";
   const assetMode = feedReaderAssets(url, cookies);
-  if (assetMode !== "private") context.set("assets", assetMode);
+  const style = feedReaderStyle(url.searchParams.get("style"), assetMode);
+  if (assetMode !== "private") {
+    context.set("assets", assetMode);
+    if (style === "reader") context.set("style", style);
+  }
   return {
     item,
     back,
     context: context.size ? `?${context}` : "",
     assetMode,
+    style,
     trackerFiltering: preferredTrackerFiltering(cookies),
     resume: url.searchParams.get("resume") === "1",
   };
@@ -43,6 +49,15 @@ export const load: PageServerLoad = async (
 
 export const actions: Actions = {
   ...feedItemActions,
+  style: async ({ request, url, cookies }) => {
+    const style = readerStyle((await request.formData()).get("style"));
+    if (!style || feedReaderAssets(url, cookies) === "private") {
+      return fail(400, { error: "Choose a layout for this reader mode." });
+    }
+    url.searchParams.delete("/style");
+    url.searchParams.set("style", style);
+    redirect(303, url.pathname + url.search);
+  },
   readerAssets: async ({ request, cookies, url }) => {
     const fields = await request.formData();
     const mode = readerAssets(fields.get("mode"));

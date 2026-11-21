@@ -27,7 +27,10 @@ import {
 import { renderProxiedReader } from "../src/lib/server/reader-document.ts";
 import { domainPolicy } from "../src/lib/server/publisher-domains.ts";
 import { proxyOriginalSnapshot } from "../src/lib/server/proxied-snapshot.ts";
-import { attachReaderFrameTracking } from "../src/lib/server/reader-frame.ts";
+import {
+  attachReaderFrameEscape,
+  attachReaderFrameTracking,
+} from "../src/lib/server/reader-frame.ts";
 import {
   cachePublisherAsset,
   publisherCache,
@@ -73,6 +76,43 @@ Deno.test("Original reports its first position before the frame's assets finish 
       extent: 400,
       missingAssets: true,
     }]);
+  } finally {
+    dom.window.close();
+  }
+});
+
+Deno.test("Original feed frame forwards unmodified Escape to the app origin", () => {
+  const origin = "https://bookmarkable.test";
+  const dom = new JSDOM(
+    attachReaderFrameEscape(
+      "<html><body>Article</body></html>",
+      origin,
+      "test",
+    ),
+    { runScripts: "outside-only" },
+  );
+  try {
+    const { window } = dom;
+    const messages: unknown[] = [];
+    Object.defineProperty(window, "parent", {
+      value: {
+        postMessage(message: unknown, target: string) {
+          assert.equal(target, origin);
+          messages.push(message);
+        },
+      },
+    });
+    const script = window.document.querySelector("script")!;
+    assert.equal(script.nonce, "test");
+    window.eval(script.textContent);
+    for (
+      const event of [{ key: "a" }, { key: "Escape", ctrlKey: true }, {
+        key: "Escape",
+      }]
+    ) {
+      window.dispatchEvent(new window.KeyboardEvent("keydown", event));
+    }
+    assert.deepEqual(messages, ["bookmarkable-reader-escape"]);
   } finally {
     dom.window.close();
   }

@@ -37,8 +37,9 @@ function toggleSidebar() {
 }
 
 const navigation = [
-  { view: "library", label: "Library", icon: "book" },
   { view: "queue", label: "Read later", icon: "clock" },
+  { view: "feeds", label: "Feeds", icon: "rss" },
+  { view: "library", label: "Library", icon: "book" },
   { view: "archive", label: "Archived", icon: "archive" },
   { view: "trash", label: "Trash", icon: "trash" },
 ] as const;
@@ -122,10 +123,12 @@ function closeMenuOnEscape(event: KeyboardEvent) {
 
     <nav id="library-navigation" aria-label="Library" class="nav">
       {#each navigation as item (item.view)}
-        <a class:active={libraryPage && filters.view === item.view}
-          aria-current={libraryPage && filters.view === item.view ? "page" : undefined}
+        {@const active = item.view === "feeds"
+          ? page.url.pathname === "/feeds"
+          : libraryPage && filters.view === item.view}
+        <a class:active aria-current={active ? "page" : undefined}
           title={sidebarCollapsed ? item.label : undefined}
-          href={libraryUrl(libraryPage && (item.view === "library" || item.view === "queue")
+          href={item.view === "feeds" ? "/feeds" : libraryUrl(libraryPage && (item.view === "library" || item.view === "queue")
             ? { ...filters, view: item.view, page: 1 }
             : { view: item.view })}>
           <Icon name={item.icon} size={17} />
@@ -135,12 +138,6 @@ function closeMenuOnEscape(event: KeyboardEvent) {
           {/if}
         </a>
       {/each}
-      <a href="/feeds" class:active={page.url.pathname === "/feeds"}
-        aria-current={page.url.pathname === "/feeds" ? "page" : undefined}
-        title={sidebarCollapsed ? "Feeds" : undefined}>
-        <Icon name="rss" size={17} />
-        <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Feeds</span>
-      </a>
     </nav>
 
     <div id="sidebar-secondary" class="sidebar-secondary"

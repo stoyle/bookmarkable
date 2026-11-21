@@ -48,3 +48,19 @@ export function attachReaderFrameTracking(
   })();</script>`;
   return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
 }
+
+export function attachReaderFrameEscape(
+  html: string,
+  origin: string,
+  nonce: string,
+) {
+  const target = JSON.stringify(origin).replaceAll("<", "\\u003c");
+  const script =
+    `<script nonce="${nonce}">addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
+      event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    parent.postMessage("bookmarkable-reader-escape", ${target});
+  });</script>`;
+  return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
+}

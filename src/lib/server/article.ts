@@ -73,12 +73,29 @@ export function privateReaderHtml(html: string) {
   }
 }
 
+interface ArticleSource {
+  source: Uint8Array;
+  url: string;
+  contentType: string;
+}
+
+export function extractOriginalArticle(
+  { source, url, contentType }: ArticleSource,
+) {
+  const dom = new JSDOM(source, { url, contentType });
+  try {
+    return originalArticle(
+      dom.window.document,
+      createDOMPurify(dom.window),
+      url,
+    );
+  } finally {
+    dom.window.close();
+  }
+}
+
 export function extractArticle(
-  { source, url, contentType }: {
-    source: Uint8Array;
-    url: string;
-    contentType: string;
-  },
+  { source, url, contentType }: ArticleSource,
   { temporary = false, includeImages = !temporary }: {
     temporary?: boolean;
     includeImages?: boolean;

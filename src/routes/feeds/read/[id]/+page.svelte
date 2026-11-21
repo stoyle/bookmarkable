@@ -21,7 +21,17 @@ let article = $state<
 let retry = $state(0);
 let itemId = $derived(data.item.id);
 let mode = $derived(data.assetMode);
+let style = $derived(data.style);
+let cleanUrl = $derived.by(() => {
+  const query = new URLSearchParams(data.context);
+  query.set("style", "reader");
+  return `?${query}`;
+});
+let originalUrl = $derived(`/feeds/read/${itemId}/original?assets=${mode}`);
 let backLink: HTMLAnchorElement;
+let frame = $state<HTMLIFrameElement>();
+let loadedFrame = $state<HTMLIFrameElement>();
+let modePicker = $state<HTMLDetailsElement>();
 let openedItem = $state<string>();
 let resume = $derived(data.resume);
 let actionContext = $derived(data.context ? `&${data.context.slice(1)}` : "");
@@ -46,15 +56,35 @@ function backOnEscape(event: KeyboardEvent) {
   backLink.click();
 }
 
+function frameEscape(event: MessageEvent) {
+  if (
+    !frame || event.source !== frame.contentWindow || event.origin !== "null" ||
+    event.data !== "bookmarkable-reader-escape" ||
+    document.querySelector("dialog[open]")
+  ) return;
+  if (modePicker?.open) {
+    modePicker.open = false;
+    modePicker.querySelector<HTMLElement>("summary")?.focus();
+  } else {
+    backLink.click();
+  }
+}
+
 $effect(() => {
   const id = itemId;
   const assets = mode;
   retry;
   const continuing = resume || untrack(() => openedItem === id);
   if (continuing) openedItem = id;
-  const query = new URLSearchParams({ assets, open: continuing ? "0" : "1" });
+  const layout = style;
+  const query = new URLSearchParams({
+    assets,
+    layout,
+    open: continuing ? "0" : "1",
+  });
   const controller = new AbortController();
   article = undefined;
+  if (layout === "original" && continuing) return;
   void (async () => {
     try {
       const response = await fetch(`/feeds/read/${id}/document?${query}`, {
@@ -78,12 +108,13 @@ $effect(() => {
 });
 </script>
 
-<svelte:window onkeydown={backOnEscape} />
+<svelte:window onkeydown={backOnEscape} onmessage={frameEscape} />
 
 <svelte:head>
   <title>{article?.title || data.item.title} · Bookmarkable</title>
 </svelte:head>
 
+<div class:original-feed-reader={style === "original"}>
 <nav class="reader-bar feed-reader-nav" aria-label="Feed reader navigation">
   <a class="reader-back" href={data.back} bind:this={backLink}
     data-sveltekit-reload aria-keyshortcuts="Escape">
@@ -91,7 +122,8 @@ $effect(() => {
   </a>
   <div class="reader-actions">
     <ReaderAssetsPicker action={`?/readerAssets${actionContext}${openedItem === itemId ? "&resume=1" : ""}`} {mode}
-      filtering={data.trackerFiltering} />
+      filtering={data.trackerFiltering} showMode bind:element={modePicker}
+      layout={{ current: style, action: mode !== "private" ? `?/style${actionContext}` : undefined }} />
     {#if data.item.previous_id}
       <a class="button icon-only" href={itemUrl(data.item.previous_id)} title="Previous" aria-label="Previous">
         <span class="reader-chevron previous" aria-hidden="true"></span>
@@ -105,6 +137,26 @@ $effect(() => {
   </div>
 </nav>
 
+{#if style === "original"}
+  <div class="feed-original-actions">
+    {@render articleActions()}
+    {@render feedback()}
+  </div>
+  <main class="original-page">
+    <h1 class="visually-hidden">{data.item.title}</h1>
+    {#if !frame || loadedFrame !== frame}
+      <div class="reader-asset-loading">
+        <span class="reader-asset-spinner" aria-hidden="true"></span>
+        <span role="status">Preparing original layout…</span>
+        <a class="button quiet" href={cleanUrl}>Open Reader view</a>
+      </div>
+    {/if}
+    {#key originalUrl}
+      <iframe bind:this={frame} onload={(event) => { if (event.currentTarget instanceof HTMLIFrameElement) loadedFrame = event.currentTarget; }} src={originalUrl} title={`Original layout for ${data.item.title}`}
+        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+    {/key}
+  </main>
+{:else}
 <main class="reader">
   <header class="reader-heading">
     <p class="bookmark-meta">
@@ -114,7 +166,28 @@ $effect(() => {
     </p>
     <h1>{article?.title || data.item.title}</h1>
     {#if article?.byline}<p>{article.byline}</p>{/if}
-    <div class="utility-nav feed-reader-actions">
+    {@render articleActions()}
+    {@render feedback()}
+  </header>
+
+  {#if article?.notice}<p class="status" role="status">{article.notice}</p>{/if}
+  {#if article?.html}
+    <article class="article-body">{@html article.html}</article>
+  {:else if article?.error}
+    <p class="status" role="status">{article.error}</p>
+    {#if data.item.summary}<p class="article-body">{data.item.summary}</p>{/if}
+    <button type="button" class="button quiet" onclick={() => retry++}>Retry</button>
+  {:else}
+    <p class="status" role="status">Loading article…</p>
+    <noscript><p>Open the original article to read it.</p></noscript>
+  {/if}
+</main>
+
+{/if}
+</div>
+
+{#snippet articleActions()}
+<div class="utility-nav feed-reader-actions">
       <a class="button quiet" href={data.item.url} target="_blank" rel="noreferrer">
         <Icon name="external" size={14} /> Open original
       </a>
@@ -131,29 +204,33 @@ $effect(() => {
       {/if}
       <form method="POST" action={`?/mark${actionContext}`} use:enhance>
         <input type="hidden" name="item" value={data.item.id}>
-        <button class="button quiet" name="state" value={data.item.read_at ? "unread" : "read"} disabled={!article}>
+        <button class="button quiet" name="state" value={data.item.read_at ? "unread" : "read"} disabled={!article && openedItem !== itemId}>
           {data.item.read_at ? "Mark unread" : "Mark read"}
         </button>
       </form>
     </div>
-    {#if form?.error}<p class="status failure" role="alert">{form.error}</p>
-    {:else if form?.message}<p class="status" role="status">{form.message}</p>{/if}
-  </header>
+{/snippet}
 
-  {#if article?.notice}<p class="status" role="status">{article.notice}</p>{/if}
-  {#if article?.html}
-    <article class="article-body">{@html article.html}</article>
-  {:else if article?.error}
-    <p class="status" role="status">{article.error}</p>
-    {#if data.item.summary}<p class="article-body">{data.item.summary}</p>{/if}
-    <button type="button" class="button quiet" onclick={() => retry++}>Retry</button>
-  {:else}
-    <p class="status" role="status">Loading article…</p>
-    <noscript><p>Open the original article to read it.</p></noscript>
-  {/if}
-</main>
+{#snippet feedback()}
+{#if form?.error}<p class="status failure" role="alert">{form.error}</p>
+    {:else if form?.message}<p class="status"
+  role="status">{form.message}</p>{/if}
+{/snippet}
 
 <style>
+.original-feed-reader {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  height: 100dvh;
+}
+.feed-original-actions {
+  padding: 4px clamp(12px, 3vw, 40px);
+  border-bottom: 1px solid var(--line);
+}
+.feed-original-actions .feed-reader-actions {
+  margin-top: 0;
+}
 .feed-reader-nav {
   flex-wrap: wrap;
 }

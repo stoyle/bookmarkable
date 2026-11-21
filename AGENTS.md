@@ -51,8 +51,8 @@ hosting it on the web.
   original URLs. Keep the reader usable when an image is unavailable.
 - Default to the original layout when available and remember the browser's
   layout preference. Render the publisher's sanitized HTML and styles in a
-  sandboxed frame with an opaque origin. Allow only the app's nonced scroll
-  bridge, which exchanges numeric measurements with its parent. Keep the layout
+  sandboxed frame with an opaque origin. Allow only the app's nonced bridge for
+  numeric scroll messages and the Feed Reader's Escape shortcut. Keep the layout
   switch in the reader toolbar and bookmark details and history in the same menu
   in both layouts.
 - Make tags optional at capture and editable from the library. Search should
@@ -144,6 +144,13 @@ hosting it on the web.
   Reuse the running local app when available. Use Helium for standalone browser
   verification. The bookmarklet is intended to work across browsers, including
   Helium, Orion, Zen, and Safari.
+- For changes to UI interactions, exercise the changed controls in a browser
+  against representative content. Verify the visible result as well as the
+  selected option or URL. For Reader modes, switch in both directions and check
+  the rendered layout and image requests. Include an article whose clean Reader
+  has no images. HTTP status, server-rendered markup, and build checks alone do
+  not verify browser interactions. If browser verification is blocked, identify
+  the specific unverified behavior when reporting the result.
 - Use a disposable Postgres database for automated browser flows that save,
   archive, or delete bookmarks. Preserve the owner's saved library.
 - Verify code changes with `mise run check` and `mise run test`. Run

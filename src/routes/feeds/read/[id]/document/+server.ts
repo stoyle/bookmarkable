@@ -39,6 +39,9 @@ export const POST: RequestHandler = async (
       ? await markFeedItem(id.data, true)
       : await findFeedItem(id.data);
     if (!item) return new Response(null, { status: 404, headers });
+    if (url.searchParams.get("layout") === "original") {
+      return json({ read: mark }, { headers });
+    }
     try {
       const source = await fetchPublicPage(item.url, request.signal);
       const mode = feedReaderAssets(url, cookies);

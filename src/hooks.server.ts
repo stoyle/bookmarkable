@@ -133,7 +133,8 @@ export const handle: Handle = async ({ event, resolve }) => {
       status: 401,
     });
   }
-  const originalSnapshot = event.route.id === "/read/[id]/original";
+  const originalSnapshot = event.route.id === "/read/[id]/original" ||
+    event.route.id === "/feeds/read/[id]/original";
   const appDocument = !originalSnapshot &&
     response.headers.get("content-type")?.startsWith("text/html");
   // Native POST forms need a real Origin for SvelteKit's CSRF check.

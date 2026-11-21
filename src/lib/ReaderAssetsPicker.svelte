@@ -10,6 +10,7 @@ let {
   mode,
   filtering,
   layout,
+  showMode = false,
   onToggle,
   element = $bindable<HTMLDetailsElement>(),
   open = $bindable(false),
@@ -18,6 +19,7 @@ let {
   mode: ReaderAssets;
   filtering: boolean;
   layout?: { current: ReaderStyle; action?: string };
+  showMode?: boolean;
   onToggle?: () => void;
   element?: HTMLDetailsElement;
   open?: boolean;
@@ -26,12 +28,15 @@ const layouts = [
   { value: "reader", label: "Reader view" },
   { value: "original", label: "Original layout" },
 ] as const;
+let modeLabel = $derived(assetModes.find(({ value }) => value === mode)?.label);
 let current = $derived(
   layout
     ? mode === "private"
       ? "Private Reader"
+      : showMode
+      ? modeLabel
       : layouts.find(({ value }) => value === layout.current)?.label
-    : assetModes.find(({ value }) => value === mode)?.label,
+    : modeLabel,
 );
 let menuLabel = $derived(
   layout ? "Reader layout and privacy" : "Reader privacy",
@@ -59,7 +64,7 @@ function alignPanel() {
     {#if layout}
       <span class="reader-layout-icon"><Icon name={layout.current === "reader" ? "book" : "sidebar"} size={17} /></span>
     {/if}
-    <span class:reader-layout-label={layout}>{current}</span><Icon name="chevron-down" size={14} />
+    <span class:reader-layout-label={layout && !showMode}>{current}</span><Icon name="chevron-down" size={14} />
   </summary>
   <div class="asset-panel" bind:this={panel}>
     {#if layout?.action}
