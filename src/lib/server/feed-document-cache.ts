@@ -1,6 +1,6 @@
 import { setTimeout } from "node:timers";
-import { extractArticle, extractOriginalArticle } from "./article.ts";
-import { fetchPublicPage } from "./public-url.ts";
+import { extractLiveArticle, extractLiveOriginalArticle } from "./article.ts";
+import { fetchLivePublicPage } from "./public-url.ts";
 import { publisherCache, publisherExpiry } from "./publisher-cache.ts";
 
 export type FeedDocumentKind = "original" | "reader" | "private";
@@ -14,6 +14,7 @@ type FeedDocument = {
   title?: string;
   byline?: string | null;
   readerImages?: (string | null)[];
+  archiveRestriction?: string;
 };
 
 async function prepare(
@@ -21,24 +22,26 @@ async function prepare(
   kind: FeedDocumentKind,
   signal?: AbortSignal,
 ): Promise<{ document: FeedDocument; expires: number }> {
-  const source = await fetchPublicPage(url, signal);
+  const source = await fetchLivePublicPage(url, signal);
   const expires = publisherExpiry(
     publisherCache(source.headers),
     Date.now() + lifetime,
   );
   signal?.throwIfAborted();
-  if (kind === "original") {
-    const html = extractOriginalArticle(source);
-    if (!html) throw new Error("No original layout was found.");
-    return { document: { html, url: source.url }, expires };
-  }
-  const { html, title, byline, readerImages } = extractArticle(source, {
-    temporary: true,
-    includeImages: kind === "reader",
-  });
+  const article = kind === "original"
+    ? extractLiveOriginalArticle(source)
+    : extractLiveArticle(source, kind === "reader");
+  if (!article.html) throw new Error("No original layout was found.");
+  const archiveRestriction = source.archiveRestriction ??
+    article.archiveRestriction;
   return {
-    document: { html, title, byline, readerImages, url: source.url },
-    expires,
+    document: {
+      ...article,
+      html: article.html,
+      url: source.url,
+      archiveRestriction,
+    },
+    expires: archiveRestriction ? 0 : expires,
   };
 }
 

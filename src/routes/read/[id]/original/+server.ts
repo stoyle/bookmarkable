@@ -13,7 +13,9 @@ import {
 import { attachReaderFrameTracking } from "#lib/server/reader-frame.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { originalDirectParam } from "#lib/reader-assets.ts";
-import { findOriginalSnapshot } from "#lib/server/bookmarks.ts";
+import { findBookmark, findOriginalSnapshot } from "#lib/server/bookmarks.ts";
+import { feedDocumentCache } from "#lib/server/feed-document-cache.ts";
+import { requestSlots } from "#lib/server/request-slots.ts";
 import { proxyOriginalSnapshot } from "#lib/server/proxied-snapshot.ts";
 import { revalidatePrivate } from "#lib/server/publisher-cache.ts";
 import {
@@ -27,6 +29,7 @@ import type { RequestHandler } from "./$types";
 type Snapshot = Awaited<ReturnType<typeof proxyOriginalSnapshot>>;
 const bundles = new Map<string, { snapshot: Snapshot; expires: number }>();
 const pending = new Map<string, Promise<Snapshot>>();
+const liveSlots = requestSlots(2);
 
 function readBundle(
   html: string,
@@ -75,7 +78,7 @@ function readBundle(
 }
 
 export const GET: RequestHandler = async (
-  { params, url, cookies, request },
+  { params, url, cookies, request, locals },
 ) => {
   const id = bookmarkId.safeParse(params.id);
   const mode =
@@ -88,29 +91,79 @@ export const GET: RequestHandler = async (
   const requested = url.searchParams.get("version");
   const version = versionNumber(requested);
   if (requested !== null && version === null) error(404, "Version not found");
-  const original = await findOriginalSnapshot(id.data, version);
-  if (!original) error(404, "Original layout unavailable");
+  const saved = await findOriginalSnapshot(id.data, version);
+  const bookmark = !saved && requested === null && locals.account
+    ? await findBookmark(id.data)
+    : null;
+  const live =
+    bookmark && !bookmark.trashed_at && bookmark.latest_version === null
+      ? bookmark
+      : null;
+  if (!saved && (!live || !locals.account)) {
+    error(404, "Original layout unavailable");
+  }
 
   let snapshot: Snapshot;
   let directSources: DirectSources | undefined;
   const filtering = preferredTrackerFiltering(cookies);
   const policy = publisherDomainPolicy(filtering);
-  if (mode === "direct") {
-    const filtered = filtering
-      ? filterDirectSnapshot(original.html, original.url, policy)
-      : undefined;
-    directSources = filtered?.sources;
-    snapshot = {
-      html: filtered?.html ?? styleOriginalSnapshot(original.html),
-      missingAssets: false,
-      noStore: true,
-      freshUntil: 0,
-    };
-  } else {
-    snapshot = await readBundle(original.html, original.url, policy);
+  const release = live && locals.account ? liveSlots(locals.account.id) : null;
+  try {
+    const original = saved ??
+      (release && live && locals.account
+        ? await feedDocumentCache.get(
+          locals.account.id,
+          live.url,
+          "original",
+          request.signal,
+        )
+        : null);
+    if (!original) throw new Error("The live reader is busy");
+    if (mode === "direct") {
+      const filtered = filtering || live
+        ? filterDirectSnapshot(original.html, original.url, policy)
+        : undefined;
+      directSources = filtered?.sources;
+      snapshot = {
+        html: filtered?.html ?? styleOriginalSnapshot(original.html),
+        missingAssets: false,
+        noStore: true,
+        freshUntil: 0,
+      };
+    } else {
+      snapshot = live
+        ? await proxyOriginalSnapshot(
+          original.html,
+          original.url,
+          AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+          undefined,
+          policy,
+        )
+        : await readBundle(original.html, original.url, policy);
+    }
+  } catch (failure) {
+    if (!live) throw failure;
+    const nonce = randomBytes(18).toString("base64");
+    return new Response(
+      attachReaderFrameTracking(
+        "<!doctype html><html><head><meta charset=utf-8></head><body><p>Original layout is unavailable. Try Reader view or open the publisher’s site.</p></body></html>",
+        url.origin,
+        nonce,
+      ),
+      {
+        status: release ? 422 : 429,
+        headers: {
+          "Cache-Control": "private, no-store",
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": snapshotAssetPolicy("proxied", nonce),
+        },
+      },
+    );
+  } finally {
+    release?.();
   }
   let headers = new Headers({ "Cache-Control": "private, no-store" });
-  if (!snapshot.noStore) {
+  if (!live && !snapshot.noStore) {
     const bridge = attachReaderFrameTracking(
       "</body></html>",
       url.origin,

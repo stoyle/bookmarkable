@@ -83,16 +83,34 @@ interface ArticleSource {
 }
 
 export function extractOriginalArticle(
+  source: ArticleSource,
+) {
+  return extractOriginal(source, false).html;
+}
+
+export function extractLiveOriginalArticle(source: ArticleSource) {
+  return extractOriginal(source, true);
+}
+
+function extractOriginal(
   { source, url, contentType }: ArticleSource,
+  live: boolean,
 ) {
   const dom = new JSDOM(source, { url, contentType });
   try {
-    requireArchivableDocument(dom.window.document, url);
-    return originalArticle(
+    if (!live) requireArchivableDocument(dom.window.document, url);
+    const directive = live && archiveDirectiveInMeta(dom.window.document);
+    const html = originalArticle(
       dom.window.document,
       createDOMPurify(dom.window),
       url,
     );
+    return {
+      html,
+      archiveRestriction: directive
+        ? archiveBlockCode("meta", directive)
+        : undefined,
+    };
   } finally {
     dom.window.close();
   }
@@ -153,7 +171,7 @@ function extract(
       ? null
       : articleThumbnail(article.content, url, metadata);
 
-    const showImages = includeImages && !directive;
+    const showImages = includeImages;
     const fragment = purifier.sanitize(article.content.innerHTML, {
       ALLOWED_TAGS: showImages ? [...readerTags, "img"] : readerTags,
       ALLOWED_ATTR: showImages

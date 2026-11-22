@@ -57,13 +57,19 @@ export const POST: RequestHandler = async (
       : await findFeedItem(id.data);
     if (!item) return new Response(null, { status: 404, headers });
     try {
-      const { html, title, byline, readerImages, url: source } =
-        await feedDocumentCache.get(
-          account,
-          item.url,
-          kind,
-          request.signal,
-        );
+      const {
+        html,
+        title,
+        byline,
+        readerImages,
+        archiveRestriction,
+        url: source,
+      } = await feedDocumentCache.get(
+        account,
+        item.url,
+        kind,
+        request.signal,
+      );
       const policy = publisherDomainPolicy(preferredTrackerFiltering(cookies));
       let rendered: { html: string; blocked: BlockedReaderAsset[] } = {
         html,
@@ -84,7 +90,13 @@ export const POST: RequestHandler = async (
           policy,
         );
       }
-      return json({ ...rendered, title, byline, read: mark }, { headers });
+      return json({
+        ...rendered,
+        title,
+        byline,
+        archiveRestriction,
+        read: mark,
+      }, { headers });
     } catch (error) {
       return json({
         ...feedArticleFailure(

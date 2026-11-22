@@ -187,10 +187,14 @@ export const load: PageServerLoad = async (
       filterTrackers: trackerFiltering,
     })
     : null;
+  const liveArticle = !bookmark.trashed_at && selected === null;
+  const liveOriginal = liveArticle &&
+    url.searchParams.get("style") === "original";
   return {
     bookmark,
     captureRestriction: publisherCaptureNotice(captureRestriction),
-    liveArticle: !bookmark.trashed_at && selected === null,
+    liveArticle,
+    liveOriginal,
     article: article
       ? {
         title: article.title,
@@ -245,9 +249,10 @@ export const load: PageServerLoad = async (
     resumePosition: comparison
       ? null
       : positions.find(({ layout }) =>
-        layout === (style === "original" && article?.has_original
-          ? "original"
-          : "reader")
+        layout ===
+          (style === "original" && (article?.has_original || liveOriginal)
+            ? "original"
+            : "reader")
       ) ?? null,
     showProgress: cookies.get(readerProgressCookie) !== "off",
     wordCount: readingWordCount(article?.article_text),

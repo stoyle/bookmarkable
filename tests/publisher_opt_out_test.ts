@@ -8,8 +8,10 @@ import { Readable } from "node:stream";
 import {
   extractArticle,
   extractLiveArticle,
+  extractLiveOriginalArticle,
   extractOriginalArticle,
 } from "../src/lib/server/article.ts";
+import { createFeedDocumentCache } from "../src/lib/server/feed-document-cache.ts";
 import { archiveDirectiveInHeaders } from "../src/lib/server/archive-directives.ts";
 import { readLinkPreview } from "../src/lib/server/link-preview.ts";
 import { domainPolicy } from "../src/lib/server/publisher-domains.ts";
@@ -150,12 +152,17 @@ Deno.test("unrestricted live articles can include images when requested", () => 
   };
   assert.doesNotMatch(extractLiveArticle(page).html, /<img/);
   const article = extractLiveArticle(page, true);
+  assert.equal(article.html, extractArticle(page).html);
+  assert.equal(
+    extractLiveOriginalArticle(page).html,
+    extractOriginalArticle(page),
+  );
   assert.match(article.html, /<img[^>]+no-referrer/);
   assert.doesNotMatch(article.html, /<script/);
   assert.deepEqual(article.readerImages, ["https://example.org/photo.jpg"]);
 });
 
-Deno.test("archive restrictions allow a sanitized live article without publisher assets", () => {
+Deno.test("archive restrictions preserve live rendering without allowing a saved copy", () => {
   for (const directive of ["noarchive", "nocache"]) {
     const page = {
       source: Buffer.from(
@@ -166,13 +173,26 @@ Deno.test("archive restrictions allow a sanitized live article without publisher
       url: "https://example.org/article",
       contentType: "text/html",
     };
-    const result = extractLiveArticle(page, true);
+    const result = extractLiveArticle(page);
     assert.match(result.html, /This is the live article/);
     assert.equal(
       result.archiveRestriction,
       `publisher_archive_meta_${directive}`,
     );
     assert.doesNotMatch(result.html, /<img|<script|photo.png/);
+    assert.throws(() => extractArticle(page), {
+      code: result.archiveRestriction,
+    });
+    assert.throws(() => extractOriginalArticle(page), {
+      code: result.archiveRestriction,
+    });
+    const reader = extractLiveArticle(page, true);
+    assert.match(reader.html, /<img[^>]+photo\.png/);
+    assert.doesNotMatch(reader.html, /<script/);
+    const original = extractLiveOriginalArticle(page);
+    assert.equal(original.archiveRestriction, result.archiveRestriction);
+    assert.match(original.html ?? "", /<img[^>]+photo\.png/);
+    assert.doesNotMatch(original.html ?? "", /<script/);
     assert.deepEqual(Object.keys(result).sort(), [
       "archiveRestriction",
       "byline",
@@ -229,7 +249,10 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
       : headers.host === "93.184.216.37"
       ? (path === "/robots.txt" ? { statusCode: 404, headers: {} } : {
         statusCode: 200,
-        headers: { "content-type": "text/html", "cache-control": "no-store" },
+        headers: {
+          "content-type": "text/html",
+          "cache-control": "max-age=300",
+        },
         rawHeaders: ["X-Robots-Tag", "Bookmarkable: noarchive"],
       })
       : ["93.184.216.38", "93.184.216.39", "93.184.216.40"].includes(
@@ -321,7 +344,30 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
       restrictedArticle.restriction,
       "publisher_archive_header_noarchive",
     );
-    assert.doesNotMatch(restrictedArticle.html, /<img/);
+    assert.match(restrictedArticle.html, /<img[^>]+photo\.jpg/);
+    assert.equal(restrictedArticle.cacheUntil, 0);
+    assert.equal(restrictedArticle.revision, undefined);
+    const documents = createFeedDocumentCache();
+    for (const kind of ["reader", "original"] as const) {
+      requests.length = 0;
+      for (let i = 0; i < 2; i++) {
+        const document = await documents.get(
+          "test-account",
+          "https://93.184.216.37/article",
+          kind,
+          new AbortController().signal,
+        );
+        assert.match(document.html, /<img[^>]+photo\.jpg/);
+        assert.equal(
+          document.archiveRestriction,
+          restrictedArticle.restriction,
+        );
+      }
+      assert.equal(
+        requests.filter((path) => path.endsWith("/article")).length,
+        2,
+      );
+    }
 
     await assert.rejects(
       () => fetchLivePublicPage("https://93.184.216.39/article"),

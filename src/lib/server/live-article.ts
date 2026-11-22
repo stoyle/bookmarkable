@@ -26,10 +26,7 @@ export async function readLiveArticle(
 ) {
   const page = await fetchLivePublicPage(source, signal);
   signal.throwIfAborted();
-  const article = extractLiveArticle(
-    page,
-    includeImages && !page.archiveRestriction,
-  );
+  const article = extractLiveArticle(page, includeImages);
   const restriction = page.archiveRestriction ?? article.archiveRestriction;
   const now = Date.now();
   const cache = publisherCache(page.headers, now, "private");

@@ -113,7 +113,8 @@ $effect(() => {
   }
 });
 let originalView = $derived(
-  article.has_original && data.style === "original" && !data.comparison,
+  (article.has_original || data.liveOriginal) && data.style === "original" &&
+    !data.comparison,
 );
 let frameKey = $derived(
   `${bookmark.id}:${data.selected}:${data.assetMode}:${
@@ -124,9 +125,13 @@ let missingAssetsFrame = $state<HTMLIFrameElement>();
 let loadedFrame = $state<HTMLIFrameElement>();
 let slowFrame = $state<HTMLIFrameElement>();
 let originalSrc = $derived(
-  `/read/${bookmark.id}/original?version=${data.selected}${
-    data.originalDirect ? `&${originalDirectParam}=${data.originalDirect}` : ""
-  }`,
+  data.liveOriginal
+    ? `/read/${bookmark.id}/original`
+    : `/read/${bookmark.id}/original?version=${data.selected}${
+      data.originalDirect
+        ? `&${originalDirectParam}=${data.originalDirect}`
+        : ""
+    }`,
 );
 let viewParams = $derived(readerParams());
 let older = $derived(
@@ -214,7 +219,8 @@ function readerParams({
 } = {}) {
   const params = new URLSearchParams({
     from: data.back,
-    style: style ?? data.requestedStyle,
+    style: style ??
+      (data.liveArticle && !data.liveOriginal ? "reader" : data.requestedStyle),
   });
   if (version !== null) params.set("version", String(version));
   if (compare !== null) params.set("compare", String(compare));
@@ -578,7 +584,7 @@ let layout = $derived<ReaderStyle>(originalView ? "original" : "reader");
 let progressVersion = $derived(
   !data.comparison && !bookmark.trashed_at &&
     (originalView || articleHtml)
-    ? data.selected ?? liveProgressVersion
+    ? data.selected ?? (originalView ? null : liveProgressVersion)
     : null,
 );
 let autoReadVersion = $derived(
@@ -832,7 +838,7 @@ const positionView = $derived(
   }:${originalView}`,
 );
 const positionDocumentReady = $derived(
-  !liveEndpoint || Boolean(liveArticle?.html && passageRoot),
+  originalView || !liveEndpoint || Boolean(liveArticle?.html && passageRoot),
 );
 afterNavigate(() => positionNavigation++);
 
@@ -1089,9 +1095,9 @@ $effect(() => {
     </span>
   {/if}
   <div class="reader-actions">
-    <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={originalView && data.originalDirect ? "direct" : data.assetMode}
-      filtering={data.trackerFiltering} showMode liveTextOnly={Boolean(liveArticle?.html && liveNotice)} bind:element={layoutMenu} bind:open={layoutMenuOpen}
-      layout={{ current: originalView ? "original" : "reader", action: article.has_original && !data.comparison ? `?/style&${viewParams}` : undefined }}
+    <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={originalView && !data.liveOriginal && data.originalDirect ? "direct" : data.assetMode}
+      filtering={data.trackerFiltering} showMode bind:element={layoutMenu} bind:open={layoutMenuOpen}
+      layout={{ current: originalView ? "original" : "reader", action: (article.has_original || (data.liveArticle && !data.privateReader)) && !data.comparison ? `?/style&${viewParams}` : undefined }}
       onToggle={() => { copyMenuOpen = false; toolsOpen = false; passagesOpen = false; }} />
     {#if !bookmark.trashed_at && bookmark.latest_version}
       <details class="reader-popover" bind:open={copyMenuOpen} use:dismissiblePopup>
@@ -1246,7 +1252,7 @@ $effect(() => {
     </details>
   </div>
 </div>
-{#if originalView && data.assetMode === "proxied" && (data.originalDirect || (frame && missingAssetsFrame === frame))}
+{#if originalView && !data.liveOriginal && data.assetMode === "proxied" && (data.originalDirect || (frame && missingAssetsFrame === frame))}
   <div class="reader-asset-notice">
     <div class="reader-asset-message" role="status">
       <Icon name="info" size={18} />
@@ -1311,7 +1317,7 @@ $effect(() => {
           <span class="reader-asset-spinner" aria-hidden="true"></span>
           <span role="status">Preparing original layout…</span>
         {/if}
-        {#if article.has_reader}
+        {#if article.has_reader || data.liveArticle}
           <a class="button quiet" href={`?${readerParams({ style: "reader" })}`}>Open Reader view</a>
         {/if}
       </div>

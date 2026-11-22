@@ -27,6 +27,7 @@ let { data, form }: PageProps = $props();
 let article = $state<
   {
     html?: string;
+    archiveRestriction?: string;
     title?: string;
     byline?: string | null;
     error?: string;
@@ -294,6 +295,7 @@ $effect(() => {
     <a class="button primary" href={articleUrl} bind:this={loadArticleLink}
       aria-keyshortcuts={feedLoadArticleKey.toUpperCase()}>Load full article</a>
   {:else if article?.html}
+    {#if article.archiveRestriction}<p class="status">Reading live from the publisher.</p>{/if}
     <article class="article-body">{@html article.html}</article>
   {:else if liveRestriction}
     <LiveArticle endpoint={`/feeds/read/${itemId}/live`} originalUrl={data.item.url}

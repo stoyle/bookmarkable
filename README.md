@@ -85,10 +85,12 @@ display. Turn on **Mark read at the end** there to mark the current version read
 when you scroll to the bottom in **Reader view**. Both preferences are stored
 per browser. Automatic marking starts off.
 
-Bookmarks open as live text unless you have a private copy. Bookmarkable fetches
-preview metadata and estimates reading time in the background. Bookmarkable can
-keep the current live article and its next and previous article in memory for up
-to five minutes to speed up navigation, subject to publisher cache instructions.
+Bookmarks without a private copy load the article live. Proxied and Direct
+support publisher assets in both Reader view and Original layout. Private mode
+shows text only. Bookmarkable fetches preview metadata and estimates reading
+time in the background. It can keep the current live article and its next and
+previous article in memory for up to five minutes to speed up navigation,
+subject to publisher cache instructions.
 
 Select text in **Private mode** and choose **Highlight selection** to save the
 quote and its position in a live article. Open **Passages** to read saved
@@ -201,9 +203,9 @@ in the wildcard group or any of the `Instapaper`, `Instaparser`, `Pocket`,
 `PocketParser`, `Readwise`, or `wallabag` groups blocks the download. Rules
 within each group use the most specific matching path. Bookmarkable skips
 article capture and preview when a page specifies `noarchive` or `nocache` for
-all crawlers or for any of these reading services, including Bookmarkable. HTTP
-`Cache-Control: no-store` governs temporary response caching. Bookmarkable can
-still save a reading copy when a user bookmarks the article. Set
+all crawlers or for any of these reading services, including Bookmarkable. Those
+articles can still be rendered live without caching the article. HTTP
+`Cache-Control: no-store` governs temporary response caching. Set
 `PUBLISHER_CAPTURE_DENYLIST` to comma-separated publisher hostnames and restart
 the app to block downloads from those hosts and their subdomains. Publisher
 opt-outs take precedence over threat and tracker exceptions. Saved URLs still
