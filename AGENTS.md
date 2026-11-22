@@ -151,6 +151,9 @@ hosting it on the web.
   build checks alone do not verify browser interactions. If browser verification
   is blocked, identify the specific unverified behavior when reporting the
   result.
+- For Feed picker changes, select a single feed and a folder at phone width.
+  Check that the selected label, URL, and visible feed items agree, then return
+  to All feeds.
 - Use a disposable Postgres database for automated browser flows that save or
   delete bookmarks. Preserve the owner's saved library.
 - Verify code changes with `mise run check` and `mise run test`. Run
