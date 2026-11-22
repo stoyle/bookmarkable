@@ -93,10 +93,10 @@ let matches = $derived(
           <p>Links you save go to <strong>Read later</strong>. Mark an article read to clear it from the queue and keep it in <strong>Library</strong>. You can mark it unread to put it back.</p>
         {:else if data.step === "read"}
           <p>Use the reader menu to switch between <strong>Reader view</strong> and <strong>Original layout</strong> when available. <strong>Private</strong> shows text without publisher assets, <strong>Proxied</strong> loads supported assets through Bookmarkable, and <strong>Direct</strong> loads them from the publisher.</p>
-          <p>In Reader view, select text and choose <strong>Highlight selection</strong>. Click the highlight to add or edit a note. <strong>Continue reading</strong> in Read later picks up where you left off, including on another device in the same layout.</p>
+          <p>Bookmarks open as live text. In <strong>Private</strong> mode, select text and choose <strong>Highlight selection</strong> to keep a passage. Choose <strong>Save private copy</strong> when you want to keep the full article.</p>
         {:else if data.step === "feeds"}
           <p>Follow RSS and Atom feeds or bring your subscriptions over with <strong>Import OPML</strong>. Use <strong>Unread</strong> or <strong>New today</strong> to catch up.</p>
-          <p>Opening an item marks it read in Feeds. Choose <strong>Save to Read later</strong> to queue the linked article, or <strong>Add to Library</strong> to keep it there. Both try to capture the full article.</p>
+          <p>Opening an item marks it read in Feeds. Choose <strong>Save to Read later</strong> to queue the linked article, or <strong>Add to Library</strong> to keep it there. Both save a bookmark to the publisher’s article.</p>
         {:else}
           <p>Search titles, URLs, notes, and saved article text. Filter by tag, save a search you use often, or reopen a highlight from the article’s <strong>Passages</strong> menu.</p>
           <p>From Library, press <kbd>⌘K</kbd> or <kbd>Ctrl+K</kbd> to jump to a page or search the library. In an article, use the left and right arrow keys to move between items. Press <kbd>T</kbd> to tag a saved article.</p>

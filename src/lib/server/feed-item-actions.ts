@@ -5,7 +5,6 @@ import {
   isBookmarkCapError,
 } from "#lib/server/bookmark-cap.ts";
 import { saveBookmark } from "#lib/server/bookmarks.ts";
-import { captureNext } from "#lib/server/capture.ts";
 import { findFeedItem, markFeedItem } from "./feeds.ts";
 
 export const feedItemActions = {
@@ -36,7 +35,6 @@ export const feedItemActions = {
         title: item.title,
         readLater: destination === "queue",
       });
-      if (bookmark.created) void captureNext();
       return { message: bookmark.message };
     } catch (error) {
       if (isBookmarkCapError(error)) {

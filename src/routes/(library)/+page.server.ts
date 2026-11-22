@@ -30,7 +30,6 @@ import {
   setRead,
 } from "#lib/server/bookmarks.ts";
 import { findReadingProgress } from "#lib/server/reading-progress.ts";
-import { captureNext } from "#lib/server/capture.ts";
 import { withLibraryRead } from "#lib/server/library-db.ts";
 import { hasImportCaptureWork } from "#lib/server/capture-queue.ts";
 import { savedSearchName, savedSearchPath } from "#lib/saved-search.ts";
@@ -155,7 +154,6 @@ export const actions: Actions = {
 
     try {
       const bookmark = await saveBookmark(result.data);
-      if (bookmark.created) void captureNext();
       return { message: bookmark.message, savedId: bookmark.id };
     } catch (error) {
       if (!isBookmarkCapError(error)) throw error;

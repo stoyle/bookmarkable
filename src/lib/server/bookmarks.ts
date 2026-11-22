@@ -11,7 +11,7 @@ import type { ArticleMetadata } from "./article-metadata.ts";
 import { libraryQuery } from "./library-db.ts";
 import { database } from "./db.ts";
 
-type CaptureState = "pending" | "fetching" | "ready" | "unavailable";
+type CaptureState = "live" | "pending" | "fetching" | "ready" | "unavailable";
 
 interface BookmarkSummary {
   id: string;
@@ -76,13 +76,9 @@ export async function saveBookmark(
   // Emptying Trash can remove a conflicting row between the insert and lookup.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const saved = await libraryQuery<{ id: string }>(
-      `WITH saved AS (
-         INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at)
-         VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN NULL ELSE now() END)
-         ON CONFLICT (owner_id, url_digest) DO NOTHING RETURNING id
-       )
-       INSERT INTO jobs (type, bookmark_id, source)
-       SELECT 'article_capture', id, 'save' FROM saved RETURNING bookmark_id AS id`,
+      `INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at)
+       VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN NULL ELSE now() END)
+       ON CONFLICT (owner_id, url_digest) DO NOTHING RETURNING id`,
       [url, digest, domain, title || url, tags, readLater],
     );
     if (saved.rows[0]) {
@@ -405,6 +401,26 @@ export async function deleteOlderVersion(id: string, version: number) {
   return result.rowCount === 1;
 }
 
+export async function deletePrivateCopy(id: string) {
+  const result = await libraryQuery(
+    `WITH cleared AS (
+       UPDATE bookmarks SET capture_state = 'live', latest_version = NULL,
+         last_removed_version = latest_version, article_text = NULL, byline = NULL,
+         excerpt = NULL, thumbnail_url = NULL, last_checked_at = NULL, last_check_changed = NULL
+       WHERE id = $1 AND trashed_at IS NULL AND latest_version IS NOT NULL
+         AND capture_state IN ('ready', 'unavailable')
+       RETURNING id
+     ), removed AS (
+       DELETE FROM bookmark_versions AS v USING cleared WHERE v.bookmark_id = cleared.id
+     ), cleared_positions AS (
+       DELETE FROM reading_progress AS p USING cleared WHERE p.bookmark_id = cleared.id
+     )
+     SELECT id FROM cleared`,
+    [id],
+  );
+  return result.rowCount === 1;
+}
+
 // The bookmark and its failed job record the same completion time. Match that
 // timestamp so a bulk action skips bookmarks rechecked by a concurrent worker.
 const captureSelection = `(
@@ -426,7 +442,7 @@ async function queueCaptures(id: string | null, failureCodes: string[]) {
   const result = await libraryQuery(
     `WITH queued AS (
        UPDATE bookmarks AS b SET capture_state = 'pending', import_capture = false
-       WHERE ${captureSelection} AND trashed_at IS NULL AND capture_state IN ('ready', 'unavailable')
+       WHERE ${captureSelection} AND trashed_at IS NULL AND capture_state IN ('live', 'ready', 'unavailable')
        RETURNING id
      )
      INSERT INTO jobs (type, bookmark_id, source)

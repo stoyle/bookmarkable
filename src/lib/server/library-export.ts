@@ -35,7 +35,7 @@ const sections = {
   },
   highlights: {
     rows:
-      `SELECT h.id, h.bookmark_id, h.version, h.start_offset, h.end_offset, h.quote, h.note, h.created_at
+      `SELECT h.id, h.bookmark_id, h.version, h.live_revision, h.start_offset, h.end_offset, h.quote, h.note, h.created_at
     FROM bookmark_highlights AS h JOIN bookmarks AS b ON b.id = h.bookmark_id
     WHERE ${inExport}`,
     order: "ORDER BY h.bookmark_id, h.created_at, h.id",

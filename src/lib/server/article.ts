@@ -5,6 +5,8 @@ import { articleThumbnail } from "./thumbnail.ts";
 import { articleMetadata } from "./article-metadata.ts";
 import { originalArticle } from "./original-article.ts";
 import { readerImageSources } from "./reader-images.ts";
+import { archiveBlockCode } from "../publisher-capture-notice.ts";
+import { archiveDirectiveInMeta } from "./archive-directives.ts";
 import { requireArchivableDocument } from "./article-archive.ts";
 
 const readerTags = [
@@ -109,8 +111,10 @@ export function extractArticle(
 }
 
 export function extractLiveArticle(source: ArticleSource) {
-  const { title, byline, html } = extract(source, { temporary: true }, true);
-  return { title, byline, html };
+  const { title, byline, html, archiveRestriction } = extract(source, {
+    temporary: true,
+  }, true);
+  return { title, byline, html, archiveRestriction };
 }
 
 function extract(
@@ -122,6 +126,7 @@ function extract(
   const dom = new JSDOM(source, { url, contentType });
   try {
     if (!live) requireArchivableDocument(dom.window.document, url);
+    const directive = live && archiveDirectiveInMeta(dom.window.document);
     const purifier = createDOMPurify(dom.window);
     const originalHtml = temporary
       ? ""
@@ -212,6 +217,9 @@ function extract(
       byline: article.byline?.trim().slice(0, 300) || null,
       excerpt: (excerpt && excerpt !== title ? excerpt : text).slice(0, 300),
       html,
+      archiveRestriction: directive
+        ? archiveBlockCode("meta", directive)
+        : undefined,
       readerImages: readerImageSources(body),
       originalHtml,
       thumbnailUrl,

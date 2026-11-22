@@ -17,13 +17,20 @@ import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
 import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
-import LiveArticle from "#lib/LiveArticle.svelte";
+import {
+  bookmarkLiveEndpoint,
+  type LiveArticle,
+  liveReaderCache,
+} from "#lib/live-reader-cache.ts";
+import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
   mobileReaderToolbar,
   readerToolbarRestored,
 } from "#lib/mobile-reader-toolbar.ts";
 import {
+  type LiveHighlight,
+  liveHighlightInput,
   passageNoteInput,
   type ReaderHighlight,
   readerHighlightInput,
@@ -50,9 +57,71 @@ import type { PageProps } from "./$types";
 let { data, form }: PageProps = $props();
 let bookmark = $derived(data.bookmark);
 let article = $derived(data.article);
-let displayTitle = $derived(
-  bookmarkTitle(data.historical ? article.title : bookmark.title, bookmark.url),
+let liveEndpoint = $derived(
+  data.liveArticle ? `/read/${bookmark.id}/live` : null,
 );
+let liveResult = $state<{ endpoint: string; article: LiveArticle }>();
+let liveArticle = $derived(
+  liveResult?.endpoint === liveEndpoint ? liveResult?.article : undefined,
+);
+let liveNotice = $derived(
+  publisherCaptureNotice(
+    liveArticle?.restriction ?? liveArticle?.publisherRestriction,
+  ),
+);
+let liveRetry = $state(0);
+let livePrevious = $derived(bookmarkLiveEndpoint(data.previousArticle));
+let liveNext = $derived(bookmarkLiveEndpoint(data.nextArticle));
+const liveCache = liveReaderCache();
+const liveFailure = "The live article couldn’t be loaded.";
+let displayTitle = $derived(
+  bookmarkTitle(
+    data.historical
+      ? article.title
+      : bookmark.title_override || liveArticle?.title || bookmark.title,
+    bookmark.url,
+  ),
+);
+let articleHtml = $derived(article.article_html ?? liveArticle?.html);
+let displayByline = $derived(article.byline ?? liveArticle?.byline);
+
+onMount(() => () => liveCache.retain([]));
+
+$effect(() => {
+  liveCache.retain([liveEndpoint, liveNext, livePrevious]);
+});
+
+$effect(() => {
+  const endpoint = liveEndpoint;
+  liveRetry;
+  liveResult = undefined;
+  if (!endpoint) return;
+  let active = true;
+  void liveCache.load(endpoint).then((article) => {
+    if (active) liveResult = { endpoint, article };
+  }).catch(() => {
+    if (active) liveResult = { endpoint, article: { error: liveFailure } };
+  });
+  return () => {
+    active = false;
+  };
+});
+
+$effect(() => {
+  const previous = livePrevious;
+  const next = liveNext;
+  if (liveEndpoint && !liveArticle) return;
+  let active = true;
+  void (async () => {
+    for (const neighbor of [next, previous]) {
+      if (!active) break;
+      if (neighbor) await liveCache.load(neighbor).catch(() => undefined);
+    }
+  })();
+  return () => {
+    active = false;
+  };
+});
 let originalView = $derived(
   article.has_original && data.style === "original" && !data.comparison,
 );
@@ -204,7 +273,7 @@ async function downloadOffline(layout: ReaderStyle) {
 }
 
 let passageRoot: HTMLDivElement | undefined = $state();
-let selection = $state<ReaderHighlight | null>(null);
+let selection = $state<ReaderHighlight | LiveHighlight | null>(null);
 let selectionAnchor = $state<{ x: number; y: number; below: boolean }>();
 let selectingWithPointer = $state(false);
 let paintedPassages: { id: string; range: Range }[] = [];
@@ -252,19 +321,36 @@ function positionSelection(pointer?: PointerEvent) {
 
 function readSelection(pointer?: PointerEvent) {
   const version = data.selected;
-  if (!passageRoot || !version || bookmark.trashed_at) {
+  const revision = data.privateReader ? liveArticle?.revision : undefined;
+  if (!passageRoot || (!version && !revision) || bookmark.trashed_at) {
     selection = null;
     selectionAnchor = undefined;
     return;
   }
   const passage = selectedPassage(passageRoot, window.getSelection());
   if (
-    !pointer && selection && passage && selection.version === version &&
+    !pointer && selection && passage && selectionMatchesView(selection) &&
     selection.start === passage.start && selection.end === passage.end &&
     selection.quote === passage.quote
   ) return;
-  selection = passage ? { ...passage, version } : null;
+  selection = passage && version
+    ? { ...passage, version }
+    : passage && revision
+    ? { ...passage, revision }
+    : null;
   positionSelection(pointer);
+}
+
+function selectionMatchesView(selection: ReaderHighlight | LiveHighlight) {
+  return "version" in selection
+    ? selection.version === data.selected
+    : data.privateReader && selection.revision === liveArticle?.revision;
+}
+
+function passageMatchesView(passage: (typeof data.highlights)[number]) {
+  return data.selected !== null ? passage.version === data.selected : Boolean(
+    liveArticle?.revision && passage.live_revision === liveArticle.revision,
+  );
 }
 
 function closePassagePopover(restoreFocus = false) {
@@ -333,9 +419,8 @@ async function editPassageNote(id: string, note: string, inputId: string) {
 
 $effect(() => {
   const root = passageRoot;
-  const version = data.selected;
   paintedPassages = [];
-  if (!root || !version || !article.article_html) return;
+  if (!root || !articleHtml) return;
   root.addEventListener("click", clickPassage);
   const highlights = data.highlights;
   const canPaint = typeof Highlight !== "undefined" && CSS.highlights;
@@ -345,7 +430,7 @@ $effect(() => {
   if (active) active.priority = 1;
   for (const passage of highlights) {
     if (
-      passage.version !== version || passage.start_offset === null ||
+      !passageMatchesView(passage) || passage.start_offset === null ||
       passage.end_offset === null
     ) continue;
     const range = passageRange(
@@ -380,6 +465,8 @@ async function updatePassage(
     ? passageNoteInput.safeParse({ note: passageNote })
     : change
     ? null
+    : selection && "revision" in selection
+    ? liveHighlightInput.safeParse(selection)
     : readerHighlightInput.safeParse(selection);
   if (input?.error) {
     passageMessage = input.error.issues[0].message;
@@ -475,7 +562,7 @@ function scrollToPassage(id: string) {
   const root = passageRoot;
   const passage = data.highlights.find((passage) => passage.id === id);
   if (
-    !root || !passage || passage.version !== data.selected ||
+    !root || !passage || !passageMatchesView(passage) ||
     passage.start_offset === null || passage.end_offset === null
   ) return false;
   const range = passageRange(
@@ -785,19 +872,6 @@ afterNavigate(async () => {
   measurePosition(previousScroll, extent);
 });
 
-let captureRequested = $state("");
-$effect(() => {
-  const id = bookmark.id;
-  if (
-    data.privateReader || bookmark.capture_state !== "pending" ||
-    bookmark.trashed_at ||
-    data.historical ||
-    data.comparison || captureRequested === id
-  ) return;
-  captureRequested = id;
-  void fetch(`/read/${id}/capture`, { method: "POST" }).catch(() => {});
-});
-
 let working = $derived(
   !bookmark.trashed_at &&
     (bookmark.capture_state === "pending" ||
@@ -985,6 +1059,7 @@ $effect(() => {
       <span>{percentage}%</span>
     </span>
   {/if}
+  {#if originalView}<span class="bookmark-meta">Private copy saved</span>{/if}
   <div class="reader-actions">
     <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={originalView && data.originalDirect ? "direct" : data.assetMode}
       filtering={data.trackerFiltering} bind:element={layoutMenu} bind:open={layoutMenuOpen}
@@ -1033,7 +1108,7 @@ $effect(() => {
     {/if}
     </div>
     {/if}
-    {#if data.highlights.length || article.has_reader}
+    {#if data.highlights.length || article.has_reader || (data.privateReader && liveArticle?.revision)}
     <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen} use:dismissiblePopup>
       <summary class="button passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`} aria-keyshortcuts="H"
         onclick={() => { toolsOpen = false; layoutMenuOpen = false; }}>
@@ -1141,7 +1216,7 @@ $effect(() => {
 </div>
 
 {#if working}
-  <span class="visually-hidden" role="status">Checking the original…</span>
+  <span class="visually-hidden" role="status">{bookmark.latest_version ? "Refreshing private copy…" : "Saving private copy…"}</span>
 {/if}
 
 {#if data.comparison}
@@ -1192,9 +1267,19 @@ $effect(() => {
   <header class="reader-heading">
     <p class="bookmark-meta">
       <span>{bookmark.domain}</span>
-      {#if article.byline}<span aria-hidden="true">·</span><span>{article.byline}</span>{/if}
+      {#if displayByline}<span aria-hidden="true">·</span><span>{displayByline}</span>{/if}
     </p>
     <h1>{displayTitle}</h1>
+    {#if data.selected}<p class="bookmark-meta">Private copy saved</p>{/if}
+    {#if data.liveArticle && liveArticle?.html && !liveNotice}
+      <form method="POST" action={`?/capture&${viewParams}`} use:enhance>
+        <button class="button quiet" disabled={working}>{working ? "Saving private copy…" : "Save private copy"}</button>
+      </form>
+      {#if form && "copyError" in form}<p role="alert">{form.copyError}</p>{/if}
+      {#if bookmark.capture_state === "unavailable"}
+        <p role="status">{data.captureRestriction?.detail ?? "A private copy couldn’t be saved."}</p>
+      {/if}
+    {/if}
     {#if bookmark.tags.length}
       <ul class="tags reader-tags" aria-label="Tags">
         {#each bookmark.tags as tag (tag)}
@@ -1205,11 +1290,14 @@ $effect(() => {
   </header>
 
   <ReaderAssetNotice blocked={data.blockedAssets} />
-  {#if article.article_html}
+  {#if liveArticle?.html && liveNotice}
+    <PublisherCaptureNotice notice={{ ...liveNotice, detail: `${liveNotice.detail} Highlights and passage notes are unavailable for this live article.` }} originalUrl={bookmark.url} />
+  {/if}
+  {#if articleHtml}
     <article class="article-body" aria-label={displayTitle}>
-      <!-- Article HTML is sanitized by the server before storage. -->
-      <div bind:this={passageRoot} tabindex="-1">{@html article.article_html}</div>
-      {#if selection && selectionAnchor && !selectingWithPointer && selection.version === data.selected && !bookmark.trashed_at}
+      <!-- Article HTML is sanitized on the server. -->
+      <div bind:this={passageRoot} tabindex="-1">{@html articleHtml}</div>
+      {#if selection && selectionAnchor && !selectingWithPointer && selectionMatchesView(selection) && !bookmark.trashed_at}
         <button type="button" class="button primary passage-capture" class:below={selectionAnchor.below}
           style:--selection-x={`${selectionAnchor.x}px`} style:top={`${selectionAnchor.y}px`}
           disabled={passageBusy} onmousedown={(event) => event.preventDefault()}
@@ -1245,19 +1333,19 @@ $effect(() => {
         </div>
       {/if}
     </article>
-  {:else if data.liveArticle && data.captureRestriction}
-    <LiveArticle endpoint={`/read/${bookmark.id}/live`} originalUrl={bookmark.url} heading={displayTitle} restriction={data.captureRestriction} />
-  {:else if data.captureRestriction}
-    <div role="status"><PublisherCaptureNotice notice={data.captureRestriction} originalUrl={bookmark.url} /></div>
+  {:else if data.liveArticle}
+    {#if liveArticle}
+      <PublisherCaptureNotice notice={liveNotice ?? {
+        title: "Live article unavailable",
+        detail: liveArticle.error ?? liveFailure,
+      }} originalUrl={bookmark.url} />
+      <button class="button quiet" type="button" onclick={() => liveRetry++}>Retry live article</button>
+    {:else}
+      <p class="reader-status" role="status">Loading the live article…</p>
+      <noscript><p><a href={bookmark.url} target="_blank" rel="noreferrer">Open the original</a> to read this article.</p></noscript>
+    {/if}
   {:else}
-    <div class="reader-status" role="status">
-      <Icon name={working ? "clock" : "link"} size={22} />
-      {#if working}
-        <p>{bookmark.capture_state === "pending" && captureRequested === bookmark.id ? "Waiting for a capture slot…" : "Preparing the article…"}</p>
-      {:else}
-        <p>A readable copy is unavailable. <a href={bookmark.url} target="_blank" rel="noreferrer">Open the original</a>.</p>
-      {/if}
-    </div>
+    <p class="reader-status">A readable copy is unavailable. <a href={bookmark.url} target="_blank" rel="noreferrer">Open the original</a>.</p>
   {/if}
 
 </main>
@@ -1268,7 +1356,7 @@ $effect(() => {
   {#if (originalView || data.comparison) && article.has_reader && data.selected}
     <p
   class="passage-hint"><a href={highlightVersion(data.selected)}>Open Reader view</a> to highlight text.</p>
-  {:else if !bookmark.trashed_at && article.article_html}
+  {:else if !bookmark.trashed_at && (article.article_html || (data.privateReader && liveArticle?.revision))}
     <p class="passage-hint">Select article text to highlight a passage.</p>
   {/if}
   {#if data.highlights.length}
@@ -1290,6 +1378,8 @@ $effect(() => {
                   scrollToPassage(passage.id)
                 ) event.preventDefault();
               }}>Jump to passage</a>
+            {:else if passage.live_revision && passageMatchesView(passage)}
+              <button type="button" class="button quiet" onclick={() => scrollToPassage(passage.id)}>Jump to passage</button>
             {:else}
               <a href={originalPassageLink(passage.quote)} target="_blank" rel="noreferrer">
                 Find on original <Icon name="external" size={13} />
@@ -1394,6 +1484,7 @@ $effect(() => {
 
 {#snippet history()}
   <div class="reader-dates">
+    {#if data.comparison}<span>Private copy saved</span>{/if}
     {#if bookmark.trashed_at}
       <span>In Trash</span>
     {/if}
@@ -1405,7 +1496,7 @@ $effect(() => {
     {/if}
     <span class="reader-feedback" role="status">
       {#if bookmark.capture_state === "pending" && bookmark.import_capture}Queued for capture
-      {:else if working}Refreshing…
+      {:else if working}{bookmark.latest_version ? "Refreshing…" : "Saving private copy…"}
       {:else if bookmark.capture_state === "unavailable" && data.versions.length}Refresh failed
       {:else if bookmark.last_check_changed === false}No changes
       {:else if bookmark.last_check_changed && (bookmark.latest_version ?? 0) > 1}
@@ -1415,11 +1506,21 @@ $effect(() => {
   </div>
 
   <div class="history-actions">
-    {#if !bookmark.trashed_at}
+    {#if !bookmark.trashed_at && bookmark.latest_version}
       <form method="POST" action={`?/capture&${viewParams}`} use:enhance>
-        <button class="button quiet" disabled={working}>Refresh article</button>
+        <button class="button quiet" disabled={working}>Refresh private copy</button>
       </form>
     {/if}
+    {#if bookmark.latest_version && !bookmark.trashed_at}
+      <details>
+        <summary>Delete private copy</summary>
+        <p>This removes all saved versions and their highlights, notes, and reading positions. The bookmark and passages from the live reader stay in your library.</p>
+        <form method="POST" action={`?/deleteCopy&${viewParams}`} use:enhance>
+          <button class="button quiet" name="confirm" value="yes" disabled={working}>Delete all saved versions</button>
+        </form>
+      </details>
+    {/if}
+    {#if data.selected && form && "copyError" in form}<p role="alert">{form.copyError}</p>{/if}
     <BookmarkActions inline id={bookmark.id}
       trashed={Boolean(bookmark.trashed_at)} action={`?/lifecycle&${viewParams}`} from={data.back} />
     {#if data.versions.length > 1}

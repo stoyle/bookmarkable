@@ -82,11 +82,17 @@ display. Turn on **Mark read at the end** there to mark the current version read
 when you scroll to the bottom in **Reader view**. Both preferences are stored
 per browser. Automatic marking starts off.
 
-Select text in **Reader view** and choose **Highlight selection**. Highlights
-stay attached to the selected article version. Open **Passages** to jump to a
-highlight, find quotes saved with the bookmarklet, and edit passage notes.
+Bookmarks open as live text unless you have a private copy. Bookmarkable can
+briefly keep the current article and its neighbors in memory to speed up
+navigation, subject to publisher cache instructions.
 
-**Refresh article** checks the source again. A changed article gets a new
+Select text in **Private mode** and choose **Highlight selection** to save the
+quote and its position in a live article. Open **Passages** to read saved
+quotes, jump to highlights when the article matches, and edit passage notes.
+
+Choose **Save private copy** to keep the full article. From **Article options**,
+**Delete private copy** removes its saved versions and their annotations.
+**Refresh private copy** checks the source again. A changed article gets a new
 version and the existing captures remain available in **Version**. **Compare
 versions** shows added and removed text. Publisher assets stay live, so
 historical layout can change as those assets change.
@@ -126,9 +132,9 @@ entries while running and on startup. **Empty trash** immediately deletes the
 trash and its saved versions.
 
 When a publisher allows downloads but asks services to avoid storing a copy,
-Bookmarkable can load the article live as text. Live articles are excluded from
-the feed prefetch cache and library exports. Highlights, passage notes, and
-offline copies require a saved article version.
+Bookmarkable can load the article live as text. On those articles, highlighting
+and saving a private copy are unavailable. Offline downloads use a saved article
+version.
 
 **Library health** groups failed captures by recorded outcome and suggests
 duplicates that differ only in common tracking parameters. Each failure includes
@@ -144,35 +150,24 @@ still in Trash are included. Publisher assets are referenced by URL.
 a feed URL or import an OPML subscription list from another feed reader. While
 Bookmarkable is open in a visible tab, due feeds refresh in the background.
 Opening an item in the feed reader marks it read. **Save to Read later** and
-**Add to Library** both capture the linked article, and only the first adds it
-to your reading queue. Each feed keeps up to 500 of its most recent items.
+**Add to Library** both save the linked article as a bookmark. The first also
+adds it to your reading queue. Each feed keeps up to 500 of its most recent
+items.
 
 **Import bookmarks** previews Pinboard JSON or XML, browser bookmark HTML, and
 plain URL lists. In Pinboard, choose **Settings → Backup → JSON** to preserve
 titles, notes, tags, saved dates, and the Read later flag. HTML contributes
 bookmark titles and any supported metadata in the file. Links without a reading
 status go straight to the library by default. An import adds new links and
-leaves existing bookmarks alone. While Bookmarkable is running, it makes one
-background capture attempt per imported URL. Up to four articles can be captured
-at once across all running backends. Captures of the same hostname run one at a
-time, with at least a minute between automatic import attempts to that hostname.
-Failed or interrupted imports keep the bookmark as a link. Choose **Refresh
-article** in **Article options** to try it again. **Capture queue** appears in
-the library header while imported links are waiting or fetching. Open it from
-**Import bookmarks** to see completed captures. Pause to let active fetches
-finish and keep the remaining links queued. The pause setting survives server
-restarts and applies to future imports. Opening a queued article requests its
-capture as soon as a worker and its hostname are free, even while bulk capture
-is paused.
+leaves existing bookmarks alone.
 
-The PostgreSQL `jobs` table stores typed jobs, attempt outcomes and timestamps.
-Article capture uses the `article_capture` type. New imports have a batch ID,
-and manual refresh creates a separate job. Multiple instances can share the same
-database. Set `CAPTURE_WORKERS` per instance to a number from 0 to 4, default 4.
-Use 0 to disable article capture on a web replica. The four-capture shared limit
-applies regardless of replica count. The worker checks every second while
-capturing and backs off to five seconds when idle. Saving a link, importing,
-retrying, or resuming the queue can wake it immediately.
+The PostgreSQL `jobs` table records requests and outcomes for private copies.
+Article capture uses the `article_capture` type. Multiple instances can share
+the same database. Set `CAPTURE_WORKERS` per instance to a number from 0 to 4,
+default 4. Use 0 to disable article capture on a web replica. The four-capture
+shared limit applies regardless of replica count. The worker checks every second
+while capturing and backs off to five seconds when idle. Requesting a private
+copy or retrying a failed request can wake it immediately.
 
 Each app process uses a PostgreSQL connection pool of up to five connections and
 one separate connection for live updates while subscribed browsers are

@@ -80,13 +80,13 @@ export async function runArticleCapture(
   try {
     await db.query(
       `WITH current_capture AS (
-        SELECT id, latest_version, title, byline, article_text
+        SELECT id, latest_version, last_removed_version, title, byline, article_text
         FROM bookmarks WHERE id = $1 AND claim_id = $2 FOR UPDATE
       ), new_version AS (
         INSERT INTO bookmark_versions (
           bookmark_id, version, captured_at, title, byline, article_html, article_text, original_html, metadata, reader_images
         )
-        SELECT b.id, coalesce(b.latest_version, 0) + 1, now(),
+        SELECT b.id, greatest(b.latest_version, b.last_removed_version, 0) + 1, now(),
           coalesce(nullif($3, ''), b.title), $4, $6, $7, $8, $11, $12
         FROM current_capture AS b
         LEFT JOIN bookmark_versions AS v ON v.bookmark_id = b.id AND v.version = b.latest_version

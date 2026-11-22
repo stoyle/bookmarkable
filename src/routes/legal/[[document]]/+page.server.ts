@@ -10,6 +10,7 @@ export const load: PageServerLoad = ({ params }) => {
   if (params.document && !document) error(404, "Policy not found.");
   return {
     document,
+    storagePolicy: params.document === "privacy",
     documents: legalDocuments.map(({ slug, title }) => ({ slug, title })),
   };
 };

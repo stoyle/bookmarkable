@@ -24,19 +24,15 @@ export async function importBookmarks(bookmarks: ImportedBookmark[]) {
     unread: item.unread,
   }));
   const result = await libraryQuery(
-    `WITH imported AS (
-      INSERT INTO bookmarks (url, url_digest, domain, title, title_override, tags, notes, saved_at, read_at, import_capture)
+    `INSERT INTO bookmarks (url, url_digest, domain, title, title_override, tags, notes, saved_at, read_at)
      SELECT url, decode(digest, 'hex'), domain, title, nullif(title, url), tags, notes,
-       coalesce(saved_at, now()), CASE WHEN unread THEN NULL ELSE now() END, true
+       coalesce(saved_at, now()), CASE WHEN unread THEN NULL ELSE now() END
      FROM jsonb_to_recordset($1::jsonb) AS b(
        url text, digest text, domain text, title text, tags text[], notes text,
        saved_at timestamptz, unread boolean
      )
      ORDER BY digest
-     ON CONFLICT (owner_id, url_digest) DO NOTHING RETURNING id, saved_at
-    )
-    INSERT INTO jobs (type, bookmark_id, source, batch_id, created_at)
-    SELECT 'article_capture', id, 'import', (SELECT gen_random_uuid()), saved_at FROM imported`,
+     ON CONFLICT (owner_id, url_digest) DO NOTHING`,
     [JSON.stringify(rows)],
   );
   return result.rowCount ?? 0;

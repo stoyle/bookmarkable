@@ -101,7 +101,7 @@ async function run(operation: "preview" | "import") {
       <section class="import-preview" aria-labelledby="preview-title">
         <h2 id="preview-title">Import preview</h2>
         <p><strong>{preview.added} {preview.added === 1 ? "bookmark" : "bookmarks"} to add</strong> · {preview.format}</p>
-        <p>{preview.unread} will go to Read later. Existing bookmarks are kept as-is. Bookmarkable will make one background attempt to save a readable copy of each new link.</p>
+        <p>{preview.unread} will go to Read later. Existing bookmarks are kept as-is.</p>
         {#if preview.remaining !== null}
           <p>{preview.remaining} of 10,000 bookmark slots are free.</p>
           {#if preview.added > preview.remaining}
@@ -124,9 +124,7 @@ async function run(operation: "preview" | "import") {
       <section class="import-preview" aria-labelledby="import-result">
         <h2 id="import-result" role="status">Imported {imported.added} {imported.added === 1 ? "bookmark" : "bookmarks"}</h2>
         {@render skipped(imported)}
-        {#if imported.added}<p>Article capture continues in the background while Bookmarkable is running.</p>{/if}
         <div class="capture-links">
-          <a class="button primary" href="/capture/queue">View capture queue</a>
           <a href="/?view=library">Open library</a>
         </div>
       </section>

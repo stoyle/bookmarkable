@@ -150,8 +150,17 @@ Deno.test("archive restrictions allow a sanitized live article without publisher
     };
     const result = extractLiveArticle(page);
     assert.match(result.html, /This is the live article/);
+    assert.equal(
+      result.archiveRestriction,
+      `publisher_archive_meta_${directive}`,
+    );
     assert.doesNotMatch(result.html, /<img|<script|photo.png/);
-    assert.deepEqual(Object.keys(result).sort(), ["byline", "html", "title"]);
+    assert.deepEqual(Object.keys(result).sort(), [
+      "archiveRestriction",
+      "byline",
+      "html",
+      "title",
+    ]);
   }
   for (
     const code of [

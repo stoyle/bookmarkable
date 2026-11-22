@@ -19,6 +19,13 @@ let { data }: PageProps = $props();
     {:else}
       <p>This instance has yet to publish its {data.document.title.toLowerCase()}.</p>
     {/if}
+    {#if data.storagePolicy}
+      <section class="article-body" aria-labelledby="article-storage">
+        <h2 id="article-storage">Article storage</h2>
+        <p>Saving a bookmark keeps its link and bookmark details. When you read in Bookmarkable, the current article and nearby articles may be kept briefly in memory to make navigation faster. Publisher cache restrictions still apply.</p>
+        <p>Highlighting a live article in Private mode saves the selected text and its location to your library. Use Save private copy to keep the full article when the publisher allows it. You can delete saved copies from Article options.</p>
+      </section>
+    {/if}
   {:else}
     <ul>
       {#each data.documents as document (document.slug)}

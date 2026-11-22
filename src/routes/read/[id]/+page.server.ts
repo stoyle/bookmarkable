@@ -8,10 +8,7 @@ import {
 import { originalDirectParam } from "#lib/reader-assets.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
-import {
-  allowsLiveArticle,
-  publisherCaptureNotice,
-} from "#lib/publisher-capture-notice.ts";
+import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
 import { latestCaptureFailureCode } from "#lib/server/library-health.ts";
 import {
   bookmarkId,
@@ -28,6 +25,7 @@ import {
   bookmarkNeighbors,
   changeBookmarkLifecycle,
   deleteOlderVersion,
+  deletePrivateCopy,
   findBookmark,
   findOriginalSnapshot,
   findVersion,
@@ -185,7 +183,7 @@ export const load: PageServerLoad = async (
   return {
     bookmark,
     captureRestriction: publisherCaptureNotice(captureRestriction),
-    liveArticle: !bookmark.trashed_at && allowsLiveArticle(captureRestriction),
+    liveArticle: !bookmark.trashed_at && selected === null,
     article: article
       ? {
         title: article.title,
@@ -313,8 +311,24 @@ export const actions: Actions = {
   },
 
   capture: async ({ params }) => {
-    if (await queueCapture(validId(params.id))) void captureNext();
+    if (!await queueCapture(validId(params.id))) {
+      return fail(409, {
+        copyError: "The private copy request is no longer available.",
+      });
+    }
+    void captureNext();
     return {};
+  },
+
+  deleteCopy: async ({ params, request, url }) => {
+    const id = validId(params.id);
+    if (
+      (await request.formData()).get("confirm") !== "yes" ||
+      !await deletePrivateCopy(id)
+    ) {
+      return fail(409, { copyError: "The private copy could not be deleted." });
+    }
+    redirect(303, readerUrl(id, libraryReturn(url.searchParams.get("from"))));
   },
 
   deleteVersion: async ({ params, request, url }) => {

@@ -77,6 +77,6 @@ onMount(() => {
       <div><dt>Link only</dt><dd>{queue.unavailable.toLocaleString()}</dd></div>
     </dl>
 
-    <p class="queue-help">Capture continues while the Bookmarkable server is running. Each imported link gets one automatic attempt. Links without a readable copy can still be opened or refreshed from the library.</p>
+    <p class="queue-help">This page shows earlier import capture activity. New imports save links. Open a bookmark and choose <strong>Save private copy</strong> to keep an article.</p>
   </div>
 </main>

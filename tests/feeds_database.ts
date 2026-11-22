@@ -186,7 +186,7 @@ try {
       "SELECT bookmark_id FROM jobs WHERE type = 'article_capture' AND bookmark_id IN ($1, $2)",
       [direct.id, queued.id],
     );
-    assert.equal(rows.length, 2);
+    assert.equal(rows.length, 0);
     assert.ok(await unsubscribeFromFeed(feed.id));
     assert.ok(await findBookmark(direct.id));
     assert.ok(await subscribeToFeed(feedUrl));

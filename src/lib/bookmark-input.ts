@@ -81,16 +81,23 @@ const passageText = z.string().max(2000, "Select up to 2,000 characters.")
 
 export const captureInput = saveInput.extend({ quote: passageText.optional() });
 
-export const readerHighlightInput = z.object({
-  version: z.number().int().min(1).max(2_147_483_647),
+const passageAnchor = z.object({
   start: z.number().int().min(0).max(2_147_483_647),
   end: z.number().int().min(1).max(2_147_483_647),
   quote: passageText,
-}).refine(
-  ({ start, end, quote }) => end - start === quote.length,
-  "The selection no longer matches this passage.",
-);
+});
+const matchesSelection = (
+  { start, end, quote }: z.infer<typeof passageAnchor>,
+) => end - start === quote.length;
+const selectionChanged = "The selection no longer matches this passage.";
+export const readerHighlightInput = passageAnchor.extend({
+  version: z.number().int().min(1).max(2_147_483_647),
+}).refine(matchesSelection, selectionChanged);
+export const liveHighlightInput = passageAnchor.extend({
+  revision: z.string().regex(/^[0-9a-f]{64}$/),
+}).refine(matchesSelection, selectionChanged);
 export type ReaderHighlight = z.infer<typeof readerHighlightInput>;
+export type LiveHighlight = z.infer<typeof liveHighlightInput>;
 
 export const passageNoteInput = z.object({
   note: z.string().max(2000, "Use up to 2,000 characters for a note.")

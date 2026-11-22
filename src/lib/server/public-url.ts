@@ -225,19 +225,20 @@ async function downloadPublicUrl(
       );
     }
 
-    if (article === "capture") {
-      const directive = archiveDirectiveInHeaders(response.rawHeaders);
-      if (directive) {
-        response.destroy();
-        throw new PublicDownloadError(
-          archiveBlockCode("header", directive),
-          "The publisher asks reading services not to save this page.",
-          hostname,
-        );
-      }
-    } else if (
-      article === "live" &&
-      cacheControlDirectives(response.headers).has("no-transform")
+    const directive = article && archiveDirectiveInHeaders(response.rawHeaders);
+    const archiveRestriction = directive
+      ? archiveBlockCode("header", directive)
+      : undefined;
+    if (article === "capture" && archiveRestriction) {
+      response.destroy();
+      throw new PublicDownloadError(
+        archiveRestriction,
+        "The publisher asks reading services not to save this page.",
+        hostname,
+      );
+    }
+    if (
+      article && cacheControlDirectives(response.headers).has("no-transform")
     ) {
       response.destroy();
       throw new PublicDownloadError(
@@ -262,6 +263,7 @@ async function downloadPublicUrl(
       encoding,
       transferredBytes,
       headers: response.headers,
+      archiveRestriction,
       notModified: false,
     };
   }

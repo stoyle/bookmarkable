@@ -40,6 +40,7 @@ import {
   bookmarkNeighbors,
   bulkUpdateBookmarks,
   changeBookmarkLifecycle,
+  deletePrivateCopy,
   findBookmark,
   findOriginalSnapshot,
   findReaderImage,
@@ -80,6 +81,8 @@ try {
     title: "Ferie og friluftsliv",
     tags: ["norsk"],
   });
+  assert.equal((await findBookmark(newer.id))?.capture_state, "live");
+  assert.equal(await claimCapture(), undefined);
   await db.query(
     `UPDATE bookmarks SET saved_at = CASE id
        WHEN $1 THEN '2026-01-01'::timestamptz WHEN $2 THEN '2026-01-02'::timestamptz
@@ -354,14 +357,16 @@ try {
     results.bookmarks[0].saved_at.toISOString(),
     "2012-04-01T20:10:00.000Z",
   );
-  assert.equal(results.bookmarks[0].capture_state, "pending");
-  assert.equal(results.bookmarks[0].import_capture, true);
+  assert.equal(results.bookmarks[0].capture_state, "live");
+  assert.equal(results.bookmarks[0].import_capture, false);
+  assert.equal(await hasImportCaptureWork(), false);
+  assert.equal(await claimCapture(), undefined);
   assert.equal(
     (await listBookmarks(filters("status=read&host=example.com"))).bookmarks
       .length,
     1,
   );
-  // Simulate the queue without contacting any publishers.
+  // Seed legacy import jobs to exercise queue handling without a publisher.
   const firstImport = results.bookmarks[0].id;
   const more = parseImportFile(
     `https://example.org/same-host
@@ -371,9 +376,22 @@ https://example.dev/parallel`,
     true,
   ).bookmarks;
   await importBookmarks(more);
-  await db.query("DELETE FROM jobs WHERE source <> 'import'");
   await db.query(
-    "UPDATE bookmarks SET capture_state = 'unavailable' WHERE NOT import_capture",
+    `WITH targets AS (
+       UPDATE bookmarks SET capture_state = 'pending', import_capture = true
+       WHERE url = ANY($1::text[]) RETURNING id, url, saved_at
+     )
+     INSERT INTO jobs (type, bookmark_id, source, batch_id, created_at)
+       SELECT 'article_capture', id, 'import',
+         CASE WHEN url = ANY($2::text[]) THEN '00000000-0000-4000-8000-000000000001'::uuid
+           ELSE '00000000-0000-4000-8000-000000000002'::uuid END, saved_at
+       FROM targets`,
+    [
+      [...imported.filter(({ url }) => url !== oldestUrl), ...more].map((
+        { url },
+      ) => url),
+      more.map(({ url }) => url),
+    ],
   );
   assert.deepEqual(await importCaptureStatus(), {
     paused: false,
@@ -447,6 +465,24 @@ https://example.dev/parallel`,
   assert.equal(await claimCapture(), undefined);
   assert.equal(await hasImportCaptureWork(), false);
   await setImportCapturePaused(true);
+  const revision = "a".repeat(64);
+  const liveSelection = { revision, start: 4, end: 8, quote: "live" };
+  assert.equal(
+    await saveHighlight(firstImport, liveSelection.quote, liveSelection),
+    true,
+  );
+  assert.equal(
+    await saveHighlight(firstImport, liveSelection.quote, liveSelection),
+    true,
+  );
+  const [livePassage] = await listHighlights(firstImport);
+  assert.equal(livePassage.live_revision, revision);
+  assert.equal(livePassage.start_offset, 4);
+  assert.equal(livePassage.end_offset, 8);
+  assert.equal(
+    await setHighlightNote(firstImport, livePassage.id, "Live note"),
+    true,
+  );
   assert.equal(await queueCapture(firstImport), true);
   const manual = await claimCapture();
   assert.equal(manual?.id, firstImport);
@@ -574,8 +610,35 @@ https://example.dev/parallel`,
     false,
   );
 
+  assert.equal(
+    await saveHighlight(firstImport, "This", {
+      version: 2,
+      start: 0,
+      end: 4,
+      quote: "This",
+    }),
+    true,
+  );
+  await saveReadingProgress(firstImport, 2, 250);
+  assert.equal(await deletePrivateCopy(firstImport), true);
+  assert.equal(await deletePrivateCopy(firstImport), false);
+  assert.equal(await findVersion(firstImport, 1), undefined);
+  assert.equal(await findVersion(firstImport, 2), undefined);
+  assert.equal((await findBookmark(firstImport))?.capture_state, "live");
+  assert.deepEqual(await readingPositions(firstImport, 2), []);
+  const passagesAfterDelete = await listHighlights(firstImport);
+  assert.equal(passagesAfterDelete.length, 1);
+  assert.equal(passagesAfterDelete[0].note, "Live note");
+  assert.equal(await queueCapture(firstImport), true);
+  await runArticleCapture(
+    (await claimCapture())!,
+    (url) => downloadArticle(url, paragraph),
+  );
+  assert.equal((await findBookmark(firstImport))?.latest_version, 3);
+
   const failedCapture = async (code: string) => {
     const { id } = await saveBookmark({ url: `https://example.net/${code}` });
+    assert.equal(await queueCapture(id), true);
     const job = await claimCapture();
     assert.equal(job?.id, id);
     await runArticleCapture(
@@ -610,6 +673,10 @@ https://example.dev/parallel`,
   const suspendedBookmark = await withLibrary(
     suspendedOwner,
     () => saveBookmark({ url: "https://example.org/suspended-capture" }),
+  );
+  assert.equal(
+    await withLibrary(suspendedOwner, () => queueCapture(suspendedBookmark.id)),
+    true,
   );
   assert.equal(await claimCapture(), undefined);
   await db.query("UPDATE app_users SET disabled_at = NULL WHERE id = $1", [
@@ -661,6 +728,15 @@ https://example.net/still-paused`,
     .find(
       ({ url }) => url === "https://example.org/priority",
     )!;
+  await db.query(
+    `WITH targets AS (
+       UPDATE bookmarks SET capture_state = 'pending', import_capture = true
+       WHERE url IN ('https://example.org/priority', 'https://example.net/still-paused')
+       RETURNING id
+     )
+     INSERT INTO jobs (type, bookmark_id, source, batch_id)
+       SELECT 'article_capture', id, 'import', gen_random_uuid() FROM targets`,
+  );
   assert.equal(await prioritizeCapture(target.id), true);
   assert.equal(await prioritizeCapture(target.id), false);
   const priority = await claimCapture();
