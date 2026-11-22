@@ -5,7 +5,7 @@ container_name=bookmarkable-dev-db
 fresh=bookmarkable_test_fresh_$$
 legacy=bookmarkable_test_legacy_$$
 
-./scripts/db up
+./scripts/db up-existing
 container exec "$container_name" createdb -U bookmarkable "$fresh"
 cleanup() {
   container exec "$container_name" dropdb -U bookmarkable --if-exists "$fresh"
@@ -28,15 +28,15 @@ migrate_database() {
 migrate_database "$fresh"
 test "$(psql_in_container -d "$fresh" -c "SELECT to_regclass('bookmark_versions')")" = bookmark_versions
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules --no-prompt tests/run_bookmark_database.ts
+  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/run_bookmark_database.ts
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules --no-prompt tests/accounts_database.ts
+  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/accounts_database.ts
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules --no-prompt tests/beta_accounts_database.ts
+  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/beta_accounts_database.ts
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules --no-prompt tests/feeds_database.ts
+  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/feeds_database.ts
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules --no-prompt tests/contact_messages_database.ts
+  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/contact_messages_database.ts
 
 psql_in_container -d "$legacy" -c "CREATE TABLE schema_migrations (name text PRIMARY KEY)"
 for file in migrations/00[1-4]_*.sql; do

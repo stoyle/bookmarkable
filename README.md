@@ -32,7 +32,8 @@ Homebrew can also install the full runtime with `brew install container`. Run
   pending migrations and reload the browser. Restart `mise run dev` to pick up
   changes to its launch command, dependencies, or Deno permissions.
 - `mise run check` runs formatting, lint, and type checks.
-- `mise run test` runs the regression suite.
+- `mise run test` runs the regression suite offline. Run `mise run install`
+  separately to populate the dependency cache on a fresh checkout.
 - `mise run build` builds the standalone server, which can run under Deno.
 
 Use **Save link** to paste a URL and optionally preview it before saving. For
@@ -227,7 +228,9 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/adopt-dbmate.sql
 The script converts the old migration filenames into dbmate version records. For
 the local container, get the connection URL with `./scripts/db url`.
 `mise run test:migrations` checks a fresh install and legacy adoption in
-disposable databases inside the local Postgres container.
+disposable databases inside the local Postgres container. Set up the container
+with `./scripts/db up` and cache dependencies with `mise run install` before
+running migration tests. The migration tests connect to Postgres on loopback.
 
 ## Database and runtime
 

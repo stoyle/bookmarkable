@@ -40,8 +40,7 @@ depends = ["install"]
 run = "deno task build"
 
 [tasks.test]
-description = "Run the regression tests"
-depends = ["install"]
+description = "Run the regression tests using cached dependencies"
 run = ["deno task test", "sh tests/container-start.sh"]
 
 [tasks."test:migrations"]

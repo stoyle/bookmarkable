@@ -37,6 +37,10 @@ stop() {
 
 up() {
   if ! exists; then
+    if [ "${1:-}" = existing ]; then
+      echo "The local Postgres container is missing. Run $0 up to set it up before testing." >&2
+      exit 1
+    fi
     container run --detach --progress plain --platform linux/arm64 --name "$name" \
       --publish "127.0.0.1:$port:5432" \
       --volume "$volume:/var/lib/postgresql" \
@@ -61,6 +65,7 @@ up() {
 
 case "${1:-}" in
   up) up ;;
+  up-existing) up existing ;;
   down) stop ;;
   reset)
     stop
@@ -68,5 +73,5 @@ case "${1:-}" in
     if container volume inspect "$volume" >/dev/null 2>&1; then container volume rm "$volume"; fi
     up
     ;;
-  *) echo "Usage: $0 up|down|reset|url" >&2; exit 2 ;;
+  *) echo "Usage: $0 up|up-existing|down|reset|url" >&2; exit 2 ;;
 esac
