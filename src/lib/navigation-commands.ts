@@ -37,6 +37,10 @@ function navigationCommands(query: string, admin: boolean) {
       label: "Invitations",
       href: "/admin",
       terms: "admin users members",
+    }, {
+      label: "Contact inbox",
+      href: "/admin/inbox",
+      terms: "admin support messages",
     }]
     : destinations;
   return commands.filter(({ label, terms: aliases }) =>

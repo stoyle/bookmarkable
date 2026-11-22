@@ -10,7 +10,7 @@ let { data }: PageProps = $props();
 
 <main class="reader">
   <header class="reader-heading">
-    <p><a href="/login">Sign in</a>{#if data.document} · <a href="/legal">All policies</a>{/if}</p>
+    <p><a href="/login">Sign in</a>{#if data.document} · <a href="/legal">All policies</a>{/if} · <a href="/contact">Contact</a></p>
     <h1>{data.document?.title ?? "Policies"}</h1>
   </header>
   {#if data.document}

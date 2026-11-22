@@ -41,6 +41,7 @@ async function copyInvitation(link: string) {
 <main class="reader account-page">
   <header class="reader-heading">
     <h1>Invitations</h1>
+    <a href="/admin/inbox" class="button quiet">Contact inbox{data.unreadContacts ? ` (${data.unreadContacts} unread)` : ""}</a>
   </header>
   {#if !data.recent}
     <p><a href="/login?next=%2Fadmin">Sign in again to manage invitations, accounts, and sessions</a>.</p>

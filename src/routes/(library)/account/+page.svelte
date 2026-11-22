@@ -140,6 +140,7 @@ async function addPasskey() {
       <li><a href="/legal/terms">Terms of service</a></li>
       <li><a href="/legal/privacy">Privacy notice</a></li>
       <li><a href="/legal/cookies">Cookies and browser storage</a></li>
+      <li><a href="/contact">Contact</a></li>
     </ul>
   </section>
 </main>

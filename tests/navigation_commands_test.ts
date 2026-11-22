@@ -24,4 +24,10 @@ Deno.test("command palette only offers admin links to admins", () => {
     "/?q=admin",
   ]);
   assert.equal(paletteCommands("admin", true)[0].href, "/admin");
+  assert.equal(paletteCommands("contact inbox", true)[0].href, "/admin/inbox");
+  assert.ok(
+    paletteCommands("contact inbox", false).every(({ href }) =>
+      href !== "/admin/inbox"
+    ),
+  );
 });

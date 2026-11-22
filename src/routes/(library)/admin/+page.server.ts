@@ -13,6 +13,7 @@ import {
 } from "#lib/server/accounts.ts";
 import { accountUsage } from "#lib/server/account-usage.ts";
 import { updateDeletionSchedule } from "#lib/server/account-deletion.ts";
+import { unreadContactCount } from "#lib/server/contact-messages.ts";
 import { database } from "#lib/server/db.ts";
 import { revokeAccountSessions } from "#lib/server/sessions.ts";
 import { securityEvent } from "#lib/server/security-events.ts";
@@ -32,7 +33,7 @@ function requireRecentAdmin(account?: Account) {
 export const load: PageServerLoad = async ({ locals }) => {
   const admin = requireAdmin(locals.account);
   const db = database();
-  const [invites, accounts, keys] = await Promise.all([
+  const [invites, accounts, keys, unreadContacts] = await Promise.all([
     db.query<
       {
         token_hash: string;
@@ -47,9 +48,11 @@ export const load: PageServerLoad = async ({ locals }) => {
     ),
     accountUsage(),
     db.query("SELECT id FROM app_passkeys WHERE user_id = $1", [admin.id]),
+    unreadContactCount(),
   ]);
   return {
     invitations: invites.rows,
+    unreadContacts,
     accounts,
     ready: admin.development || keys.rows.length >= 2,
     canRevokeSessions: Boolean(admin.sessionId),

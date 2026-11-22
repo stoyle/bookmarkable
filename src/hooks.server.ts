@@ -24,6 +24,7 @@ import {
   loadPublisherDomains,
   refreshPublisherDomains,
 } from "#lib/server/publisher-domains.ts";
+import { expireContactMessages } from "#lib/server/contact-messages.ts";
 import { deleteDueMemberAccounts } from "#lib/server/account-deletion.ts";
 import {
   appAssetPolicy,
@@ -34,6 +35,9 @@ import {
 function cleanupExpiredData() {
   void purgeExpiredTrash().catch(() => console.error("Trash cleanup failed."));
   void expireAuthData().catch(() => console.error("Sign-in cleanup failed."));
+  void expireContactMessages().catch(() =>
+    console.error("Contact inbox cleanup failed.")
+  );
   void deleteDueMemberAccounts().catch(() =>
     console.error("Scheduled account deletion failed.")
   );
@@ -96,9 +100,10 @@ export const handleError: HandleServerError = ({ error, event, kind }) => {
 export const handle: Handle = async ({ event, resolve }) => {
   const readingPage = event.request.method === "GET" ||
     event.request.method === "HEAD";
-  const standalonePage = readingPage &&
-    (event.route.id === "/legal/[[document]]" ||
-      event.route.id === "/share/[token]");
+  const contactPage = event.route.id === "/contact";
+  const standalonePage = contactPage ||
+    (readingPage && (event.route.id === "/legal/[[document]]" ||
+      event.route.id === "/share/[token]"));
   let account;
   if (!standalonePage) {
     const session = await accountFromSession(
@@ -144,7 +149,9 @@ export const handle: Handle = async ({ event, resolve }) => {
   // Native POST forms need a real Origin for SvelteKit's CSRF check.
   response.headers.set(
     "Referrer-Policy",
-    appDocument && !standalonePage ? "same-origin" : "no-referrer",
+    appDocument && (!standalonePage || contactPage)
+      ? "same-origin"
+      : "no-referrer",
   );
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
