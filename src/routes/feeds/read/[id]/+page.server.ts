@@ -55,6 +55,7 @@ export const load: PageServerLoad = async (
     context: context.size ? `?${context}` : "",
     assetMode,
     style,
+    fullArticle: url.searchParams.get("article") === "1",
     trackerFiltering: preferredTrackerFiltering(cookies),
     resume: url.searchParams.get("resume") === "1",
   };

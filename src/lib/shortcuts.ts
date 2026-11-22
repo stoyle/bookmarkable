@@ -1,3 +1,4 @@
+export const feedLoadArticleKey = "f";
 export const feedBookmarkKeys = { queue: "s", library: "b" } as const;
 
 export const readerNeighborKeys = ["ArrowLeft", "ArrowRight"] as const;

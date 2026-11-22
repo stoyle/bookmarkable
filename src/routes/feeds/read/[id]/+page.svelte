@@ -19,7 +19,7 @@ import {
   switchReaderLayout,
 } from "#lib/reader-assets.ts";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
-import { feedBookmarkKeys } from "#lib/shortcuts.ts";
+import { feedBookmarkKeys, feedLoadArticleKey } from "#lib/shortcuts.ts";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
@@ -41,14 +41,20 @@ let originalFailure = $state<
 let itemId = $derived(data.item.id);
 let mode = $derived(data.assetMode);
 let style = $derived(data.style);
-let cleanUrl = $derived.by(() => {
-  const query = new URLSearchParams(data.context);
-  query.set("style", "reader");
-  return `?${query}`;
-});
+let fullArticle = $derived(data.fullArticle);
+let title = $derived((fullArticle && article?.title) || data.item.title);
+let originalLayout = $derived(
+  fullArticle && style === "original" && !originalFailure,
+);
 let originalUrl = $derived(`/feeds/read/${itemId}/original?assets=${mode}`);
 let failure = $derived(
-  style === "original" ? originalFailure : article?.error ? article : undefined,
+  fullArticle
+    ? (style === "original"
+      ? originalFailure
+      : article?.error
+      ? article
+      : undefined)
+    : undefined,
 );
 let liveRestriction = $derived(
   allowsLiveArticle(failure?.publisherRestriction)
@@ -60,27 +66,39 @@ let backLink: HTMLAnchorElement;
 let previousLink = $state<HTMLAnchorElement>();
 let nextLink = $state<HTMLAnchorElement>();
 let originalLink: HTMLAnchorElement | undefined;
+let loadArticleLink = $state<HTMLAnchorElement>();
 let stateButton: HTMLButtonElement | undefined;
 let saveForLater = $state<HTMLButtonElement>();
 let addToLibrary = $state<HTMLButtonElement>();
 let saving = $state(false);
 let mounted = $state(false);
-let visible = $state(false);
-let lastWarm = "";
-let displayedView = $state("");
-let viewKey = $derived(`${itemId}:${mode}:${style}`);
 let slowOriginal = $state(false);
 let frame = $state<HTMLIFrameElement>();
 let loadedFrame = $state<HTMLIFrameElement>();
 let modePicker = $state<HTMLDetailsElement>();
 let openedItem = $state<string>();
 let resume = $derived(data.resume);
-let actionContext = $derived(data.context ? `&${data.context.slice(1)}` : "");
-let assetAction = $derived.by(() => {
+function viewQuery(full: boolean) {
   const query = new URLSearchParams(data.context);
-  if (openedItem === itemId) query.set("resume", "1");
+  if (openedItem === itemId || resume) query.set("resume", "1");
+  if (full) query.set("article", "1");
+  return query;
+}
+function querySuffix(query: URLSearchParams, prefix = "?") {
+  return query.size ? `${prefix}${query}` : "";
+}
+let articleUrl = $derived(itemUrl(itemId, querySuffix(viewQuery(true))));
+let feedUrl = $derived(itemUrl(itemId, querySuffix(viewQuery(false))));
+let actionContext = $derived(querySuffix(viewQuery(fullArticle), "&"));
+let cleanUrl = $derived.by(() => {
+  const query = viewQuery(true);
+  query.set("style", "reader");
+  return `?${query}`;
+});
+let assetAction = $derived.by(() => {
+  const query = viewQuery(fullArticle);
   if (liveRestriction) query.set("style", "reader");
-  return `?/readerAssets${query.size ? `&${query}` : ""}`;
+  return `?/readerAssets${querySuffix(query, "&")}`;
 });
 let date = $derived(
   new Intl.DateTimeFormat("en", {
@@ -89,56 +107,12 @@ let date = $derived(
   }),
 );
 
-function itemUrl(id: string) {
-  return `/feeds/read/${id}${data.context}`;
-}
-
-function trackVisibility() {
-  visible = document.visibilityState === "visible";
+function itemUrl(id: string, context = data.context) {
+  return `/feeds/read/${id}${context}`;
 }
 
 onMount(() => {
   mounted = true;
-  trackVisibility();
-});
-
-let warmUrl = $derived.by(() => {
-  if (displayedView !== viewKey || liveRestriction) return;
-  const query = new URLSearchParams({ assets: mode, layout: style });
-  for (const neighbor of [data.item.next_id, data.item.previous_id]) {
-    if (neighbor) query.append("warm", neighbor);
-  }
-  if (query.has("warm")) return `/feeds/read/${itemId}/document?${query}`;
-});
-
-$effect(() => {
-  const key = warmUrl;
-  if (!visible || !key || key === lastWarm) return;
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout>;
-  async function warm(key: string, attempt: number) {
-    try {
-      const response = await fetch(key, {
-        method: "POST",
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted) return;
-      if (response.ok) lastWarm = key;
-      else if (response.status === 429 && attempt < 3) {
-        timer = setTimeout(
-          () => void warm(key, attempt + 1),
-          1000 * 2 ** attempt,
-        );
-      }
-    } catch {
-      // Warming is opportunistic. Reading is still available if it fails.
-    }
-  }
-  void warm(key, 0);
-  return () => {
-    controller.abort();
-    clearTimeout(timer);
-  };
 });
 
 function activate(element?: HTMLAnchorElement | HTMLButtonElement) {
@@ -155,6 +129,7 @@ const shortcuts = {
   ArrowRight: () => activate(nextLink),
   ArrowLeft: () => activate(previousLink),
   o: () => activate(originalLink),
+  [feedLoadArticleKey]: () => activate(loadArticleLink),
   m: () => activate(stateButton),
   l: () => switchReaderLayout(modePicker),
   [feedBookmarkKeys.queue]: () => !saving && activate(saveForLater),
@@ -169,15 +144,14 @@ const shortcuts = {
 
 $effect(() => {
   originalUrl;
+  fullArticle;
   retry;
   slowOriginal = false;
   originalFailure = undefined;
-  if (!mounted || style !== "original") return;
-  const current = viewKey;
+  if (!mounted || !fullArticle || style !== "original") return;
   const timeout = window.setTimeout(() => {
     if (!frame || frame !== loadedFrame) {
       slowOriginal = true;
-      displayedView = current;
     }
   }, 22_000);
   return () => window.clearTimeout(timeout);
@@ -190,7 +164,6 @@ function receiveOriginalFailure(event: MessageEvent) {
     event.data.itemId !== itemId ||
     typeof event.data.error !== "string"
   ) return;
-  displayedView = viewKey;
   originalFailure = {
     error: event.data.error,
     publisherRestriction: typeof event.data.publisherRestriction === "string"
@@ -205,8 +178,7 @@ $effect(() => {
   retry;
   const continuing = resume || untrack(() => openedItem === id);
   if (continuing) openedItem = id;
-  const layout = style;
-  const current = viewKey;
+  const layout = fullArticle ? style : "feed";
   const query = new URLSearchParams({
     assets,
     layout,
@@ -214,7 +186,7 @@ $effect(() => {
   });
   const controller = new AbortController();
   article = undefined;
-  if (layout === "original" && continuing) return;
+  if (layout !== "reader" && continuing) return;
   void (async () => {
     try {
       const response = await fetch(`/feeds/read/${id}/document?${query}`, {
@@ -224,7 +196,6 @@ $effect(() => {
       const result = await response.json();
       controller.signal.throwIfAborted();
       article = result;
-      if (layout === "reader") displayedView = current;
       if (result.read) {
         openedItem = id;
         void invalidate("app:feeds");
@@ -232,7 +203,6 @@ $effect(() => {
     } catch {
       if (!controller.signal.aborted) {
         article = { error: "Reader couldn’t load this article." };
-        if (layout === "reader") displayedView = current;
       }
     }
   })();
@@ -241,13 +211,12 @@ $effect(() => {
 </script>
 
 <svelte:head>
-  <title>{article?.title || data.item.title} · Bookmarkable</title>
+  <title>{title} · Bookmarkable</title>
 </svelte:head>
 <svelte:window onmessage={receiveOriginalFailure} />
-<svelte:document onvisibilitychange={trackVisibility} />
 
-<div class:original-feed-reader={style === "original" && !originalFailure}>
-<div class="reader-chrome" use:mobileReaderToolbar={style === "original" && !originalFailure ? frame : undefined}>
+<div class:original-feed-reader={originalLayout}>
+<div class="reader-chrome" use:mobileReaderToolbar={originalLayout ? frame : undefined}>
 <nav class="reader-bar feed-reader-nav" aria-label="Feed reader navigation">
   <a class="reader-back" href={data.back} bind:this={backLink}
     data-sveltekit-reload aria-keyshortcuts="Escape">
@@ -271,7 +240,7 @@ $effect(() => {
   </div>
 </nav>
 
-{#if style === "original" && !originalFailure}
+{#if originalLayout}
   <div class="feed-original-actions">
     {@render articleActions()}
     {@render feedback()}
@@ -279,7 +248,7 @@ $effect(() => {
 {/if}
 </div>
 
-{#if style === "original" && !originalFailure}
+{#if originalLayout}
   <main class="original-page">
     <h1 class="visually-hidden">{data.item.title}</h1>
     {#if !frame || loadedFrame !== frame}
@@ -296,10 +265,9 @@ $effect(() => {
     {/if}
     {#if mounted && !slowOriginal}
     {#key `${originalUrl}:${retry}`}
-      <iframe bind:this={frame} data-feed-view={viewKey} onload={(event) => {
+      <iframe bind:this={frame} onload={(event) => {
         if (!(event.currentTarget instanceof HTMLIFrameElement)) return;
         loadedFrame = event.currentTarget;
-        displayedView = loadedFrame.dataset.feedView ?? "";
       }} src={originalUrl} title={`Original layout for ${data.item.title}`}
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
     {/key}
@@ -313,14 +281,19 @@ $effect(() => {
       <span aria-hidden="true">·</span>
       <time datetime={data.item.displayed_at.toISOString()}>{date.format(data.item.displayed_at)}</time>
     </p>
-    <h1>{article?.title || data.item.title}</h1>
-    {#if article?.byline}<p>{article.byline}</p>{/if}
+    <h1>{title}</h1>
+    {#if fullArticle && article?.byline}<p>{article.byline}</p>{/if}
     {@render articleActions()}
     {@render feedback()}
   </header>
 
-  {#if article?.blocked?.length}<ReaderAssetNotice blocked={article.blocked} />{/if}
-  {#if article?.html}
+  {#if fullArticle && article?.blocked?.length}<ReaderAssetNotice blocked={article.blocked} />{/if}
+  {#if !fullArticle}
+    {@render feedExcerpt()}
+    {#if !feedText}<p>This item doesn’t include any feed text.</p>{/if}
+    <a class="button primary" href={articleUrl} bind:this={loadArticleLink}
+      aria-keyshortcuts={feedLoadArticleKey.toUpperCase()}>Load full article</a>
+  {:else if article?.html}
     <article class="article-body">{@html article.html}</article>
   {:else if liveRestriction}
     <LiveArticle endpoint={`/feeds/read/${itemId}/live`} originalUrl={data.item.url}
@@ -356,6 +329,7 @@ $effect(() => {
 
 {#snippet articleActions()}
 <div class="utility-nav feed-reader-actions">
+      {#if fullArticle}<a class="button quiet" href={feedUrl}>Show feed text</a>{/if}
       <a class="button quiet" href={data.item.url} target="_blank" rel="noreferrer" bind:this={originalLink} aria-keyshortcuts="O">
         <Icon name="external" size={14} /> Open original
       </a>

@@ -24,6 +24,7 @@ import {
   unsubscribeFromFeed,
 } from "../src/lib/server/feeds.ts";
 import { ownerId, withLibrary } from "../src/lib/server/library-db.ts";
+import { POST as openFeedDocument } from "../src/routes/feeds/read/[id]/document/+server.ts";
 
 const subscriber = "45c1ed09-030a-44cb-9197-56d6f4f5046b";
 const feedUrl = "https://feeds.example.org/feed.xml";
@@ -84,7 +85,33 @@ try {
       (await feedReadingItem(entry.id, id))?.reader_text,
       "Full feed entry 1.",
     );
-    assert.equal((await markFeedItem(entry.id, true))?.url, article);
+    function openDocument(query: URLSearchParams) {
+      const url = new URL(
+        `https://bookmarkable.test/feeds/read/${entry.id}/document?${query}`,
+      );
+      const request = new Request(url, {
+        method: "POST",
+        headers: { origin: url.origin },
+      });
+      return openFeedDocument(
+        {
+          url,
+          request,
+          params: { id: entry.id },
+          locals: { account: { id: subscriber } },
+        } as Parameters<typeof openFeedDocument>[0],
+      );
+    }
+    assert.equal(
+      (await openDocument(new URLSearchParams({ warm: older.id }))).status,
+      204,
+    );
+    assert.equal(await feedUnreadCount(), 2);
+    const feedDocument = await openDocument(
+      new URLSearchParams({ layout: "feed" }),
+    );
+    assert.equal(feedDocument.status, 200);
+    assert.deepEqual(await feedDocument.json(), { read: true });
     assert.equal((await feedInbox(id, "unread", 1)).items.length, 1);
     assert.equal((await refresh()).checked, 0);
     assert.ok(await createFeedFolder("Reading"));

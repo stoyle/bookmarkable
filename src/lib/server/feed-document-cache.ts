@@ -1,13 +1,10 @@
-import { addAbortListener } from "node:events";
 import { setTimeout } from "node:timers";
 import { extractArticle, extractOriginalArticle } from "./article.ts";
-import { publisherCaptureNotice } from "../publisher-capture-notice.ts";
-import { fetchPublicPage, PublicDownloadError } from "./public-url.ts";
+import { fetchPublicPage } from "./public-url.ts";
 import { publisherCache, publisherExpiry } from "./publisher-cache.ts";
 
 export type FeedDocumentKind = "original" | "reader" | "private";
 const lifetime = 5 * 60_000;
-const foregroundWait = 250;
 const capacity = 10 * 1024 * 1024;
 const maximumEntries = 24;
 
@@ -57,10 +54,6 @@ export function createFeedDocumentCache(
       size: number;
       timer: ReturnType<typeof setTimeout>;
     }
-  >();
-  const warming = new Map<
-    string,
-    { result: Promise<Prepared>; controller: AbortController }
   >();
   let bytes = 0;
 
@@ -122,55 +115,10 @@ export function createFeedDocumentCache(
       const key = JSON.stringify([account, url, kind]);
       const hit = cached(key);
       if (hit) return hit;
-      const pending = warming.get(key);
-      if (pending) {
-        // Give nearly complete work a chance to finish, but don't delay a
-        // fresh foreground download behind a slow speculative request.
-        const wait = AbortSignal.any([
-          signal,
-          AbortSignal.timeout(foregroundWait),
-        ]);
-        let listener: Disposable | undefined;
-        try {
-          const abort = new Promise<never>((_, reject) => {
-            listener = addAbortListener(wait, () => reject(wait.reason));
-          });
-          const result = await Promise.race([pending.result, abort]);
-          signal.throwIfAborted();
-          if (result.expires > now()) return result.document;
-        } catch (error) {
-          signal.throwIfAborted();
-          if (
-            error instanceof PublicDownloadError &&
-            (error.verificationRequired || error.code === "http_403" ||
-              error.code === "http_429" || publisherCaptureNotice(error.code))
-          ) throw error;
-          pending.controller.abort();
-        } finally {
-          listener?.[Symbol.dispose]();
-        }
-      }
       const result = await load(url, kind, signal);
       signal.throwIfAborted();
       store(key, result);
       return result.document;
-    },
-
-    async warm(account: string, url: string, kind: FeedDocumentKind) {
-      const key = JSON.stringify([account, url, kind]);
-      if (cached(key) || warming.has(key)) return;
-      const controller = new AbortController();
-      const pending = load(url, kind, controller.signal).then((result) => {
-        controller.signal.throwIfAborted();
-        store(key, result);
-        return result;
-      });
-      warming.set(key, { result: pending, controller });
-      try {
-        await pending;
-      } finally {
-        warming.delete(key);
-      }
     },
   };
 }

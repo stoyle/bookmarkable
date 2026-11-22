@@ -170,14 +170,6 @@ export async function findFeedThumbnailUrl(id: string) {
   return rows[0]?.thumbnail_url ?? null;
 }
 
-export async function feedItemSources(ids: string[]) {
-  const { rows } = await libraryQuery<Pick<Item, "id" | "url">>(
-    "SELECT id, url FROM feed_items WHERE id = ANY($1::uuid[])",
-    [ids],
-  );
-  return new Map(rows.map(({ id, url }) => [id, url]));
-}
-
 export async function markFeedItem(id: string, read: boolean) {
   return (await libraryQuery<Pick<Item, "url">>(
     `UPDATE feed_items SET read_at = CASE WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END

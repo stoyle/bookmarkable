@@ -9,6 +9,7 @@ import {
 import { assetModes } from "./reader-assets.ts";
 import {
   feedBookmarkKeys,
+  feedLoadArticleKey,
   savedReaderFrameKeys,
   shortcutKey,
 } from "./shortcuts.ts";
@@ -101,6 +102,7 @@ const feedGroups = [
         label: "Add to Library",
       },
       { keys: ["M"], label: "Mark read or unread" },
+      { keys: [feedLoadArticleKey.toUpperCase()], label: "Load full article" },
       { keys: ["L"], label: "Switch article layout" },
       { keys: ["O"], label: "Open original" },
       ...modeShortcuts,
