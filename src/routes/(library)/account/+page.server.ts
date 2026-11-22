@@ -5,6 +5,7 @@ import { deleteMemberAccount } from "#lib/server/account-deletion.ts";
 import {
   accountCookieOptions,
   ceremonyCookie,
+  developmentRoleCookie,
   sessionCookie,
 } from "#lib/server/accounts.ts";
 import { database } from "#lib/server/db.ts";
@@ -26,6 +27,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   ]);
   return {
     account,
+    developmentRole: locals.developmentRole,
     passkeys,
     captureBytes: rows[0].bytes,
     sessions,
@@ -33,6 +35,19 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
+  developmentRole: async ({ cookies, locals, request, url }) => {
+    if (!dev || !locals.developmentRole) error(404, "Page not found.");
+    if (request.headers.get("origin") !== url.origin) {
+      error(403, "Invalid origin.");
+    }
+    const role = (await request.formData()).get("role");
+    if (role !== "admin" && role !== "member") error(400, "Invalid role.");
+    const options = accountCookieOptions(dev, url);
+    if (role === "member") cookies.set(developmentRoleCookie, role, options);
+    else cookies.delete(developmentRoleCookie, options);
+    redirect(303, "/account");
+  },
+
   revokeSession: async ({ locals, request }) => {
     const account = locals.account;
     if (!account?.sessionId) error(404, "Page not found.");

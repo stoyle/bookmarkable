@@ -80,6 +80,20 @@ export function developmentUserForRequest(
     : undefined;
 }
 
+export const developmentRoleCookie = "bookmarkable-development-role";
+
+export function developmentRolePreview(
+  selection: string | undefined,
+  account: Account | undefined,
+  requested: string | undefined,
+): Account["role"] | undefined {
+  if (
+    selection !== "owner" || !account?.development || account.sessionId ||
+    account.id !== ownerId || account.role !== "admin"
+  ) return undefined;
+  return requested === "member" ? "member" : "admin";
+}
+
 export async function accountFromSession(token?: string) {
   if (!token || !tokenPattern.test(token)) return undefined;
   const { rows } = await database().query<Account>(

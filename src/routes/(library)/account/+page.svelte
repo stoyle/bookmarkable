@@ -53,7 +53,19 @@ async function addPasskey() {
     <a class="button quiet" href={tourPath("welcome", true)}>Restart the tour</a>
   </section>
   {#if data.account.development}
-    <p>This is a local development session.</p>
+    {#if data.developmentRole}
+      <section class="account-section">
+        <h2>Local role preview</h2>
+        <p>Previewing the {data.developmentRole === "admin" ? "Admin" : "Member"} view with your local library and feeds.</p>
+        <form method="POST" action="?/developmentRole">
+          <button class="button quiet" name="role" value={data.developmentRole === "admin" ? "member" : "admin"}>
+            {data.developmentRole === "admin" ? "Switch to Member" : "Switch to Admin"}
+          </button>
+        </form>
+      </section>
+    {:else}
+      <p>This is a local development session.</p>
+    {/if}
   {:else}
     <section class="account-section">
       <h2>Sessions</h2>

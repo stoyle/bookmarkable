@@ -14,6 +14,8 @@ import {
   accountFromSession,
   authOrigin,
   developmentAccount,
+  developmentRoleCookie,
+  developmentRolePreview,
   developmentUserForRequest,
   expireAuthData,
   registerSetupInvite,
@@ -130,6 +132,17 @@ export const handle: Handle = async ({ event, resolve }) => {
     );
     account = session ??
       (selection ? await developmentAccount(selection) : undefined);
+    if (!session && account) {
+      const role = developmentRolePreview(
+        selection,
+        account,
+        event.cookies.get(developmentRoleCookie),
+      );
+      if (role) {
+        event.locals.developmentRole = role;
+        account = { ...account, role };
+      }
+    }
   }
   event.locals.account = account;
   const path = event.url.pathname;

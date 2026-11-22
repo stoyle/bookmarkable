@@ -264,7 +264,9 @@ capture. The standalone production server has read access to its build and
 dependencies, with no write, subprocess, or native-addon permissions.
 
 The server tasks bind to loopback. By default, `mise run dev` with the provided
-local database opens the owner library without a sign-in prompt. Use
+local database opens the owner library without a sign-in prompt. Switch between
+Admin and Member in Account. Both roles use the same local library and feeds.
+Real sign-in sessions and production have no role switch. Use
 `BOOKMARKABLE_DEV_USER=demo mise run dev` for an isolated local library, or
 `BOOKMARKABLE_DEV_USER=off mise run dev` to exercise sign-out and signed-out
 navigation. Invite links open on `localhost` so you can test registration from a

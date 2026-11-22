@@ -4,6 +4,7 @@ declare global {
   namespace App {
     interface Locals {
       account?: Account;
+      developmentRole?: Account["role"];
     }
   }
 }
