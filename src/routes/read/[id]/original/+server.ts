@@ -146,7 +146,7 @@ export const GET: RequestHandler = async (
     const nonce = randomBytes(18).toString("base64");
     return new Response(
       attachReaderFrameTracking(
-        "<!doctype html><html><head><meta charset=utf-8></head><body><p>Original layout is unavailable. Try Reader view or open the publisher’s site.</p></body></html>",
+        "<!doctype html><html><head><meta charset=utf-8></head><body><p>Original layout is unavailable. Try Private mode or open the publisher’s site.</p></body></html>",
         url.origin,
         nonce,
       ),

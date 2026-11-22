@@ -44,12 +44,5 @@ export function readerAssetShortcuts(
     },
   ]));
 }
-export function switchReaderLayout(picker?: HTMLDetailsElement) {
-  const button = picker?.querySelector<HTMLButtonElement>(
-    'button[name="style"][aria-pressed="false"]',
-  );
-  if (!button || button.disabled) return false;
-  button.click();
-}
-
+export const feedFrameReadyEvent = "bookmarkable-feed-ready";
 export const feedFrameFailureEvent = "bookmarkable-feed-unavailable";

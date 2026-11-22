@@ -18,7 +18,7 @@ import type { RequestHandler } from "./$types";
 const slot = requestSlots(2);
 
 const unavailableMessage =
-  "Original layout is unavailable. Try Reader view or open the article on the publisher’s site.";
+  "Original layout is unavailable. Try Private mode or open the article on the publisher’s site.";
 
 function unavailable(
   status: number,

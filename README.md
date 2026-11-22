@@ -61,23 +61,20 @@ that queue to use **Read & next**, or use **Mark read** to remove it from the
 queue. **Mark unread** puts an active bookmark back in the queue. The back arrow
 returns you to the list you came from.
 
-Private copies open in **Original layout** when available. It keeps the
-publisher's article styling and loads its stylesheets, images, and fonts in a
-sandboxed frame. Bookmarkable hides the publisher's site menu and footer.
-**Reader view** opens the extracted article. Choose a layout, publisher asset
-mode, or tracker filtering from the layout dropdown in the reader toolbar.
-Switching layouts saves your preference for that browser. On small screens the
-dropdown uses an icon. Both layouts have **Open original** and **Keyboard
-shortcuts** under **Article options**. On a keyboard, press **?** to open the
-shortcuts guide.
+Choose **Private**, **Proxied**, or **Direct** in the **Reader mode** menu.
+Private shows the extracted article as text. Proxied and Direct show the
+publisher’s layout in a sandboxed frame. Proxied loads publisher assets through
+Bookmarkable, and Direct loads them from the publisher. Use the same menu to
+toggle tracker filtering. Press **1**, **2**, or **3** to switch modes, or **?**
+to open the shortcuts guide.
 
 Reopening an unread article from **Read later** restores its position in the
 live view or in the selected saved version and layout. Use **Previous** and
 **Next** to browse in the originating list's order and keep each article's read
 status. In **Read later**, **Read & next** marks the current article read before
-moving on. Press **N** or **P** to browse, **R** to read and advance, **L** to
-switch layouts, **H** for Passages, and **A** for Article options. In Original
-layout, focus the reader toolbar to use the shortcuts.
+moving on. Press **N** or **P** to browse, **R** to read and advance, **H** for
+Passages, and **A** for Article options. In Original layout, focus the reader
+toolbar to use the shortcuts.
 
 **Continue reading** opens the most recent unfinished article. Use **Show
 reading progress** in **Article options** to control the toolbar's progress
@@ -85,12 +82,10 @@ display. Turn on **Mark read at the end** there to mark the current version read
 when you scroll to the bottom in **Reader view**. Both preferences are stored
 per browser. Automatic marking starts off.
 
-Bookmarks without a private copy load the article live. Proxied and Direct
-support publisher assets in both Reader view and Original layout. Private mode
-shows text only. Bookmarkable fetches preview metadata and estimates reading
-time in the background. It can keep the current live article and its next and
-previous article in memory for up to five minutes to speed up navigation,
-subject to publisher cache instructions.
+Bookmarks without a private copy load the article live. Bookmarkable fetches
+preview metadata and estimates reading time in the background. It can keep the
+current live article and its next and previous article in memory for up to five
+minutes to speed up navigation, subject to publisher cache instructions.
 
 Select text in **Private mode** and choose **Highlight selection** to save the
 quote and its position in a live article. Open **Passages** to read saved
@@ -157,10 +152,10 @@ still in Trash are included. Publisher assets are referenced by URL.
 a feed URL or import an OPML subscription list from another feed reader. While
 Bookmarkable is open in a visible tab, due feeds refresh in the background.
 Opening an item shows the feed text and marks it read. Choose **Load full
-article** or press **F** to fetch the publisher’s article. **Save to Read
-later** and **Add to Library** both save the linked article as a bookmark. The
-first also adds it to your reading queue. Each feed keeps up to 500 of its most
-recent items.
+article**, press **F**, or pick a reader mode to fetch the publisher’s article.
+**Save to Read later** and **Add to Library** both save the linked article as a
+bookmark. The first also adds it to your reading queue. Each feed keeps up to
+500 of its most recent items.
 
 **Import bookmarks** previews Pinboard JSON or XML, browser bookmark HTML, and
 plain URL lists. In Pinboard, choose **Settings → Backup → JSON** to preserve

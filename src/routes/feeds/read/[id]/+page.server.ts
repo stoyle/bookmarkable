@@ -3,7 +3,7 @@ import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
 import { feedView } from "#lib/feed-view.ts";
 import { feedDay } from "#lib/server/feed-day.ts";
-import { feedReaderStyle, readerStyle } from "#lib/reader-style.ts";
+import { layoutForReaderMode } from "#lib/reader-style.ts";
 import { readerAssets } from "#lib/reader-assets.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
 import { feedReadingItem } from "#lib/server/feeds.ts";
@@ -41,12 +41,9 @@ export const load: PageServerLoad = async (
   }
   const back = context.size ? `/feeds?${context}` : "/feeds";
   const assetMode = feedReaderAssets(url, cookies);
-  const style = feedReaderStyle(url.searchParams.get("style"), assetMode);
+  const style = layoutForReaderMode(assetMode);
   if (assetMode !== "private") {
     context.set("assets", assetMode);
-  }
-  if (url.searchParams.get("style") === "reader") {
-    context.set("style", "reader");
   }
   return {
     item,
@@ -63,25 +60,19 @@ export const load: PageServerLoad = async (
 
 export const actions: Actions = {
   ...feedItemActions,
-  style: async ({ request, url, cookies }) => {
-    const style = readerStyle((await request.formData()).get("style"));
-    if (!style || feedReaderAssets(url, cookies) === "private") {
-      return fail(400, { error: "Choose a layout for this reader mode." });
-    }
-    url.searchParams.delete("/style");
-    url.searchParams.set("style", style);
-    redirect(303, url.pathname + url.search);
-  },
   readerAssets: async ({ request, cookies, url }) => {
     const fields = await request.formData();
     const mode = readerAssets(fields.get("mode"));
     const filter = fields.get("filter");
     if (mode === "direct") allowDirectFeedAssets(cookies);
-    if (mode) url.searchParams.set("assets", mode);
-    else if (filter === "on" || filter === "off") {
+    if (mode) {
+      url.searchParams.set("assets", mode);
+      url.searchParams.set("article", "1");
+    } else if (filter === "on" || filter === "off") {
       saveReaderPreferences(cookies, fields);
     } else return fail(400, { error: "Choose a reader mode." });
     url.searchParams.delete("/readerAssets");
+    url.searchParams.delete("style");
     redirect(303, url.pathname + url.search);
   },
 };

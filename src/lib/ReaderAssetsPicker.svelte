@@ -4,15 +4,12 @@ import Icon from "./Icon.svelte";
 import { focusAdjacent } from "./shortcuts.ts";
 import { dismissiblePopup } from "./popup-dismissal.ts";
 import { assetModes, type ReaderAssets } from "./reader-assets.ts";
-import type { ReaderStyle } from "./reader-style.ts";
 
 let {
   action,
   mode,
   filtering,
-  layout,
-  showMode = false,
-  liveTextOnly = false,
+  toolbar = false,
   onToggle,
   element = $bindable<HTMLDetailsElement>(),
   open = $bindable(false),
@@ -20,32 +17,13 @@ let {
   action: string;
   mode: ReaderAssets;
   filtering: boolean;
-  layout?: { current: ReaderStyle; action?: string };
-  showMode?: boolean;
-  liveTextOnly?: boolean;
+  toolbar?: boolean;
   onToggle?: () => void;
   element?: HTMLDetailsElement;
   open?: boolean;
 } = $props();
-const layouts = [
-  { value: "reader", label: "Reader view" },
-  { value: "original", label: "Original layout" },
-] as const;
-let modeLabel = $derived(assetModes.find(({ value }) => value === mode)?.label);
-let current = $derived(
-  liveTextOnly
-    ? "Live text"
-    : layout
-    ? mode === "private"
-      ? "Private Reader"
-      : showMode
-      ? modeLabel
-      : layouts.find(({ value }) => value === layout.current)?.label
-    : modeLabel,
-);
-let menuLabel = $derived(
-  layout ? "Reader layout and privacy" : "Reader privacy",
-);
+let current = $derived(assetModes.find(({ value }) => value === mode)?.label);
+let menuLabel = $derived(toolbar ? "Reader mode" : "Reader privacy");
 let panel: HTMLDivElement;
 let changingAssets = $state(false);
 let assetError = $state("");
@@ -72,7 +50,7 @@ function alignPanel() {
   if (!element?.open || !panel) return;
   const anchor = element.getBoundingClientRect();
   const right = document.documentElement.clientWidth - panel.offsetWidth - 8;
-  const left = layout || matchMedia("(max-width: 700px)").matches
+  const left = toolbar || matchMedia("(max-width: 700px)").matches
     ? anchor.left
     : anchor.right - panel.offsetWidth;
   panel.style.left = `${Math.max(8, Math.min(left, right)) - anchor.left}px`;
@@ -110,36 +88,17 @@ $effect(() => {
 
 <svelte:window onresize={alignPanel} />
 
-<details class="asset-picker" class:toolbar={layout} bind:this={element}
+<details class="asset-picker" class:toolbar bind:this={element}
   bind:open use:dismissiblePopup ontoggle={alignPanel}>
   <summary class="button quiet" title={menuLabel}
     aria-label={`${menuLabel}: ${current}`} onclick={onToggle}>
-    {#if layout}
-      <span class="reader-layout-icon"><Icon name={layout.current === "reader" ? "book" : "sidebar"} size={17} /></span>
+    {#if toolbar}
+      <span class="reader-layout-icon"><Icon name={mode === "private" ? "book" : "sidebar"} size={17} /></span>
     {/if}
-    <span class:reader-layout-label={layout && !showMode}>{current}</span><Icon name="chevron-down" size={14} />
+    <span>{current}</span><Icon name="chevron-down" size={14} />
   </summary>
   <div class="asset-panel" bind:this={panel}>
-    {#if layout?.action}
-      <form method="POST" action={layout.action} aria-label="Article layout"
-        use:enhance={() => async ({ update }) => {
-          await update();
-          open = false;
-          element?.querySelector("summary")?.focus();
-        }}>
-        <span class="section-label">Layout</span>
-        {#each layouts as option (option.value)}
-          <button type="submit" name="style" value={option.value} aria-pressed={option.value === layout.current}
-            aria-keyshortcuts={option.value !== layout.current ? "L" : undefined}>
-            <strong>{option.label}</strong>
-            {#if option.value === layout.current}<Icon name="check" size={16} />{/if}
-          </button>
-        {/each}
-      </form>
-    {/if}
     <form method="POST" {action} aria-label="Publisher assets" use:enhance={changeAssets}>
-    {#if layout}<span class="section-label">Publisher assets</span>{/if}
-    {#if liveTextOnly}<small class="section-label">This publisher allows live text only.</small>{/if}
     {#each assetModes as option (option.value)}
       <button type="submit" name="mode" value={option.value} aria-pressed={option.value === mode} aria-keyshortcuts={option.shortcut} disabled={changingAssets}>
         <span><strong>{option.label}</strong><small>{option.detail}</small></span>
@@ -192,12 +151,6 @@ form {
   display: grid;
   gap: 3px;
   margin: 0;
-}
-.section-label {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
-  padding-inline: 9px;
 }
 form button {
   display: flex;

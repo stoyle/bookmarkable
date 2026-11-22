@@ -10,10 +10,7 @@ import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
-import {
-  readerAssetShortcuts,
-  switchReaderLayout,
-} from "#lib/reader-assets.ts";
+import { readerAssetShortcuts } from "#lib/reader-assets.ts";
 import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
@@ -211,17 +208,14 @@ let comparisonOptions = $derived(
 function readerParams({
   version = data.historical || data.comparison ? data.selected : null,
   compare = data.comparison?.previous ?? null,
-  style,
+  privateView = data.privateView,
 }: {
   version?: number | null;
   compare?: number | null;
-  style?: ReaderStyle;
+  privateView?: boolean;
 } = {}) {
-  const params = new URLSearchParams({
-    from: data.back,
-    style: style ??
-      (data.liveArticle && !data.liveOriginal ? "reader" : data.requestedStyle),
-  });
+  const params = new URLSearchParams({ from: data.back });
+  if (privateView) params.set("assets", "private");
   if (version !== null) params.set("version", String(version));
   if (compare !== null) params.set("compare", String(compare));
   return params;
@@ -535,7 +529,7 @@ afterNavigate(({ from, to }) => {
 function highlightVersion(version: number, passageId?: string) {
   const params = new URLSearchParams({
     from: data.back,
-    style: "reader",
+    assets: "private",
     version: String(version),
   });
   if (passageId) params.set("passage", passageId);
@@ -1009,7 +1003,6 @@ const shortcuts = {
   ArrowLeft: () => browseArticle(data.previousArticle),
   t: editTags,
   r: () => activate(nextReadButton),
-  l: () => switchReaderLayout(layoutMenu),
   h: () => toggleReaderPopover(passagesMenu),
   a: () => toggleReaderPopover(toolsMenu),
   o: () => originalLink.click(),
@@ -1096,8 +1089,7 @@ $effect(() => {
   {/if}
   <div class="reader-actions">
     <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={originalView && !data.liveOriginal && data.originalDirect ? "direct" : data.assetMode}
-      filtering={data.trackerFiltering} showMode bind:element={layoutMenu} bind:open={layoutMenuOpen}
-      layout={{ current: originalView ? "original" : "reader", action: (article.has_original || (data.liveArticle && !data.privateReader)) && !data.comparison ? `?/style&${viewParams}` : undefined }}
+      filtering={data.trackerFiltering} toolbar bind:element={layoutMenu} bind:open={layoutMenuOpen}
       onToggle={() => { copyMenuOpen = false; toolsOpen = false; passagesOpen = false; }} />
     {#if !bookmark.trashed_at && bookmark.latest_version}
       <details class="reader-popover" bind:open={copyMenuOpen} use:dismissiblePopup>
@@ -1318,7 +1310,7 @@ $effect(() => {
           <span role="status">Preparing original layout…</span>
         {/if}
         {#if article.has_reader || data.liveArticle}
-          <a class="button quiet" href={`?${readerParams({ style: "reader" })}`}>Open Reader view</a>
+          <a class="button quiet" href={`?${readerParams({ privateView: true })}`}>Read in Private</a>
         {/if}
       </div>
     {/if}
@@ -1416,7 +1408,10 @@ $effect(() => {
 {#snippet passages()}
   {#if (originalView || data.comparison) && article.has_reader && data.selected}
     <p
-  class="passage-hint"><a href={highlightVersion(data.selected)}>Open Reader view</a> to highlight text.</p>
+  class="passage-hint"><a href={highlightVersion(data.selected)}>Read in Private</a> to highlight text.</p>
+  {:else if originalView && data.liveArticle && liveArticle?.revision}
+    <p
+  class="passage-hint"><a href={`?${readerParams({ privateView: true })}`}>Read in Private</a> to highlight text.</p>
   {:else if !bookmark.trashed_at && (article.article_html || (data.privateReader && liveArticle?.revision))}
     <p class="passage-hint">Select article text to highlight a passage.</p>
   {/if}
@@ -1584,7 +1579,7 @@ $effect(() => {
     {#if data.versions.length > 1}
       <form class="version-form" method="GET">
         <input type="hidden" name="from" value={data.back}>
-        <input type="hidden" name="style" value={data.requestedStyle}>
+        {#if data.privateView}<input type="hidden" name="assets" value="private">{/if}
         <span>Version</span>
         <ChoicePicker name="version" label="Article version" options={versionOptions}
           value={data.historical || data.comparison ? String(data.selected) : ""} inline />
@@ -1597,7 +1592,7 @@ $effect(() => {
         <form class="version-form" method="GET">
           <input type="hidden" name="from" value={data.back}>
           <input type="hidden" name="version" value={data.selected}>
-          <input type="hidden" name="style" value={data.requestedStyle}>
+          {#if data.privateView}<input type="hidden" name="assets" value="private">{/if}
           <span>Compare with</span>
           <ChoicePicker name="compare" label="Compare with" options={comparisonOptions}
             value={String(data.comparison.previous)} inline />

@@ -6,25 +6,12 @@ import {
   restoredOffset,
   scrolledToEnd,
 } from "../src/lib/reading-progress.ts";
-import {
-  feedReaderStyle,
-  preferredReaderStyle,
-} from "../src/lib/reader-style.ts";
+import { layoutForReaderMode } from "../src/lib/reader-style.ts";
 
-Deno.test("reader layout preference yields to an explicit link", () => {
-  assert.equal(preferredReaderStyle(null, null), "original");
-  assert.equal(preferredReaderStyle(null, "reader"), "reader");
-  assert.equal(preferredReaderStyle("original", "reader"), "original");
-  assert.equal(preferredReaderStyle("reader", "original"), "reader");
-  assert.equal(preferredReaderStyle("unknown", "unknown"), "original");
-});
-
-Deno.test("feed modes open publisher layout by default after leaving Private", () => {
-  assert.equal(feedReaderStyle("original", "private"), "reader");
-  for (const mode of ["proxied", "direct"] as const) {
-    assert.equal(feedReaderStyle(null, mode), "original");
-    assert.equal(feedReaderStyle("reader", mode), "reader");
-  }
+Deno.test("reader mode determines the layout for feeds and bookmarks", () => {
+  assert.equal(layoutForReaderMode("private"), "reader");
+  assert.equal(layoutForReaderMode("proxied"), "original");
+  assert.equal(layoutForReaderMode("direct"), "original");
 });
 
 Deno.test("a reading position must be a bounded whole pixel offset", () => {

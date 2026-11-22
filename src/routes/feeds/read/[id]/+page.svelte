@@ -7,16 +7,12 @@ import { mobileReaderToolbar } from "#lib/mobile-reader-toolbar.ts";
 import type { BlockedReaderAsset } from "#lib/reader-asset-notice.ts";
 import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
-import LiveArticle from "#lib/LiveArticle.svelte";
-import {
-  allowsLiveArticle,
-  publisherCaptureNotice,
-} from "#lib/publisher-capture-notice.ts";
+import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import {
   feedFrameFailureEvent,
+  feedFrameReadyEvent,
   readerAssetShortcuts,
-  switchReaderLayout,
 } from "#lib/reader-assets.ts";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { feedBookmarkKeys, feedLoadArticleKey } from "#lib/shortcuts.ts";
@@ -57,11 +53,6 @@ let failure = $derived(
       : undefined)
     : undefined,
 );
-let liveRestriction = $derived(
-  allowsLiveArticle(failure?.publisherRestriction)
-    ? publisherCaptureNotice(failure?.publisherRestriction)
-    : undefined,
-);
 let feedText = $derived(data.item.reader_text || data.item.summary);
 let backLink: HTMLAnchorElement;
 let previousLink = $state<HTMLAnchorElement>();
@@ -91,14 +82,13 @@ function querySuffix(query: URLSearchParams, prefix = "?") {
 let articleUrl = $derived(itemUrl(itemId, querySuffix(viewQuery(true))));
 let feedUrl = $derived(itemUrl(itemId, querySuffix(viewQuery(false))));
 let actionContext = $derived(querySuffix(viewQuery(fullArticle), "&"));
-let cleanUrl = $derived.by(() => {
+let privateUrl = $derived.by(() => {
   const query = viewQuery(true);
-  query.set("style", "reader");
+  query.set("assets", "private");
   return `?${query}`;
 });
 let assetAction = $derived.by(() => {
   const query = viewQuery(fullArticle);
-  if (liveRestriction) query.set("style", "reader");
   return `?/readerAssets${querySuffix(query, "&")}`;
 });
 let date = $derived(
@@ -132,7 +122,6 @@ const shortcuts = {
   o: () => activate(originalLink),
   [feedLoadArticleKey]: () => activate(loadArticleLink),
   m: () => activate(stateButton),
-  l: () => switchReaderLayout(modePicker),
   [feedBookmarkKeys.queue]: () => !saving && activate(saveForLater),
   [feedBookmarkKeys.library]: () => !saving && activate(addToLibrary),
   Escape: () => {
@@ -158,9 +147,15 @@ $effect(() => {
   return () => window.clearTimeout(timeout);
 });
 
-function receiveOriginalFailure(event: MessageEvent) {
+function receiveOriginalStatus(event: MessageEvent) {
   if (
-    event.source !== frame?.contentWindow || event.origin !== "null" ||
+    !frame || event.source !== frame.contentWindow || event.origin !== "null"
+  ) return;
+  if (event.data?.type === feedFrameReadyEvent) {
+    loadedFrame = frame;
+    return;
+  }
+  if (
     event.data?.type !== feedFrameFailureEvent ||
     event.data.itemId !== itemId ||
     typeof event.data.error !== "string"
@@ -214,7 +209,7 @@ $effect(() => {
 <svelte:head>
   <title>{title} · Bookmarkable</title>
 </svelte:head>
-<svelte:window onmessage={receiveOriginalFailure} />
+<svelte:window onmessage={receiveOriginalStatus} />
 
 <div class:original-feed-reader={originalLayout}>
 <div class="reader-chrome" use:mobileReaderToolbar={originalLayout ? frame : undefined}>
@@ -225,8 +220,7 @@ $effect(() => {
   </a>
   <div class="reader-actions">
     <ReaderAssetsPicker action={assetAction} {mode}
-      filtering={data.trackerFiltering} showMode liveTextOnly={Boolean(liveRestriction)} bind:element={modePicker}
-      layout={{ current: liveRestriction ? "reader" : style, action: mode !== "private" && !liveRestriction ? `?/style${actionContext}` : undefined }} />
+      filtering={data.trackerFiltering} toolbar bind:element={modePicker} />
     {#if data.item.previous_id}
       <a class="button icon-only" href={itemUrl(data.item.previous_id)} title="Previous" aria-label="Previous" aria-keyshortcuts="P ArrowLeft" bind:this={previousLink}>
         <span class="reader-chevron previous" aria-hidden="true"></span>
@@ -260,16 +254,16 @@ $effect(() => {
           <span class="reader-asset-spinner" aria-hidden="true"></span>
           <span role="status">Preparing original layout…</span>
         {/if}
-        {#if slowOriginal}<a class="button quiet" href={data.item.url} target="_blank" rel="noreferrer">Open original</a>{/if}
-        <a class="button quiet" href={cleanUrl}>Open Reader view</a>
+        {#if slowOriginal}
+          <button class="button quiet" type="button" onclick={() => retry++}>Retry</button>
+          <a class="button quiet" href={data.item.url} target="_blank" rel="noreferrer">Open original</a>
+        {/if}
+        <a class="button quiet" href={privateUrl} data-sveltekit-reload>Read in Private</a>
       </div>
     {/if}
     {#if mounted && !slowOriginal}
     {#key `${originalUrl}:${retry}`}
-      <iframe bind:this={frame} onload={(event) => {
-        if (!(event.currentTarget instanceof HTMLIFrameElement)) return;
-        loadedFrame = event.currentTarget;
-      }} src={originalUrl} title={`Original layout for ${data.item.title}`}
+      <iframe bind:this={frame} src={originalUrl} title={`Original layout for ${data.item.title}`}
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
     {/key}
     {/if}
@@ -297,9 +291,6 @@ $effect(() => {
   {:else if article?.html}
     {#if article.archiveRestriction}<p class="status">Reading live from the publisher.</p>{/if}
     <article class="article-body">{@html article.html}</article>
-  {:else if liveRestriction}
-    <LiveArticle endpoint={`/feeds/read/${itemId}/live`} originalUrl={data.item.url}
-      heading={data.item.title} restriction={liveRestriction} fallback={feedExcerpt} />
   {:else if failure}
     {@const restriction = publisherCaptureNotice(failure.publisherRestriction)}
     {#if restriction}
@@ -307,6 +298,7 @@ $effect(() => {
     {:else}
       <p class="status" role="status">{failure.error}</p>
     {/if}
+    {#if mode !== "private" && !restriction}<a class="button quiet" href={privateUrl} data-sveltekit-reload>Read in Private</a>{/if}
     {@render feedExcerpt()}
     {#if !restriction || failure.publisherRestriction === "robots_unavailable"}
       <button type="button" class="button quiet" onclick={() => retry++}>Retry</button>

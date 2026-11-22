@@ -3,6 +3,7 @@ import { Buffer } from "node:buffer";
 import { JSDOM } from "jsdom";
 import type { Cookies } from "@sveltejs/kit";
 import {
+  feedFrameReadyEvent,
   legacyPrivateReaderCookie,
   readerAssetsCookie,
   readerAssetShortcuts,
@@ -90,10 +91,9 @@ Deno.test("Original reports its first position before the frame's assets finish 
     window.dispatchEvent(
       new window.KeyboardEvent("keydown", { key: "ArrowLeft", repeat: true }),
     );
-    assert.equal(messages.length, 6);
+    assert.equal(messages.length, 5);
     assert.deepEqual(JSON.parse(JSON.stringify(messages.slice(3))), [
       { type: "bookmarkable-reader-shortcut", key: "t" },
-      { type: "bookmarkable-reader-shortcut", key: "l" },
       { type: "bookmarkable-reader-shortcut", key: "ArrowRight" },
     ]);
     assert.deepEqual(JSON.parse(JSON.stringify(messages[2])), {
@@ -133,7 +133,7 @@ Deno.test("Reader mode shortcuts use the picker’s normal submit buttons", () =
   }
 });
 
-Deno.test("Original feed frame forwards supported shortcuts to the app origin", () => {
+Deno.test("Original feed frame reports readiness and forwards shortcuts to the app origin", () => {
   const origin = "https://bookmarkable.test";
   const dom = new JSDOM(
     attachFeedFrameShortcuts(
@@ -179,11 +179,11 @@ Deno.test("Original feed frame forwards supported shortcuts to the app origin", 
       window.dispatchEvent(new window.KeyboardEvent("keydown", event));
     }
     assert.deepEqual(JSON.parse(JSON.stringify(messages)), [
+      { type: feedFrameReadyEvent },
       { type: "bookmarkable-reader-shortcut", key: "Escape" },
       { type: "bookmarkable-reader-shortcut", key: "o" },
       { type: "bookmarkable-reader-shortcut", key: "s" },
       { type: "bookmarkable-reader-shortcut", key: "b" },
-      { type: "bookmarkable-reader-shortcut", key: "l" },
       { type: "bookmarkable-reader-shortcut", key: "?" },
       { type: "bookmarkable-reader-shortcut", key: "3" },
       { type: "bookmarkable-reader-shortcut", key: "ArrowLeft" },
@@ -223,10 +223,12 @@ Deno.test("a feed frame reports scroll measurements only at phone widths", () =>
     });
     window.eval(window.document.querySelector("script")!.textContent);
     window.dispatchEvent(new window.Event("scroll"));
-    assert.equal(messages.length, 0);
+    assert.deepEqual(JSON.parse(JSON.stringify(messages)), [{
+      type: feedFrameReadyEvent,
+    }]);
     phone = true;
     window.dispatchEvent(new window.Event("scroll"));
-    assert.deepEqual(JSON.parse(JSON.stringify(messages)), [{
+    assert.deepEqual(JSON.parse(JSON.stringify(messages.slice(1))), [{
       type: "bookmarkable-position",
       kind: "scroll",
       extent: 800,

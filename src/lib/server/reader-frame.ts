@@ -1,5 +1,9 @@
 import { commandPaletteEvent } from "../navigation-commands.ts";
-import { assetModes, feedFrameFailureEvent } from "../reader-assets.ts";
+import {
+  assetModes,
+  feedFrameFailureEvent,
+  feedFrameReadyEvent,
+} from "../reader-assets.ts";
 import {
   feedBookmarkKeys,
   readerNeighborKeys,
@@ -74,7 +78,6 @@ export function attachFeedFrameShortcuts(
     "p",
     "m",
     "o",
-    "l",
     ...Object.values(feedBookmarkKeys),
     "Escape",
     "?",
@@ -88,7 +91,10 @@ export function attachFeedFrameShortcuts(
   const script = `<script nonce="${nonce}">${forwardShortcuts(keys, target)}${
     message
       ? `parent.postMessage(${message}, ${target});`
-      : `addEventListener("scroll", () => {
+      : `parent.postMessage({ type: ${
+        JSON.stringify(feedFrameReadyEvent)
+      } }, ${target});
+        addEventListener("scroll", () => {
           if (!matchMedia("(max-width: 700px)").matches) return;
           const root = document.scrollingElement;
           if (!root) return;

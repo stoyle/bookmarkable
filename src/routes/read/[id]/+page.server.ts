@@ -1,11 +1,9 @@
 import { diffWordsWithSpace } from "diff";
 import {
-  preferredReaderStyle,
+  layoutForReaderMode,
   readerProgressCookie,
-  readerStyle,
-  readerStyleCookie,
 } from "#lib/reader-style.ts";
-import { originalDirectParam } from "#lib/reader-assets.ts";
+import { originalDirectParam, readerAssets } from "#lib/reader-assets.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
@@ -68,14 +66,13 @@ export const load: PageServerLoad = async (
 ) => {
   depends("app:reader");
   const id = validId(params.id);
-  const assetMode = preferredReaderAssets(cookies);
+  const privateView = url.searchParams.get("assets") === "private" ||
+    (url.searchParams.get("resume") === "1" &&
+      url.searchParams.get("style") === "reader");
+  const assetMode = privateView ? "private" : preferredReaderAssets(cookies);
   const trackerFiltering = preferredTrackerFiltering(cookies);
   const privateReader = assetMode === "private";
-  const requestedStyle = preferredReaderStyle(
-    url.searchParams.get("style"),
-    cookies.get(readerStyleCookie),
-  );
-  const style = privateReader ? "reader" : requestedStyle;
+  const style = layoutForReaderMode(assetMode);
   const back = libraryReturn(url.searchParams.get("from"));
   const filters = readLibraryFilters(new URL(back, url).searchParams);
   const requested = url.searchParams.get("version") || null;
@@ -183,13 +180,12 @@ export const load: PageServerLoad = async (
       id,
       version: selected,
       source: bookmark.url,
-      mode: assetMode,
+      mode: "private",
       filterTrackers: trackerFiltering,
     })
     : null;
   const liveArticle = !bookmark.trashed_at && selected === null;
-  const liveOriginal = liveArticle &&
-    url.searchParams.get("style") === "original";
+  const liveOriginal = liveArticle && style === "original";
   return {
     bookmark,
     captureRestriction: publisherCaptureNotice(captureRestriction),
@@ -224,7 +220,7 @@ export const load: PageServerLoad = async (
       null,
     showPassages: url.searchParams.get("passages") === "1",
     style,
-    requestedStyle,
+    privateView,
     privateReader,
     assetMode,
     trackerFiltering,
@@ -268,7 +264,6 @@ export const actions: Actions = {
     const command = (await request.formData()).get("mode");
     const query = new URLSearchParams({
       from: libraryReturn(url.searchParams.get("from")),
-      style: "original",
     });
     const version = versionNumber(url.searchParams.get("version"));
     if (version) query.set("version", String(version));
@@ -289,30 +284,18 @@ export const actions: Actions = {
   },
 
   readerAssets: async ({ cookies, request, url }) => {
-    if (!saveReaderPreferences(cookies, await request.formData())) {
+    const fields = await request.formData();
+    if (!saveReaderPreferences(cookies, fields)) {
       return fail(400, { error: "Choose a reader privacy setting." });
     }
     const params = new URLSearchParams(url.searchParams);
     params.delete("/readerAssets");
+    if (readerAssets(fields.get("mode"))) {
+      params.delete("assets");
+      params.delete("style");
+      params.delete(originalDirectParam);
+    }
     redirect(303, `${url.pathname}?${params}`);
-  },
-
-  style: async ({ request, url, cookies }) => {
-    const form = await request.formData();
-    const style = readerStyle(form.get("style"));
-    if (!style) return fail(400, { error: "Choose a valid article layout." });
-    cookies.set(readerStyleCookie, style, {
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-      sameSite: "lax",
-    });
-    const params = new URLSearchParams({
-      from: libraryReturn(url.searchParams.get("from")),
-      style,
-    });
-    const version = versionNumber(url.searchParams.get("version"));
-    if (version) params.set("version", String(version));
-    redirect(303, `?${params}`);
   },
 
   lifecycle: async ({ params, request }) => {

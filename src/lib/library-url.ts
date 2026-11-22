@@ -83,7 +83,7 @@ export function readerUrl(
   const params = new URLSearchParams();
   if (from !== "/") params.set("from", from);
   if (resume) {
-    params.set("style", resume);
+    if (resume === "reader") params.set("assets", "private");
     params.set("resume", "1");
   }
   return `/read/${id}${params.size ? `?${params}` : ""}`;
