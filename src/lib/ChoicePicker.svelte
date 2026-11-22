@@ -29,18 +29,18 @@ let {
 let picker: HTMLDetailsElement;
 let trigger: HTMLElement;
 let searchField: HTMLInputElement | undefined = $state();
-let open = $state(false);
 let query = $state("");
 let { selected, matches, hiddenSelection } = $derived(
   searchChoices(options, value, query),
 );
 
 $effect(() => {
-  if (!open) return;
-  picker.addEventListener("keydown", handleKey);
-  return () => picker.removeEventListener("keydown", handleKey);
+  const element = picker;
+  element.addEventListener("keydown", handleKey);
+  return () => element.removeEventListener("keydown", handleKey);
 });
 
+// Keep the disclosure's native state so a tap before hydration stays open.
 function close() {
   picker.open = false;
   trigger.focus();
@@ -53,7 +53,8 @@ function choose(next: Value) {
 
 function handleKey(event: KeyboardEvent) {
   if (
-    !open || disabled || event.isComposing || event.altKey || event.ctrlKey ||
+    !picker.open || disabled || event.isComposing || event.altKey ||
+    event.ctrlKey ||
     event.metaKey || event.shiftKey
   ) return;
   const input = event.target instanceof HTMLInputElement ? event.target : null;
@@ -91,14 +92,14 @@ function handleKey(event: KeyboardEvent) {
 }
 </script>
 
-<details class="choice-picker" class:inline bind:this={picker} bind:open
+<details class="choice-picker" class:inline bind:this={picker}
   use:dismissiblePopup
   onfocusout={(event) => {
-    if (event.relatedTarget && !picker.contains(event.relatedTarget as Node)) picker.open = false;
+    if (!hrefFor && event.relatedTarget && !picker.contains(event.relatedTarget as Node)) picker.open = false;
   }}
   ontoggle={() => {
-    if (picker.open) searchField?.focus();
-    else query = "";
+    if (!picker.open) query = "";
+    else if (!hrefFor) searchField?.focus();
   }}>
   <summary class="button quiet choice-trigger" bind:this={trigger}
     aria-label={selected ? `${label}: ${selected.label}` : label}
@@ -123,7 +124,7 @@ function handleKey(event: KeyboardEvent) {
         <div class="choice-option">
           {#if hrefFor}
             <a href={hrefFor(option.value)} aria-current={option.value === selected?.value ? "true" : undefined}
-              data-sveltekit-noscroll onclick={close}>{option.label}<Icon name="check" size={15} /></a>
+              data-sveltekit-reload>{option.label}<Icon name="check" size={15} /></a>
           {:else}
             <input type="radio" {name} value={option.value} aria-label={option.label}
               checked={option.value === selected?.value}
