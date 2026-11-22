@@ -8,7 +8,7 @@ import {
 } from "node:timers";
 import { purgeExpiredTrash } from "#lib/server/bookmarks.ts";
 import { captureNext, captureWorkerLimit } from "#lib/server/capture.ts";
-import type { Handle } from "@sveltejs/kit/hooks";
+import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import {
   accountCookieOptions,
   accountFromSession,
@@ -32,14 +32,10 @@ import {
 } from "#lib/server/reader-assets.ts";
 
 function cleanupExpiredData() {
-  void purgeExpiredTrash().catch((error) =>
-    console.error("Trash cleanup failed:", error)
-  );
-  void expireAuthData().catch((error) =>
-    console.error("Sign-in cleanup failed:", error)
-  );
-  void deleteDueMemberAccounts().catch((error) =>
-    console.error("Scheduled account deletion failed:", error)
+  void purgeExpiredTrash().catch(() => console.error("Trash cleanup failed."));
+  void expireAuthData().catch(() => console.error("Sign-in cleanup failed."));
+  void deleteDueMemberAccounts().catch(() =>
+    console.error("Scheduled account deletion failed.")
   );
 }
 
@@ -91,6 +87,11 @@ export async function init() {
   process.once("sveltekit:shutdown", stop);
   import.meta.hot?.dispose(stop);
 }
+
+export const handleError: HandleServerError = ({ error, event, kind }) => {
+  if (dev) console.error(error);
+  else console.error("Request failed", { route: event.route.id, kind });
+};
 
 export const handle: Handle = async ({ event, resolve }) => {
   const readingPage = event.request.method === "GET" ||

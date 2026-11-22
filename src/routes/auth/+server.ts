@@ -93,14 +93,11 @@ export const POST: RequestHandler = async (
       request.headers.get("user-agent") ?? "",
     );
     if (!result) {
-      securityEvent("sign_in_rejected", { actor: locals.account?.id });
+      securityEvent("sign_in_rejected");
       return failure(400, "The passkey or invitation could not be verified.");
     }
     if (result.kind !== "login") {
-      securityEvent("passkey_added", {
-        actor: result.userId,
-        target: result.userId,
-      });
+      securityEvent("passkey_added");
     }
     if (result.token) {
       const previous = cookies.get(sessionName);
@@ -114,7 +111,7 @@ export const POST: RequestHandler = async (
         ...cookieSettings,
         maxAge: sessionSeconds,
       });
-      securityEvent("sign_in", { actor: result.userId });
+      securityEvent("sign_in");
     }
     return Response.json({
       ok: true,

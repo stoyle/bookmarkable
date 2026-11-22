@@ -43,11 +43,7 @@ export const actions: Actions = {
     }
     const count = await revokeOtherSessions(account, id.data);
     if (count) {
-      securityEvent("sessions_revoked", {
-        actor: account.id,
-        target: account.id,
-        count,
-      });
+      securityEvent("sessions_revoked", { count });
     }
     return {
       sessionMessage: count
@@ -70,7 +66,7 @@ export const actions: Actions = {
           "Unable to remove this passkey. Keep at least one passkey and sign in again if needed.",
       });
     }
-    securityEvent("passkey_removed", { actor: account.id, target: account.id });
+    securityEvent("passkey_removed");
     const options = accountCookieOptions(dev, url);
     cookies.delete(sessionCookie(options.secure), options);
     cookies.delete(ceremonyCookie(options.secure), options);
@@ -93,7 +89,7 @@ export const actions: Actions = {
     if (!await deleteMemberAccount(account.id)) {
       return fail(409, { error: "This account is no longer available." });
     }
-    securityEvent("account_deleted", { actor: account.id, target: account.id });
+    securityEvent("account_deleted");
     const options = accountCookieOptions(dev, url);
     cookies.delete(sessionCookie(options.secure), options);
     cookies.delete(ceremonyCookie(options.secure), options);

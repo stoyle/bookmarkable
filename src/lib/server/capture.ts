@@ -30,19 +30,16 @@ export async function captureNext() {
       active++;
       void runArticleCapture(job).catch(logQueueError).finally(() => active--);
     }
-  } catch (error) {
-    logQueueError(error);
+  } catch {
+    logQueueError();
   } finally {
     filling = false;
   }
   return active > 0;
 }
 
-function logQueueError(error: unknown) {
-  console.error(
-    "Article capture queue failed:",
-    error instanceof Error ? error.message : error,
-  );
+function logQueueError() {
+  console.error("Article capture queue failed.");
 }
 
 export async function runArticleCapture(
@@ -142,7 +139,7 @@ async function failCapture(
   preview?: ReturnType<typeof readLinkPreview>,
   blockedHost?: string,
 ) {
-  console.info("Article capture failed", { job: job.job_id, code });
+  console.info("Article capture failed", { code });
   await database().query(
     `WITH failed AS (
            UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,

@@ -15,8 +15,7 @@ export function database() {
     });
     pool.on(
       "error",
-      (error) =>
-        console.error("Idle Postgres connection failed:", error.message),
+      () => console.error("Idle Postgres connection failed."),
     );
   }
 

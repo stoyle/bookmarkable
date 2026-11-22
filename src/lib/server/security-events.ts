@@ -15,19 +15,15 @@ type SecurityEvent =
 export function securityEvent(
   event: SecurityEvent,
   {
-    actor,
-    target,
     count,
     alert = false,
-  }: { actor?: string; target?: string; count?: number; alert?: boolean } = {},
+  }: { count?: number; alert?: boolean } = {},
 ) {
   const line = JSON.stringify({
     type: "security",
     at: new Date().toISOString(),
     event,
     outcome: event === "sign_in_rejected" ? "failure" : "success",
-    actor,
-    target,
     count,
     alert,
   });
