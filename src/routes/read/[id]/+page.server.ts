@@ -5,10 +5,7 @@ import {
   readerStyle,
   readerStyleCookie,
 } from "#lib/reader-style.ts";
-import {
-  originalDirectParam,
-  originalFallbackParam,
-} from "#lib/reader-assets.ts";
+import { originalDirectParam } from "#lib/reader-assets.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
@@ -224,7 +221,6 @@ export const load: PageServerLoad = async (
     showPassages: url.searchParams.get("passages") === "1",
     style,
     requestedStyle,
-    originalFallback: url.searchParams.get(originalFallbackParam) === "1",
     privateReader,
     assetMode,
     trackerFiltering,

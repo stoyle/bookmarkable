@@ -4,7 +4,7 @@ import { feedFolder } from "#lib/feed-folder.ts";
 import { feedView } from "#lib/feed-view.ts";
 import { feedDay } from "#lib/server/feed-day.ts";
 import { feedReaderStyle, readerStyle } from "#lib/reader-style.ts";
-import { originalFallbackParam, readerAssets } from "#lib/reader-assets.ts";
+import { readerAssets } from "#lib/reader-assets.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
 import { feedReadingItem } from "#lib/server/feeds.ts";
 import {
@@ -53,7 +53,6 @@ export const load: PageServerLoad = async (
     context: context.size ? `?${context}` : "",
     assetMode,
     style,
-    originalFallback: url.searchParams.get(originalFallbackParam) === "1",
     trackerFiltering: preferredTrackerFiltering(cookies),
     resume: url.searchParams.get("resume") === "1",
   };
