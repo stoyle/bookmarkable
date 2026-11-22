@@ -1090,7 +1090,7 @@ $effect(() => {
   {/if}
   <div class="reader-actions">
     <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={originalView && data.originalDirect ? "direct" : data.assetMode}
-      filtering={data.trackerFiltering} bind:element={layoutMenu} bind:open={layoutMenuOpen}
+      filtering={data.trackerFiltering} showMode bind:element={layoutMenu} bind:open={layoutMenuOpen}
       layout={{ current: originalView ? "original" : "reader", action: article.has_original && !data.comparison ? `?/style&${viewParams}` : undefined }}
       onToggle={() => { copyMenuOpen = false; toolsOpen = false; passagesOpen = false; }} />
     {#if !bookmark.trashed_at && bookmark.latest_version}

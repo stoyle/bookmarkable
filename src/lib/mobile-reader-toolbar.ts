@@ -50,20 +50,15 @@ export function mobileReaderToolbar(
 
   function update(offset: number, extent: number) {
     lastOffset = offset;
-    const hidden = scroll(offset, extent, node.offsetHeight);
-    if (
-      hidden && !node.classList.contains("reader-chrome-hidden") &&
-      !node.matches(":focus-within")
-    ) {
-      for (
-        const popup of node.querySelectorAll<HTMLDetailsElement>(
-          "details[open]",
-        )
-      ) {
-        popup.open = false;
-      }
+    if (node.querySelector("details[open]")) {
+      // Touching a toolbar control need not give it focus on iOS.
+      reset();
+      return;
     }
-    node.classList.toggle("reader-chrome-hidden", hidden);
+    node.classList.toggle(
+      "reader-chrome-hidden",
+      scroll(offset, extent, node.offsetHeight),
+    );
   }
 
   function documentScroll() {
@@ -85,7 +80,7 @@ export function mobileReaderToolbar(
       !mobile.matches || !frame?.contentWindow ||
       event.source !== frame.contentWindow || event.origin !== "null" ||
       event.data?.type !== "bookmarkable-position" ||
-      event.data.kind !== "scroll"
+      (event.data.kind !== "scroll" && event.data.kind !== "restored")
     ) return;
     const offset = readingOffset(event.data.offset);
     const extent = readingOffset(event.data.extent);

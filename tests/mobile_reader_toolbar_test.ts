@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { readerToolbarScroll } from "../src/lib/mobile-reader-toolbar.ts";
+import { JSDOM } from "jsdom";
+import {
+  mobileReaderToolbar,
+  readerToolbarScroll,
+} from "../src/lib/mobile-reader-toolbar.ts";
 
 Deno.test("the mobile frame toolbar hides on downward scroll and returns on upward scroll", () => {
   const update = readerToolbarScroll();
@@ -28,4 +32,41 @@ Deno.test("restoring a deep reading position presents the toolbar until the next
   assert.equal(update(450, 900, 60), false);
   assert.equal(update(465, 900, 60), false);
   assert.equal(update(480, 900, 60), true);
+});
+
+Deno.test("an open toolbar menu stays tappable during mobile scrolling without focus", () => {
+  const dom = new JSDOM(
+    "<header><details open><summary>Reader privacy</summary><button>Direct</button></details></header>",
+  );
+  const { window } = dom;
+  const toolbar = window.document.querySelector("header")!;
+  const menu = toolbar.querySelector("details")!;
+  const mobile = new window.EventTarget();
+  Object.defineProperty(mobile, "matches", { value: true });
+  Object.defineProperty(window, "matchMedia", { value: () => mobile });
+  Object.defineProperty(window.document.documentElement, "scrollHeight", {
+    value: 1900,
+  });
+  Object.defineProperty(toolbar, "offsetHeight", { value: 60 });
+  let scrollOffset = 0;
+  Object.defineProperty(window, "scrollY", { get: () => scrollOffset });
+  const action = mobileReaderToolbar(toolbar);
+  function scrollTo(offset: number) {
+    scrollOffset = offset;
+    window.dispatchEvent(new window.Event("scroll"));
+  }
+  try {
+    assert.equal(toolbar.matches(":focus-within"), false);
+    scrollTo(100);
+    assert.equal(toolbar.classList.contains("reader-chrome-hidden"), false);
+    assert.equal(menu.open, true);
+    menu.open = false;
+    scrollTo(110);
+    assert.equal(toolbar.classList.contains("reader-chrome-hidden"), false);
+    scrollTo(130);
+    assert.equal(toolbar.classList.contains("reader-chrome-hidden"), true);
+  } finally {
+    action.destroy();
+    dom.window.close();
+  }
 });

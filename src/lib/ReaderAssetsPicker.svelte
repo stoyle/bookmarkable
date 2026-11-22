@@ -1,5 +1,5 @@
 <script lang="ts">
-import { enhance } from "$app/forms";
+import { enhance, type SubmitFunction } from "$app/forms";
 import Icon from "./Icon.svelte";
 import { focusAdjacent } from "./shortcuts.ts";
 import { dismissiblePopup } from "./popup-dismissal.ts";
@@ -43,6 +43,26 @@ let menuLabel = $derived(
   layout ? "Reader layout and privacy" : "Reader privacy",
 );
 let panel: HTMLDivElement;
+let changingAssets = $state(false);
+let assetError = $state("");
+
+const changeAssets: SubmitFunction = ({ cancel }) => {
+  if (changingAssets) return cancel();
+  changingAssets = true;
+  assetError = "";
+  return ({ result }) => {
+    if (result.type === "redirect") {
+      // A client-side navigation would keep the old document's asset policy.
+      window.location.assign(result.location);
+      return;
+    }
+    changingAssets = false;
+    assetError =
+      result.type === "failure" && typeof result.data?.error === "string"
+        ? result.data.error
+        : "Couldn’t change reader privacy. Try again.";
+  };
+};
 
 function alignPanel() {
   if (!element?.open || !panel) return;
@@ -113,20 +133,20 @@ $effect(() => {
         {/each}
       </form>
     {/if}
-    <!-- Submit the document so the browser receives the CSP for the new mode. -->
-    <form method="POST" {action} aria-label="Publisher assets" data-sveltekit-reload>
+    <form method="POST" {action} aria-label="Publisher assets" use:enhance={changeAssets}>
     {#if layout}<span class="section-label">Publisher assets</span>{/if}
     {#each assetModes as option (option.value)}
-      <button type="submit" name="mode" value={option.value} aria-pressed={option.value === mode} aria-keyshortcuts={option.shortcut}>
+      <button type="submit" name="mode" value={option.value} aria-pressed={option.value === mode} aria-keyshortcuts={option.shortcut} disabled={changingAssets}>
         <span><strong>{option.label}</strong><small>{option.detail}</small></span>
         {#if option.value === mode}<Icon name="check" size={16} />{/if}
       </button>
     {/each}
-    <button type="submit" name="filter" value={filtering ? "off" : "on"} aria-pressed={filtering}>
+    <button type="submit" name="filter" value={filtering ? "off" : "on"} aria-pressed={filtering} disabled={changingAssets}>
       <span><strong>Filter known trackers</strong><small>Applies to Proxied and Direct</small></span>
       {#if filtering}<Icon name="check" size={16} />{/if}
     </button>
     </form>
+    {#if assetError}<p class="status failure" role="alert">{assetError}</p>{/if}
   </div>
 </details>
 
@@ -160,6 +180,7 @@ summary::-webkit-details-marker {
   width: min(270px, calc(100vw - 16px));
   max-height: calc(100dvh - 105px);
   overflow: auto;
+  overscroll-behavior: contain;
   gap: 8px;
 }
 form {
