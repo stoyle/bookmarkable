@@ -10,6 +10,7 @@ let {
   options,
   value = $bindable(),
   onchange,
+  hrefFor,
   searchPlaceholder,
   inline = false,
   disabled = false,
@@ -19,6 +20,7 @@ let {
   options: readonly Choice<Value>[];
   value: Value;
   onchange?: (value: Value) => void;
+  hrefFor?: (value: Value) => string;
   searchPlaceholder?: string;
   inline?: boolean;
   disabled?: boolean;
@@ -63,9 +65,9 @@ function handleKey(event: KeyboardEvent) {
       : -1;
     if (
       focusAdjacent(
-        picker.querySelectorAll(".choice-option input"),
+        picker.querySelectorAll(".choice-option :is(input, a)"),
         step,
-        input,
+        event.target instanceof Element ? event.target : null,
       )
     ) {
       event.preventDefault();
@@ -79,6 +81,10 @@ function handleKey(event: KeyboardEvent) {
       ? matches[0]
       : matches.find(({ value }) => value === input.value);
     if (!option) return;
+    if (hrefFor) {
+      picker.querySelector<HTMLAnchorElement>(".choice-option a")?.click();
+      return;
+    }
     choose(option.value);
     close();
   }
@@ -106,25 +112,30 @@ function handleKey(event: KeyboardEvent) {
   <fieldset class="choice-panel" {disabled}>
     <legend class="visually-hidden">{label}</legend>
     {#if searchPlaceholder}
-      <input class="choice-search" type="search" bind:this={searchField} bind:value={query}
-        aria-label={searchPlaceholder} placeholder={searchPlaceholder} autocomplete="off">
+      <input class="choice-search" type="search" bind:this={searchField} value={query}
+        oninput={(event) => query = event.currentTarget.value} aria-label={searchPlaceholder} placeholder={searchPlaceholder} autocomplete="off">
     {/if}
-    {#if hiddenSelection}
+    {#if hiddenSelection && !hrefFor}
       <input type="radio" {name} value={hiddenSelection.value} checked hidden>
     {/if}
     <div class="choice-options">
       {#each matches as option (option.value)}
         <div class="choice-option">
-          <input type="radio" {name} value={option.value} aria-label={option.label}
-            checked={option.value === selected?.value}
-            onchange={() => choose(option.value)} onclick={(event) => {
-              if (event.detail > 0) {
-                requestAnimationFrame(() => {
-                  if (picker?.open) close();
-                });
-              }
-            }}>
-          <span aria-hidden="true">{option.label}<Icon name="check" size={15} /></span>
+          {#if hrefFor}
+            <a href={hrefFor(option.value)} aria-current={option.value === selected?.value ? "true" : undefined}
+              data-sveltekit-noscroll onclick={close}>{option.label}<Icon name="check" size={15} /></a>
+          {:else}
+            <input type="radio" {name} value={option.value} aria-label={option.label}
+              checked={option.value === selected?.value}
+              onchange={() => choose(option.value)} onclick={(event) => {
+                if (event.detail > 0) {
+                  requestAnimationFrame(() => {
+                    if (picker?.open) close();
+                  });
+                }
+              }}>
+            <span aria-hidden="true">{option.label}<Icon name="check" size={15} /></span>
+          {/if}
         </div>
       {:else}
         <p class="choice-empty" role="status">No matches</p>
@@ -212,7 +223,7 @@ function handleKey(event: KeyboardEvent) {
   opacity: 0;
   cursor: pointer;
 }
-.choice-option > span {
+.choice-option > :is(span, a) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -222,20 +233,24 @@ function handleKey(event: KeyboardEvent) {
   color: var(--ink);
   font-size: 13px;
   overflow-wrap: anywhere;
+  text-decoration: none;
 }
-.choice-option span :global(svg) {
+.choice-option :is(span, a) :global(svg) {
   flex-shrink: 0;
   visibility: hidden;
 }
-.choice-option:hover > span,
+.choice-option:hover > :is(span, a),
+.choice-option a[aria-current],
 .choice-option input:checked + span {
   color: var(--green);
   background: var(--nav-active);
 }
-.choice-option input:checked + span :global(svg) {
+.choice-option input:checked + span :global(svg),
+.choice-option a[aria-current] :global(svg) {
   visibility: visible;
 }
-.choice-option input:focus-visible + span {
+.choice-option input:focus-visible + span,
+.choice-option a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -248,7 +263,7 @@ function handleKey(event: KeyboardEvent) {
   .choice-trigger {
     min-height: 44px;
   }
-  .choice-option > span {
+  .choice-option > :is(span, a) {
     min-height: 36px;
   }
   .choice-search {

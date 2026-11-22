@@ -150,13 +150,13 @@ progress, saved searches, saved article HTML and metadata, and passages. Items
 still in Trash are included. Publisher assets are referenced by URL.
 
 **Feeds** follows RSS and Atom in a separate inbox with its own read state. Add
-a feed URL or import an OPML subscription list from another feed reader. While
-Bookmarkable is open in a visible tab, due feeds refresh in the background.
-Opening an item shows the feed text and marks it read. Choose **Load full
-article**, press **F**, or pick a reader mode to fetch the publisher’s article.
-**Save to Read later** and **Add to Library** both save the linked article as a
-bookmark. The first also adds it to your reading queue. Each feed keeps up to
-500 of its most recent items.
+a feed URL or import an OPML subscription list from **Feed options**. The inbox
+opens on **Unread**. While Bookmarkable is open in a visible tab, due feeds
+refresh in the background. Opening an item shows the feed text and marks it
+read. Choose **Load full article**, press **F**, or pick a reader mode to fetch
+the publisher’s article. **Save to Read later** and **Add to Library** both save
+the linked article as a bookmark. The first also adds it to your reading queue.
+Each feed keeps up to 500 of its most recent items.
 
 **Import bookmarks** previews Pinboard JSON or XML, browser bookmark HTML, and
 plain URL lists. In Pinboard, choose **Settings → Backup → JSON** to preserve

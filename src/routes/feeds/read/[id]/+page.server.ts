@@ -1,7 +1,7 @@
 import { error } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
-import { feedView } from "#lib/feed-view.ts";
+import { feedView, setFeedView } from "#lib/feed-view.ts";
 import { feedDay } from "#lib/server/feed-day.ts";
 import { layoutForReaderMode } from "#lib/reader-style.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
@@ -31,7 +31,7 @@ export const load: PageServerLoad = async (
   const context = new URLSearchParams();
   if (feed) context.set("feed", feed);
   if (folder) context.set("folder", folder);
-  if (view !== "all") context.set("view", view);
+  setFeedView(context, view);
   if (day && day.zone !== "UTC") context.set("tz", day.zone);
   const page = Number(url.searchParams.get("page"));
   if (Number.isSafeInteger(page) && page > 1 && page <= 1000) {

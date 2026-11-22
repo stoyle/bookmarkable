@@ -1,9 +1,9 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import { enhance } from "$app/forms";
-import { afterNavigate, goto } from "$app/navigation";
+import { afterNavigate } from "$app/navigation";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
-import type { FeedView } from "#lib/feed-view.ts";
+import { type FeedView, setFeedView } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
 import { opmlFileAccept, opmlFileError } from "#lib/import-file.ts";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
@@ -60,6 +60,7 @@ let unreadCount = $derived(
 let issues = $derived(scopedFeeds.filter((feed) => feed.refresh_error));
 let validating = $state(false);
 let items: HTMLUListElement | undefined = $state();
+let feedMenu = $state<HTMLDetailsElement>();
 let bulkMenu = $state<HTMLDetailsElement>();
 let setup = $state<"add" | "opml" | "closed">();
 let panel = $derived(
@@ -70,6 +71,18 @@ let panel = $derived(
       ? "add"
       : "closed"),
 );
+function closeFeedOptions() {
+  if (!feedMenu) return;
+  feedMenu.open = false;
+  feedMenu.querySelector("summary")?.focus();
+}
+
+function toggleSetup(next: "add" | "opml") {
+  if (next === "opml") opmlError = "";
+  setup = panel === next ? "closed" : next;
+  closeFeedOptions();
+}
+
 let browserTimeZone = $state("UTC");
 onMount(() => {
   browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -90,7 +103,7 @@ function parameters(
   const params = new URLSearchParams();
   if (feed) params.set("feed", feed);
   if (folder) params.set("folder", folder);
-  if (view !== "all") params.set("view", view);
+  setFeedView(params, view);
   if (view === "today") {
     const zone = data.timeZone ?? browserTimeZone;
     if (zone !== "UTC") params.set("tz", zone);
@@ -173,22 +186,47 @@ function rememberPosition(event: MouseEvent) {
 <main class="library feed-page">
   <header class="library-title">
     <h1>Feeds</h1>
-    <div class="utility-nav">
+    <div class="utility-nav feed-title-actions">
       <ShortcutHelp actions={shortcuts} feedList />
-      <a class="button quiet" href="/feeds/manage">Manage feeds</a>
-      <button type="button" class="button quiet" aria-expanded={panel === "add"} aria-controls="feed-subscribe"
-        onclick={() => setup = panel === "add" ? "closed" : "add"}><Icon name="plus" size={16} /> Add feed</button>
-      <button type="button" class="button quiet" aria-expanded={panel === "opml"} aria-controls="feed-opml"
-        onclick={() => { opmlError = ""; setup = panel === "opml" ? "closed" : "opml"; }}><Icon name="upload" size={16} /> Import OPML</button>
-      <details class="feed-menu feed-settings" use:dismissiblePopup>
-        <summary class="button quiet">Feed settings</summary>
-        <form class="feed-menu-panel" method="POST" action={action("unreadBadge")} use:enhance>
-          <button class="button quiet" name="badge" value={data.showUnreadBadge ? "off" : "on"}
-            aria-pressed={data.showUnreadBadge}>
-            <span>Show unread count in sidebar</span>
-            {#if data.showUnreadBadge}<Icon name="check" size={16} />{/if}
-          </button>
-        </form>
+      <details class="feed-menu" bind:this={feedMenu} use:dismissiblePopup>
+        <summary class="button quiet"><Icon name="more" size={16} /> Feed options</summary>
+        <div class="feed-menu-panel">
+          <button type="button" class="button quiet" aria-expanded={panel === "add"} aria-controls="feed-subscribe"
+            onclick={() => toggleSetup("add")}><Icon name="plus" size={16} /> Add feed</button>
+          <a class="button quiet" href="/feeds/manage">Manage feeds</a>
+          <button type="button" class="button quiet" aria-expanded={panel === "opml"} aria-controls="feed-opml"
+            onclick={() => toggleSetup("opml")}><Icon name="upload" size={16} /> Import OPML</button>
+          <form method="POST" action={action("unreadBadge")} use:enhance>
+            <button class="button quiet" name="badge" value={data.showUnreadBadge ? "off" : "on"}
+              aria-pressed={data.showUnreadBadge}>
+              <span>Show unread count in sidebar</span>
+              {#if data.showUnreadBadge}<Icon name="check" size={16} />{/if}
+            </button>
+          </form>
+          {#if unreadCount}
+            <details class="feed-bulk" bind:this={bulkMenu} use:dismissiblePopup>
+              <summary class="button quiet">Mark all read</summary>
+              <form class="feed-confirmation" method="POST" action={action("markAll")}
+                use:enhance={() => async ({ result, update }) => {
+                  await update();
+                  if (result.type === "success" || result.type === "redirect") {
+                    if (bulkMenu) bulkMenu.open = false;
+                    closeFeedOptions();
+                  }
+                }}>
+                <p>Mark all unread items{data.view === "today" ? " from today" : ""}
+                  {source ? ` in ${sources.get(source.id)}` : folderName ? ` in ${folderName}` : " across all feeds"} as read?</p>
+                <button class="button primary">Mark all read</button>
+              </form>
+            </details>
+          {/if}
+          {#if source}
+            <form method="POST" action={action("unsubscribe")}>
+              <input type="hidden" name="feed" value={source.id}>
+              <button class="button quiet">Unsubscribe</button>
+            </form>
+          {/if}
+        </div>
       </details>
     </div>
   </header>
@@ -247,40 +285,17 @@ function rememberPosition(event: MouseEvent) {
       <div class="feed-picker">
         <ChoicePicker name="feed" label="Feed or folder" options={feedOptions} value={data.feed ? `feed:${data.feed}` : data.folder ? `folder:${data.folder}` : ""}
           searchPlaceholder={feedOptions.length > 8 ? "Find a feed or folder" : undefined}
-          onchange={(choice) => {
+          hrefFor={(choice) => {
             const [kind, id] = choice.split(":");
-            void goto(filtersUrl(data.view, 1, kind === "feed" ? id : null, kind === "folder" ? id : null), { reset: false });
+            return filtersUrl(data.view, 1, kind === "feed" ? id : null, kind === "folder" ? id : null);
           }} />
       </div>
-      <nav aria-label="Feed reading state" class="utility-nav">
-        <a class="button quiet" href={filtersUrl("all", 1)} aria-current={data.view === "all" ? "page" : undefined}>All items</a>
+      <ReaderAssetsPicker action={action("readerAssets")} mode={data.assetMode} filtering={data.trackerFiltering} />
+      <nav aria-label="Feed reading state" class="feed-filters">
         <a class="button quiet" href={filtersUrl("unread", 1)} aria-current={data.view === "unread" ? "page" : undefined}>Unread ({unreadCount})</a>
+        <a class="button quiet" href={filtersUrl("all", 1)} aria-current={data.view === "all" ? "page" : undefined}>All items</a>
         <a class="button quiet" href={filtersUrl("today", 1)} aria-current={data.view === "today" ? "page" : undefined}>New today</a>
       </nav>
-      {#if unreadCount}
-        <details class="feed-menu" bind:this={bulkMenu} use:dismissiblePopup>
-          <summary class="button quiet">Mark all read</summary>
-          <form class="feed-menu-panel" method="POST" action={action("markAll")}
-            use:enhance={() => async ({ result, update }) => {
-              await update();
-              if (result.type === "success" && bulkMenu?.isConnected) {
-                bulkMenu.open = false;
-                bulkMenu.querySelector("summary")?.focus();
-              }
-            }}>
-            <p>Mark all unread items{data.view === "today" ? " from today" : ""}
-              {source ? ` in ${sources.get(source.id)}` : folderName ? ` in ${folderName}` : " across all feeds"} as read?</p>
-            <button class="button primary">Mark all read</button>
-          </form>
-        </details>
-      {/if}
-      {#if source}
-        <form method="POST" action={action("unsubscribe")}>
-          <input type="hidden" name="feed" value={source.id}>
-          <button class="button quiet">Unsubscribe</button>
-        </form>
-      {/if}
-      <ReaderAssetsPicker action={action("readerAssets")} mode={data.assetMode} filtering={data.trackerFiltering} />
     </div>
 
     {#if data.assetMode === "private" && data.items.some((item) => item.thumbnail_key)}
@@ -375,11 +390,11 @@ function rememberPosition(event: MouseEvent) {
 .feed-menu {
   position: relative;
 }
-.feed-menu > summary {
+:is(.feed-menu, .feed-bulk) > summary {
   cursor: pointer;
   list-style: none;
 }
-.feed-menu > summary::-webkit-details-marker {
+:is(.feed-menu, .feed-bulk) > summary::-webkit-details-marker {
   display: none;
 }
 .feed-menu-panel {
@@ -387,7 +402,9 @@ function rememberPosition(event: MouseEvent) {
   z-index: 5;
   inset-block-start: calc(100% + 5px);
   inset-inline-end: 0;
-  width: min(240px, calc(100vw - 48px));
+  display: grid;
+  gap: 5px;
+  width: min(270px, calc(100vw - 40px));
   margin: 0;
   padding: 8px;
   border: 1px solid var(--line);
@@ -395,24 +412,68 @@ function rememberPosition(event: MouseEvent) {
   background: var(--surface);
   box-shadow: 0 5px 16px var(--shadow);
 }
-@media (max-width: 700px) {
-  .feed-menu-panel {
-    position: static;
-    margin-top: 5px;
-  }
+.feed-confirmation {
+  margin-block: 5px;
+  padding: 8px;
+  background: var(--paper);
+  border-radius: 6px;
 }
-.feed-menu-panel p {
+.feed-confirmation p {
   margin: 0 0 8px;
   font-size: .9rem;
   overflow-wrap: anywhere;
 }
-.feed-settings button {
-  justify-content: space-between;
+.feed-menu-panel .button {
+  justify-content: flex-start;
   width: 100%;
   text-align: start;
+  white-space: normal;
 }
 .feed-controls {
-  margin-block: 18px;
+  margin-block: 16px;
+}
+.feed-controls :global(.choice-trigger),
+.feed-controls :global(.asset-picker > summary),
+.feed-filters .button {
+  min-height: 36px;
+}
+.feed-filters {
+  display: flex;
+  gap: 5px;
+}
+@media (max-width: 700px) {
+  .feed-title-actions {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .feed-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    align-items: stretch;
+  }
+  .feed-controls .feed-picker {
+    min-width: 0;
+    max-width: none;
+  }
+  .feed-controls :global(.choice-trigger),
+  .feed-controls :global(.asset-picker > summary),
+  .feed-filters .button,
+  .feed-title-actions :global(.button) {
+    min-height: 44px;
+  }
+  .feed-controls :global(.asset-picker .asset-panel) {
+    inset-inline: auto 0;
+  }
+  .feed-filters {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .feed-filters .button {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
 }
 .feed-picker {
   max-width: min(68vw, 270px);

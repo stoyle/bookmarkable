@@ -3,7 +3,7 @@ import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
 import { opmlFileError } from "#lib/import-file.ts";
-import { feedView } from "#lib/feed-view.ts";
+import { feedView, setFeedView } from "#lib/feed-view.ts";
 import { feedDay } from "#lib/server/feed-day.ts";
 import {
   setFeedUnreadBadge,
@@ -60,7 +60,7 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
       !inbox.folders.some(({ id }) => id === folder))
   ) {
     const context = new URLSearchParams();
-    if (view !== "all") context.set("view", view);
+    setFeedView(context, view);
     if (day && day.zone !== "UTC") context.set("tz", day.zone);
     redirect(303, context.size ? `/feeds?${context}` : "/feeds");
   }
