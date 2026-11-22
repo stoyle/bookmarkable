@@ -5,6 +5,7 @@ import { afterNavigate, goto } from "$app/navigation";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import type { FeedView } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
+import { opmlFileAccept, opmlFileError } from "#lib/import-file.ts";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
@@ -12,6 +13,14 @@ import { focusAdjacent } from "#lib/shortcuts.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
+
+let opmlError = $state("");
+
+function checkOpml(input: HTMLInputElement) {
+  const file = input.files?.[0];
+  opmlError = file ? opmlFileError(file)?.message ?? "" : "";
+  input.setCustomValidity(opmlError);
+}
 
 let { data, form }: PageProps = $props();
 let source = $derived(data.subscriptions.find(({ id }) => id === data.feed));
@@ -170,7 +179,7 @@ function rememberPosition(event: MouseEvent) {
       <button type="button" class="button quiet" aria-expanded={panel === "add"} aria-controls="feed-subscribe"
         onclick={() => setup = panel === "add" ? "closed" : "add"}><Icon name="plus" size={16} /> Add feed</button>
       <button type="button" class="button quiet" aria-expanded={panel === "opml"} aria-controls="feed-opml"
-        onclick={() => setup = panel === "opml" ? "closed" : "opml"}><Icon name="upload" size={16} /> Import OPML</button>
+        onclick={() => { opmlError = ""; setup = panel === "opml" ? "closed" : "opml"; }}><Icon name="upload" size={16} /> Import OPML</button>
       <details class="feed-menu feed-settings" use:dismissiblePopup>
         <summary class="button quiet">Feed settings</summary>
         <form class="feed-menu-panel" method="POST" action={action("unreadBadge")} use:enhance>
@@ -211,9 +220,14 @@ function rememberPosition(event: MouseEvent) {
     <form id="feed-opml" class="feed-subscribe" method="POST" enctype="multipart/form-data" action={action("importOpml")} onsubmit={() => validating = true}>
       <label for="opml-file">OPML file from another feed reader</label>
       <div class="utility-nav">
-        <input id="opml-file" name="file" type="file" accept=".opml,.xml,text/xml,application/xml,text/x-opml" required>
+        <input id="opml-file" name="file" type="file" accept={opmlFileAccept} required
+          aria-invalid={opmlError ? "true" : undefined}
+          aria-describedby={opmlError ? "opml-file-hint opml-file-error" : "opml-file-hint"}
+          onchange={(event) => checkOpml(event.currentTarget)}>
         <button class="button primary">{validating ? "Checking feeds…" : "Import feeds"}</button>
       </div>
+      <small id="opml-file-hint">.opml or .xml, up to 512 KiB</small>
+      {#if opmlError}<p class="status failure" id="opml-file-error" role="alert">{opmlError}</p>{/if}
     </form>
   {/if}
 

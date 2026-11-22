@@ -134,3 +134,31 @@ Deno.test("URL lists honor the reading preference and metadata limits are bounde
   assert.equal(result.bookmarks[0].notes.length, 8000);
   assert.deepEqual(result.bookmarks[0].tags, tags.slice(0, 20));
 });
+
+Deno.test("import pickers accept supported extensions and reject binary file names", async () => {
+  const {
+    acceptsImportFile,
+    bookmarkFileAccept,
+    opmlFileAccept,
+    opmlFileError,
+  } = await import("../src/lib/import-file.ts");
+  assert.equal(acceptsImportFile("backup.EXE", bookmarkFileAccept), false);
+  assert.equal(acceptsImportFile("bookmarks.HTML", bookmarkFileAccept), true);
+  assert.equal(acceptsImportFile("subscriptions.bin", opmlFileAccept), false);
+  assert.equal(
+    acceptsImportFile("subscriptions.opml.exe", opmlFileAccept),
+    false,
+  );
+  assert.equal(
+    opmlFileError({ name: "Subscriptions.OPML", size: 512 * 1024 }),
+    undefined,
+  );
+  assert.equal(
+    opmlFileError({ name: "Subscriptions.xml", size: 512 * 1024 + 1 })?.status,
+    413,
+  );
+  assert.equal(
+    opmlFileError({ name: "Subscriptions.opml", size: 0 })?.status,
+    400,
+  );
+});

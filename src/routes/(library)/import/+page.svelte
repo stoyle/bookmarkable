@@ -1,5 +1,11 @@
 <script lang="ts">
-import { importMaxBytes, importSizeError } from "#lib/import-file.ts";
+import {
+  acceptsImportFile,
+  bookmarkFileAccept,
+  bookmarkFileTypeError,
+  importMaxBytes,
+  importSizeError,
+} from "#lib/import-file.ts";
 
 interface Summary {
   format: string;
@@ -29,13 +35,24 @@ function reset() {
   error = "";
 }
 
+function chooseFile(input: HTMLInputElement) {
+  reset();
+  const selected = input.files?.[0];
+  if (!selected) {
+    file = undefined;
+    return;
+  }
+  if (!acceptsImportFile(selected.name, bookmarkFileAccept)) {
+    error = bookmarkFileTypeError;
+  } else if (selected.size > importMaxBytes) {
+    error = importSizeError;
+  }
+  file = error ? undefined : selected;
+}
+
 async function run(operation: "preview" | "import") {
   if (!file || busy) return;
   error = "";
-  if (file.size > importMaxBytes) {
-    error = importSizeError;
-    return;
-  }
   if (operation === "preview") preview = undefined;
   busy = true;
   try {
@@ -85,8 +102,8 @@ async function run(operation: "preview" | "import") {
     <form onsubmit={(event) => { event.preventDefault(); void run("preview"); }}>
       <label class="import-file">
         <span>Bookmark file <small>Up to 5 MB</small></span>
-        <input type="file" accept=".json,.xml,.html,.htm,.txt" required disabled={busy}
-          onchange={(event) => { file = event.currentTarget.files?.[0]; reset(); }} />
+        <input type="file" accept={bookmarkFileAccept} required disabled={busy}
+          onchange={(event) => chooseFile(event.currentTarget)} />
       </label>
       <label class="import-option">
         <input type="checkbox" bind:checked={unread} disabled={busy} onchange={reset} />

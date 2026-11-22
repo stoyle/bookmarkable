@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
+import { opmlFileError } from "#lib/import-file.ts";
 import { feedView } from "#lib/feed-view.ts";
 import { feedDay } from "#lib/server/feed-day.ts";
 import {
@@ -173,15 +174,14 @@ export const actions: Actions = {
     redirect(303, `/feeds?feed=${id}`);
   },
   importOpml: async ({ request, locals }) => {
-    const file = (await request.formData()).get("file");
-    if (!(file instanceof File) || !file.size) {
-      return fail(400, { error: "Choose an OPML file.", opml: true });
+    const files = (await request.formData().catch(() => null))?.getAll("file");
+    const file = files?.[0];
+    if (files?.length !== 1 || !(file instanceof File)) {
+      return fail(400, { error: "Choose one OPML file.", opml: true });
     }
-    if (file.size > 512 * 1024) {
-      return fail(413, {
-        error: "Choose an OPML file no larger than 512 KiB.",
-        opml: true,
-      });
+    const invalid = opmlFileError(file);
+    if (invalid) {
+      return fail(invalid.status, { error: invalid.message, opml: true });
     }
     let list;
     try {
