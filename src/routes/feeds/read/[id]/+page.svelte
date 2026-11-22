@@ -16,8 +16,10 @@ import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import {
   feedFrameFailureEvent,
   readerAssetShortcuts,
+  switchReaderLayout,
 } from "#lib/reader-assets.ts";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
+import { feedBookmarkKeys } from "#lib/shortcuts.ts";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
@@ -59,6 +61,9 @@ let previousLink = $state<HTMLAnchorElement>();
 let nextLink = $state<HTMLAnchorElement>();
 let originalLink: HTMLAnchorElement | undefined;
 let stateButton: HTMLButtonElement | undefined;
+let saveForLater = $state<HTMLButtonElement>();
+let addToLibrary = $state<HTMLButtonElement>();
+let saving = $state(false);
 let mounted = $state(false);
 let visible = $state(false);
 let lastWarm = "";
@@ -145,6 +150,9 @@ const shortcuts = {
   ArrowLeft: () => activate(previousLink),
   o: () => activate(originalLink),
   m: () => activate(stateButton),
+  l: () => switchReaderLayout(modePicker),
+  [feedBookmarkKeys.queue]: () => !saving && activate(saveForLater),
+  [feedBookmarkKeys.library]: () => !saving && activate(addToLibrary),
   Escape: () => {
     if (modePicker?.open) {
       modePicker.open = false;
@@ -350,10 +358,22 @@ $effect(() => {
           {data.item.bookmark_trashed_at ? "In Trash" : data.item.bookmark_read_at ? "In Library" : "In Read later"}
         </a>
       {:else}
-        <form method="POST" action={`?/save${actionContext}`} use:enhance>
+        <form method="POST" action={`?/save${actionContext}`} use:enhance={({ cancel }) => {
+          if (saving) return cancel();
+          saving = true;
+          return async ({ update }) => {
+            try {
+              await update();
+            } finally {
+              saving = false;
+            }
+          };
+        }}>
           <input type="hidden" name="item" value={data.item.id}>
-          <button class="button quiet" name="destination" value="queue">Save to Read later</button>
-          <button class="button quiet" name="destination" value="library">Add to Library</button>
+          <button class="button quiet" name="destination" value="queue" bind:this={saveForLater}
+            disabled={saving} aria-keyshortcuts={feedBookmarkKeys.queue.toUpperCase()}>Save to Read later</button>
+          <button class="button quiet" name="destination" value="library" bind:this={addToLibrary}
+            disabled={saving} aria-keyshortcuts={feedBookmarkKeys.library.toUpperCase()}>Add to Library</button>
         </form>
       {/if}
       <form method="POST" action={`?/mark${actionContext}`} use:enhance>

@@ -1,6 +1,10 @@
 import { commandPaletteEvent } from "../navigation-commands.ts";
 import { assetModes, feedFrameFailureEvent } from "../reader-assets.ts";
-import { readerNeighborKeys, savedReaderFrameKeys } from "../shortcuts.ts";
+import {
+  feedBookmarkKeys,
+  readerNeighborKeys,
+  savedReaderFrameKeys,
+} from "../shortcuts.ts";
 
 const modeKeys = assetModes.map(({ shortcut }) => shortcut);
 
@@ -70,6 +74,8 @@ export function attachFeedFrameShortcuts(
     "p",
     "m",
     "o",
+    "l",
+    ...Object.values(feedBookmarkKeys),
     "Escape",
     "?",
   ];

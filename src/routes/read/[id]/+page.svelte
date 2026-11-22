@@ -10,7 +10,10 @@ import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
-import { readerAssetShortcuts } from "#lib/reader-assets.ts";
+import {
+  readerAssetShortcuts,
+  switchReaderLayout,
+} from "#lib/reader-assets.ts";
 import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
@@ -1000,12 +1003,7 @@ const shortcuts = {
   ArrowLeft: () => browseArticle(data.previousArticle),
   t: editTags,
   r: () => activate(nextReadButton),
-  l: () =>
-    activate(
-      layoutMenu?.querySelector<HTMLButtonElement>(
-        'button[name="style"][aria-pressed="false"]',
-      ) ?? undefined,
-    ),
+  l: () => switchReaderLayout(layoutMenu),
   h: () => toggleReaderPopover(passagesMenu),
   a: () => toggleReaderPopover(toolsMenu),
   o: () => originalLink.click(),

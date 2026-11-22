@@ -7,7 +7,11 @@ import {
   openCommandPalette,
 } from "./navigation-commands.ts";
 import { assetModes } from "./reader-assets.ts";
-import { savedReaderFrameKeys, shortcutKey } from "./shortcuts.ts";
+import {
+  feedBookmarkKeys,
+  savedReaderFrameKeys,
+  shortcutKey,
+} from "./shortcuts.ts";
 
 const modeShortcuts = [...assetModes].sort((a, b) =>
   a.shortcut.localeCompare(b.shortcut)
@@ -88,7 +92,16 @@ const feedGroups = [
     shortcuts: [
       { keys: ["→"], alternative: ["N"], label: "Next unread item" },
       { keys: ["←"], alternative: ["P"], label: "Previous item" },
+      {
+        keys: [feedBookmarkKeys.queue.toUpperCase()],
+        label: "Save to Read later",
+      },
+      {
+        keys: [feedBookmarkKeys.library.toUpperCase()],
+        label: "Add to Library",
+      },
       { keys: ["M"], label: "Mark read or unread" },
+      { keys: ["L"], label: "Switch article layout" },
       { keys: ["O"], label: "Open original" },
       ...modeShortcuts,
       { keys: ["Esc"], label: "Back to Feeds" },
@@ -100,7 +113,11 @@ const feedGroups = [
 const feedListGroups = [{
   name: "Feeds",
   shortcuts: [
-    { keys: ["↓", "↑"], label: "Next or previous feed item" },
+    {
+      keys: ["↓", "↑"],
+      alternative: ["J", "K"],
+      label: "Next or previous feed item",
+    },
     { keys: ["Enter"], label: "Open focused feed item" },
   ],
 }, groups[2]];

@@ -116,6 +116,8 @@ function moveItem(step: 1 | -1) {
 }
 
 const shortcuts = {
+  j: () => moveItem(1),
+  k: () => moveItem(-1),
   ArrowDown: () => moveItem(1),
   ArrowUp: () => moveItem(-1),
 };

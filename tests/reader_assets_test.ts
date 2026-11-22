@@ -83,15 +83,17 @@ Deno.test("Original reports its first position before the frame's assets finish 
       new window.KeyboardEvent("keydown", { key: "k", metaKey: true }),
     );
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "t" }));
+    window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "l" }));
     window.dispatchEvent(
       new window.KeyboardEvent("keydown", { key: "ArrowRight" }),
     );
     window.dispatchEvent(
       new window.KeyboardEvent("keydown", { key: "ArrowLeft", repeat: true }),
     );
-    assert.equal(messages.length, 5);
+    assert.equal(messages.length, 6);
     assert.deepEqual(JSON.parse(JSON.stringify(messages.slice(3))), [
       { type: "bookmarkable-reader-shortcut", key: "t" },
+      { type: "bookmarkable-reader-shortcut", key: "l" },
       { type: "bookmarkable-reader-shortcut", key: "ArrowRight" },
     ]);
     assert.deepEqual(JSON.parse(JSON.stringify(messages[2])), {
@@ -161,6 +163,11 @@ Deno.test("Original feed frame forwards supported shortcuts to the app origin", 
         { key: "Escape", ctrlKey: true },
         { key: "Escape" },
         { key: "o" },
+        { key: "s" },
+        { key: "b" },
+        { key: "l" },
+        { key: "s", metaKey: true },
+        { key: "b", repeat: true },
         { key: "?", shiftKey: true },
         { key: "3" },
         { key: "m", repeat: true },
@@ -174,6 +181,9 @@ Deno.test("Original feed frame forwards supported shortcuts to the app origin", 
     assert.deepEqual(JSON.parse(JSON.stringify(messages)), [
       { type: "bookmarkable-reader-shortcut", key: "Escape" },
       { type: "bookmarkable-reader-shortcut", key: "o" },
+      { type: "bookmarkable-reader-shortcut", key: "s" },
+      { type: "bookmarkable-reader-shortcut", key: "b" },
+      { type: "bookmarkable-reader-shortcut", key: "l" },
       { type: "bookmarkable-reader-shortcut", key: "?" },
       { type: "bookmarkable-reader-shortcut", key: "3" },
       { type: "bookmarkable-reader-shortcut", key: "ArrowLeft" },
