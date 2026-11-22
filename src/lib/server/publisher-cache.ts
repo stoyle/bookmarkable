@@ -21,12 +21,14 @@ export function cacheControlDirectives(headers: IncomingHttpHeaders) {
 export function publisherCache(
   headers: IncomingHttpHeaders,
   now = Date.now(),
+  scope: "shared" | "private" = "shared",
 ): PublisherCache {
   const directives = cacheControlDirectives(headers);
   const noStore = directives.has("no-store") || headers.vary?.trim() === "*";
   const age = Number(headers.age ?? 0);
   const maxAge = Number(
-    directives.get("s-maxage") ?? directives.get("max-age"),
+    (scope === "shared" ? directives.get("s-maxage") : undefined) ??
+      directives.get("max-age"),
   );
   const date = Date.parse(headers.date ?? "");
   const expires = Date.parse(headers.expires ?? "");

@@ -352,6 +352,15 @@ Deno.test("proxied assets honour publisher freshness and revalidate privately in
     publisherCache({ "cache-control": "private" }, now).shared,
     false,
   );
+  const differentLifetimes = { "cache-control": "max-age=30, s-maxage=120" };
+  assert.equal(
+    publisherCache(differentLifetimes, now).freshUntil,
+    now + 120_000,
+  );
+  assert.equal(
+    publisherCache(differentLifetimes, now, "private").freshUntil,
+    now + 30_000,
+  );
   const asset = { source: new Uint8Array([1]), type: "image/png", cache };
   const request = (headers: HeadersInit = {}) =>
     new Request("https://bookmarkable.test/image", { headers });

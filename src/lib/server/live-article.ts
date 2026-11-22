@@ -5,9 +5,11 @@ import { extractLiveArticle } from "./article.ts";
 import { feedArticleFailure } from "./feed-article.ts";
 import { fetchLivePublicPage } from "./public-url.ts";
 import { publisherCache } from "./publisher-cache.ts";
+import { liveArticleCacheMs } from "../live-reader-cache.ts";
 import { requestSlots } from "./request-slots.ts";
 
 const slot = requestSlots(8, 2);
+const prefetchSlot = requestSlots(6, 2);
 const headers = { "cache-control": "private, no-store" };
 
 export async function readLiveArticle(source: string, signal: AbortSignal) {
@@ -15,10 +17,11 @@ export async function readLiveArticle(source: string, signal: AbortSignal) {
   signal.throwIfAborted();
   const article = extractLiveArticle(page);
   const restriction = page.archiveRestriction ?? article.archiveRestriction;
-  const cache = publisherCache(page.headers);
+  const now = Date.now();
+  const cache = publisherCache(page.headers, now, "private");
   const cacheUntil = restriction || cache.noStore
     ? 0
-    : Math.min(cache.freshUntil ?? Infinity, Date.now() + 60_000);
+    : Math.min(cache.freshUntil ?? Infinity, now + liveArticleCacheMs);
 
   return {
     title: article.title,
@@ -43,7 +46,10 @@ export function liveArticleHandler(
     }
     const id = bookmarkId.safeParse(params.id);
     if (!id.success) return new Response(null, { status: 404, headers });
-    const release = slot(account.id);
+    const acquire = request.headers.get("x-bookmarkable-prefetch") === "1"
+      ? prefetchSlot
+      : slot;
+    const release = acquire(account.id);
     if (!release) {
       return json({ error: "The live reader is busy. Try again shortly." }, {
         status: 429,

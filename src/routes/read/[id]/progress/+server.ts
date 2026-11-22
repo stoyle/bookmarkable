@@ -2,7 +2,7 @@ import { bookmarkId } from "#lib/bookmark-input.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { readerStyle } from "#lib/reader-style.ts";
 import { libraryReturn, libraryView } from "#lib/library-url.ts";
-import { readingOffset } from "#lib/reading-progress.ts";
+import { liveProgressVersion, readingOffset } from "#lib/reading-progress.ts";
 import { saveReadingProgress } from "#lib/server/reading-progress.ts";
 import type { RequestHandler } from "./$types";
 
@@ -13,15 +13,16 @@ export const POST: RequestHandler = async ({ request, params, url }) => {
   const id = bookmarkId.safeParse(params.id);
   const form = await request.formData().catch(() => null);
   const version = form?.get("version");
-  const parsedVersion = versionNumber(
-    typeof version === "string" ? version : null,
-  );
+  const parsedVersion = version === String(liveProgressVersion)
+    ? liveProgressVersion
+    : versionNumber(typeof version === "string" ? version : null);
   const offset = readingOffset(form?.get("offset"));
   const layout = readerStyle(form?.get("layout") ?? "reader");
   const extentInput = form?.get("extent");
   const extent = readingOffset(extentInput);
   if (
-    !id.success || !parsedVersion || !layout || offset === null ||
+    !id.success || parsedVersion === null || !layout || offset === null ||
+    (parsedVersion === liveProgressVersion && layout !== "reader") ||
     (extentInput != null && (extent === null || offset > extent))
   ) {
     return new Response(null, { status: 400 });

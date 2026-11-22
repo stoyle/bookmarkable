@@ -1,3 +1,5 @@
+// The live view has a position of its own without storing an article version.
+export const liveProgressVersion = 0;
 export const maximumReadingOffset = 10_000_000;
 
 export interface ReadingPosition {

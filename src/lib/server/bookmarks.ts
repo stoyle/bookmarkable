@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { liveProgressVersion } from "../reading-progress.ts";
 import type { BulkAction, LifecycleAction } from "../bookmark-input.ts";
 import { goneCaptureCodes, timeoutCaptureCodes } from "../library-health.ts";
 import {
@@ -231,6 +232,14 @@ export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
   return rows[0] ?? { previous: null, next: null };
 }
 
+export async function liveBookmarkIds(ids: (string | null)[]) {
+  const { rows } = await libraryQuery<{ id: string }>(
+    "SELECT id FROM bookmarks WHERE id = ANY($1::uuid[]) AND latest_version IS NULL AND trashed_at IS NULL",
+    [ids.filter(Boolean)],
+  );
+  return new Set(rows.map(({ id }) => id));
+}
+
 export async function listHosts(view: LibraryFilters["view"]) {
   const result = await libraryQuery<{ domain: string }>(
     `SELECT DISTINCT domain FROM bookmarks WHERE
@@ -452,9 +461,10 @@ export async function deletePrivateCopy(
     await client.query("DELETE FROM bookmark_versions WHERE bookmark_id = $1", [
       id,
     ]);
-    await client.query("DELETE FROM reading_progress WHERE bookmark_id = $1", [
-      id,
-    ]);
+    await client.query(
+      "DELETE FROM reading_progress WHERE bookmark_id = $1 AND version <> $2",
+      [id, liveProgressVersion],
+    );
     return true;
   });
 }

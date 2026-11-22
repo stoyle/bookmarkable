@@ -57,6 +57,7 @@ import {
   trashGoneBookmarks,
   updateDetails,
 } from "../src/lib/server/bookmarks.ts";
+import { liveProgressVersion } from "../src/lib/reading-progress.ts";
 import {
   findReadingProgress,
   readingPositions,
@@ -501,6 +502,24 @@ https://example.dev/parallel`,
   assert.equal(await claimCapture(), undefined);
   assert.equal(await hasImportCaptureWork(), false);
   await setImportCapturePaused(true);
+  await saveReadingProgress(
+    firstImport,
+    liveProgressVersion,
+    325,
+    "reader",
+    1200,
+  );
+  await saveReadingProgress(
+    firstImport,
+    liveProgressVersion,
+    650,
+    "original",
+    1200,
+  );
+  assert.deepEqual(await readingPositions(firstImport, liveProgressVersion), [
+    { layout: "reader", offset: 325, extent: 1200 },
+  ]);
+  assert.equal((await findReadingProgress(firstImport))?.offset_px, 325);
   const revision = "a".repeat(64);
   const liveSelection = { revision, start: 4, end: 8, quote: "live" };
   assert.equal(
@@ -677,6 +696,7 @@ https://example.dev/parallel`,
   assert.equal(await findVersion(firstImport, 2), undefined);
   assert.equal((await findBookmark(firstImport))?.capture_state, "live");
   assert.deepEqual(await readingPositions(firstImport, 2), []);
+  assert.equal((await findReadingProgress(firstImport))?.offset_px, 325);
   const passagesAfterDelete = await listHighlights(firstImport);
   assert.equal(passagesAfterDelete.length, 1);
   assert.equal(passagesAfterDelete[0].note, "Live note");

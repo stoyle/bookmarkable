@@ -17,11 +17,7 @@ import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
 import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
-import {
-  bookmarkLiveEndpoint,
-  type LiveArticle,
-  liveReaderCache,
-} from "#lib/live-reader-cache.ts";
+import { type LiveArticle, liveReaderCache } from "#lib/live-reader-cache.ts";
 import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
@@ -44,6 +40,7 @@ import {
 } from "#lib/passage-range.ts";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import {
+  liveProgressVersion,
   progressPercent,
   readingOffset,
   restoredOffset,
@@ -70,8 +67,8 @@ let liveNotice = $derived(
   ),
 );
 let liveRetry = $state(0);
-let livePrevious = $derived(bookmarkLiveEndpoint(data.previousArticle));
-let liveNext = $derived(bookmarkLiveEndpoint(data.nextArticle));
+let livePrevious = $derived(data.previousLive);
+let liveNext = $derived(data.nextLive);
 const liveCache = liveReaderCache();
 const liveFailure = "The live article couldn’t be loaded.";
 let displayTitle = $derived(
@@ -108,19 +105,9 @@ $effect(() => {
 });
 
 $effect(() => {
-  const previous = livePrevious;
-  const next = liveNext;
-  if (liveEndpoint && !liveArticle) return;
-  let active = true;
-  void (async () => {
-    for (const neighbor of [next, previous]) {
-      if (!active) break;
-      if (neighbor) await liveCache.load(neighbor).catch(() => undefined);
-    }
-  })();
-  return () => {
-    active = false;
-  };
+  for (const neighbor of [liveNext, livePrevious]) {
+    if (neighbor) void liveCache.warm(neighbor).catch(() => undefined);
+  }
 });
 let originalView = $derived(
   article.has_original && data.style === "original" && !data.comparison,
@@ -587,8 +574,8 @@ function scrollToPassage(id: string) {
 let layout = $derived<ReaderStyle>(originalView ? "original" : "reader");
 let progressVersion = $derived(
   !data.comparison && !bookmark.trashed_at &&
-    (originalView || article.article_html)
-    ? data.selected
+    (originalView || articleHtml)
+    ? data.selected ?? liveProgressVersion
     : null,
 );
 let autoReadVersion = $derived(
@@ -649,7 +636,8 @@ function measurePosition(offset: number, extent: number, save = false) {
   offset = Math.min(offset, extent);
   percentage = progressPercent(offset, extent);
   if (
-    !save || !data.trackPosition || !progressVersion || lastPosition === offset
+    !save || !data.trackPosition || progressVersion === null ||
+    lastPosition === offset
   ) return;
   lastPosition = offset;
   pendingPosition = {
@@ -834,11 +822,23 @@ beforeNavigate(() => {
   frameReady = false;
 });
 let lastReaderView = "";
-afterNavigate(async () => {
-  const id = bookmark.id;
-  const view = `${id}:${data.selected}:${
+let positionNavigation = $state(0);
+const positionView = $derived(
+  `${bookmark.id}:${data.selected}:${
     data.comparison?.previous ?? ""
-  }:${originalView}`;
+  }:${originalView}`,
+);
+const positionDocumentReady = $derived(
+  !liveEndpoint || Boolean(liveArticle?.html && passageRoot),
+);
+afterNavigate(() => positionNavigation++);
+
+$effect(() => {
+  const navigation = positionNavigation;
+  const view = positionView;
+  positionReady = false;
+  if (!navigation || !positionDocumentReady) return;
+
   if (lastReaderView && lastReaderView !== view) {
     copyMenuOpen = false;
     toolsOpen = false;
@@ -848,29 +848,37 @@ afterNavigate(async () => {
   }
   lastReaderView = view;
   percentage = 0;
-  if (originalView) {
-    // An existing frame can survive same-article history/navigation changes.
-    await tick();
-    if (originalView && view === lastReaderView) requestFramePosition();
-    return;
-  }
-  await tick();
-  if (id !== bookmark.id || originalView || view !== lastReaderView) return;
-  const extent = windowExtent();
-  const offset = restoredOffset(data.resumePosition, extent);
-  const passage = data.passageId;
-  const jumped = passage && !data.comparison && scrollToPassage(passage);
-  if (passage && !jumped) passageMessage = "This passage is unavailable here.";
-  if (!jumped && data.resumePosition) {
-    window.scrollTo({ top: offset, behavior: "instant" });
-  }
-  readerLayout.querySelector(".reader-chrome")?.dispatchEvent(
-    new Event(readerToolbarRestored),
-  );
-  previousScroll = Math.max(0, Math.round(window.scrollY));
-  lastPosition = previousScroll;
-  positionReady = true;
-  measurePosition(previousScroll, extent);
+  let active = true;
+  void tick().then(() => {
+    if (!active || navigation !== positionNavigation || view !== positionView) {
+      return;
+    }
+    if (originalView) {
+      // An existing frame can survive same-article history/navigation changes.
+      requestFramePosition();
+      return;
+    }
+    const extent = windowExtent();
+    const offset = restoredOffset(data.resumePosition, extent);
+    const passage = data.passageId;
+    const jumped = passage && !data.comparison && scrollToPassage(passage);
+    if (passage && !jumped) {
+      passageMessage = "This passage is unavailable here.";
+    }
+    if (!jumped && data.resumePosition) {
+      window.scrollTo({ top: offset, behavior: "instant" });
+    }
+    readerLayout.querySelector(".reader-chrome")?.dispatchEvent(
+      new Event(readerToolbarRestored),
+    );
+    previousScroll = Math.max(0, Math.round(window.scrollY));
+    lastPosition = previousScroll;
+    positionReady = true;
+    measurePosition(previousScroll, extent);
+  });
+  return () => {
+    active = false;
+  };
 });
 
 let copyMenuOpen = $state(false);
@@ -1076,7 +1084,7 @@ $effect(() => {
     <Icon name="arrow-left" size={18} />
     <span>{backLabel}</span>
   </a>
-  {#if showProgress && progressVersion}
+  {#if showProgress && progressVersion !== null}
     <span class="reader-progress" aria-label={`${percentage}% read${minutesLeft === null ? "" : `, approximately ${minutesLeft} minutes left`}`}>
       {#if minutesLeft !== null}<span>{minutesLeft} min left</span><span aria-hidden="true">·</span>{/if}
       <span>{percentage}%</span>

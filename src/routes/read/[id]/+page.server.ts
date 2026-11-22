@@ -31,6 +31,7 @@ import {
   findVersion,
   listTags,
   listVersions,
+  liveBookmarkIds,
   queueCapture,
   setRead,
   unreadCount,
@@ -39,6 +40,7 @@ import {
 import { listHighlights } from "#lib/server/highlights.ts";
 import {
   estimatedReadingMinutes,
+  liveProgressVersion,
   readingWordCount,
 } from "#lib/reading-progress.ts";
 import { readingPositions } from "#lib/server/reading-progress.ts";
@@ -90,6 +92,7 @@ export const load: PageServerLoad = async (
     highlights,
     unread,
     neighbors,
+    liveNeighbors,
     captureRestriction,
   } = await withLibraryRead(async () => {
     const bookmark = await findBookmark(id);
@@ -116,6 +119,7 @@ export const load: PageServerLoad = async (
       : null;
     const trackPosition = filters.view === "queue" && !bookmark.read_at &&
       !bookmark.trashed_at && !previous;
+    const neighbors = await bookmarkNeighbors(filters, id);
     return {
       bookmark,
       trackPosition,
@@ -128,13 +132,16 @@ export const load: PageServerLoad = async (
       versions: bookmark.latest_version
         ? await listVersions(id, bookmark.latest_version)
         : [],
-      positions: selected && trackPosition
-        ? await readingPositions(id, selected)
+      positions: trackPosition
+        ? await readingPositions(id, selected ?? liveProgressVersion)
         : [],
       suggestedTags: await listTags(),
       highlights: await listHighlights(id),
       unread: await unreadCount(),
-      neighbors: await bookmarkNeighbors(filters, id),
+      neighbors,
+      liveNeighbors: neighbors.previous || neighbors.next
+        ? await liveBookmarkIds([neighbors.previous, neighbors.next])
+        : new Set<string>(),
     };
   });
 
@@ -228,6 +235,12 @@ export const load: PageServerLoad = async (
       ? readerUrl(neighbors.previous, back)
       : null,
     nextArticle: neighbors.next ? readerUrl(neighbors.next, back) : null,
+    previousLive: neighbors.previous && liveNeighbors.has(neighbors.previous)
+      ? `/read/${neighbors.previous}/live`
+      : null,
+    nextLive: neighbors.next && liveNeighbors.has(neighbors.next)
+      ? `/read/${neighbors.next}/live`
+      : null,
     trackPosition,
     resumePosition: comparison
       ? null

@@ -71,12 +71,13 @@ dropdown uses an icon. Both layouts have **Open original** and **Keyboard
 shortcuts** under **Article options**. On a keyboard, press **?** to open the
 shortcuts guide.
 
-Reopening an article restores its position for that saved version and layout.
-Use **Previous** and **Next** to browse in the originating list's order and keep
-each article's read status. In **Read later**, **Read & next** marks the current
-article read before moving on. Press **N** or **P** to browse, **R** to read and
-advance, **L** to switch layouts, **H** for Passages, and **A** for Article
-options. In Original layout, focus the reader toolbar to use the shortcuts.
+Reopening an unread article from **Read later** restores its position in the
+live view or in the selected saved version and layout. Use **Previous** and
+**Next** to browse in the originating list's order and keep each article's read
+status. In **Read later**, **Read & next** marks the current article read before
+moving on. Press **N** or **P** to browse, **R** to read and advance, **L** to
+switch layouts, **H** for Passages, and **A** for Article options. In Original
+layout, focus the reader toolbar to use the shortcuts.
 
 **Continue reading** opens the most recent unfinished article. Use **Show
 reading progress** in **Article options** to control the toolbar's progress
@@ -86,8 +87,8 @@ per browser. Automatic marking starts off.
 
 Bookmarks open as live text unless you have a private copy. Bookmarkable fetches
 preview metadata and estimates reading time in the background. Bookmarkable can
-briefly keep the current article and its neighbors in memory to speed up
-navigation, subject to publisher cache instructions.
+keep the current live article and its next and previous article in memory for up
+to five minutes to speed up navigation, subject to publisher cache instructions.
 
 Select text in **Private mode** and choose **Highlight selection** to save the
 quote and its position in a live article. Open **Passages** to read saved
