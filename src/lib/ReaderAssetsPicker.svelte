@@ -12,6 +12,7 @@ let {
   filtering,
   layout,
   showMode = false,
+  liveTextOnly = false,
   onToggle,
   element = $bindable<HTMLDetailsElement>(),
   open = $bindable(false),
@@ -21,6 +22,7 @@ let {
   filtering: boolean;
   layout?: { current: ReaderStyle; action?: string };
   showMode?: boolean;
+  liveTextOnly?: boolean;
   onToggle?: () => void;
   element?: HTMLDetailsElement;
   open?: boolean;
@@ -31,7 +33,9 @@ const layouts = [
 ] as const;
 let modeLabel = $derived(assetModes.find(({ value }) => value === mode)?.label);
 let current = $derived(
-  layout
+  liveTextOnly
+    ? "Live text"
+    : layout
     ? mode === "private"
       ? "Private Reader"
       : showMode
@@ -135,6 +139,7 @@ $effect(() => {
     {/if}
     <form method="POST" {action} aria-label="Publisher assets" use:enhance={changeAssets}>
     {#if layout}<span class="section-label">Publisher assets</span>{/if}
+    {#if liveTextOnly}<small class="section-label">This publisher allows live text only.</small>{/if}
     {#each assetModes as option (option.value)}
       <button type="submit" name="mode" value={option.value} aria-pressed={option.value === mode} aria-keyshortcuts={option.shortcut} disabled={changingAssets}>
         <span><strong>{option.label}</strong><small>{option.detail}</small></span>

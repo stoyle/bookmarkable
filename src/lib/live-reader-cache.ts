@@ -1,9 +1,12 @@
+import type { BlockedReaderAsset } from "./reader-asset-notice.ts";
+
 export const liveArticleCacheMs = 5 * 60_000;
 
 export interface LiveArticle {
   html?: string;
   title?: string;
   byline?: string | null;
+  blocked?: BlockedReaderAsset[];
   restriction?: string;
   publisherRestriction?: string;
   revision?: string;

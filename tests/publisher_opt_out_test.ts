@@ -1,3 +1,5 @@
+import type { ReaderAssets } from "../src/lib/reader-assets.ts";
+import { liveArticleHandler } from "../src/lib/server/live-article.ts";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { EventEmitter } from "node:events";
@@ -137,6 +139,22 @@ Deno.test("article and preview extraction honor publisher archive directives", (
   }
 });
 
+Deno.test("unrestricted live articles can include images when requested", () => {
+  const page = {
+    source: Buffer.from(
+      `<article><h1>News</h1><p>${"Readable text. ".repeat(30)}</p>
+      <img src="/photo.jpg" alt="Photo"><script>alert(1)</script></article>`,
+    ),
+    url: "https://example.org/news",
+    contentType: "text/html",
+  };
+  assert.doesNotMatch(extractLiveArticle(page).html, /<img/);
+  const article = extractLiveArticle(page, true);
+  assert.match(article.html, /<img[^>]+no-referrer/);
+  assert.doesNotMatch(article.html, /<script/);
+  assert.deepEqual(article.readerImages, ["https://example.org/photo.jpg"]);
+});
+
 Deno.test("archive restrictions allow a sanitized live article without publisher assets", () => {
   for (const directive of ["noarchive", "nocache"]) {
     const page = {
@@ -148,7 +166,7 @@ Deno.test("archive restrictions allow a sanitized live article without publisher
       url: "https://example.org/article",
       contentType: "text/html",
     };
-    const result = extractLiveArticle(page);
+    const result = extractLiveArticle(page, true);
     assert.match(result.html, /This is the live article/);
     assert.equal(
       result.archiveRestriction,
@@ -159,6 +177,7 @@ Deno.test("archive restrictions allow a sanitized live article without publisher
       "archiveRestriction",
       "byline",
       "html",
+      "readerImages",
       "title",
     ]);
   }
@@ -195,8 +214,9 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
     const response = Readable.from([Buffer.from(
       headers.host === "93.184.216.35"
         ? "User-agent: Instapaper\nDisallow: /private"
-        : headers.host === "93.184.216.38" && path === "/article"
-        ? "<article><h1>Article</h1><p>A publicly available article can be saved to the library even when the server asks HTTP caches to avoid retaining its response.</p></article>"
+        : ["93.184.216.37", "93.184.216.38"].includes(headers.host) &&
+            path === "/article"
+        ? '<article><h1>Article</h1><p>A publicly available article can be saved to the library even when the server asks HTTP caches to avoid retaining its response.</p><img src="/photo.jpg"></article>'
         : "",
     )]);
     const fields = path === "/source"
@@ -264,6 +284,45 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
     assert.equal(uncached.headers["cache-control"], "no-store");
     assert.match(extractArticle(uncached).html, /publicly available article/);
     await fetchLivePublicPage("https://93.184.216.38/article");
+    const id = "4b5ad462-5645-4c80-a956-45b06ff3a0dd";
+    const url = new URL(`https://bookmarkable.test/read/${id}/live`);
+    const event = {
+      url,
+      params: { id },
+      locals: { account: { id: "test-account" } },
+      cookies: { get: () => undefined },
+      request: new Request(url, {
+        method: "POST",
+        headers: { origin: url.origin },
+      }),
+    };
+    const read = async (mode: ReaderAssets, host = "93.184.216.38") => {
+      const handler = liveArticleHandler(
+        () => Promise.resolve(`https://${host}/article`),
+        () => mode,
+      );
+      const response = await handler(event);
+      assert.equal(response.status, 200);
+      return await response.json();
+    };
+    const privateArticle = await read("private");
+    const directArticle = await read("direct");
+    const proxiedArticle = await read("proxied");
+    assert.doesNotMatch(privateArticle.html, /<img/);
+    assert.match(
+      directArticle.html,
+      /src="https:\/\/93\.184\.216\.38\/photo\.jpg"/,
+    );
+    assert.ok(proxiedArticle.html.includes(`src="/read/${id}/image/0?token=`));
+    assert.equal(directArticle.revision, privateArticle.revision);
+    assert.equal(proxiedArticle.cacheUntil, 0);
+    const restrictedArticle = await read("direct", "93.184.216.37");
+    assert.equal(
+      restrictedArticle.restriction,
+      "publisher_archive_header_noarchive",
+    );
+    assert.doesNotMatch(restrictedArticle.html, /<img/);
+
     await assert.rejects(
       () => fetchLivePublicPage("https://93.184.216.39/article"),
       { code: "publisher_no_transform" },

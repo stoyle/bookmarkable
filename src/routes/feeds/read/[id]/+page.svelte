@@ -76,6 +76,12 @@ let modePicker = $state<HTMLDetailsElement>();
 let openedItem = $state<string>();
 let resume = $derived(data.resume);
 let actionContext = $derived(data.context ? `&${data.context.slice(1)}` : "");
+let assetAction = $derived.by(() => {
+  const query = new URLSearchParams(data.context);
+  if (openedItem === itemId) query.set("resume", "1");
+  if (liveRestriction) query.set("style", "reader");
+  return `?/readerAssets${query.size ? `&${query}` : ""}`;
+});
 let date = $derived(
   new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
@@ -248,9 +254,9 @@ $effect(() => {
     <Icon name="arrow-left" size={18} /> Back to Feeds
   </a>
   <div class="reader-actions">
-    <ReaderAssetsPicker action={`?/readerAssets${actionContext}${openedItem === itemId ? "&resume=1" : ""}`} {mode}
-      filtering={data.trackerFiltering} showMode bind:element={modePicker}
-      layout={{ current: style, action: mode !== "private" ? `?/style${actionContext}` : undefined }} />
+    <ReaderAssetsPicker action={assetAction} {mode}
+      filtering={data.trackerFiltering} showMode liveTextOnly={Boolean(liveRestriction)} bind:element={modePicker}
+      layout={{ current: liveRestriction ? "reader" : style, action: mode !== "private" && !liveRestriction ? `?/style${actionContext}` : undefined }} />
     {#if data.item.previous_id}
       <a class="button icon-only" href={itemUrl(data.item.previous_id)} title="Previous" aria-label="Previous" aria-keyshortcuts="P ArrowLeft" bind:this={previousLink}>
         <span class="reader-chevron previous" aria-hidden="true"></span>

@@ -110,11 +110,19 @@ export function extractArticle(
   return extract(source, options);
 }
 
-export function extractLiveArticle(source: ArticleSource) {
-  const { title, byline, html, archiveRestriction } = extract(source, {
-    temporary: true,
-  }, true);
-  return { title, byline, html, archiveRestriction };
+export function extractLiveArticle(
+  source: ArticleSource,
+  includeImages = false,
+) {
+  const { title, byline, html, archiveRestriction, readerImages } = extract(
+    source,
+    {
+      temporary: true,
+      includeImages,
+    },
+    true,
+  );
+  return { title, byline, html, archiveRestriction, readerImages };
 }
 
 function extract(
@@ -145,9 +153,10 @@ function extract(
       ? null
       : articleThumbnail(article.content, url, metadata);
 
+    const showImages = includeImages && !directive;
     const fragment = purifier.sanitize(article.content.innerHTML, {
-      ALLOWED_TAGS: includeImages ? [...readerTags, "img"] : readerTags,
-      ALLOWED_ATTR: includeImages
+      ALLOWED_TAGS: showImages ? [...readerTags, "img"] : readerTags,
+      ALLOWED_ATTR: showImages
         ? [...readerAttributes, "src", "alt"]
         : readerAttributes,
       ALLOW_DATA_ATTR: false,

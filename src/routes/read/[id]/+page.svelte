@@ -1090,7 +1090,7 @@ $effect(() => {
   {/if}
   <div class="reader-actions">
     <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={originalView && data.originalDirect ? "direct" : data.assetMode}
-      filtering={data.trackerFiltering} showMode bind:element={layoutMenu} bind:open={layoutMenuOpen}
+      filtering={data.trackerFiltering} showMode liveTextOnly={Boolean(liveArticle?.html && liveNotice)} bind:element={layoutMenu} bind:open={layoutMenuOpen}
       layout={{ current: originalView ? "original" : "reader", action: article.has_original && !data.comparison ? `?/style&${viewParams}` : undefined }}
       onToggle={() => { copyMenuOpen = false; toolsOpen = false; passagesOpen = false; }} />
     {#if !bookmark.trashed_at && bookmark.latest_version}
@@ -1344,7 +1344,7 @@ $effect(() => {
     {/if}
   </header>
 
-  <ReaderAssetNotice blocked={data.blockedAssets} />
+  <ReaderAssetNotice blocked={liveArticle?.blocked ?? data.blockedAssets} />
   {#if liveArticle?.html && liveNotice}
     <PublisherCaptureNotice notice={{ ...liveNotice, detail: `${liveNotice.detail} Highlights and passage notes are unavailable for this live article.` }} originalUrl={bookmark.url} />
   {/if}

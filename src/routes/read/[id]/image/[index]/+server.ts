@@ -1,5 +1,6 @@
 import { versionNumber } from "#lib/article-version.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
+import { feedReaderImage } from "#lib/server/feed-reader-images.ts";
 import { findReaderImage } from "#lib/server/bookmarks.ts";
 import {
   preferredReaderAssets,
@@ -15,7 +16,7 @@ import {
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async (
-  { params, url, request, cookies },
+  { params, url, request, cookies, locals },
 ) => {
   const missing = () => new Response(null, { status: 404 });
   const site = request.headers.get("sec-fetch-site");
@@ -25,14 +26,25 @@ export const GET: RequestHandler = async (
   ) return missing();
   const id = bookmarkId.safeParse(params.id);
   const version = versionNumber(url.searchParams.get("version"));
-  if (!id.success || !version || !/^\d{1,3}$/.test(params.index)) {
+  if (!id.success || !/^\d{1,3}$/.test(params.index)) {
     return missing();
   }
   const index = Number(params.index);
   if (index >= readerImageLimit) return missing();
-  const image = await findReaderImage(id.data, version, index);
-  const sourceUrl = image?.source ??
-    (image?.legacy_html && savedReaderImage(image.legacy_html, index));
+  const token = url.searchParams.get("token");
+  let sourceUrl;
+  if (version) {
+    const image = await findReaderImage(id.data, version, index);
+    sourceUrl = image?.source ??
+      (image?.legacy_html && savedReaderImage(image.legacy_html, index));
+  } else if (token && locals.account && !url.searchParams.has("version")) {
+    sourceUrl = feedReaderImage(
+      locals.account.id,
+      `bookmark:${id.data}`,
+      token,
+      index,
+    );
+  }
   if (!sourceUrl) return missing();
   try {
     return publisherRasterResponse(

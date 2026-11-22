@@ -44,7 +44,9 @@ export const load: PageServerLoad = async (
   const style = feedReaderStyle(url.searchParams.get("style"), assetMode);
   if (assetMode !== "private") {
     context.set("assets", assetMode);
-    if (style === "reader") context.set("style", style);
+  }
+  if (url.searchParams.get("style") === "reader") {
+    context.set("style", "reader");
   }
   return {
     item,
