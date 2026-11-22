@@ -32,6 +32,18 @@ import {
   preferredReaderAssets,
 } from "#lib/server/reader-assets.ts";
 
+const permissionsPolicy = [
+  "camera=()",
+  "display-capture=()",
+  "geolocation=()",
+  "microphone=()",
+  "payment=()",
+  "usb=()",
+  // Passkey enrollment and sign-in run on Bookmarkable's own origin.
+  "publickey-credentials-create=(self)",
+  "publickey-credentials-get=(self)",
+].join(", ");
+
 function cleanupExpiredData() {
   void purgeExpiredTrash().catch(() => console.error("Trash cleanup failed."));
   void expireAuthData().catch(() => console.error("Sign-in cleanup failed."));
@@ -153,6 +165,7 @@ export const handle: Handle = async ({ event, resolve }) => {
       ? "same-origin"
       : "no-referrer",
   );
+  response.headers.set("Permissions-Policy", permissionsPolicy);
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
   response.headers.set("X-DNS-Prefetch-Control", "off");
