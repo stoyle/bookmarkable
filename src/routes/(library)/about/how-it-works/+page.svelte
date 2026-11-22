@@ -27,7 +27,7 @@
 
 <section>
   <h2>Find it again</h2>
-  <p>Search titles, URLs, notes, and saved article text. Filter by website, tags, or reading status, and use <strong>Save search</strong> to reopen a set of filters by name. Archived bookmarks stay searchable. Items in Trash can be recovered for up to 24 hours.</p>
+  <p>Search titles, URLs, notes, and saved article text. Filter by website, tags, or reading status, and use <strong>Save search</strong> to reopen a set of filters by name. Items in Trash can be recovered for up to 24 hours.</p>
   <p><strong>Library health</strong> shows what happened on past capture attempts and groups likely duplicates for review.</p>
 </section>
 

@@ -115,9 +115,8 @@ const descriptions = {
   {/if}
 </main>
 
-{#snippet entry(item: { id: string; title: string; url: string; archived: boolean })}
+{#snippet entry(item: { id: string; title: string; url: string })}
   <a href={`/read/${item.id}`}>{bookmarkTitle(item.title, item.url)}</a>
-  {#if item.archived}<small>Archived</small>{/if}
   <a class="utility-url" href={item.url} target="_blank"
   rel="noreferrer">{item.url}</a>
 {/snippet}

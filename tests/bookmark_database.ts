@@ -212,6 +212,11 @@ try {
     backup.bookmarks.find(({ id }: { id: string }) => id === oldest.id).tags,
     ["norsk"],
   );
+  assert.equal(
+    backup.bookmarks.find(({ id }: { id: string }) => id === oldest.id)
+      .archived_at,
+    null,
+  );
   assert.equal(backup.versions[0].article_html, "<p>Saved HTML</p>");
   assert.deepEqual(
     backup.highlights.map(({ quote }: { quote: string }) => quote),
@@ -264,10 +269,6 @@ try {
       extent: 700,
     },
   );
-  assert.equal(await changeBookmarkLifecycle(oldest.id, "archive"), true);
-  await saveReadingProgress(oldest.id, 1, 510, "reader", 700);
-  assert.equal(await findReadingProgress(oldest.id), null);
-  assert.equal(await changeBookmarkLifecycle(oldest.id, "unarchive"), true);
   assert.equal(await changeBookmarkLifecycle(oldest.id, "trash"), true);
   await saveReadingProgress(oldest.id, 1, 530, "reader", 700);
   assert.equal(await changeBookmarkLifecycle(oldest.id, "restore"), true);
@@ -303,12 +304,16 @@ try {
   assert.equal(await bulkUpdateBookmarks([latest.id], "read", []), 1);
   assert.equal(await bulkUpdateBookmarks([latest.id], "read", []), 0);
   assert.equal(await bulkUpdateBookmarks([latest.id], "unread", []), 1);
-  assert.equal(await bulkUpdateBookmarks([latest.id], "archive", []), 1);
-  assert.deepEqual(
-    (await listBookmarks(filters("view=archive"))).bookmarks.map(({ id }) =>
-      id
+  assert.equal(await bulkUpdateBookmarks([latest.id], "read", []), 1);
+  assert.equal(
+    (await listBookmarks(queue)).bookmarks.some(({ id }) => id === latest.id),
+    false,
+  );
+  assert.equal(
+    (await listBookmarks(filters(""))).bookmarks.some(({ id }) =>
+      id === latest.id
     ),
-    [latest.id],
+    true,
   );
   assert.equal(await hasImportCaptureWork(), false);
   const imported = parseImportFile(
@@ -582,7 +587,7 @@ https://example.dev/parallel`,
   const missing = await failedCapture("http_404");
   const removed = await failedCapture("http_410");
   const slow = await failedCapture("timeout");
-  assert.equal(await changeBookmarkLifecycle(removed, "archive"), true);
+  assert.equal(await setRead(removed, true), true);
   assert.equal(await retryTimedOutCaptures(), 1);
   assert.equal(await retryTimedOutCaptures(), 0);
   assert.equal((await findBookmark(slow))?.capture_state, "pending");
@@ -593,7 +598,7 @@ https://example.dev/parallel`,
   assert.equal((await findBookmark(firstImport))?.trashed_at, null);
   assert.equal((await findBookmark(slow))?.trashed_at, null);
   assert.equal(await changeBookmarkLifecycle(removed, "restore"), true);
-  assert.ok((await findBookmark(removed))?.archived_at);
+  assert.ok((await findBookmark(removed))?.read_at);
   const retried = await claimCapture();
   assert.equal(retried?.id, slow);
   await runArticleCapture(retried!, (url) => downloadArticle(url, paragraph));

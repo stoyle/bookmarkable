@@ -25,7 +25,7 @@ erDiagram
         tsvector search_vector
         integer latest_version
         timestamptz read_at
-        timestamptz archived_at
+        timestamptz archived_at "Legacy rollout compatibility"
         timestamptz trashed_at
     }
     bookmark_versions {
@@ -133,8 +133,8 @@ erDiagram
   by owner. Versions, passages, and positions inherit access through their
   bookmark. Admins have the same library visibility as members.
 - **Member bookmark limit.** An insert trigger serializes inserts for each
-  member and enforces a 10,000-bookmark cap that includes archived bookmarks and
-  Trash still within its 24-hour recovery window. Admins are exempt.
+  member and enforces a 10,000-bookmark cap that includes Trash during its
+  24-hour recovery window. Admins are exempt.
 - **Jobs.** `article_capture` jobs require a bookmark. The composite foreign key
   `(bookmark_id, owner_id)` ties a job to a bookmark owned by the same account.
   Each import batch groups individual attempts. The per-owner pause setting

@@ -29,7 +29,6 @@ interface BookmarkSummary {
   has_reader: boolean;
   passage_count: number;
   import_capture: boolean;
-  archived_at: Date | null;
   trashed_at: Date | null;
 }
 
@@ -47,7 +46,7 @@ interface Bookmark extends
 }
 
 const pageSize = 24;
-const queued = "trashed_at IS NULL AND archived_at IS NULL AND read_at IS NULL";
+const queued = "trashed_at IS NULL AND read_at IS NULL";
 
 export async function unreadCount() {
   const { rows: [result] } = await libraryQuery<{ count: number }>(
@@ -94,9 +93,9 @@ export async function saveBookmark(
       };
     }
     const existing = await libraryQuery<
-      Pick<BookmarkSummary, "id" | "archived_at" | "trashed_at">
+      Pick<BookmarkSummary, "id" | "trashed_at">
     >(
-      "SELECT id, archived_at, trashed_at FROM bookmarks WHERE url_digest = $1",
+      "SELECT id, trashed_at FROM bookmarks WHERE url_digest = $1",
       [digest],
     );
     const bookmark = existing.rows[0];
@@ -106,8 +105,6 @@ export async function saveBookmark(
       created: false,
       message: bookmark.trashed_at
         ? "Already in Trash."
-        : bookmark.archived_at
-        ? "Already archived."
         : "Already in your library.",
     };
   }
@@ -124,13 +121,12 @@ const bookmarkMatches = `WITH search AS (
      ), matches AS NOT MATERIALIZED (
        SELECT b.*,
          CASE WHEN $2 <> '' AND NOT $7 THEN ts_rank(search_vector, search.terms) ELSE 0 END AS rank,
-         CASE WHEN $1 = 'trash' THEN trashed_at WHEN $1 = 'archive' THEN archived_at ELSE saved_at END AS sort_date
+         CASE WHEN $1 = 'trash' THEN trashed_at ELSE saved_at END AS sort_date
        FROM bookmarks AS b CROSS JOIN search
        WHERE CASE $1
-         WHEN 'queue' THEN trashed_at IS NULL AND archived_at IS NULL AND (read_at IS NULL OR b.id = $8)
-         WHEN 'archive' THEN trashed_at IS NULL AND archived_at IS NOT NULL
+         WHEN 'queue' THEN trashed_at IS NULL AND (read_at IS NULL OR b.id = $8)
          WHEN 'trash' THEN trashed_at > now() - interval '24 hours'
-         ELSE trashed_at IS NULL AND (archived_at IS NULL OR $2 <> '' OR cardinality($3::text[]) > 0 OR $5 <> '' OR $6 <> '')
+         ELSE trashed_at IS NULL
        END
          AND ($2 = '' OR search_vector @@ search.terms)
          AND tags @> $3::text[]
@@ -164,7 +160,7 @@ export async function listBookmarks(filters: LibraryFilters) {
   const results = await libraryQuery<BookmarkSummary>(
     `${bookmarkMatches}
      SELECT m.id, url, domain, coalesce(title_override, title) AS title, excerpt, md5(thumbnail_url) AS thumbnail_key, tags,
-       saved_at, read_at, capture_state, m.import_capture, archived_at, trashed_at,
+       saved_at, read_at, capture_state, m.import_capture, trashed_at,
        EXISTS (
          SELECT FROM bookmark_versions AS v
          WHERE v.bookmark_id = m.id AND v.version = m.latest_version AND v.article_html IS NOT NULL
@@ -256,7 +252,7 @@ export async function findThumbnailUrl(id: string) {
 export async function findBookmark(id: string) {
   const result = await libraryQuery<Bookmark>(
     `SELECT id, url, domain, coalesce(title_override, title) AS title, title_override, byline, excerpt, md5(thumbnail_url) AS thumbnail_key, notes, tags,
-      saved_at, read_at, capture_state, import_capture, archived_at, trashed_at,
+      saved_at, read_at, capture_state, import_capture, trashed_at,
       latest_version, last_checked_at, last_check_changed
      FROM bookmarks WHERE id = $1
        AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`,
@@ -275,7 +271,7 @@ export async function setRead(id: string, read: boolean, version?: number) {
            SELECT FROM bookmark_versions AS v
            WHERE v.bookmark_id = b.id AND v.version = $3 AND v.article_html IS NOT NULL
          )
-         AND read_at IS NULL AND archived_at IS NULL
+         AND read_at IS NULL
        )
      )`,
     [id, read, version ?? null],
@@ -293,8 +289,6 @@ export async function bulkUpdateBookmarks(
       "SET read_at = now() WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND read_at IS NULL",
     unread:
       "SET read_at = NULL WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND read_at IS NOT NULL",
-    archive:
-      "SET archived_at = now() WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND archived_at IS NULL",
   };
   if (action !== "add-tags" && action !== "remove-tags") {
     return (await libraryQuery(`UPDATE bookmarks ${statements[action]}`, [ids]))
@@ -470,22 +464,13 @@ async function trashBookmarks(id: string | null, failureCodes: string[]) {
   return result.rowCount ?? 0;
 }
 
-const lifecycleUpdates = {
-  archive:
-    "SET archived_at = now() WHERE id = $1 AND archived_at IS NULL AND trashed_at IS NULL",
-  unarchive:
-    "SET archived_at = NULL WHERE id = $1 AND archived_at IS NOT NULL AND trashed_at IS NULL",
-  restore:
-    "SET trashed_at = NULL WHERE id = $1 AND trashed_at > now() - interval '24 hours'",
-} satisfies Record<Exclude<LifecycleAction, "trash">, string>;
-
 export async function changeBookmarkLifecycle(
   id: string,
   action: LifecycleAction,
 ) {
   if (action === "trash") return await trashBookmarks(id, []) === 1;
   const result = await libraryQuery(
-    `UPDATE bookmarks ${lifecycleUpdates[action]}`,
+    "UPDATE bookmarks SET trashed_at = NULL WHERE id = $1 AND trashed_at > now() - interval '24 hours'",
     [id],
   );
   return result.rowCount === 1;

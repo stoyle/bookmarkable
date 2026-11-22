@@ -1179,10 +1179,6 @@ mark {
   box-shadow: 0 6px 18px var(--shadow);
 }
 
-.bookmark-archived {
-  font-weight: 650;
-}
-
 .theme-compact {
   min-width: 34px;
 }

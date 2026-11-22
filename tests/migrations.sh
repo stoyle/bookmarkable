@@ -45,7 +45,7 @@ psql_in_container -d "$legacy" -c "INSERT INTO bookmarks (url, url_digest, domai
 psql_in_container -d "$legacy" <<'SQL'
 UPDATE bookmarks SET latest_version = 1, article_html = '<p>Current reader</p>',
   original_html = '<p>Current layout</p>', article_text = 'Current reader',
-  capture_state = 'ready';
+  capture_state = 'ready', archived_at = '2026-01-15T12:00:00Z';
 INSERT INTO bookmark_versions (bookmark_id, version, title, article_html, original_html)
 SELECT id, 1, title, '<p>Earlier reader</p>', '<p>Earlier layout</p>' FROM bookmarks;
 SQL
@@ -56,3 +56,11 @@ test "$(psql_in_container -d "$legacy" -c "SELECT latest_version FROM bookmarks"
 test "$(psql_in_container -d "$legacy" -c "SELECT article_html || original_html FROM bookmark_versions WHERE version = 1")" = "<p>Earlier reader</p><p>Earlier layout</p>"
 test "$(psql_in_container -d "$legacy" -c "SELECT article_html || original_html FROM bookmark_versions WHERE version = 2")" = "<p>Current reader</p><p>Current layout</p>"
 test "$(psql_in_container -d "$legacy" -c "SELECT count(*) FROM schema_migrations WHERE version IN ('001', '002', '003', '004')")" = 4
+
+test "$(psql_in_container -d "$legacy" -c "SELECT read_at = '2026-01-15T12:00:00Z' AND archived_at IS NULL FROM bookmarks")" = t
+test "$(psql_in_container -d "$legacy" -c "SELECT indisvalid FROM pg_index WHERE indexrelid = 'bookmarks_owner_read_later_idx'::regclass")" = t
+# An older instance can still send the Archive update during a rolling deploy.
+psql_in_container -d "$legacy" -c "UPDATE bookmarks SET read_at = NULL, archived_at = '2026-02-01T10:00:00Z'"
+test "$(psql_in_container -d "$legacy" -c "SELECT read_at = '2026-02-01T10:00:00Z' AND archived_at IS NULL FROM bookmarks")" = t
+psql_in_container -d "$legacy" -c "UPDATE bookmarks SET archived_at = '2026-03-01T10:00:00Z'"
+test "$(psql_in_container -d "$legacy" -c "SELECT read_at = '2026-02-01T10:00:00Z' AND archived_at IS NULL FROM bookmarks")" = t

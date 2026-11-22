@@ -37,7 +37,7 @@ Deno.test("filters survive return links and only apply where meaningful", () => 
   assert.equal(libraryReturn("/?view=queue&status=read"), "/?view=queue");
   assert.equal(
     libraryReturn("/?view=archive&sort=oldest&status=read"),
-    "/?view=archive&status=read",
+    "/?status=read",
   );
   assert.equal(readLibraryFilters(new URLSearchParams("page=-1")).page, 1);
 });

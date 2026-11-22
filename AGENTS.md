@@ -149,7 +149,7 @@ hosting it on the web.
   has no images. HTTP status, server-rendered markup, and build checks alone do
   not verify browser interactions. If browser verification is blocked, identify
   the specific unverified behavior when reporting the result.
-- Use a disposable Postgres database for automated browser flows that save,
-  archive, or delete bookmarks. Preserve the owner's saved library.
+- Use a disposable Postgres database for automated browser flows that save or
+  delete bookmarks. Preserve the owner's saved library.
 - Verify code changes with `mise run check` and `mise run test`. Run
   `mise run build` for changes that affect the production server or bundles.

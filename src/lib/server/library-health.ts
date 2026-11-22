@@ -21,7 +21,6 @@ export async function libraryHealth() {
     id: string;
     url: string;
     title: string;
-    archived: boolean;
     unavailable: boolean;
     busy: boolean;
     has_copy: boolean;
@@ -29,7 +28,7 @@ export async function libraryHealth() {
     error_code: string | null;
     blocked_host: string | null;
   }>(`SELECT b.id, b.url, coalesce(b.title_override, b.title) AS title,
-         b.archived_at IS NOT NULL AS archived, b.capture_state = 'unavailable' AS unavailable,
+         b.capture_state = 'unavailable' AS unavailable,
          b.capture_state IN ('pending', 'fetching') AS busy, b.latest_version IS NOT NULL AS has_copy,
          b.last_checked_at AS checked_at, recent.error_code, recent.blocked_host
        FROM bookmarks AS b LEFT JOIN LATERAL (${latestFailure}) AS recent ON true

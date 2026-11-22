@@ -82,7 +82,7 @@ async function copyInvitation(link: string) {
   </section>
   <section class="account-section">
     <h2>Accounts and storage</h2>
-    <p>Storage estimates cover saved content, including archived bookmarks and recoverable Trash.</p>
+    <p>Storage estimates cover saved content, including bookmarks in recoverable Trash.</p>
     {#if data.recent && data.canRevokeSessions}
       <details>
         <summary>Sign out everyone</summary>

@@ -31,7 +31,6 @@ interface Item {
   read_at: Date | null;
   bookmark_id: string | null;
   bookmark_read_at: Date | null;
-  bookmark_archived_at: Date | null;
   bookmark_trashed_at: Date | null;
 }
 
@@ -56,7 +55,7 @@ export function feedInbox(
       `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.read_at,
          coalesce(i.published_at, i.discovered_at) AS displayed_at,
          b.id AS bookmark_id, b.read_at AS bookmark_read_at,
-         b.archived_at AS bookmark_archived_at, b.trashed_at AS bookmark_trashed_at
+         b.trashed_at AS bookmark_trashed_at
        FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
        LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
          AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
@@ -348,7 +347,7 @@ export async function feedReadingItem(
        coalesce(i.published_at, i.discovered_at) AS displayed_at,
        f.title AS feed_title, f.url AS feed_url,
        b.id AS bookmark_id, b.read_at AS bookmark_read_at,
-       b.archived_at AS bookmark_archived_at, b.trashed_at AS bookmark_trashed_at,
+       b.trashed_at AS bookmark_trashed_at,
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
          WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
            AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)

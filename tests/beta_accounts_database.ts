@@ -35,7 +35,7 @@ try {
 
   await db.query(
     `UPDATE bookmarks
-     SET archived_at = CASE WHEN url = 'https://cap.example/1' THEN now() END,
+     SET read_at = CASE WHEN url = 'https://cap.example/1' THEN now() END,
          trashed_at = CASE WHEN url = 'https://cap.example/2' THEN now() END
      WHERE owner_id = $1 AND url IN ('https://cap.example/1', 'https://cap.example/2')`,
     [memberId],

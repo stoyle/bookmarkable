@@ -47,10 +47,8 @@ const navigation = [
   { view: "queue", label: "Read later", icon: "clock" },
   { view: "feeds", label: "Feeds", icon: "rss" },
   { view: "library", label: "Library", icon: "book" },
-  { view: "archive", label: "Archived", icon: "archive" },
   { view: "trash", label: "Trash", icon: "trash" },
 ] as const;
-const mobileMenuViews = ["archive", "trash"] as const;
 
 async function toggleMobileMenu() {
   mobileMenuOpen = !mobileMenuOpen;
@@ -143,14 +141,14 @@ function closeMenuOnEscape(event: KeyboardEvent) {
 
     <nav id="library-navigation" aria-label="Library" class="nav">
       {#each navigation as item (item.view)}
-        {@render destination(item, item.view === "archive" || item.view === "trash")}
+        {@render destination(item, item.view === "trash")}
       {/each}
     </nav>
 
     <div id="sidebar-secondary" class="sidebar-secondary"
       class:mobile-open={mobileMenuOpen} bind:this={mobileMenu}>
     <nav class="nav sidebar-group mobile-library-secondary" aria-label="More library views">
-      {#each navigation.filter(({ view }) => mobileMenuViews.some((item) => item === view)) as item (item.view)}
+      {#each navigation.filter(({ view }) => view === "trash") as item (item.view)}
         {@render destination(item)}
       {/each}
     </nav>

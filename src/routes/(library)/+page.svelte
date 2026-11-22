@@ -140,7 +140,6 @@ let title = $derived(
   {
     library: "Your library",
     queue: "Read later",
-    archive: "Archived",
     trash: "Trash",
   }[filters.view],
 );
@@ -260,13 +259,12 @@ let selecting = $state(false);
 let selection = $state<string[]>([]);
 let selectionUrl = "";
 const bulkActions = [
-  { value: "archive", label: "Archive" },
   { value: "read", label: "Mark read" },
   { value: "unread", label: "Mark unread" },
   { value: "add-tags", label: "Add tags" },
   { value: "remove-tags", label: "Remove tags" },
 ] as const;
-let bulkCommand = $state<(typeof bulkActions)[number]["value"]>("archive");
+let bulkCommand = $state<(typeof bulkActions)[number]["value"]>("read");
 let bulkTags = $state("");
 let applyingBulk = $state(false);
 let selectedIds = $derived(
@@ -603,8 +601,6 @@ function actionUrl(name: string) {
                 {#if bookmark.trashed_at}
                   <span aria-hidden="true">·</span>
                   <time datetime={bookmark.trashed_at.toISOString()}>Trashed {date.format(bookmark.trashed_at)}</time>
-                {:else if bookmark.archived_at}
-                  <span aria-hidden="true">·</span><span class="bookmark-archived">Archived</span>
                 {/if}
                 {#if !bookmark.trashed_at && (bookmark.capture_state === "pending" || bookmark.capture_state === "fetching")}
                   <span aria-hidden="true">·</span><span>{bookmark.capture_state === "pending" && bookmark.import_capture ? "Reader queued" : "Preparing reader…"}</span>
@@ -650,7 +646,7 @@ function actionUrl(name: string) {
               ><Icon name={bookmark.read_at ? "clock" : "check"} size={18} /></button>
             </form>
             {/if}
-            <BookmarkActions id={bookmark.id} {label} archived={Boolean(bookmark.archived_at)}
+            <BookmarkActions id={bookmark.id} {label}
               trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl} />
             </div>
           </li>
@@ -666,8 +662,6 @@ function actionUrl(name: string) {
             ? "No matching bookmarks"
             : filters.view === "queue"
             ? "You’re all caught up"
-            : filters.view === "archive"
-            ? "No archived bookmarks"
             : filters.view === "trash"
             ? "Trash is empty"
             : "No bookmarks yet"}

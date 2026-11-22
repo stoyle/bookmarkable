@@ -329,7 +329,7 @@ $effect(() => {
       </a>
       {#if data.item.bookmark_id}
         <a class="button quiet" href={readerUrl(data.item.bookmark_id, "/")} data-sveltekit-reload>
-          {data.item.bookmark_trashed_at ? "In Trash" : data.item.bookmark_archived_at ? "Archived" : data.item.bookmark_read_at ? "In Library" : "In Read later"}
+          {data.item.bookmark_trashed_at ? "In Trash" : data.item.bookmark_read_at ? "In Library" : "In Read later"}
         </a>
       {:else}
         <form method="POST" action={`?/save${actionContext}`} use:enhance>

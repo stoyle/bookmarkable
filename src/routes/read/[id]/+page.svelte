@@ -503,8 +503,7 @@ let progressVersion = $derived(
     : null,
 );
 let autoReadVersion = $derived(
-  !originalView && !data.historical && !bookmark.read_at &&
-    !bookmark.archived_at
+  !originalView && !data.historical && !bookmark.read_at
     ? progressVersion
     : null,
 );
@@ -813,7 +812,6 @@ $effect(() => {
 });
 const backLabels: Record<string, string> = {
   queue: "Read later",
-  archive: "Archived",
   trash: "Trash",
 };
 let backLabel = $derived(
@@ -822,7 +820,7 @@ let backLabel = $derived(
 );
 let action = $derived(bookmark.read_at ? "Mark unread" : "Mark read");
 let fromQueue = $derived(
-  backLabel === "Read later" && !bookmark.read_at && !bookmark.archived_at,
+  backLabel === "Read later" && !bookmark.read_at,
 );
 let articleNeighbors = $derived(
   [
@@ -1394,8 +1392,6 @@ $effect(() => {
   <div class="reader-dates">
     {#if bookmark.trashed_at}
       <span>In Trash</span>
-    {:else if bookmark.archived_at}
-      <span>Archived</span>
     {/if}
     <span>Added <time datetime={bookmark.saved_at.toISOString()}>{date.format(bookmark.saved_at)}</time></span>
     {#if bookmark.last_checked_at}
@@ -1420,7 +1416,7 @@ $effect(() => {
         <button class="button quiet" disabled={working}>Refresh article</button>
       </form>
     {/if}
-    <BookmarkActions inline id={bookmark.id} archived={Boolean(bookmark.archived_at)}
+    <BookmarkActions inline id={bookmark.id}
       trashed={Boolean(bookmark.trashed_at)} action={`?/lifecycle&${viewParams}`} from={data.back} />
     {#if data.versions.length > 1}
       <form class="version-form" method="GET">

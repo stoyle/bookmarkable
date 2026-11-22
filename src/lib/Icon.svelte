@@ -7,7 +7,6 @@ let { name, size = 20 }: {
     | "rss"
     | "plus"
     | "close"
-    | "archive"
     | "trash"
     | "sidebar"
     | "keyboard"
@@ -59,8 +58,6 @@ let { name, size = 20 }: {
     <circle cx="6" cy="18" r="1.5" /><path d="M4.5 11a8.5 8.5 0 0 1 8.5 8.5M4.5 5A14.5 14.5 0 0 1 19 19.5" />
   {:else if name === "plus"}
     <path d="M12 5v14M5 12h14" />
-  {:else if name === "archive"}
-    <path d="M4 9h16v11H4zM3 4h18v5H3zm7 9h4" />
   {:else if name === "trash"}
     <path d="M4 6h16M9 6V3h6v3m3 0-1 14H7L6 6m4 4v6m4-6v6" />
   {:else if name === "sidebar"}

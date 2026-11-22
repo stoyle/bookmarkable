@@ -15,7 +15,6 @@ const destinations = [
     href: `${libraryUrl()}#search`,
     terms: "find",
   },
-  { label: "Archived", href: "/?view=archive", terms: "archive" },
   { label: "Trash", href: "/?view=trash", terms: "deleted" },
   {
     label: "Manage feeds",

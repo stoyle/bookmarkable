@@ -52,6 +52,9 @@ export const load: PageServerLoad = async (
   if (!url.search) redirect(303, libraryUrl({ view: "queue" }));
   depends("app:library");
   const filters = readLibraryFilters(url.searchParams);
+  if (url.searchParams.get("view") === "archive") {
+    redirect(303, libraryUrl(filters));
+  }
   const { library, ...libraryDetails } = await withLibraryRead(async () => ({
     library: await listBookmarks(filters),
     tags: await listTags(),

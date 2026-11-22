@@ -49,8 +49,8 @@ works on the development Mac.
 
 The library updates search results as you type. Use **Filters** to narrow
 results by website, tags, and reading status. Select several tags to match
-bookmarks that have all of them. **Select bookmarks** lets you mark, archive, or
-edit tags on several bookmarks from the current page. **Tags** lists the
+bookmarks that have all of them. Use **Select bookmarks** to change the reading
+state or tags on several bookmarks from the current page. **Tags** lists the
 library's tags and lets you remove a tag from all bookmarks.
 
 ## Reading and saving articles
@@ -120,10 +120,10 @@ Server fetches use a separate threat list for known malware and phishing
 domains, including document requests and redirects. If a capture is blocked, the
 bookmark stays in the library and **Library health** shows the blocked hostname.
 
-**Archive** removes a bookmark from the library and Read later. Search results
-still show it with an **Archived** label. **Move to Trash** keeps a recoverable
-copy for 24 hours. The app removes expired entries while running and on startup.
-**Empty trash** immediately deletes the trash and its saved versions.
+Marking an article read removes it from Read later and keeps it in your library.
+**Move to Trash** keeps a recoverable copy for 24 hours. The app removes expired
+entries while running and on startup. **Empty trash** immediately deletes the
+trash and its saved versions.
 
 **Library health** groups failed captures by recorded outcome and suggests
 duplicates that differ only in common tracking parameters. Each failure includes
@@ -132,9 +132,8 @@ timed-out captures, or move all gone bookmarks to Trash together.
 
 **Export library** shows an estimated download size before you download the
 versioned JSON file. It includes bookmarks, tags, notes, reading state and
-progress, saved searches, saved article HTML and metadata, and passages.
-Archived bookmarks and items still in Trash are included. Publisher assets are
-referenced by URL.
+progress, saved searches, saved article HTML and metadata, and passages. Items
+still in Trash are included. Publisher assets are referenced by URL.
 
 **Feeds** follows RSS and Atom in a separate inbox with its own read state. Add
 a feed URL or import an OPML subscription list from another feed reader. While

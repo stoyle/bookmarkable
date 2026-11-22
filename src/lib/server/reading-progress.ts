@@ -11,7 +11,7 @@ export async function findReadingProgress(bookmarkId?: string) {
   }>(
     `SELECT b.id, b.url, coalesce(b.title_override, b.title) AS title, p.offset_px, p.layout
      FROM reading_progress AS p JOIN bookmarks AS b ON b.id = p.bookmark_id
-     WHERE p.version = b.latest_version AND b.read_at IS NULL AND b.archived_at IS NULL
+     WHERE p.version = b.latest_version AND b.read_at IS NULL
        AND b.trashed_at IS NULL AND p.offset_px >= 120 AND ($1::uuid IS NULL OR b.id = $1)
      ORDER BY p.updated_at DESC LIMIT 1`,
     [bookmarkId ?? null],
@@ -42,7 +42,7 @@ export async function saveReadingProgress(
      SELECT b.id, v.version, $3, $4, $5
      FROM bookmarks AS b JOIN bookmark_versions AS v ON v.bookmark_id = b.id
      WHERE b.id = $1 AND v.version = $2 AND b.read_at IS NULL
-       AND b.archived_at IS NULL AND b.trashed_at IS NULL
+       AND b.trashed_at IS NULL
        AND CASE WHEN $4 = 'reader' THEN v.article_html IS NOT NULL ELSE v.original_html IS NOT NULL END
      FOR SHARE OF b
      ON CONFLICT (bookmark_id, version, layout) DO UPDATE

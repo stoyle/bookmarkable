@@ -288,7 +288,7 @@ function rememberPosition(event: MouseEvent) {
             <div class="utility-nav feed-actions">
               {#if item.bookmark_id}
                 <a class="button quiet" href={readerUrl(item.bookmark_id, "/")}>
-                  {item.bookmark_trashed_at ? "In Trash" : item.bookmark_archived_at ? "Archived" : item.bookmark_read_at ? "In Library" : "In Read later"}
+                  {item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
                 </a>
               {:else}
                 <form method="POST" action={action("save")} use:enhance>

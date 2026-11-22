@@ -20,7 +20,7 @@ function formatSize(bytes: number) {
 <main class="utility-page">
   <h1>Export library</h1>
   <p>Download a copy of your library as a JSON file. It includes bookmarks, tags, notes, saved searches, reading progress, highlights, and saved article versions.</p>
-  <p>The export includes archived bookmarks and items still in Trash. It keeps links to publisher images and other assets.</p>
+  <p>The export includes items still in Trash. It keeps links to publisher images and other assets.</p>
   <p><strong>Estimated download size</strong><br>
     {data.estimatedBytes === null ? "Size estimate unavailable" : formatSize(data.estimatedBytes)}
   </p>

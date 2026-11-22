@@ -114,7 +114,7 @@ export const load: PageServerLoad = async (
       ? await findVersion(id, compared, "omit")
       : null;
     const trackPosition = filters.view === "queue" && !bookmark.read_at &&
-      !bookmark.archived_at && !bookmark.trashed_at && !previous;
+      !bookmark.trashed_at && !previous;
     return {
       bookmark,
       trackPosition,
@@ -305,7 +305,7 @@ export const actions: Actions = {
       return fail(409, { error: "This bookmark has already changed." });
     }
     if (action.data === "trash") redirect(303, libraryUrl({ view: "trash" }));
-    return { message: action.data === "archive" ? "Archived." : "Restored." };
+    return { message: "Restored." };
   },
 
   capture: async ({ params }) => {
