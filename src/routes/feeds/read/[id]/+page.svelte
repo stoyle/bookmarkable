@@ -4,6 +4,8 @@ import { onMount, untrack } from "svelte";
 import { invalidate } from "$app/navigation";
 import Icon from "#lib/Icon.svelte";
 import { mobileReaderToolbar } from "#lib/mobile-reader-toolbar.ts";
+import type { BlockedReaderAsset } from "#lib/reader-asset-notice.ts";
+import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import LiveArticle from "#lib/LiveArticle.svelte";
 import {
@@ -27,7 +29,7 @@ let article = $state<
     byline?: string | null;
     error?: string;
     publisherRestriction?: string;
-    notice?: string;
+    blocked?: BlockedReaderAsset[];
   }
 >();
 let retry = $state(0);
@@ -303,7 +305,7 @@ $effect(() => {
     {@render feedback()}
   </header>
 
-  {#if article?.notice}<p class="status" role="status">{article.notice}</p>{/if}
+  {#if article?.blocked?.length}<ReaderAssetNotice blocked={article.blocked} />{/if}
   {#if article?.html}
     <article class="article-body">{@html article.html}</article>
   {:else if liveRestriction}

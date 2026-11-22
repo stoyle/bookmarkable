@@ -32,12 +32,35 @@ Deno.test("Reader reuses a document only for the same account, input, mode and f
     block: () => "tracker_domain",
   });
   assert.doesNotMatch(blocked.html, /src=/);
-  assert.match(blocked.notice, /asset\.example/);
+  assert.deepEqual(blocked.blocked, [{
+    hostname: "asset.example",
+    reason: "tracker_domain",
+  }]);
   const privateView = renderSavedReader(
     html,
     { ...request, mode: "private" },
     allowed,
   );
   assert.doesNotMatch(privateView.html, /<img/);
-  assert.equal(privateView.notice, "");
+  assert.deepEqual(privateView.blocked, []);
+});
+
+Deno.test("Direct Reader still omits security-blocked resources with tracker filtering off", () => {
+  const result = renderSavedReader(
+    '<img src="https://asset.example/photo.png">',
+    {
+      account: undefined,
+      id: "saved-link",
+      version: 1,
+      source: "https://publisher.example/article",
+      mode: "direct",
+      filterTrackers: false,
+    },
+    { key: "security", fetchAllowed: true, block: () => "threat_domain" },
+  );
+  assert.doesNotMatch(result.html, /src=/);
+  assert.deepEqual(result.blocked, [{
+    hostname: "asset.example",
+    reason: "threat_domain",
+  }]);
 });

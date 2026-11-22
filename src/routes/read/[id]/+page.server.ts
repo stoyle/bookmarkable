@@ -219,7 +219,7 @@ export const load: PageServerLoad = async (
     privateReader,
     assetMode,
     trackerFiltering,
-    domainNotice: reader?.notice ?? "",
+    blockedAssets: reader?.blocked ?? [],
     originalDirect: temporaryOriginalToken(
       cookies,
       url.searchParams.get(originalDirectParam),

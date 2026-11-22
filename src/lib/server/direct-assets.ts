@@ -1,4 +1,9 @@
 import { JSDOM } from "jsdom";
+import type { BlockedReaderAsset } from "../reader-asset-notice.ts";
+import {
+  prependSnapshotAssetNotice,
+  recordBlockedAsset,
+} from "./blocked-reader-assets.ts";
 import { styleOriginalSnapshot } from "./original-article.ts";
 import { type DirectAsset, filterDirectCss } from "./proxied-css.ts";
 import type { PublisherDomainPolicy } from "./publisher-domains.ts";
@@ -63,7 +68,7 @@ function assetFilter(
   policy: PublisherDomainPolicy,
   sources?: DirectSources,
 ) {
-  const blocked = new Set<string>();
+  const blocked: BlockedReaderAsset[] = [];
   let headerBytes = 0;
   function filter(value: string, kind: DirectAsset) {
     if (!value.trim()) return null;
@@ -78,8 +83,9 @@ function assetFilter(
         !["http:", "https:"].includes(url.protocol) || url.username ||
         url.password || url.port
       ) return null;
-      if (policy.block(url.hostname, true)) {
-        if (blocked.size < 8) blocked.add(url.hostname);
+      const reason = policy.block(url.hostname, true);
+      if (reason) {
+        recordBlockedAsset(blocked, url.hostname, reason);
         return null;
       }
       if (sources && !sources[kind].has(url.origin)) {
@@ -95,24 +101,18 @@ function assetFilter(
   return { filter, blocked };
 }
 
-export function publisherDomainNotice(blocked: ReadonlySet<string>) {
-  return blocked.size
-    ? `Blocked publisher domains: ${[...blocked].join(", ")}.`
-    : "";
-}
-
 export function filterDirectReader(
   html: string,
   base: string,
   policy: PublisherDomainPolicy,
 ) {
-  if (!/<img\b/i.test(html)) return { html, notice: "" };
+  if (!/<img\b/i.test(html)) return { html, blocked: [] };
   const fragment = JSDOM.fragment(html);
   const { filter, blocked } = assetFilter(base, policy);
   filterImages(fragment, filter);
   const body = fragment.ownerDocument.createElement("div");
   body.append(fragment);
-  return { html: body.innerHTML, notice: publisherDomainNotice(blocked) };
+  return { html: body.innerHTML, blocked };
 }
 
 export function filterDirectSnapshot(
@@ -145,11 +145,7 @@ export function filterDirectSnapshot(
         filterDirectCss(element.getAttribute("style") ?? "", filter, true),
       );
     }
-    if (blocked.size) {
-      const notice = document.createElement("p");
-      notice.textContent = publisherDomainNotice(blocked);
-      document.body.prepend(notice);
-    }
+    prependSnapshotAssetNotice(document.head, document.body, blocked);
     return { html: styleOriginalSnapshot(dom.serialize()), sources };
   } finally {
     dom.window.close();

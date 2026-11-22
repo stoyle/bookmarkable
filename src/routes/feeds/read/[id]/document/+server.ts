@@ -1,4 +1,5 @@
 import { json } from "@sveltejs/kit";
+import type { BlockedReaderAsset } from "#lib/reader-asset-notice.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { filterDirectReader } from "#lib/server/direct-assets.ts";
 import { feedArticleFailure } from "#lib/server/feed-article.ts";
@@ -87,7 +88,10 @@ export const POST: RequestHandler = async (
           request.signal,
         );
       const policy = publisherDomainPolicy(preferredTrackerFiltering(cookies));
-      let rendered = { html, notice: "" };
+      let rendered: { html: string; blocked: BlockedReaderAsset[] } = {
+        html,
+        blocked: [],
+      };
       if (mode === "direct") {
         rendered = filterDirectReader(html, source, policy);
       } else if (mode === "proxied" && readerImages?.length) {

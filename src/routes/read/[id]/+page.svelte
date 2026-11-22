@@ -15,6 +15,7 @@ import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
+import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import LiveArticle from "#lib/LiveArticle.svelte";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
@@ -1203,7 +1204,7 @@ $effect(() => {
     {/if}
   </header>
 
-  {#if data.domainNotice}<p class="reader-status">{data.domainNotice}</p>{/if}
+  <ReaderAssetNotice blocked={data.blockedAssets} />
   {#if article.article_html}
     <article class="article-body" aria-label={displayTitle}>
       <!-- Article HTML is sanitized by the server before storage. -->

@@ -1,6 +1,11 @@
 import { Buffer } from "node:buffer";
 import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
+import type { BlockedReaderAsset } from "../reader-asset-notice.ts";
+import {
+  prependSnapshotAssetNotice,
+  recordBlockedAsset,
+} from "./blocked-reader-assets.ts";
 import { styleOriginalSnapshot } from "./original-article.ts";
 import { type CssAssets, proxyCss } from "./proxied-css.ts";
 import {
@@ -86,14 +91,12 @@ export async function proxyOriginalSnapshot(
     let omitted = false;
     let noStore = false;
     let freshUntil = Date.now() + 120_000;
-    const blockedDomains = new Set<string>();
-    const recordBlock = (hostname: string) => {
-      if (blockedDomains.size < 8) blockedDomains.add(hostname);
-    };
+    const blocked: BlockedReaderAsset[] = [];
     const canLoad = (url: string) => {
       const { hostname } = new URL(url);
-      if (!policy.block(hostname, true)) return true;
-      recordBlock(hostname);
+      const reason = policy.block(hostname, true);
+      if (!reason) return true;
+      recordBlockedAsset(blocked, hostname, reason);
       return false;
     };
     const trackCache = (cache?: PublisherCache) => {
@@ -137,7 +140,7 @@ export async function proxyOriginalSnapshot(
         return await load();
       } catch (error) {
         if (error instanceof PublicDownloadError && error.hostname) {
-          recordBlock(error.hostname);
+          recordBlockedAsset(blocked, error.hostname, error.code);
         }
         return null;
       } finally {
@@ -379,13 +382,8 @@ export async function proxyOriginalSnapshot(
       element.setAttribute("target", "_blank");
       element.setAttribute("rel", "noreferrer noopener");
     }
-    if (blockedDomains.size) {
-      const notice = document.createElement("p");
-      notice.textContent = `Blocked publisher domains: ${
-        [...blockedDomains].join(", ")
-      }.`;
-      root.querySelector("body")?.prepend(notice);
-    }
+    const body = root.querySelector("body");
+    if (body) prependSnapshotAssetNotice(head, body, blocked);
     return {
       html: "<!doctype html>\n" + styleOriginalSnapshot(root.outerHTML),
       missingAssets: omitted,

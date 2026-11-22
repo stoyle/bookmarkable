@@ -1,6 +1,8 @@
+import type { BlockedReaderAsset } from "../reader-asset-notice.ts";
 import type { ReaderAssets } from "../reader-assets.ts";
 import { privateReaderHtml } from "./article.ts";
-import { filterDirectReader, publisherDomainNotice } from "./direct-assets.ts";
+import { recordBlockedAsset } from "./blocked-reader-assets.ts";
+import { filterDirectReader } from "./direct-assets.ts";
 import { publisherDomainPolicy } from "./publisher-domains.ts";
 import { renderReaderImages } from "./reader-images.ts";
 
@@ -17,7 +19,7 @@ interface DocumentOptions {
 const cacheLimit = 2 * 1024 * 1024; // UTF-16 code units, at most 4 MiB of HTML.
 const documents = new Map<string, {
   original: string;
-  result: { html: string; notice: string };
+  result: { html: string; blocked: BlockedReaderAsset[] };
   size: number;
 }>();
 let cachedSize = 0;
@@ -27,10 +29,7 @@ export function renderSavedReader(
   { account, id, version, source, mode, filterTrackers }: DocumentOptions,
   policy = publisherDomainPolicy(filterTrackers),
 ) {
-  if (
-    mode !== "private" &&
-    ((mode === "direct" && !filterTrackers) || !/<img\b/i.test(html))
-  ) return { html, notice: "" };
+  if (mode !== "private" && !/<img\b/i.test(html)) return { html, blocked: [] };
 
   const key = JSON.stringify([account, id, version, source, mode, policy.key]);
   const cached = account ? documents.get(key) : undefined;
@@ -41,7 +40,7 @@ export function renderSavedReader(
   }
 
   const result = mode === "private"
-    ? { html: privateReaderHtml(html), notice: "" }
+    ? { html: privateReaderHtml(html), blocked: [] }
     : mode === "proxied"
     ? renderProxiedReader(
       html,
@@ -69,16 +68,18 @@ export function renderProxiedReader(
   source: string,
   policy: ReturnType<typeof publisherDomainPolicy>,
 ) {
-  const blocked = new Set<string>();
+  const blocked: BlockedReaderAsset[] = [];
   const result = renderReaderImages(
     html,
     localUrl,
     (image) => {
       const url = URL.parse(image, source);
-      if (!url || !policy.block(url.hostname, true)) return true;
-      if (blocked.size < 8) blocked.add(url.hostname);
+      if (!url) return true;
+      const reason = policy.block(url.hostname, true);
+      if (!reason) return true;
+      recordBlockedAsset(blocked, url.hostname, reason);
       return false;
     },
   );
-  return { html: result, notice: publisherDomainNotice(blocked) };
+  return { html: result, blocked };
 }

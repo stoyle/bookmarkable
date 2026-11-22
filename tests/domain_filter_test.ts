@@ -16,6 +16,7 @@ import { proxyOriginalSnapshot } from "../src/lib/server/proxied-snapshot.ts";
 import {
   fetchPublicPage,
   fetchPublicRaster,
+  PublicDownloadError,
 } from "../src/lib/server/public-url.ts";
 
 const trackers = parseDomainFeed(
@@ -61,9 +62,49 @@ Deno.test("Proxied Original reports blocked asset hosts without calling its load
     filtered,
   );
   assert.equal(calls, 0);
+  const notice = JSDOM.fragment(result.html).querySelector(
+    ".bookmarkable-asset-notice",
+  );
+  assert.equal(notice?.querySelector("details")?.open, false);
   assert.match(
-    result.html,
-    /Blocked publisher domains: tracker.example, threat.example/,
+    notice?.textContent ?? "",
+    /tracker\.example — .*tracker filter/,
+  );
+  assert.match(
+    notice?.textContent ?? "",
+    /threat\.example — .*security filter/,
+  );
+});
+
+Deno.test("Proxied Original explains publisher robots restrictions on resources", async () => {
+  const result = await proxyOriginalSnapshot(
+    '<img src="https://static.example/story/photo.jpg">',
+    "https://news.example/story",
+    AbortSignal.timeout(1000),
+    {
+      image: () =>
+        Promise.reject(
+          new PublicDownloadError(
+            "robots_disallowed",
+            "Publisher rules denied the request.",
+            "static.example",
+          ),
+        ),
+      stylesheet: () => assert.fail("Unexpected stylesheet request"),
+      font: () => assert.fail("Unexpected font request"),
+    },
+    filtered,
+  );
+  const notice = JSDOM.fragment(result.html).querySelector(
+    ".bookmarkable-asset-notice",
+  );
+  assert.match(
+    notice?.querySelector("p")?.textContent ?? "",
+    /publisher’s robots\.txt rules/,
+  );
+  assert.match(
+    notice?.querySelector("details")?.textContent ?? "",
+    /static\.example/,
   );
 });
 
@@ -130,7 +171,10 @@ Deno.test("Direct Original strips listed assets and restricts nested fetches to 
     document.querySelector("style")?.textContent ?? "",
     /tracker/,
   );
-  assert.match(document.body.textContent ?? "", /Blocked publisher domains/);
+  assert.equal(
+    document.body.firstElementChild?.className,
+    "bookmarkable-asset-notice",
+  );
   const csp = snapshotAssetPolicy("direct", "test", result.sources);
   assert.match(csp, /img-src data: https:\/\/news\.example;/);
   assert.match(csp, /style-src 'unsafe-inline' https:\/\/styles\.example;/);
@@ -146,7 +190,10 @@ Deno.test("Direct Reader removes listed image sources and leaves allowed images"
   );
   assert.doesNotMatch(result.html, /tracker\.example/);
   assert.match(result.html, /news\.example\/photo/);
-  assert.match(result.notice, /tracker\.example/);
+  assert.deepEqual(result.blocked, [{
+    hostname: "tracker.example",
+    reason: "tracker_domain",
+  }]);
 });
 
 Deno.test("Direct preserves commas in responsive image URLs while blocking listed candidates", () => {

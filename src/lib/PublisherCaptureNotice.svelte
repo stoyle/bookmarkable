@@ -1,11 +1,13 @@
 <script lang="ts">
+import type { Snippet } from "svelte";
 import Icon from "./Icon.svelte";
 import type { PublisherNotice } from "./publisher-capture-notice.ts";
 
-let { notice, hint, originalUrl }: {
+let { notice, hint, originalUrl, technicalDetails }: {
   notice: PublisherNotice;
   hint?: string;
   originalUrl?: string;
+  technicalDetails?: Snippet;
 } = $props();
 </script>
 
@@ -17,7 +19,9 @@ let { notice, hint, originalUrl }: {
     <p>{notice.detail}</p>
     {#if hint}<p>{hint}</p>{/if}
     {#if originalUrl}<p><a href={originalUrl} target="_blank" rel="noreferrer">Open the original</a></p>{/if}
-    {#if notice.technical}
+    {#if technicalDetails}
+      {@render technicalDetails()}
+    {:else if notice.technical}
       <details>
         <summary>Technical details</summary>
         <p>{#if notice.technical.directive}<code>{notice.technical.directive}</code>{" · "}{/if}{notice.technical.source}</p>
