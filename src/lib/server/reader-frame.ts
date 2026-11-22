@@ -1,5 +1,9 @@
 import { commandPaletteEvent } from "../navigation-commands.ts";
-import { assetModes, feedFrameFailureEvent } from "../reader-assets.ts";
+import {
+  assetModes,
+  feedFrameFailureEvent,
+  originalFrameReadyEvent,
+} from "../reader-assets.ts";
 import {
   feedBookmarkKeys,
   readerNeighborKeys,
@@ -57,7 +61,11 @@ export function attachReaderFrameTracking(
     resize.observe(document.body);
     measure("initial");
   })();</script>`;
-  return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
+  return attachOriginalReady(
+    html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>"),
+    source,
+    nonce,
+  );
 }
 
 export function attachFeedFrameShortcuts(
@@ -99,7 +107,27 @@ export function attachFeedFrameShortcuts(
           }, ${target});
         }, { passive: true });`
   }</script>`;
-  return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
+  const document = html.replace(
+    /<\/body>\s*(?=<\/html>\s*$)/i,
+    () => script + "</body>",
+  );
+  return failure ? document : attachOriginalReady(document, target, nonce);
+}
+
+function attachOriginalReady(html: string, target: string, nonce: string) {
+  // A stylesheet or image can delay the frame's load event and body scripts.
+  // Observe the article arriving from a script ahead of publisher resources.
+  const script = `<script nonce="${nonce}">(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.body?.firstElementChild) return;
+      observer.disconnect();
+      parent.postMessage({ type: ${
+    JSON.stringify(originalFrameReadyEvent)
+  } }, ${target});
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  })();</script>`;
+  return html.replace(/<head>/i, (head) => head + script);
 }
 
 function forwardShortcuts(keys: readonly string[], target: string) {

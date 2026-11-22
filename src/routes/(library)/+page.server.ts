@@ -29,7 +29,6 @@ import {
   saveBookmark,
   setRead,
 } from "#lib/server/bookmarks.ts";
-import { unreadContactCount } from "#lib/server/contact-messages.ts";
 import { findReadingProgress } from "#lib/server/reading-progress.ts";
 import { withLibraryRead } from "#lib/server/library-db.ts";
 import { hasImportCaptureWork } from "#lib/server/capture-queue.ts";
@@ -69,9 +68,6 @@ export const load: PageServerLoad = async (
     filters,
     assetMode: preferredReaderAssets(cookies),
     trackerFiltering: preferredTrackerFiltering(cookies),
-    unreadContacts: locals.account?.role === "admin"
-      ? await unreadContactCount()
-      : null,
   };
 };
 

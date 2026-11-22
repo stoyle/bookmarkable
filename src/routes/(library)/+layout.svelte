@@ -188,6 +188,15 @@ function closeMenuOnEscape(event: KeyboardEvent) {
             <Icon name="invite" size={17} />
             <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Invitations</span>
           </a>
+          <a href="/admin/inbox" class:active={page.url.pathname === "/admin/inbox"}
+            aria-current={page.url.pathname === "/admin/inbox" ? "page" : undefined}
+            title={sidebarCollapsed ? "Contact inbox" : undefined}>
+            <Icon name="note" size={17} />
+            <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Contact inbox</span>
+            {#if data.unreadContacts}
+              <span class="unread-badge" title={`${data.unreadContacts} unread messages`}>{data.unreadContacts}</span>
+            {/if}
+          </a>
         {/if}
       </nav>
       <ThemePicker compact={sidebarCollapsed} />

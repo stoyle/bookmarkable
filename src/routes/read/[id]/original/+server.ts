@@ -112,7 +112,7 @@ export const GET: RequestHandler = async (
   let headers = new Headers({ "Cache-Control": "private, no-store" });
   if (!snapshot.noStore) {
     const bridge = attachReaderFrameTracking(
-      "</body></html>",
+      "<html><head></head><body></body></html>",
       url.origin,
       "",
       snapshot.missingAssets,

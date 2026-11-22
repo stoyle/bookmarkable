@@ -50,7 +50,11 @@ import {
   scrolledToEnd,
 } from "#lib/reading-progress.ts";
 import { readerProgressCookie, type ReaderStyle } from "#lib/reader-style.ts";
-import { originalDirectParam } from "#lib/reader-assets.ts";
+import {
+  originalDirectParam,
+  originalFallbackParam,
+  originalFrameReadyEvent,
+} from "#lib/reader-assets.ts";
 import { libraryUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
@@ -123,6 +127,9 @@ let frameKey = $derived(
 let missingAssetsFrame = $state<HTMLIFrameElement>();
 let loadedFrame = $state<HTMLIFrameElement>();
 let slowFrame = $state<HTMLIFrameElement>();
+let originalFallbackUrl = $derived(
+  `?${readerParams({ style: "reader" })}&${originalFallbackParam}=1`,
+);
 let originalSrc = $derived(
   `/read/${bookmark.id}/original?version=${data.selected}${
     data.originalDirect ? `&${originalDirectParam}=${data.originalDirect}` : ""
@@ -591,7 +598,11 @@ $effect(() => {
   const current = frame;
   if (!current || loadedFrame === current) return;
   // Give the proxy its asset budget before changing the loading message.
-  const timer = setTimeout(() => slowFrame = current, 10_000);
+  const timer = setTimeout(() => {
+    if (frame !== current || loadedFrame === current) return;
+    slowFrame = current;
+    if (article.has_reader) void goto(originalFallbackUrl, { replace: true });
+  }, 12_000);
   return () => clearTimeout(timer);
 });
 let frameReady = false;
@@ -667,15 +678,20 @@ function requestFramePosition() {
 
 function originalLoaded() {
   // A load event can also mean the frame loaded an error page.
-  if (loadedFrame !== frame) requestFramePosition();
+  if (!frameReady) requestFramePosition();
 }
 
 function framePosition(event: MessageEvent) {
   if (
     !originalView || !frame?.contentWindow ||
     event.source !== frame.contentWindow ||
-    event.origin !== "null" || event.data?.type !== "bookmarkable-position"
+    event.origin !== "null"
   ) return;
+  if (event.data?.type === originalFrameReadyEvent) {
+    loadedFrame = frame;
+    return;
+  }
+  if (event.data?.type !== "bookmarkable-position") return;
   const extent = readingOffset(event.data.extent);
   const offset = readingOffset(event.data.offset);
   if (extent === null || offset === null) return;
@@ -1306,7 +1322,8 @@ $effect(() => {
     {#if !frame || loadedFrame !== frame}
       <div class="reader-asset-loading">
         {#if frame && slowFrame === frame}
-          <span role="status">Original layout is taking longer than expected.</span>
+          <span role="status">Original layout couldn’t load.</span>
+          <a class="button quiet" href={bookmark.url} target="_blank" rel="noreferrer">Open original</a>
         {:else}
           <span class="reader-asset-spinner" aria-hidden="true"></span>
           <span role="status">Preparing original layout…</span>
@@ -1335,6 +1352,9 @@ $effect(() => {
       {#if displayByline}<span aria-hidden="true">·</span><span>{displayByline}</span>{/if}
     </p>
     <h1>{displayTitle}</h1>
+    {#if data.originalFallback}
+      <p class="status" role="status">Original layout couldn’t load. Showing Reader view.</p>
+    {/if}
     {#if bookmark.tags.length}
       <ul class="tags reader-tags" aria-label="Tags">
         {#each bookmark.tags as tag (tag)}

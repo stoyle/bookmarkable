@@ -69,7 +69,7 @@ export const GET: RequestHandler = async (
   if (!release) return unavailable(429, undefined, frame);
   try {
     const item = await findFeedItem(id.data);
-    if (!item) return unavailable(404);
+    if (!item) return unavailable(404, undefined, frame);
     const policy = publisherDomainPolicy(preferredTrackerFiltering(cookies));
     const document = await feedDocumentCache.get(
       locals.account.id,

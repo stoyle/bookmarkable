@@ -1,7 +1,7 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import { onMount, untrack } from "svelte";
-import { invalidate } from "$app/navigation";
+import { goto, invalidate } from "$app/navigation";
 import Icon from "#lib/Icon.svelte";
 import { mobileReaderToolbar } from "#lib/mobile-reader-toolbar.ts";
 import type { BlockedReaderAsset } from "#lib/reader-asset-notice.ts";
@@ -15,6 +15,8 @@ import {
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import {
   feedFrameFailureEvent,
+  originalFallbackParam,
+  originalFrameReadyEvent,
   readerAssetShortcuts,
   switchReaderLayout,
 } from "#lib/reader-assets.ts";
@@ -46,6 +48,7 @@ let cleanUrl = $derived.by(() => {
   query.set("style", "reader");
   return `?${query}`;
 });
+let fallbackUrl = $derived(`${cleanUrl}&${originalFallbackParam}=1`);
 let originalUrl = $derived(`/feeds/read/${itemId}/original?assets=${mode}`);
 let failure = $derived(
   style === "original" ? originalFailure : article?.error ? article : undefined,
@@ -169,17 +172,26 @@ $effect(() => {
   if (!mounted || style !== "original") return;
   const current = viewKey;
   const timeout = window.setTimeout(() => {
+    if (originalFailure || current !== viewKey) return;
     if (!frame || frame !== loadedFrame) {
       slowOriginal = true;
       displayedView = current;
+      void goto(fallbackUrl, { replace: true });
     }
   }, 22_000);
   return () => window.clearTimeout(timeout);
 });
 
-function receiveOriginalFailure(event: MessageEvent) {
+function receiveOriginalMessage(event: MessageEvent) {
   if (
-    event.source !== frame?.contentWindow || event.origin !== "null" ||
+    !frame || event.source !== frame.contentWindow || event.origin !== "null"
+  ) return;
+  if (event.data?.type === originalFrameReadyEvent) {
+    loadedFrame = frame;
+    displayedView = viewKey;
+    return;
+  }
+  if (
     event.data?.type !== feedFrameFailureEvent ||
     event.data.itemId !== itemId ||
     typeof event.data.error !== "string"
@@ -237,7 +249,7 @@ $effect(() => {
 <svelte:head>
   <title>{article?.title || data.item.title} · Bookmarkable</title>
 </svelte:head>
-<svelte:window onmessage={receiveOriginalFailure} />
+<svelte:window onmessage={receiveOriginalMessage} />
 <svelte:document onvisibilitychange={trackVisibility} />
 
 <div class:original-feed-reader={style === "original" && !originalFailure}>
@@ -290,11 +302,7 @@ $effect(() => {
     {/if}
     {#if mounted && !slowOriginal}
     {#key `${originalUrl}:${retry}`}
-      <iframe bind:this={frame} data-feed-view={viewKey} onload={(event) => {
-        if (!(event.currentTarget instanceof HTMLIFrameElement)) return;
-        loadedFrame = event.currentTarget;
-        displayedView = loadedFrame.dataset.feedView ?? "";
-      }} src={originalUrl} title={`Original layout for ${data.item.title}`}
+      <iframe bind:this={frame} src={originalUrl} title={`Original layout for ${data.item.title}`}
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
     {/key}
     {/if}
@@ -309,6 +317,9 @@ $effect(() => {
     </p>
     <h1>{article?.title || data.item.title}</h1>
     {#if article?.byline}<p>{article.byline}</p>{/if}
+    {#if data.originalFallback}
+      <p class="status" role="status">Original layout couldn’t load. Showing Reader view.</p>
+    {/if}
     {@render articleActions()}
     {@render feedback()}
   </header>

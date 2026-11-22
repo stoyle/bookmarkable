@@ -38,6 +38,44 @@ import {
   publisherRasterResponse,
 } from "../src/lib/server/publisher-cache.ts";
 
+Deno.test("both Original layouts announce article content before external assets finish", async () => {
+  const origin = "https://bookmarkable.test";
+  for (const render of [attachReaderFrameTracking, attachFeedFrameShortcuts]) {
+    const dom = new JSDOM(
+      render(
+        '<html><head><link rel="stylesheet" href="https://example.org/slow.css"></head><body></body></html>',
+        origin,
+        "test",
+      ),
+      { runScripts: "outside-only" },
+    );
+    try {
+      const { window } = dom;
+      const received = Promise.withResolvers<unknown>();
+      Object.defineProperty(window, "parent", {
+        value: {
+          postMessage(message: unknown, target: string) {
+            assert.equal(target, origin);
+            received.resolve(message);
+          },
+        },
+      });
+      const readyScript = window.document.head
+        .firstElementChild as HTMLScriptElement;
+      assert.equal(readyScript.tagName, "SCRIPT");
+      assert.equal(readyScript.nonce, "test");
+      assert.equal(readyScript.nextElementSibling?.tagName, "LINK");
+      window.eval(readyScript.textContent);
+      window.document.body.append(window.document.createElement("article"));
+      assert.deepEqual(JSON.parse(JSON.stringify(await received.promise)), {
+        type: "bookmarkable-original-ready",
+      });
+    } finally {
+      dom.window.close();
+    }
+  }
+});
+
 Deno.test("Original reports its first position before the frame's assets finish loading", () => {
   const origin = "https://bookmarkable.test";
   const dom = new JSDOM(

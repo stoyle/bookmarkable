@@ -52,4 +52,6 @@ export function switchReaderLayout(picker?: HTMLDetailsElement) {
   button.click();
 }
 
+export const originalFrameReadyEvent = "bookmarkable-original-ready";
+export const originalFallbackParam = "original-fallback";
 export const feedFrameFailureEvent = "bookmarkable-feed-unavailable";
