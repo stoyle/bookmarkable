@@ -6,6 +6,7 @@ import ChoicePicker from "#lib/ChoicePicker.svelte";
 import type { FeedView } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
+import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { focusAdjacent } from "#lib/shortcuts.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
@@ -263,7 +264,12 @@ function rememberPosition(event: MouseEvent) {
           <button class="button quiet">Unsubscribe</button>
         </form>
       {/if}
+      <ReaderAssetsPicker action={action("readerAssets")} mode={data.assetMode} filtering={data.trackerFiltering} />
     </div>
+
+    {#if data.assetMode === "private" && data.items.some((item) => item.thumbnail_key)}
+      <p class="feed-empty">Private mode hides feed images.</p>
+    {/if}
 
     {#if source?.refresh_error}
       <p class="status failure" role="status">{source.refresh_error}</p>
@@ -277,7 +283,7 @@ function rememberPosition(event: MouseEvent) {
       <ul class="feed-items" aria-label="Feed items" bind:this={items}>
         {#each data.items as item (item.id)}
           <li class:feed-unread={!item.read_at}>
-            <ListThumbnail fallback="rss" src={item.thumbnail_key && data.showThumbnails
+            <ListThumbnail fallback="rss" src={item.thumbnail_key && data.assetMode !== "private"
               ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}` : undefined} />
             <div class="feed-content">
               <div class="bookmark-meta">

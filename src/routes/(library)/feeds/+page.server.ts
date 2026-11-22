@@ -14,7 +14,11 @@ import {
   validateFeed,
   validateOpmlFeeds,
 } from "#lib/server/feed-validation.ts";
-import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
+import {
+  preferredReaderAssets,
+  preferredTrackerFiltering,
+  saveReaderPreferences,
+} from "#lib/server/reader-assets.ts";
 import { requestSlots } from "#lib/server/request-slots.ts";
 import { subscriptionUrl } from "#lib/server/feed-subscriptions.ts";
 import {
@@ -67,13 +71,22 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     page,
     timeZone: day?.zone,
     showUnreadBadge: showFeedUnreadBadge(cookies),
-    showThumbnails: preferredReaderAssets(cookies) !== "private",
+    assetMode: preferredReaderAssets(cookies),
+    trackerFiltering: preferredTrackerFiltering(cookies),
   };
 };
 
 const validationSlot = requestSlots(2);
 
 export const actions: Actions = {
+  readerAssets: async ({ cookies, request, url }) => {
+    if (!saveReaderPreferences(cookies, await request.formData())) {
+      return fail(400, { error: "Choose a reader privacy setting." });
+    }
+    url.searchParams.delete("/readerAssets");
+    redirect(303, url.pathname + url.search);
+  },
+
   markAll: async ({ url }) => {
     const { feed, view, day, folder } = feedSelection(url);
     if (url.searchParams.has("feed") && !feed) {
