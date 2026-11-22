@@ -145,10 +145,12 @@ hosting it on the web.
 - For changes to UI interactions, exercise the changed controls in a browser
   against representative content. Verify the visible result as well as the
   selected option or URL. For Reader modes, switch in both directions and check
-  the rendered layout and image requests. Include an article whose clean Reader
-  has no images. HTTP status, server-rendered markup, and build checks alone do
-  not verify browser interactions. If browser verification is blocked, identify
-  the specific unverified behavior when reporting the result.
+  the rendered layout and image requests. For feed items, choose a mode from the
+  feed excerpt and verify that it opens the full article. Include an article
+  whose clean Reader has no images. HTTP status, server-rendered markup, and
+  build checks alone do not verify browser interactions. If browser verification
+  is blocked, identify the specific unverified behavior when reporting the
+  result.
 - Use a disposable Postgres database for automated browser flows that save or
   delete bookmarks. Preserve the owner's saved library.
 - Verify code changes with `mise run check` and `mise run test`. Run

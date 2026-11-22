@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { JSDOM } from "jsdom";
-import type { Cookies } from "@sveltejs/kit";
+import { type Cookies, isRedirect } from "@sveltejs/kit";
 import {
+  assetModes,
   feedFrameReadyEvent,
   legacyPrivateReaderCookie,
   readerAssetsCookie,
@@ -12,12 +13,15 @@ import {
   allowDirectFeedAssets,
   allowOriginalAssets,
   appAssetPolicy,
+  changeFeedReaderAssets,
   feedReaderAssets,
   preferredReaderAssets,
+  preferredTrackerFiltering,
   restoreOriginalProxy,
   snapshotAssetPolicy,
   temporaryOriginalToken,
 } from "../src/lib/server/reader-assets.ts";
+import { layoutForReaderMode } from "../src/lib/reader-style.ts";
 import {
   renderReaderImages,
   savedReaderImage,
@@ -313,6 +317,79 @@ Deno.test("feed Reader defaults to Private and keeps Direct opt-in separate from
   url.searchParams.delete("assets");
   assert.equal(feedReaderAssets(url, cookies), "private");
   assert.equal(preferredReaderAssets(cookies), "direct");
+});
+
+Deno.test("selecting a feed mode from the excerpt opens the full article in that layout", async () => {
+  const modes = [
+    ["private", "reader"],
+    ["proxied", "original"],
+    ["direct", "original"],
+  ] as const;
+  assert.deepEqual(
+    assetModes.map(({ value }) => value),
+    modes.map(([mode]) => mode),
+  );
+
+  for (const [mode, layout] of modes) {
+    const values = new Map([[readerAssetsCookie, "proxied"]]);
+    const cookies = {
+      get: values.get.bind(values),
+      set: values.set.bind(values),
+      delete: values.delete.bind(values),
+    };
+    const url = new URL(
+      "https://bookmarkable.test/feeds/read/article?/readerAssets&assets=proxied&style=reader&resume=1&feed=example",
+    );
+    const body = new URLSearchParams({ mode });
+    const request = new Request(url, { method: "POST", body });
+
+    await assert.rejects(
+      () => changeFeedReaderAssets({ request, url, cookies }),
+      (error) => {
+        assert.ok(isRedirect(error));
+        assert.equal(error.status, 303);
+        const next = new URL(error.location, url);
+        assert.equal(next.pathname, url.pathname);
+        assert.deepEqual(Object.fromEntries(next.searchParams), {
+          assets: mode,
+          resume: "1",
+          feed: "example",
+          article: "1",
+        });
+        assert.equal(feedReaderAssets(next, cookies), mode);
+        assert.equal(
+          layoutForReaderMode(feedReaderAssets(next, cookies)),
+          layout,
+        );
+        assert.equal(preferredReaderAssets(cookies), "proxied");
+        return true;
+      },
+    );
+  }
+});
+
+Deno.test("toggling feed tracker filtering keeps the feed excerpt open", async () => {
+  const values = new Map<string, string>();
+  const cookies = {
+    get: values.get.bind(values),
+    set: values.set.bind(values),
+    delete: values.delete.bind(values),
+  };
+  const url = new URL(
+    "https://bookmarkable.test/feeds/read/article?/readerAssets&assets=proxied",
+  );
+  const body = new URLSearchParams({ filter: "off" });
+  const request = new Request(url, { method: "POST", body });
+
+  await assert.rejects(
+    () => changeFeedReaderAssets({ request, url, cookies }),
+    (error) => {
+      assert.ok(isRedirect(error));
+      assert.equal(error.location, "/feeds/read/article?assets=proxied");
+      return true;
+    },
+  );
+  assert.equal(preferredTrackerFiltering(cookies), false);
 });
 
 Deno.test("proxied feed images require an account and item-scoped document token", () => {

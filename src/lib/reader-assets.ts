@@ -4,16 +4,16 @@ export const originalDirectParam = "direct";
 
 export const assetModes = [
   {
-    value: "proxied",
-    shortcut: "2",
-    label: "Proxied",
-    detail: "Load publisher assets through Bookmarkable",
-  },
-  {
     value: "private",
     shortcut: "1",
     label: "Private",
     detail: "Read without publisher assets",
+  },
+  {
+    value: "proxied",
+    shortcut: "2",
+    label: "Proxied",
+    detail: "Load publisher assets through Bookmarkable",
   },
   {
     value: "direct",

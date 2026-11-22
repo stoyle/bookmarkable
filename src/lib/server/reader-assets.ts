@@ -1,4 +1,4 @@
-import type { Cookies } from "@sveltejs/kit";
+import { type Cookies, fail, redirect, type RequestEvent } from "@sveltejs/kit";
 import { randomBytes } from "node:crypto";
 import type { DirectSources } from "./direct-assets.ts";
 import {
@@ -24,6 +24,26 @@ export function allowDirectFeedAssets(cookies: Pick<Cookies, "set">) {
     sameSite: "strict",
     maxAge: 24 * 60 * 60,
   });
+}
+
+export async function changeFeedReaderAssets(
+  { request, cookies, url }: Pick<RequestEvent, "request" | "url"> & {
+    cookies: Pick<Cookies, "set" | "delete">;
+  },
+) {
+  const fields = await request.formData();
+  const mode = readerAssets(fields.get("mode"));
+  const filter = fields.get("filter");
+  if (mode === "direct") allowDirectFeedAssets(cookies);
+  if (mode) {
+    url.searchParams.set("assets", mode);
+    url.searchParams.set("article", "1");
+  } else if (filter === "on" || filter === "off") {
+    saveReaderPreferences(cookies, fields);
+  } else return fail(400, { error: "Choose a reader mode." });
+  url.searchParams.delete("/readerAssets");
+  url.searchParams.delete("style");
+  redirect(303, url.pathname + url.search);
 }
 
 const originalDirectCookie = "bookmarkable-original-direct";

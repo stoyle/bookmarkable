@@ -14,13 +14,10 @@ import {
   shortcutKey,
 } from "./shortcuts.ts";
 
-const modeShortcuts = [...assetModes].sort((a, b) =>
-  a.shortcut.localeCompare(b.shortcut)
-)
-  .map(({ shortcut, label }) => ({
-    keys: [shortcut],
-    label: `Switch to ${label}`,
-  }));
+const modeShortcuts = assetModes.map(({ shortcut, label }) => ({
+  keys: [shortcut],
+  label: `Switch to ${label}`,
+}));
 
 type Actions = Record<string, () => boolean | void>;
 let {

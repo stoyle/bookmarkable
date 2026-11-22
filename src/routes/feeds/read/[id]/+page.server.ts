@@ -1,17 +1,15 @@
-import { error, fail, redirect } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
 import { feedView } from "#lib/feed-view.ts";
 import { feedDay } from "#lib/server/feed-day.ts";
 import { layoutForReaderMode } from "#lib/reader-style.ts";
-import { readerAssets } from "#lib/reader-assets.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
 import { feedReadingItem } from "#lib/server/feeds.ts";
 import {
-  allowDirectFeedAssets,
+  changeFeedReaderAssets,
   feedReaderAssets,
   preferredTrackerFiltering,
-  saveReaderPreferences,
 } from "#lib/server/reader-assets.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -60,19 +58,5 @@ export const load: PageServerLoad = async (
 
 export const actions: Actions = {
   ...feedItemActions,
-  readerAssets: async ({ request, cookies, url }) => {
-    const fields = await request.formData();
-    const mode = readerAssets(fields.get("mode"));
-    const filter = fields.get("filter");
-    if (mode === "direct") allowDirectFeedAssets(cookies);
-    if (mode) {
-      url.searchParams.set("assets", mode);
-      url.searchParams.set("article", "1");
-    } else if (filter === "on" || filter === "off") {
-      saveReaderPreferences(cookies, fields);
-    } else return fail(400, { error: "Choose a reader mode." });
-    url.searchParams.delete("/readerAssets");
-    url.searchParams.delete("style");
-    redirect(303, url.pathname + url.search);
-  },
+  readerAssets: changeFeedReaderAssets,
 };
