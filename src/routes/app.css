@@ -2383,23 +2383,43 @@ mark {
   }
 }
 
-@media (max-width: 440px) {
-  .reading-state .primary > span {
+.reader-menu-neighbors {
+  display: none;
+}
+
+@media (max-width: 550px) {
+  .article-reader-bar .reading-state .primary > span,
+  .article-reader-bar .reader-layout-label,
+  .article-reader-bar .reader-mode-chevron,
+  .article-reader-bar .passage-toggle > span {
     display: none;
   }
-  .reader-actions:has(.reader-neighbors) .reader-layout-icon {
+  .article-reader-bar .reader-layout-icon {
     display: inline-flex;
-  }
-  .reader-actions:has(.reader-neighbors) .reader-layout-label {
-    display: none;
   }
 }
 
-@media (max-width: 360px) {
-  .reader-layout-icon {
-    display: inline-flex;
-  }
-  .reader-layout-label {
+@media (max-width: 440px) {
+  .article-reader-bar .reader-neighbors {
     display: none;
+  }
+  .reader-menu-neighbors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .reader-menu-neighbors .button {
+    flex: 1 0 auto;
+  }
+}
+
+@media (max-width: 350px) {
+  .article-reader-bar {
+    gap: 0;
+    padding-inline: 6px;
+  }
+  .article-reader-bar .reader-actions,
+  .article-reader-bar .reading-state {
+    gap: 0;
   }
 }

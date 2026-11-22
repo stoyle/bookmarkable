@@ -1076,7 +1076,7 @@ $effect(() => {
 <div class="reading-layout" class:original-view={originalView}
   bind:this={readerLayout}>
 <div class="reader-chrome" use:mobileReaderToolbar={originalView ? frame : undefined}>
-<div class="reader-bar">
+<div class="reader-bar article-reader-bar">
   <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}>
     <Icon name="arrow-left" size={18} />
     <span>{backLabel}</span>
@@ -1185,6 +1185,20 @@ $effect(() => {
         <Icon name="more" size={18} />
       </summary>
       <div class="reader-tools-panel">
+        {#if data.previousArticle || data.nextArticle}
+          <nav class="reader-menu-neighbors" aria-label="Browse articles">
+            {#each articleNeighbors as { label, previous, href } (label)}
+              {#if href}
+                <a class="button quiet" {href} aria-keyshortcuts={previous ? "P ArrowLeft" : "N ArrowRight"}
+                  data-sveltekit-preload-data="tap">
+                  {#if previous}<span class="reader-chevron previous" aria-hidden="true"></span>{/if}
+                  {label}
+                  {#if !previous}<span class="reader-chevron" aria-hidden="true"></span>{/if}
+                </a>
+              {/if}
+            {/each}
+          </nav>
+        {/if}
         <a class="button quiet reader-tools-link" href={libraryUrl({ view: "queue" })}>
           <Icon name="clock" size={16} /> Read later
           <span class="unread-badge">{data.unread}<span class="visually-hidden"> unread</span></span>

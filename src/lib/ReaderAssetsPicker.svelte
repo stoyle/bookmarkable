@@ -95,7 +95,8 @@ $effect(() => {
     {#if toolbar}
       <span class="reader-layout-icon"><Icon name={mode === "private" ? "book" : "sidebar"} size={17} /></span>
     {/if}
-    <span>{current}</span><Icon name="chevron-down" size={14} />
+    <span class:reader-layout-label={toolbar}>{current}</span>
+    <span class:reader-mode-chevron={toolbar}><Icon name="chevron-down" size={14} /></span>
   </summary>
   <div class="asset-panel" bind:this={panel}>
     <form method="POST" {action} aria-label="Publisher assets" use:enhance={changeAssets}>

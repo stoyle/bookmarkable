@@ -213,10 +213,10 @@ $effect(() => {
 
 <div class:original-feed-reader={originalLayout}>
 <div class="reader-chrome" use:mobileReaderToolbar={originalLayout ? frame : undefined}>
-<nav class="reader-bar feed-reader-nav" aria-label="Feed reader navigation">
+<nav class="reader-bar" aria-label="Feed reader navigation">
   <a class="reader-back" href={data.back} bind:this={backLink}
-    data-sveltekit-reload aria-keyshortcuts="Escape">
-    <Icon name="arrow-left" size={18} /> Back to Feeds
+    data-sveltekit-reload aria-label="Back to Feeds" aria-keyshortcuts="Escape">
+    <Icon name="arrow-left" size={18} /><span>Back to Feeds</span>
   </a>
   <div class="reader-actions">
     <ReaderAssetsPicker action={assetAction} {mode}
@@ -379,9 +379,6 @@ $effect(() => {
 .feed-original-actions .feed-reader-actions {
   margin-top: 0;
 }
-.feed-reader-nav {
-  flex-wrap: wrap;
-}
 .feed-reader-actions {
   margin-top: 16px;
 }
@@ -389,6 +386,31 @@ $effect(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+@media (max-width: 550px) {
+  .feed-original-actions {
+    padding-inline: 8px;
+  }
+  .feed-original-actions form {
+    display: contents;
+  }
+  .feed-original-actions .button {
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .feed-original-actions .feed-reader-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .feed-original-actions .button {
+    width: 100%;
+    padding-inline: 4px;
+    text-align: center;
+    white-space: normal;
+  }
 }
 .feed-excerpt {
   margin-block: 1.5rem;
