@@ -18,10 +18,17 @@ const modeShortcuts = [...assetModes].sort((a, b) =>
   }));
 
 type Actions = Record<string, () => boolean | void>;
-let { actions, feedReader = false, feedList = false, frame }: {
+let {
+  actions,
+  feedReader = false,
+  feedList = false,
+  mobilePalette = false,
+  frame,
+}: {
   actions: Actions;
   feedReader?: boolean;
   feedList?: boolean;
+  mobilePalette?: boolean;
   frame?: HTMLIFrameElement;
 } = $props();
 let dialog: HTMLDialogElement;
@@ -161,10 +168,18 @@ function handleFrame(event: MessageEvent) {
 
 <svelte:window onkeydown={handle} onmessage={handleFrame} />
 
-<button class="button icon-only" type="button" aria-label="Keyboard shortcuts"
+<button class="button icon-only shortcuts-trigger" type="button"
+  aria-label="Keyboard shortcuts"
   title="Keyboard shortcuts" onclick={() => dialog.showModal()}>
   <Icon name="keyboard" size={17} />
 </button>
+{#if mobilePalette}
+  <button class="button icon-only palette-trigger" type="button"
+  aria-label="Open command palette"
+  title="Go to" onclick={openCommandPalette}>
+  <Icon name="search" size={17} />
+</button>
+{/if}
 
 <dialog class="app-dialog" aria-labelledby="shortcuts-heading"
   bind:this={dialog} use:dismissibleBackdrop>
@@ -208,3 +223,19 @@ function handleFrame(event: MessageEvent) {
     Enable single-key shortcuts
   </label>
 </dialog>
+
+<style>
+.palette-trigger {
+  display: none;
+}
+@media (max-width: 700px) {
+  .shortcuts-trigger {
+    display: none;
+  }
+  .palette-trigger {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+</style>

@@ -1063,7 +1063,7 @@ $effect(() => {
           </a>
           <div class="reader-preferences">
             <ThemePicker compact />
-            <ShortcutHelp actions={shortcuts} {frame} />
+            <ShortcutHelp actions={shortcuts} mobilePalette {frame} />
           </div>
         </div>
         {#if data.selected && !bookmark.trashed_at && (article.has_reader || article.has_original)}

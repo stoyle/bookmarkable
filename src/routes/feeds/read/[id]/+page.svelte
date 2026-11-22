@@ -253,7 +253,7 @@ $effect(() => {
         <span class="reader-chevron" aria-hidden="true"></span>
       </a>
     {/if}
-    <ShortcutHelp actions={shortcuts} feedReader {frame} />
+    <ShortcutHelp actions={shortcuts} feedReader mobilePalette {frame} />
   </div>
 </nav>
 
