@@ -5,6 +5,7 @@ import { afterNavigate, goto } from "$app/navigation";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import type { FeedView } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
+import ListThumbnail from "#lib/ListThumbnail.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { focusAdjacent } from "#lib/shortcuts.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
@@ -276,33 +277,37 @@ function rememberPosition(event: MouseEvent) {
       <ul class="feed-items" aria-label="Feed items" bind:this={items}>
         {#each data.items as item (item.id)}
           <li class:feed-unread={!item.read_at}>
-            <div class="bookmark-meta">
-              <span>{sources.get(item.feed_id)}</span>
-              <span aria-hidden="true">·</span>
-              <time datetime={item.displayed_at.toISOString()}>{date.format(item.displayed_at)}</time>
-              {#if !item.read_at}<span class="unread-indicator">Unread</span>{/if}
-            </div>
-            <h2><a class="feed-open" href={`/feeds/read/${item.id}${parameters() ? `?${parameters()}` : ""}`}
-              data-sveltekit-reload onclick={rememberPosition}>{item.title}</a></h2>
-            {#if item.summary}<p>{item.summary}</p>{/if}
-            <div class="utility-nav feed-actions">
-              {#if item.bookmark_id}
-                <a class="button quiet" href={readerUrl(item.bookmark_id, "/")}>
-                  {item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
-                </a>
-              {:else}
-                <form method="POST" action={action("save")} use:enhance>
+            <ListThumbnail fallback="rss" src={item.thumbnail_key && data.showThumbnails
+              ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}` : undefined} />
+            <div class="feed-content">
+              <div class="bookmark-meta">
+                <span>{sources.get(item.feed_id)}</span>
+                <span aria-hidden="true">·</span>
+                <time datetime={item.displayed_at.toISOString()}>{date.format(item.displayed_at)}</time>
+                {#if !item.read_at}<span class="unread-indicator">Unread</span>{/if}
+              </div>
+              <h2><a class="feed-open" href={`/feeds/read/${item.id}${parameters() ? `?${parameters()}` : ""}`}
+                data-sveltekit-reload onclick={rememberPosition}>{item.title}</a></h2>
+              {#if item.summary}<p>{item.summary}</p>{/if}
+              <div class="utility-nav feed-actions">
+                {#if item.bookmark_id}
+                  <a class="button quiet" href={readerUrl(item.bookmark_id, "/")}>
+                    {item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
+                  </a>
+                {:else}
+                  <form method="POST" action={action("save")} use:enhance>
+                    <input type="hidden" name="item" value={item.id}>
+                    <button class="button quiet" name="destination" value="queue">Save to Read later</button>
+                    <button class="button quiet" name="destination" value="library">Add to Library</button>
+                  </form>
+                {/if}
+                <form method="POST" action={action("mark")} use:enhance>
                   <input type="hidden" name="item" value={item.id}>
-                  <button class="button quiet" name="destination" value="queue">Save to Read later</button>
-                  <button class="button quiet" name="destination" value="library">Add to Library</button>
+                  <button class="button quiet" name="state" value={item.read_at ? "unread" : "read"}>
+                    {item.read_at ? "Mark unread" : "Mark read"}
+                  </button>
                 </form>
-              {/if}
-              <form method="POST" action={action("mark")} use:enhance>
-                <input type="hidden" name="item" value={item.id}>
-                <button class="button quiet" name="state" value={item.read_at ? "unread" : "read"}>
-                  {item.read_at ? "Mark unread" : "Mark read"}
-                </button>
-              </form>
+              </div>
             </div>
           </li>
         {/each}
@@ -404,8 +409,16 @@ function rememberPosition(event: MouseEvent) {
 }
 .feed-items li {
   position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(7px, 2vw, 13px);
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
+}
+.feed-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .feed-items h2 {
   margin: 3px 0;

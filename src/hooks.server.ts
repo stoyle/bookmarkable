@@ -158,7 +158,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   response.headers.set("X-DNS-Prefetch-Control", "off");
   const cachedReaderResource = originalSnapshot ||
     event.route.id === "/read/[id]/image/[index]" ||
-    event.route.id === "/thumbnail/[id]";
+    event.route.id === "/thumbnail/[id]" ||
+    event.route.id === "/feeds/thumbnail/[id]";
   if (!cachedReaderResource || !response.headers.has("Cache-Control")) {
     response.headers.set("Cache-Control", "private, no-store");
   }

@@ -14,6 +14,7 @@ import {
   validateFeed,
   validateOpmlFeeds,
 } from "#lib/server/feed-validation.ts";
+import { preferredReaderAssets } from "#lib/server/reader-assets.ts";
 import { requestSlots } from "#lib/server/request-slots.ts";
 import { subscriptionUrl } from "#lib/server/feed-subscriptions.ts";
 import {
@@ -66,6 +67,7 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     page,
     timeZone: day?.zone,
     showUnreadBadge: showFeedUnreadBadge(cookies),
+    showThumbnails: preferredReaderAssets(cookies) !== "private",
   };
 };
 

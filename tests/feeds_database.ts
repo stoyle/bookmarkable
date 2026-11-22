@@ -15,6 +15,7 @@ import {
   feedInbox,
   feedReadingItem,
   feedUnreadCount,
+  findFeedThumbnailUrl,
   markAllFeedItemsRead,
   markFeedItem,
   refreshDueFeeds,
@@ -39,7 +40,8 @@ const refresh = () =>
       source: Buffer.from(
         `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Example</title>
       <item><guid>stable-one</guid><title>Story ${requests}</title><link>${article}</link>
-      <description>Short description</description><content:encoded><![CDATA[<p>Full feed entry ${requests}.</p>]]></content:encoded></item>
+      <description>Short description</description>
+      <enclosure type="image/jpeg" url="/photo-${requests}.jpg"/><content:encoded><![CDATA[<p>Full feed entry ${requests}.</p>]]></content:encoded></item>
       <item><guid>stable-two</guid><title>Another story</title><link>${secondArticle}</link></item>
     </channel></rss>`,
       ),
@@ -73,6 +75,11 @@ try {
     assert.equal((await feedReadingItem(newer.id, id))?.bookmark_id, null);
     const entry = inbox.items.find((item) => item.url === article)!;
     assert.equal(entry.summary, "Short description");
+    assert.ok(entry.thumbnail_key);
+    assert.equal(
+      await findFeedThumbnailUrl(entry.id),
+      "https://feeds.example.org/photo-1.jpg",
+    );
     assert.equal(
       (await feedReadingItem(entry.id, id))?.reader_text,
       "Full feed entry 1.",
@@ -100,6 +107,7 @@ try {
     assert.equal(await feedUnreadCount(), 0);
     assert.equal(await markAllFeedItemsRead(null), 0);
     assert.equal(await feedReadingItem(feed.entry, null), undefined);
+    assert.equal(await findFeedThumbnailUrl(feed.entry), null);
     assert.equal(await unsubscribeFromFeed(feed.id), false);
     assert.deepEqual(await listFeedFolders(), []);
     assert.ok(!(await exportFeedOpml()).includes(feedUrl));
@@ -123,6 +131,10 @@ try {
       item.id === feed.entry
     )!;
     assert.equal(updated.title, "Story 2");
+    assert.equal(
+      await findFeedThumbnailUrl(updated.id),
+      "https://feeds.example.org/photo-2.jpg",
+    );
     assert.ok(updated.read_at);
     const day = feedDay(
       "Europe/Oslo",

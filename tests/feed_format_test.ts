@@ -70,8 +70,67 @@ Deno.test("RSS preserves item identity, resolves links, and returns plain summar
     url: "https://example.org/story",
     summary: "Plain description.",
     readerText: "",
+    thumbnailUrl: null,
     publishedAt: "2026-11-21T08:00:00.000Z",
   }]);
+});
+
+Deno.test("RSS thumbnails prefer Media RSS, then image enclosures and inline images", () => {
+  const feed = parseFeed(
+    Buffer.from(`
+    <rss xmlns:m="http://search.yahoo.com/mrss/"><channel>
+      <item><link>/stories/media</link>
+        <m:group xml:base="https://pictures.example.org/">
+          <m:thumbnail url="http://127.0.0.1/photo.jpg"/>
+          <m:thumbnail url="preview.jpg"/>
+          <m:content medium="image" url="full.jpg"/>
+        </m:group>
+        <enclosure type="image/jpeg" url="/enclosure.jpg"/>
+      </item>
+      <item><link>/stories/image</link><m:content type="image/webp" url="/media.webp"/></item>
+      <item><link>/stories/enclosure</link>
+        <enclosure type="audio/mpeg" url="/podcast.mp3"/>
+        <enclosure type="image/jpeg" url="/enclosure.jpg"/>
+      </item>
+      <item><link>/stories/inline</link><description><![CDATA[
+        <img src="photo.jpg" width="300" height="200"><p>Teaser</p>
+      ]]></description></item>
+      <item><link>/stories/no-image</link>
+        <m:thumbnail url="https://example.org/favicon.png"/>
+        <enclosure type="video/mp4" url="/video.mp4"/>
+      </item>
+    </channel></rss>`),
+    "https://example.org/feed.xml",
+  );
+  assert.deepEqual(feed.entries.map(({ thumbnailUrl }) => thumbnailUrl), [
+    "https://pictures.example.org/preview.jpg",
+    "https://example.org/media.webp",
+    "https://example.org/enclosure.jpg",
+    "https://example.org/stories/photo.jpg",
+    null,
+  ]);
+  assert.equal(feed.entries[3].summary, "Teaser");
+});
+
+Deno.test("Atom supports image enclosure links and inline XHTML images", () => {
+  const feed = parseFeed(
+    Buffer.from(`
+    <feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.org/">
+      <entry><link href="story"/>
+        <link rel="enclosure" type="image/jpeg" xml:base="/images/" href="photo.jpg"/>
+      </entry>
+      <entry><link href="second"/>
+        <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">
+          <img src="/inline.png" alt="An image"/><p>A second story.</p>
+        </div></content>
+      </entry>
+    </feed>`),
+    "https://feed.example.org/atom",
+  );
+  assert.deepEqual(feed.entries.map(({ thumbnailUrl }) => thumbnailUrl), [
+    "https://example.org/images/photo.jpg",
+    "https://example.org/inline.png",
+  ]);
 });
 
 Deno.test("retains feed-supplied reading text separately from the list summary", () => {

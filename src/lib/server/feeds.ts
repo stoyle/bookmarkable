@@ -51,8 +51,10 @@ export function feedInbox(
        FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id
        GROUP BY f.id ORDER BY lower(f.title), f.id`,
     );
-    const { rows } = await libraryQuery<Item>(
-      `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.read_at,
+    const { rows } = await libraryQuery<
+      Item & { thumbnail_key: string | null }
+    >(
+      `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.read_at, md5(i.thumbnail_url) AS thumbnail_key,
          coalesce(i.published_at, i.discovered_at) AS displayed_at,
          b.id AS bookmark_id, b.read_at AS bookmark_read_at,
          b.trashed_at AS bookmark_trashed_at
@@ -158,6 +160,14 @@ export async function findFeedItem(id: string) {
     "SELECT url, title FROM feed_items WHERE id = $1",
     [id],
   )).rows[0];
+}
+
+export async function findFeedThumbnailUrl(id: string) {
+  const { rows } = await libraryQuery<{ thumbnail_url: string | null }>(
+    "SELECT thumbnail_url FROM feed_items WHERE id = $1",
+    [id],
+  );
+  return rows[0]?.thumbnail_url ?? null;
 }
 
 export async function feedItemSources(ids: string[]) {
@@ -269,6 +279,7 @@ async function refreshFeed(
     title: entry.title,
     summary: entry.summary,
     reader_text: entry.readerText,
+    thumbnail_url: entry.thumbnailUrl,
     published_at: entry.publishedAt,
   })) ?? [];
   await libraryQuery(
@@ -278,15 +289,16 @@ async function refreshFeed(
          next_refresh_at = now() + interval '15 minutes', refresh_error = NULL
        WHERE id = $1 AND next_refresh_at = $2::timestamptz RETURNING id
      )
-     INSERT INTO feed_items (feed_id, item_key, url, url_digest, title, summary, reader_text, published_at)
-     SELECT f.id, decode(i.item_key, 'hex'), i.url, decode(i.url_digest, 'hex'), i.title, i.summary, i.reader_text, i.published_at
+     INSERT INTO feed_items (feed_id, item_key, url, url_digest, title, summary, reader_text, thumbnail_url, published_at)
+     SELECT f.id, decode(i.item_key, 'hex'), i.url, decode(i.url_digest, 'hex'), i.title, i.summary, i.reader_text, i.thumbnail_url, i.published_at
      FROM refreshed f CROSS JOIN jsonb_to_recordset($7::jsonb) AS i (
-       item_key text, url text, url_digest text, title text, summary text, reader_text text, published_at timestamptz
+       item_key text, url text, url_digest text, title text, summary text, reader_text text, thumbnail_url text, published_at timestamptz
      )
      ON CONFLICT (feed_id, item_key) DO UPDATE SET url = excluded.url, url_digest = excluded.url_digest,
-       title = excluded.title, summary = excluded.summary, reader_text = excluded.reader_text, published_at = excluded.published_at
-     WHERE (feed_items.url, feed_items.title, feed_items.summary, feed_items.reader_text, feed_items.published_at)
-       IS DISTINCT FROM (excluded.url, excluded.title, excluded.summary, excluded.reader_text, excluded.published_at)`,
+       title = excluded.title, summary = excluded.summary, reader_text = excluded.reader_text,
+       thumbnail_url = excluded.thumbnail_url, published_at = excluded.published_at
+     WHERE (feed_items.url, feed_items.title, feed_items.summary, feed_items.reader_text, feed_items.thumbnail_url, feed_items.published_at)
+       IS DISTINCT FROM (excluded.url, excluded.title, excluded.summary, excluded.reader_text, excluded.thumbnail_url, excluded.published_at)`,
     [
       feed.id,
       feed.lease,

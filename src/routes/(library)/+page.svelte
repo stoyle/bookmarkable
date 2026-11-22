@@ -18,6 +18,7 @@ import { savedSearchPath } from "#lib/saved-search.ts";
 import { adjacentIndex } from "#lib/shortcuts.ts";
 import { returnBookmark } from "#lib/library-return.ts";
 import Icon from "#lib/Icon.svelte";
+import ListThumbnail from "#lib/ListThumbnail.svelte";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
   type LibraryFilters,
@@ -570,16 +571,9 @@ function actionUrl(name: string) {
                   name="ids" value={bookmark.id} bind:group={selection} disabled={applyingBulk}
                   aria-label={`Select: ${label}`}>
               {/if}
-            <div class="thumbnail-slot" aria-hidden="true">
-              <Icon name={bookmark.has_reader ? "book" : "link"} size={18} />
-              {#if bookmark.thumbnail_key && data.assetMode !== "private"}
-                {#key bookmark.thumbnail_key}
-                <img class="bookmark-thumbnail" src={`/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}`} alt="" width="64" height="48"
-                  loading="lazy" decoding="async" referrerpolicy="no-referrer"
-                  onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
-                {/key}
-              {/if}
-            </div>
+              <ListThumbnail fallback={bookmark.has_reader ? "book" : "link"}
+                src={bookmark.thumbnail_key && data.assetMode !== "private"
+                  ? `/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}` : undefined} />
             </div>
             <div class="bookmark-content">
               <div class="bookmark-meta">

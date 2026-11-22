@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 import { isPublicAddress } from "./public-url.ts";
 
-function imageUrl(
+export function thumbnailImageUrl(
   value: string | null | undefined,
   base: string,
 ): string | null {
@@ -46,17 +46,17 @@ export function articleThumbnail(
   const meta = (name: string) =>
     metadata?.querySelector(`meta[property="${name}"], meta[name="${name}"]`)
       ?.getAttribute("content");
-  const declared = imageUrl(meta("og:image"), base);
+  const declared = thumbnailImageUrl(meta("og:image"), base);
   if (declared && area(meta("og:image:width"), meta("og:image:height")) >= 0) {
     return declared;
   }
-  const twitter = imageUrl(meta("twitter:image"), base);
+  const twitter = thumbnailImageUrl(meta("twitter:image"), base);
   if (twitter && twitter !== declared) return twitter;
 
   const candidates = [];
   const seen = new Set<string>();
   for (const image of body.querySelectorAll("img")) {
-    const url = imageUrl(image.getAttribute("src"), base);
+    const url = thumbnailImageUrl(image.getAttribute("src"), base);
     const size = area(
       image.getAttribute("width"),
       image.getAttribute("height"),

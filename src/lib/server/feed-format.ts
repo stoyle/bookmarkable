@@ -5,8 +5,11 @@ import {
   subscriptionUrl,
 } from "./feed-subscriptions.ts";
 
+import { articleThumbnail, thumbnailImageUrl } from "./thumbnail.ts";
+
 const xmlNamespace = "http://www.w3.org/XML/1998/namespace";
 const rssContentNamespace = "http://purl.org/rss/1.0/modules/content/";
+const mediaNamespace = "http://search.yahoo.com/mrss/";
 
 export interface FeedEntry {
   key: string;
@@ -14,6 +17,7 @@ export interface FeedEntry {
   title: string;
   summary: string;
   readerText: string;
+  thumbnailUrl: string | null;
   publishedAt: string | null;
 }
 
@@ -59,8 +63,12 @@ function entryUrl(
     : null;
 }
 
-function plainFeedText(element: Element | undefined, atom: boolean) {
-  if (!element) return "";
+function feedContent(
+  element: Element | undefined,
+  atom: boolean,
+  article: string,
+) {
+  if (!element) return { text: "", thumbnailUrl: null };
   const type = element.getAttribute("type")?.toLowerCase() || "text";
   if (
     atom &&
@@ -73,17 +81,19 @@ function plainFeedText(element: Element | undefined, atom: boolean) {
         "xhtml",
         "application/xhtml+xml",
       ].includes(type))
-  ) return "";
+  ) return { text: "", thumbnailUrl: null };
   const text = element.textContent ?? "";
   const markup = element.childElementCount
     ? element.cloneNode(true) as Element
     : (!atom || type === "html" || type === "text/html") && text.includes("<")
     ? JSDOM.fragment(text.slice(0, 32_000))
     : undefined;
+  let thumbnailUrl = null;
   if (markup) {
     for (
       const node of markup.querySelectorAll("script, style, template, iframe")
     ) node.remove();
+    thumbnailUrl = articleThumbnail(markup, article);
     const walker = markup.ownerDocument.createTreeWalker(markup, 4);
     while (walker.nextNode()) {
       walker.currentNode.textContent =
@@ -98,26 +108,66 @@ function plainFeedText(element: Element | undefined, atom: boolean) {
       node.after("\n\n");
     }
   }
-  return (markup?.textContent ?? text).trim()
+  const cleaned = (markup?.textContent ?? text).trim()
     .replace(/[^\S\r\n]+/gu, " ")
     .replace(/\s*[\r\n]+\s*/gu, "\n\n")
     .slice(0, 8000).trimEnd().toWellFormed();
+  return { text: cleaned, thumbnailUrl };
 }
 
-function feedText(item: Element, atom: boolean) {
-  const description = plainFeedText(
+function imageEnclosure(node: Element) {
+  return node.getAttribute("type")?.trim().toLowerCase().startsWith("image/");
+}
+
+function feedMedia(item: Element, atom: boolean, source: string) {
+  const thumbnails = item.getElementsByTagNameNS(mediaNamespace, "thumbnail");
+  const images = [...item.getElementsByTagNameNS(mediaNamespace, "content")]
+    .filter((node) =>
+      node.getAttribute("medium") === "image" || imageEnclosure(node)
+    );
+  const enclosures = children(item, atom ? "link" : "enclosure").filter(
+    (node) =>
+      imageEnclosure(node) &&
+      (!atom || node.getAttribute("rel") === "enclosure"),
+  );
+  for (const node of [...thumbnails, ...images, ...enclosures]) {
+    const url = entryUrl(
+      node.getAttribute("url") ?? node.getAttribute("href"),
+      node,
+      source,
+    );
+    const thumbnail = thumbnailImageUrl(url, source);
+    if (thumbnail) return thumbnail;
+  }
+  return null;
+}
+
+function feedText(
+  item: Element,
+  atom: boolean,
+  article: string,
+  source: string,
+) {
+  const description = feedContent(
     field(item, atom ? "summary" : "description"),
     atom,
+    article,
   );
-  const content = plainFeedText(
+  const content = feedContent(
     atom ? field(item, "content") : children(item, "encoded").find(
       (node) => node.namespaceURI === rssContentNamespace,
     ),
     atom,
+    article,
   );
-  const summary = compact(description || content, 320);
-  const reader = content || description;
-  return { summary, readerText: reader === summary ? "" : reader };
+  const summary = compact(description.text || content.text, 320);
+  const reader = content.text || description.text;
+  return {
+    summary,
+    readerText: reader === summary ? "" : reader,
+    thumbnailUrl: feedMedia(item, atom, source) ?? content.thumbnailUrl ??
+      description.thumbnailUrl,
+  };
 }
 
 function openFeedXml(source: Buffer) {
@@ -220,7 +270,7 @@ export function parseFeed(source: Buffer, url: string) {
         key,
         url: target,
         title: compact(value(child, "title") || target, 500),
-        ...feedText(child, atom),
+        ...feedText(child, atom, target, url),
         publishedAt: Number.isFinite(date)
           ? new Date(date).toISOString()
           : null,
