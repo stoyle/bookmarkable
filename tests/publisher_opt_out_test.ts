@@ -186,6 +186,8 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
     const response = Readable.from([Buffer.from(
       headers.host === "93.184.216.35"
         ? "User-agent: Instapaper\nDisallow: /private"
+        : headers.host === "93.184.216.38" && path === "/article"
+        ? "<article><h1>Article</h1><p>A publicly available article can be saved to the library even when the server asks HTTP caches to avoid retaining its response.</p></article>"
         : "",
     )]);
     const fields = path === "/source"
@@ -198,7 +200,7 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
       : headers.host === "93.184.216.37"
       ? (path === "/robots.txt" ? { statusCode: 404, headers: {} } : {
         statusCode: 200,
-        headers: { "content-type": "text/html" },
+        headers: { "content-type": "text/html", "cache-control": "no-store" },
         rawHeaders: ["X-Robots-Tag", "Bookmarkable: noarchive"],
       })
       : ["93.184.216.38", "93.184.216.39", "93.184.216.40"].includes(
@@ -249,10 +251,9 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
       "93.184.216.37/article",
     ]);
     await fetchLivePublicPage("https://93.184.216.37/article");
-    await assert.rejects(
-      () => fetchPublicPage("https://93.184.216.38/article"),
-      { code: "publisher_archive_no_store" },
-    );
+    const uncached = await fetchPublicPage("https://93.184.216.38/article");
+    assert.equal(uncached.headers["cache-control"], "no-store");
+    assert.match(extractArticle(uncached).html, /publicly available article/);
     await fetchLivePublicPage("https://93.184.216.38/article");
     await assert.rejects(
       () => fetchLivePublicPage("https://93.184.216.39/article"),

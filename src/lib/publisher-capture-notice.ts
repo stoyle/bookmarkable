@@ -34,8 +34,9 @@ const notices: Record<string, PublisherNotice> = {
     technical: { source: "The publisher’s robots.txt could not be checked." },
   },
   publisher_archive_no_store: {
-    title: "Reading copy unavailable",
-    detail: "The publisher asks services to avoid storing this article.",
+    title: "Earlier capture skipped",
+    detail:
+      "An earlier capture skipped this article because of its HTTP cache settings. Refresh the article to try saving it again.",
     technical: { directive: "no-store", source: "Cache-Control HTTP header" },
   },
   publisher_archive_blocked: {

@@ -227,15 +227,10 @@ async function downloadPublicUrl(
 
     if (article === "capture") {
       const directive = archiveDirectiveInHeaders(response.rawHeaders);
-      const code = directive
-        ? archiveBlockCode("header", directive)
-        : cacheControlDirectives(response.headers).has("no-store")
-        ? "publisher_archive_no_store"
-        : null;
-      if (code) {
+      if (directive) {
         response.destroy();
         throw new PublicDownloadError(
-          code,
+          archiveBlockCode("header", directive),
           "The publisher asks reading services not to save this page.",
           hostname,
         );

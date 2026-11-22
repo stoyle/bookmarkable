@@ -199,7 +199,9 @@ in the wildcard group or any of the `Instapaper`, `Instaparser`, `Pocket`,
 `PocketParser`, `Readwise`, or `wallabag` groups blocks the download. Rules
 within each group use the most specific matching path. Bookmarkable skips
 article capture and preview when a page specifies `noarchive` or `nocache` for
-all crawlers or for any of these reading services, including Bookmarkable. Set
+all crawlers or for any of these reading services, including Bookmarkable. HTTP
+`Cache-Control: no-store` governs temporary response caching. Bookmarkable can
+still save a reading copy when a user bookmarks the article. Set
 `PUBLISHER_CAPTURE_DENYLIST` to comma-separated publisher hostnames and restart
 the app to block downloads from those hosts and their subdomains. Publisher
 opt-outs take precedence over threat and tracker exceptions. Saved URLs still
