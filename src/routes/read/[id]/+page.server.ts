@@ -298,7 +298,7 @@ export const actions: Actions = {
     redirect(303, `${url.pathname}?${params}`);
   },
 
-  lifecycle: async ({ params, request }) => {
+  lifecycle: async ({ params, request, url }) => {
     const form = await request.formData();
     const action = lifecycleAction.safeParse(form.get("action"));
     if (!action.success) {
@@ -307,7 +307,9 @@ export const actions: Actions = {
     if (!await changeBookmarkLifecycle(validId(params.id), action.data)) {
       return fail(409, { error: "This bookmark has already changed." });
     }
-    if (action.data === "trash") redirect(303, libraryUrl({ view: "trash" }));
+    if (action.data === "trash") {
+      redirect(303, libraryReturn(url.searchParams.get("from")));
+    }
     return { message: "Restored." };
   },
 

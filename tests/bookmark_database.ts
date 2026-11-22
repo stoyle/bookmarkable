@@ -32,7 +32,8 @@ import {
   setHighlightNote,
 } from "../src/lib/server/highlights.ts";
 import assert from "node:assert/strict";
-import { readLibraryFilters } from "../src/lib/library-url.ts";
+import { isRedirect } from "@sveltejs/kit";
+import { readerUrl, readLibraryFilters } from "../src/lib/library-url.ts";
 import {
   libraryExport,
   libraryExportSize,
@@ -57,6 +58,7 @@ import {
   trashGoneBookmarks,
   updateDetails,
 } from "../src/lib/server/bookmarks.ts";
+import { actions as readerActions } from "../src/routes/read/[id]/+page.server.ts";
 import { liveProgressVersion } from "../src/lib/reading-progress.ts";
 import {
   findReadingProgress,
@@ -309,7 +311,24 @@ try {
       extent: 700,
     },
   );
-  assert.equal(await changeBookmarkLifecycle(oldest.id, "trash"), true);
+  const from = "/?view=queue&tag=norsk&sort=oldest&page=2";
+  const trashUrl = new URL(readerUrl(oldest.id, from), "http://localhost");
+  const trashRequest = new Request(trashUrl, {
+    method: "POST",
+    body: new URLSearchParams({ action: "trash" }),
+  });
+  await assert.rejects(
+    () =>
+      readerActions.lifecycle(
+        {
+          params: { id: oldest.id },
+          request: trashRequest,
+          url: trashUrl,
+        } as Parameters<typeof readerActions.lifecycle>[0],
+      ),
+    (error) =>
+      isRedirect(error) && error.status === 303 && error.location === from,
+  );
   await saveReadingProgress(oldest.id, 1, 530, "reader", 700);
   assert.equal(await changeBookmarkLifecycle(oldest.id, "restore"), true);
   assert.equal(await setRead(oldest.id, true, 1), true);
