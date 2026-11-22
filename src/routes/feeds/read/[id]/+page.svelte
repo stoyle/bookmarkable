@@ -322,14 +322,22 @@ $effect(() => {
 {/snippet}
 
 {#snippet articleActions()}
+  {@const stateLabel = data.item.read_at ? "Mark unread" : "Mark read"}
 <div class="utility-nav feed-reader-actions">
-      {#if fullArticle}<a class="button quiet" href={feedUrl}>Show feed text</a>{/if}
-      <a class="button quiet" href={data.item.url} target="_blank" rel="noreferrer" bind:this={originalLink} aria-keyshortcuts="O">
-        <Icon name="external" size={14} /> Open original
+      {#if fullArticle}
+        <a class="button quiet" href={feedUrl} aria-label="Show feed text" title="Show feed text">
+          <Icon name="rss" size={17} /><span>Show feed text</span>
+        </a>
+      {/if}
+      <a class="button quiet feed-original-link" href={data.item.url} target="_blank" rel="noreferrer" bind:this={originalLink}
+        aria-label="Open original" title="Open original" aria-keyshortcuts="O">
+        <Icon name="external" size={17} /><span>Open original</span>
       </a>
       {#if data.item.bookmark_id}
-        <a class="button quiet" href={readerUrl(data.item.bookmark_id, "/")} data-sveltekit-reload>
-          {data.item.bookmark_trashed_at ? "In Trash" : data.item.bookmark_read_at ? "In Library" : "In Read later"}
+        {@const savedLabel = data.item.bookmark_trashed_at ? "In Trash" : data.item.bookmark_read_at ? "In Library" : "In Read later"}
+        <a class="button quiet" href={readerUrl(data.item.bookmark_id, "/")} data-sveltekit-reload aria-label={savedLabel} title={savedLabel}>
+          <Icon name={data.item.bookmark_trashed_at ? "trash" : data.item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
+          <span>{savedLabel}</span>
         </a>
       {:else}
         <form method="POST" action={`?/save${actionContext}`} use:enhance={({ cancel }) => {
@@ -345,15 +353,19 @@ $effect(() => {
         }}>
           <input type="hidden" name="item" value={data.item.id}>
           <button class="button quiet" name="destination" value="queue" bind:this={saveForLater}
-            disabled={saving} aria-keyshortcuts={feedBookmarkKeys.queue.toUpperCase()}>Save to Read later</button>
+            disabled={saving} aria-keyshortcuts={feedBookmarkKeys.queue.toUpperCase()} aria-label="Save to Read later" title="Save to Read later">
+            <Icon name="clock" size={17} /><span>Save to Read later</span>
+          </button>
           <button class="button quiet" name="destination" value="library" bind:this={addToLibrary}
-            disabled={saving} aria-keyshortcuts={feedBookmarkKeys.library.toUpperCase()}>Add to Library</button>
+            disabled={saving} aria-keyshortcuts={feedBookmarkKeys.library.toUpperCase()} aria-label="Add to Library" title="Add to Library">
+            <Icon name="bookmark-plus" size={17} /><span>Add to Library</span>
+          </button>
         </form>
       {/if}
       <form method="POST" action={`?/mark${actionContext}`} use:enhance>
         <input type="hidden" name="item" value={data.item.id}>
-        <button class="button quiet" name="state" value={data.item.read_at ? "unread" : "read"} disabled={!article && openedItem !== itemId} bind:this={stateButton} aria-keyshortcuts="M">
-          {data.item.read_at ? "Mark unread" : "Mark read"}
+        <button class="button quiet" name="state" value={data.item.read_at ? "unread" : "read"} disabled={!article && openedItem !== itemId} bind:this={stateButton} aria-keyshortcuts="M" aria-label={stateLabel} title={stateLabel}>
+          <Icon name={data.item.read_at ? "select" : "check"} size={17} /><span>{stateLabel}</span>
         </button>
       </form>
     </div>
@@ -387,29 +399,29 @@ $effect(() => {
   flex-wrap: wrap;
   gap: 6px;
 }
-@media (max-width: 550px) {
+.feed-reader-actions .button:not(.feed-original-link) > :global(svg) {
+  display: none;
+}
+@media (max-width: 700px) {
   .feed-original-actions {
     padding-inline: 8px;
   }
-  .feed-original-actions form {
-    display: contents;
+  .feed-reader-actions,
+  .feed-reader-actions form {
+    flex-wrap: nowrap;
+    gap: 6px;
   }
-  .feed-original-actions .button {
+  .feed-reader-actions .button {
+    flex: none;
+    width: 44px;
     min-height: 44px;
-    padding-inline: 8px;
-    font-size: 13px;
+    padding: 0;
   }
-}
-@media (max-width: 360px) {
-  .feed-original-actions .feed-reader-actions {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .feed-reader-actions .button > span {
+    display: none;
   }
-  .feed-original-actions .button {
-    width: 100%;
-    padding-inline: 4px;
-    text-align: center;
-    white-space: normal;
+  .feed-reader-actions .button:not(.feed-original-link) > :global(svg) {
+    display: block;
   }
 }
 .feed-excerpt {
