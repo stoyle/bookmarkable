@@ -8,7 +8,10 @@ import {
 import { savedSearchPath } from "../src/lib/saved-search.ts";
 import { libraryHealth } from "../src/lib/server/library-health.ts";
 import { Buffer } from "node:buffer";
-import { runArticleCapture } from "../src/lib/server/capture.ts";
+import {
+  runArticleCapture,
+  runBookmarkMetadata,
+} from "../src/lib/server/capture.ts";
 import { PublicDownloadError } from "../src/lib/server/public-url.ts";
 import {
   claimCapture,
@@ -44,6 +47,7 @@ import {
   findBookmark,
   findOriginalSnapshot,
   findReaderImage,
+  findThumbnailUrl,
   findVersion,
   listBookmarks,
   queueCapture,
@@ -83,6 +87,38 @@ try {
   });
   assert.equal((await findBookmark(newer.id))?.capture_state, "live");
   assert.equal(await claimCapture(), undefined);
+  const metadataJob = (await claimCapture(true))!;
+  assert.equal(metadataJob.type, "bookmark_metadata");
+  const sampleWords = "article text ".repeat(230);
+  await runBookmarkMetadata(metadataJob, (url) =>
+    Promise.resolve({
+      url,
+      contentType: "text/html",
+      source: Buffer.from(
+        `<head><title>Test preview</title><meta property="og:description" content="Publisher teaser">
+      <meta property="og:site_name" content="The Example"><meta property="og:image" content="/photo.jpg"></head>
+      <article><p>${sampleWords}</p></article>`,
+      ),
+    }));
+  assert.equal((await findBookmark(metadataJob.id))?.latest_version, null);
+  const metadataBookmark = (await listBookmarks(filters(""))).bookmarks.find((
+    { id },
+  ) => id === metadataJob.id)!;
+  assert.equal(metadataBookmark.excerpt, "Publisher teaser");
+  assert.equal(metadataBookmark.publisher, "The Example");
+  assert.equal(metadataBookmark.reading_minutes, 2);
+  assert.equal(
+    await findThumbnailUrl(metadataJob.id),
+    new URL("/photo.jpg", metadataJob.url).href,
+  );
+  const stored = await db.query(
+    "SELECT article_text FROM bookmarks WHERE id = $1",
+    [metadataJob.id],
+  );
+  assert.equal(stored.rows[0].article_text, null);
+  await db.query(
+    "DELETE FROM jobs WHERE type = 'bookmark_metadata' AND state = 'succeeded'",
+  );
   await db.query(
     `UPDATE bookmarks SET saved_at = CASE id
        WHEN $1 THEN '2026-01-01'::timestamptz WHEN $2 THEN '2026-01-02'::timestamptz
@@ -620,8 +656,23 @@ https://example.dev/parallel`,
     true,
   );
   await saveReadingProgress(firstImport, 2, 250);
-  assert.equal(await deletePrivateCopy(firstImport), true);
-  assert.equal(await deletePrivateCopy(firstImport), false);
+  const confirmation = { version: 2, highlights: 1, notes: 0 };
+  const versionPassage = (await listHighlights(firstImport)).find((
+    { version },
+  ) => version === 2)!;
+  assert.equal(
+    await setHighlightNote(firstImport, versionPassage.id, "Version note"),
+    true,
+  );
+  assert.equal(await deletePrivateCopy(firstImport, confirmation), false);
+  assert.equal(
+    await deletePrivateCopy(firstImport, { ...confirmation, notes: 1 }),
+    true,
+  );
+  assert.equal(
+    await deletePrivateCopy(firstImport, { ...confirmation, notes: 1 }),
+    false,
+  );
   assert.equal(await findVersion(firstImport, 1), undefined);
   assert.equal(await findVersion(firstImport, 2), undefined);
   assert.equal((await findBookmark(firstImport))?.capture_state, "live");

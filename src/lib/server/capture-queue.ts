@@ -5,6 +5,7 @@ export const captureConcurrency = 4;
 
 interface CaptureJob {
   id: string;
+  type: "article_capture" | "bookmark_metadata";
   url: string;
   claim_id: string;
   job_id: string;
@@ -66,7 +67,7 @@ export async function prioritizeCapture(id: string) {
   return result.rowCount === 1;
 }
 
-export async function claimCapture() {
+export async function claimCapture(includeMetadata = false) {
   const client = await database().connect();
   let discard = false;
   try {
@@ -90,32 +91,43 @@ export async function claimCapture() {
          error_code = CASE WHEN source = 'import' THEN 'interrupted' END
        FROM expired WHERE j.id = expired.id`,
     );
-    const result = await client.query<CaptureJob & { source: string }>(
+    if (includeMetadata) {
+      await client.query(
+        `UPDATE jobs SET state = 'failed', claim_id = NULL, finished_at = now(), error_code = 'interrupted'
+         WHERE type = 'bookmark_metadata' AND state = 'running'
+           AND started_at < now() - interval '2 minutes'`,
+      );
+    }
+    const result = await client.query<CaptureJob & { source: string | null }>(
       `WITH next AS (
-         SELECT j.id AS job_id, b.id, b.url, j.source
+         SELECT j.id AS job_id, b.id, b.url, j.type, j.source
          FROM jobs AS j JOIN bookmarks AS b ON b.id = j.bookmark_id
          JOIN app_users AS owner ON owner.id = b.owner_id AND owner.disabled_at IS NULL
          LEFT JOIN import_capture_control AS control ON control.owner_id = b.owner_id
-         WHERE j.type = 'article_capture' AND j.state = 'queued' AND b.trashed_at IS NULL
-           AND b.capture_state = 'pending'
-           AND (j.source <> 'import' OR (j.started_at IS NULL AND (NOT coalesce(control.paused, false) OR j.requested_at IS NOT NULL)))
-           AND (SELECT count(*) FROM jobs WHERE type = 'article_capture' AND state = 'running') < $1
+         WHERE j.state = 'queued' AND b.trashed_at IS NULL
+           AND ((j.type = 'article_capture' AND b.capture_state = 'pending'
+             AND (j.source <> 'import' OR (j.started_at IS NULL AND (NOT coalesce(control.paused, false) OR j.requested_at IS NOT NULL))))
+             OR ($2::boolean AND j.type = 'bookmark_metadata'))
+           AND (SELECT count(*) FROM jobs WHERE type IN ('article_capture', 'bookmark_metadata') AND state = 'running') < $1
            AND NOT EXISTS (
              SELECT FROM jobs AS active JOIN bookmarks AS other ON other.id = active.bookmark_id
-             WHERE active.type = 'article_capture' AND other.domain = b.domain
+             WHERE active.type IN ('article_capture', 'bookmark_metadata') AND other.domain = b.domain
                AND (active.state = 'running' OR
-                 (j.source = 'import' AND j.requested_at IS NULL AND active.started_at > now() - interval '1 minute'))
+                 (j.source = 'import' AND j.requested_at IS NULL AND active.started_at > now() - interval '1 minute')
+                 OR (j.type = 'bookmark_metadata' AND active.started_at > now() - interval '10 seconds'))
            )
-         ORDER BY j.requested_at ASC NULLS LAST, (j.source = 'import'), j.created_at, j.id
+         ORDER BY (j.type <> 'article_capture'), j.requested_at ASC NULLS LAST,
+           (j.source = 'import'),
+           CASE WHEN j.type = 'bookmark_metadata' THEN j.created_at END DESC, j.created_at, j.id
          LIMIT 1 FOR UPDATE OF b SKIP LOCKED FOR SHARE OF owner SKIP LOCKED
        )
        UPDATE jobs AS j SET state = 'running', started_at = now(), claim_id = gen_random_uuid()
        FROM next WHERE j.id = next.job_id
-       RETURNING next.id, next.url, j.claim_id, next.job_id, next.source`,
-      [captureConcurrency],
+       RETURNING next.id, next.url, j.claim_id, next.job_id, next.type, next.source`,
+      [captureConcurrency, includeMetadata],
     );
     const job = result.rows[0];
-    if (job) {
+    if (job?.type === "article_capture") {
       await client.query(
         `UPDATE bookmarks SET capture_state = 'fetching', claimed_at = now(), claim_id = $2,
            import_attempted_at = CASE WHEN $3 THEN now() ELSE import_attempted_at END

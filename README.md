@@ -55,19 +55,21 @@ library's tags and lets you remove a tag from all bookmarks.
 
 ## Reading and saving articles
 
-**Read later** shows estimated reading time and offers an **Oldest first** sort.
-Open an unread article from that queue to use **Read & next**, or use **Mark
-read** to remove it from the queue. **Mark unread** puts an active bookmark back
-in the queue. The back arrow returns you to the list you came from.
+**Read later** and **Library** show estimated reading time when available.
+**Read later** also offers an **Oldest first** sort. Open an unread article from
+that queue to use **Read & next**, or use **Mark read** to remove it from the
+queue. **Mark unread** puts an active bookmark back in the queue. The back arrow
+returns you to the list you came from.
 
-New articles open in **Original layout**, which keeps the publisher's article
-styling and loads its stylesheets, images, and fonts in a sandboxed frame.
-Bookmarkable hides the publisher's site menu and footer. **Reader view** opens
-the extracted article. Choose a layout, publisher asset mode, or tracker
-filtering from the layout dropdown in the reader toolbar. Switching layouts
-saves your preference for that browser. On small screens the dropdown uses an
-icon. Both layouts have **Open original** and **Keyboard shortcuts** under
-**Article options**. On a keyboard, press **?** to open the shortcuts guide.
+Private copies open in **Original layout** when available. It keeps the
+publisher's article styling and loads its stylesheets, images, and fonts in a
+sandboxed frame. Bookmarkable hides the publisher's site menu and footer.
+**Reader view** opens the extracted article. Choose a layout, publisher asset
+mode, or tracker filtering from the layout dropdown in the reader toolbar.
+Switching layouts saves your preference for that browser. On small screens the
+dropdown uses an icon. Both layouts have **Open original** and **Keyboard
+shortcuts** under **Article options**. On a keyboard, press **?** to open the
+shortcuts guide.
 
 Reopening an article restores its position for that saved version and layout.
 Use **Previous** and **Next** to browse in the originating list's order and keep
@@ -82,7 +84,8 @@ display. Turn on **Mark read at the end** there to mark the current version read
 when you scroll to the bottom in **Reader view**. Both preferences are stored
 per browser. Automatic marking starts off.
 
-Bookmarks open as live text unless you have a private copy. Bookmarkable can
+Bookmarks open as live text unless you have a private copy. Bookmarkable fetches
+preview metadata and estimates reading time in the background. Bookmarkable can
 briefly keep the current article and its neighbors in memory to speed up
 navigation, subject to publisher cache instructions.
 
@@ -90,12 +93,13 @@ Select text in **Private mode** and choose **Highlight selection** to save the
 quote and its position in a live article. Open **Passages** to read saved
 quotes, jump to highlights when the article matches, and edit passage notes.
 
-Choose **Save private copy** to keep the full article. From **Article options**,
-**Delete private copy** removes its saved versions and their annotations.
-**Refresh private copy** checks the source again. A changed article gets a new
-version and the existing captures remain available in **Version**. **Compare
-versions** shows added and removed text. Publisher assets stay live, so
-historical layout can change as those assets change.
+Choose **Save private copy** in the reader toolbar to keep the full article.
+Open **Private copy saved** there to refresh or remove it. Removal deletes all
+saved versions and their annotations. The bookmark and its live passages remain
+in the library. **Refresh private copy** checks the source again. A changed
+article gets a new version and the existing captures remain available in
+**Version**. **Compare versions** shows added and removed text. Publisher assets
+stay live, so historical layout can change as those assets change.
 
 In **Article options**, expand **Article information** to see the selected
 version's byline, publisher, publication dates, and other details when
@@ -161,13 +165,14 @@ bookmark titles and any supported metadata in the file. Links without a reading
 status go straight to the library by default. An import adds new links and
 leaves existing bookmarks alone.
 
-The PostgreSQL `jobs` table records requests and outcomes for private copies.
-Article capture uses the `article_capture` type. Multiple instances can share
-the same database. Set `CAPTURE_WORKERS` per instance to a number from 0 to 4,
-default 4. Use 0 to disable article capture on a web replica. The four-capture
-shared limit applies regardless of replica count. The worker checks every second
-while capturing and backs off to five seconds when idle. Requesting a private
-copy or retrying a failed request can wake it immediately.
+The PostgreSQL `jobs` table records requests and outcomes for private copies and
+link metadata. They use the `article_capture` and `bookmark_metadata` types.
+Multiple instances can share the same database. Set `CAPTURE_WORKERS` per
+instance to a number from 0 to 4, default 4. Use 0 to disable article capture on
+a web replica. The four-capture shared limit applies regardless of replica
+count. The worker checks every second while capturing and backs off to five
+seconds when idle. Requesting a private copy or retrying a failed request can
+wake it immediately.
 
 Each app process uses a PostgreSQL connection pool of up to five connections and
 one separate connection for live updates while subscribed browsers are

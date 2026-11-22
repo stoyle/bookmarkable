@@ -8,7 +8,7 @@ import {
 } from "../library-url.ts";
 import { canPrefixSearch } from "./search-query.ts";
 import type { ArticleMetadata } from "./article-metadata.ts";
-import { libraryQuery } from "./library-db.ts";
+import { libraryQuery, withLibraryWrite } from "./library-db.ts";
 import { database } from "./db.ts";
 
 type CaptureState = "live" | "pending" | "fetching" | "ready" | "unavailable";
@@ -19,6 +19,7 @@ interface BookmarkSummary {
   domain: string;
   title: string;
   excerpt: string | null;
+  publisher: string | null;
   thumbnail_key: string | null;
   snippet: string | null;
   reading_minutes: number | null;
@@ -152,19 +153,30 @@ function bookmarkOrder(sort: LibraryFilters["sort"], reverse = false) {
   }, m.id ${ascending}`;
 }
 
+const bookmarkDisplayTitle =
+  "coalesce(title_override, nullif(title, url), nullif(link_metadata->>'title', ''), url)";
+const bookmarkExcerpt =
+  "coalesce(excerpt, nullif(link_metadata->>'description', ''))";
+const bookmarkThumbnail =
+  "coalesce(thumbnail_url, link_metadata->>'thumbnailUrl')";
+const bookmarkReadingMinutes = `coalesce(
+  CASE WHEN article_text <> '' THEN
+    ceil(cardinality(regexp_split_to_array(article_text, '[[:space:]]+')) / 230.0)::int
+  END, (link_metadata->>'readingMinutes')::int
+)`;
+
 export async function listBookmarks(filters: LibraryFilters) {
   const results = await libraryQuery<BookmarkSummary>(
     `${bookmarkMatches}
-     SELECT m.id, url, domain, coalesce(title_override, title) AS title, excerpt, md5(thumbnail_url) AS thumbnail_key, tags,
+     SELECT m.id, url, domain, ${bookmarkDisplayTitle} AS title, ${bookmarkExcerpt} AS excerpt,
+       link_metadata->>'publisher' AS publisher, md5(${bookmarkThumbnail}) AS thumbnail_key, tags,
        saved_at, read_at, capture_state, m.import_capture, trashed_at,
        EXISTS (
          SELECT FROM bookmark_versions AS v
          WHERE v.bookmark_id = m.id AND v.version = m.latest_version AND v.article_html IS NOT NULL
        ) AS has_reader,
        (SELECT count(*)::int FROM bookmark_highlights AS h WHERE h.bookmark_id = m.id) AS passage_count,
-       CASE WHEN $1 = 'queue' AND article_text <> '' THEN
-         ceil(cardinality(regexp_split_to_array(article_text, '[[:space:]]+')) / 230.0)::int
-       END AS reading_minutes,
+       CASE WHEN $1 <> 'trash' THEN ${bookmarkReadingMinutes} END AS reading_minutes,
        CASE
          WHEN $2 = '' THEN NULL
          WHEN to_tsvector('simple', notes) @@ search.terms
@@ -238,7 +250,7 @@ export async function listTags() {
 
 export async function findThumbnailUrl(id: string) {
   const result = await libraryQuery<{ thumbnail_url: string | null }>(
-    `SELECT thumbnail_url FROM bookmarks WHERE id = $1
+    `SELECT ${bookmarkThumbnail} AS thumbnail_url FROM bookmarks WHERE id = $1
       AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`,
     [id],
   );
@@ -247,7 +259,9 @@ export async function findThumbnailUrl(id: string) {
 
 export async function findBookmark(id: string) {
   const result = await libraryQuery<Bookmark>(
-    `SELECT id, url, domain, coalesce(title_override, title) AS title, title_override, byline, excerpt, md5(thumbnail_url) AS thumbnail_key, notes, tags,
+    `SELECT id, url, domain, ${bookmarkDisplayTitle} AS title, title_override,
+      coalesce(byline, link_metadata->>'byline') AS byline, ${bookmarkExcerpt} AS excerpt,
+      link_metadata->>'publisher' AS publisher, md5(${bookmarkThumbnail}) AS thumbnail_key, notes, tags,
       saved_at, read_at, capture_state, import_capture, trashed_at,
       latest_version, last_checked_at, last_check_changed
      FROM bookmarks WHERE id = $1
@@ -401,24 +415,48 @@ export async function deleteOlderVersion(id: string, version: number) {
   return result.rowCount === 1;
 }
 
-export async function deletePrivateCopy(id: string) {
-  const result = await libraryQuery(
-    `WITH cleared AS (
-       UPDATE bookmarks SET capture_state = 'live', latest_version = NULL,
+export async function deletePrivateCopy(
+  id: string,
+  confirmation: { version: number; highlights: number; notes: number },
+) {
+  return await withLibraryWrite(async (client) => {
+    // Highlight creation and note edits also lock the bookmark. Read their
+    // counts after taking the lock so the confirmation cannot miss a new note.
+    const locked = await client.query(
+      `SELECT id FROM bookmarks WHERE id = $1 AND latest_version = $2 AND trashed_at IS NULL
+         AND capture_state IN ('ready', 'unavailable') FOR UPDATE`,
+      [id, confirmation.version],
+    );
+    if (!locked.rowCount) return false;
+    const { rows: [loss] } = await client.query<
+      { highlights: number; notes: number }
+    >(
+      `SELECT count(*)::int AS highlights, count(*) FILTER (WHERE note <> '')::int AS notes
+       FROM bookmark_highlights WHERE bookmark_id = $1 AND version IS NOT NULL`,
+      [id],
+    );
+    if (
+      loss.highlights !== confirmation.highlights ||
+      loss.notes !== confirmation.notes
+    ) {
+      return false;
+    }
+    await client.query(
+      `UPDATE bookmarks SET capture_state = 'live', latest_version = NULL,
          last_removed_version = latest_version, article_text = NULL, byline = NULL,
+         title = coalesce(nullif(link_metadata->>'title', ''), title),
          excerpt = NULL, thumbnail_url = NULL, last_checked_at = NULL, last_check_changed = NULL
-       WHERE id = $1 AND trashed_at IS NULL AND latest_version IS NOT NULL
-         AND capture_state IN ('ready', 'unavailable')
-       RETURNING id
-     ), removed AS (
-       DELETE FROM bookmark_versions AS v USING cleared WHERE v.bookmark_id = cleared.id
-     ), cleared_positions AS (
-       DELETE FROM reading_progress AS p USING cleared WHERE p.bookmark_id = cleared.id
-     )
-     SELECT id FROM cleared`,
-    [id],
-  );
-  return result.rowCount === 1;
+       WHERE id = $1`,
+      [id],
+    );
+    await client.query("DELETE FROM bookmark_versions WHERE bookmark_id = $1", [
+      id,
+    ]);
+    await client.query("DELETE FROM reading_progress WHERE bookmark_id = $1", [
+      id,
+    ]);
+    return true;
+  });
 }
 
 // The bookmark and its failed job record the same completion time. Match that

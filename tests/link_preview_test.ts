@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { readLinkPreview } from "../src/lib/server/link-preview.ts";
+import {
+  readBookmarkMetadata,
+  readLinkPreview,
+} from "../src/lib/server/link-preview.ts";
 
 function preview(html: string) {
   return readLinkPreview({
@@ -31,4 +34,35 @@ Deno.test("link preview can identify a page that has no metadata", () => {
     description: "",
     thumbnailUrl: null,
   });
+});
+
+Deno.test("link-only bookmarks keep preview metadata and an estimate from readable text", () => {
+  const source = (html: string) => ({
+    source: new TextEncoder().encode(html),
+    url: "https://news.example.org/features/story",
+    contentType: "text/html",
+  });
+  assert.deepEqual(
+    readBookmarkMetadata(source(`
+    <title>Fallback</title><meta property="og:title" content="The article">
+    <meta property="og:description" content="Publisher teaser">
+    <meta property="og:site_name" content="Example News">
+    <meta property="og:image" content="/photo.jpg">
+    <meta name="author" content="Example Author">
+    <main><article><p>${"readable words ".repeat(230)}</p></article></main>`)),
+    {
+      title: "The article",
+      description: "Publisher teaser",
+      publisher: "Example News",
+      byline: "Example Author",
+      thumbnailUrl: "https://news.example.org/photo.jpg",
+      readingMinutes: 2,
+    },
+  );
+  assert.throws(
+    () =>
+      readBookmarkMetadata(source(`
+    <meta name="robots" content="noarchive"><title>Publisher article</title>`)),
+    /asks reading services not to save/,
+  );
 });

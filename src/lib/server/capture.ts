@@ -3,7 +3,7 @@ import { captureConcurrency, claimCapture } from "./capture-queue.ts";
 import { database } from "./db.ts";
 import { fetchPublicPage, PublicDownloadError } from "./public-url.ts";
 import { extractArticle } from "./article.ts";
-import { readLinkPreview } from "./link-preview.ts";
+import { readBookmarkMetadata, readLinkPreview } from "./link-preview.ts";
 import { publisherDomainPolicy } from "./publisher-domains.ts";
 
 type Capture = NonNullable<Awaited<ReturnType<typeof claimCapture>>>;
@@ -25,10 +25,13 @@ export async function captureNext() {
   filling = true;
   try {
     while (active < limit) {
-      const job = await claimCapture();
+      const job = await claimCapture(true);
       if (!job) break;
       active++;
-      void runArticleCapture(job).catch(logQueueError).finally(() => active--);
+      const work = job.type === "bookmark_metadata"
+        ? runBookmarkMetadata(job)
+        : runArticleCapture(job);
+      void work.catch(logQueueError).finally(() => active--);
     }
   } catch {
     logQueueError();
@@ -40,6 +43,40 @@ export async function captureNext() {
 
 function logQueueError() {
   console.error("Article capture queue failed.");
+}
+
+export async function runBookmarkMetadata(
+  job: Capture,
+  download: (
+    url: string,
+  ) => Promise<Parameters<typeof readBookmarkMetadata>[0]> = fetchPublicPage,
+) {
+  let metadata;
+  let failure: string | null = null;
+  try {
+    metadata = readBookmarkMetadata(await download(job.url));
+  } catch (error) {
+    failure = error instanceof PublicDownloadError
+      ? error.code
+      : "metadata_unavailable";
+  }
+  await database().query(
+    `WITH bookmark AS MATERIALIZED (
+       SELECT b.id FROM bookmarks AS b JOIN jobs AS j ON j.bookmark_id = b.id
+       WHERE j.id = $1 AND j.claim_id = $2 FOR UPDATE OF b
+     ), finished AS (
+       UPDATE jobs SET state = CASE WHEN $4::text IS NULL THEN 'succeeded' ELSE 'failed' END,
+         claim_id = NULL, finished_at = now(), error_code = $4
+       FROM bookmark WHERE jobs.id = $1 AND claim_id = $2 AND type = 'bookmark_metadata'
+         AND bookmark_id = bookmark.id RETURNING bookmark_id
+     )
+     UPDATE bookmarks AS b SET link_metadata = $3::jsonb,
+       title = CASE WHEN b.title = b.url THEN coalesce(nullif($3::jsonb->>'title', ''), b.title)
+         ELSE b.title END
+     FROM finished WHERE b.id = finished.bookmark_id AND b.trashed_at IS NULL
+       AND $3::jsonb IS NOT NULL`,
+    [job.job_id, job.claim_id, metadata ?? null, failure],
+  );
 }
 
 export async function runArticleCapture(

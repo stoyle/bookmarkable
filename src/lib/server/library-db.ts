@@ -55,6 +55,10 @@ async function runLibraryTransaction<T>(
   }
 }
 
+export function withLibraryWrite<T>(run: (client: PoolClient) => Promise<T>) {
+  return runLibraryTransaction(false, run);
+}
+
 export function withLibraryRead<T>(run: () => Promise<T>) {
   const context = requireLibrary();
   if (context.reader) return run();

@@ -322,11 +322,22 @@ export const actions: Actions = {
 
   deleteCopy: async ({ params, request, url }) => {
     const id = validId(params.id);
+    const form = await request.formData();
+    const version = versionNumber(String(form.get("version")));
+    const highlights = Number(form.get("highlights"));
+    const notes = Number(form.get("notes"));
     if (
-      (await request.formData()).get("confirm") !== "yes" ||
-      !await deletePrivateCopy(id)
+      form.get("confirm") !== "yes" || !version ||
+      !Number.isSafeInteger(highlights) || highlights < 0 ||
+      !Number.isSafeInteger(notes) || notes < 0 || notes > highlights
     ) {
-      return fail(409, { copyError: "The private copy could not be deleted." });
+      return fail(400, { copyError: "Confirm removal of the private copy." });
+    }
+    if (!await deletePrivateCopy(id, { version, highlights, notes })) {
+      return fail(409, {
+        copyError:
+          "The private copy or its passages changed. Review them and try again.",
+      });
     }
     redirect(303, readerUrl(id, libraryReturn(url.searchParams.get("from"))));
   },

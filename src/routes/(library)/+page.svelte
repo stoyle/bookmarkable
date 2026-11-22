@@ -338,6 +338,9 @@ function actionUrl(name: string) {
       <div class="library-title">
         <h1>{title}</h1>
         <div class="library-tools">
+          {#if typeof data.unreadContacts === "number"}
+            <a class="button quiet" href="/admin/inbox">Contact inbox{data.unreadContacts ? ` (${data.unreadContacts} unread)` : ""}</a>
+          {/if}
           <ReaderAssetsPicker action={actionUrl("readerAssets")} mode={data.assetMode} filtering={data.trackerFiltering} />
           {#if data.captureQueued}
             <a class="button quiet" href="/capture/queue"><Icon name="clock" size={16} /> Capture queue</a>
@@ -580,10 +583,10 @@ function actionUrl(name: string) {
                 {#if !bookmark.read_at && !bookmark.trashed_at && filters.view !== "queue"}
                   <span class="unread-indicator">Unread</span>
                 {/if}
-                <span>{bookmark.domain}</span>
+                <span title={bookmark.domain}>{bookmark.publisher || bookmark.domain}</span>
                 <span aria-hidden="true">·</span>
                 <time datetime={bookmark.saved_at.toISOString()}>Added {date.format(bookmark.saved_at)}</time>
-                {#if filters.view === "queue" && bookmark.reading_minutes}
+                {#if bookmark.reading_minutes}
                   <span aria-hidden="true">·</span><span>{bookmark.reading_minutes} min read</span>
                 {/if}
                 {#if bookmark.passage_count}

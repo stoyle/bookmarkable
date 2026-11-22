@@ -1,5 +1,5 @@
 <script lang="ts">
-import { enhance } from "$app/forms";
+import { enhance, type SubmitFunction } from "$app/forms";
 import {
   afterNavigate,
   beforeNavigate,
@@ -840,6 +840,7 @@ afterNavigate(async () => {
     data.comparison?.previous ?? ""
   }:${originalView}`;
   if (lastReaderView && lastReaderView !== view) {
+    copyMenuOpen = false;
     toolsOpen = false;
     layoutMenuOpen = false;
     detailsOpen = false;
@@ -871,6 +872,27 @@ afterNavigate(async () => {
   positionReady = true;
   measurePosition(previousScroll, extent);
 });
+
+let copyMenuOpen = $state(false);
+let changingCopy = $state(false);
+const savedHighlights = $derived(
+  data.highlights.filter(({ version }) => version !== null),
+);
+const savedNoteCount = $derived(
+  savedHighlights.filter(({ note }) => note).length,
+);
+
+const copyAction: SubmitFunction = () => {
+  changingCopy = true;
+  return async ({ result, update }) => {
+    try {
+      await update();
+      if (result.type === "failure") await invalidate("app:reader");
+    } finally {
+      changingCopy = false;
+    }
+  };
+};
 
 let working = $derived(
   !bookmark.trashed_at &&
@@ -930,6 +952,7 @@ let readerLayout: HTMLDivElement;
 
 function closeReaderPopovers() {
   closePassagePopover();
+  copyMenuOpen = false;
   passagesOpen = false;
   toolsOpen = false;
   layoutMenuOpen = false;
@@ -1059,12 +1082,43 @@ $effect(() => {
       <span>{percentage}%</span>
     </span>
   {/if}
-  {#if originalView}<span class="bookmark-meta">Private copy saved</span>{/if}
   <div class="reader-actions">
     <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={originalView && data.originalDirect ? "direct" : data.assetMode}
       filtering={data.trackerFiltering} bind:element={layoutMenu} bind:open={layoutMenuOpen}
       layout={{ current: originalView ? "original" : "reader", action: article.has_original && !data.comparison ? `?/style&${viewParams}` : undefined }}
-      onToggle={() => { toolsOpen = false; passagesOpen = false; }} />
+      onToggle={() => { copyMenuOpen = false; toolsOpen = false; passagesOpen = false; }} />
+    {#if !bookmark.trashed_at && bookmark.latest_version}
+      <details class="reader-popover" bind:open={copyMenuOpen} use:dismissiblePopup>
+        <summary class="button quiet" title="Private copy saved" aria-label="Private copy saved"
+          onclick={() => { passagesOpen = false; layoutMenuOpen = false; toolsOpen = false; }}>
+          <Icon name="bookmark" size={17} /><span class="private-copy-label">Private copy saved</span>
+        </summary>
+        <div class="reader-tools-panel private-copy-panel">
+          <form method="POST" action={`?/capture&${viewParams}`} use:enhance={copyAction}>
+            <button class="button quiet" disabled={working || changingCopy}>{working ? "Refreshing private copy…" : "Refresh private copy"}</button>
+          </form>
+          <form method="POST" action={`?/deleteCopy&${viewParams}`} use:enhance={copyAction}>
+            <p>Removing the private copy deletes all saved versions and their reading positions.</p>
+            {#if savedHighlights.length}
+              <p><strong>{savedHighlights.length} {savedHighlights.length === 1 ? "highlight" : "highlights"}{savedNoteCount ? ` and ${savedNoteCount} ${savedNoteCount === 1 ? "passage note" : "passage notes"}` : ""} will be permanently deleted.</strong></p>
+            {/if}
+            <p>The bookmark, its notes, and passages saved from the live reader stay in your library.</p>
+            <input type="hidden" name="version" value={bookmark.latest_version}>
+            <input type="hidden" name="highlights" value={savedHighlights.length}>
+            <input type="hidden" name="notes" value={savedNoteCount}>
+            <button class="button quiet" name="confirm" value="yes" disabled={working || changingCopy}>Remove private copy</button>
+          </form>
+        </div>
+      </details>
+    {:else if bookmark.latest_version}
+      <span class="bookmark-meta">Private copy saved</span>
+    {:else if data.liveArticle && liveArticle?.html && !liveNotice}
+      <form method="POST" action={`?/capture&${viewParams}`} use:enhance={copyAction}>
+        <button class="button quiet" title="Save private copy" aria-label="Save private copy" disabled={working || changingCopy}>
+          <Icon name="bookmark-plus" size={17} /><span class="private-copy-label">{working || changingCopy ? "Saving private copy…" : "Save private copy"}</span>
+        </button>
+      </form>
+    {/if}
     {#if !bookmark.trashed_at || data.previousArticle || data.nextArticle}
     <div class="reader-reading-actions">
     {#if !bookmark.trashed_at}
@@ -1111,7 +1165,7 @@ $effect(() => {
     {#if data.highlights.length || article.has_reader || (data.privateReader && liveArticle?.revision)}
     <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen} use:dismissiblePopup>
       <summary class="button passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`} aria-keyshortcuts="H"
-        onclick={() => { toolsOpen = false; layoutMenuOpen = false; }}>
+        onclick={() => { copyMenuOpen = false; toolsOpen = false; layoutMenuOpen = false; }}>
         <Icon name="quote" size={16} />
         {#if data.highlights.length}<span>{data.highlights.length}</span>{/if}
       </summary>
@@ -1123,7 +1177,7 @@ $effect(() => {
     {/if}
     <details class="reader-tools reader-popover" bind:this={toolsMenu} bind:open={toolsOpen} use:dismissiblePopup>
       <summary class="button icon-only" title="Article options" aria-label="Article options" aria-keyshortcuts="A"
-        onclick={() => { passagesOpen = false; layoutMenuOpen = false; }}>
+        onclick={() => { copyMenuOpen = false; passagesOpen = false; layoutMenuOpen = false; }}>
         <Icon name="more" size={18} />
       </summary>
       <div class="reader-tools-panel">
@@ -1207,6 +1261,11 @@ $effect(() => {
   </div>
 {/if}
 </div>
+{#if form && "copyError" in form}
+  <p class="reader-notice failure" role="alert">{form.copyError}</p>
+{:else if bookmark.capture_state === "unavailable" && data.liveArticle && liveArticle?.html && !liveNotice}
+  <p class="reader-notice failure" role="status">{data.captureRestriction?.detail ?? "A private copy couldn’t be saved."}</p>
+{/if}
 <p class="reader-notice" class:visually-hidden={!notice} class:failure={notice?.error} role="status">
   {notice?.text ?? ""}
 </p>
@@ -1270,16 +1329,6 @@ $effect(() => {
       {#if displayByline}<span aria-hidden="true">·</span><span>{displayByline}</span>{/if}
     </p>
     <h1>{displayTitle}</h1>
-    {#if data.selected}<p class="bookmark-meta">Private copy saved</p>{/if}
-    {#if data.liveArticle && liveArticle?.html && !liveNotice}
-      <form method="POST" action={`?/capture&${viewParams}`} use:enhance>
-        <button class="button quiet" disabled={working}>{working ? "Saving private copy…" : "Save private copy"}</button>
-      </form>
-      {#if form && "copyError" in form}<p role="alert">{form.copyError}</p>{/if}
-      {#if bookmark.capture_state === "unavailable"}
-        <p role="status">{data.captureRestriction?.detail ?? "A private copy couldn’t be saved."}</p>
-      {/if}
-    {/if}
     {#if bookmark.tags.length}
       <ul class="tags reader-tags" aria-label="Tags">
         {#each bookmark.tags as tag (tag)}
@@ -1401,6 +1450,19 @@ $effect(() => {
 {/snippet}
 
 <style>
+.private-copy-panel p {
+  margin: 0 0 .65rem;
+}
+.private-copy-panel form + form {
+  border-top: 1px solid var(--line);
+  padding-top: .75rem;
+}
+@media (max-width: 700px) {
+  .private-copy-label {
+    display: none;
+  }
+}
+
 .article-information {
   padding-block-end: 9px;
   border-block-end: 1px solid var(--line);
@@ -1484,7 +1546,6 @@ $effect(() => {
 
 {#snippet history()}
   <div class="reader-dates">
-    {#if data.comparison}<span>Private copy saved</span>{/if}
     {#if bookmark.trashed_at}
       <span>In Trash</span>
     {/if}
@@ -1506,21 +1567,6 @@ $effect(() => {
   </div>
 
   <div class="history-actions">
-    {#if !bookmark.trashed_at && bookmark.latest_version}
-      <form method="POST" action={`?/capture&${viewParams}`} use:enhance>
-        <button class="button quiet" disabled={working}>Refresh private copy</button>
-      </form>
-    {/if}
-    {#if bookmark.latest_version && !bookmark.trashed_at}
-      <details>
-        <summary>Delete private copy</summary>
-        <p>This removes all saved versions and their highlights, notes, and reading positions. The bookmark and passages from the live reader stay in your library.</p>
-        <form method="POST" action={`?/deleteCopy&${viewParams}`} use:enhance>
-          <button class="button quiet" name="confirm" value="yes" disabled={working}>Delete all saved versions</button>
-        </form>
-      </details>
-    {/if}
-    {#if data.selected && form && "copyError" in form}<p role="alert">{form.copyError}</p>{/if}
     <BookmarkActions inline id={bookmark.id}
       trashed={Boolean(bookmark.trashed_at)} action={`?/lifecycle&${viewParams}`} from={data.back} />
     {#if data.versions.length > 1}
