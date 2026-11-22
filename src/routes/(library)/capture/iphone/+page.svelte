@@ -27,10 +27,10 @@ async function copyPrefix() {
       <p>Use the iPhone share sheet to send a link to this Bookmarkable instance. Set up the shortcut once on your iPhone.</p>
     {/if}
     <ol>
-      <li>In <strong>Shortcuts</strong>, create a shortcut named <strong>Save to Bookmarkable</strong>. In its details, enable <strong>Show in Share Sheet</strong> and choose <strong>URLs</strong> as the input type.</li>
-      <li>Add <strong>Get Item from List</strong> and use the first item from <strong>Shortcut Input</strong>.</li>
+      <li>In <strong>Shortcuts</strong>, create a shortcut named <strong>Save to Bookmarkable</strong>. In its details, enable <strong>Show in Share Sheet</strong> and accept <strong>URLs</strong> and <strong>Text</strong>. Some apps share links as text.</li>
+      <li>Add <strong>Get URLs from Input</strong> with <strong>Shortcut Input</strong> as its input. Add <strong>Get Item from List</strong> and take the first URL from that result.</li>
       <li>Add <strong>URL Encode</strong> and use the item from the previous action.</li>
-      <li>Add a <strong>Text</strong> action. Paste the address below and insert the <strong>URL Encoded Text</strong> variable immediately after it, on the same line.</li>
+      <li>Add a <strong>Text</strong> action. Paste the address below and insert the result of <strong>URL Encode</strong> as a variable immediately after it, on the same line.</li>
       <li>Add <strong>Open URLs</strong> and pass it the output of the <strong>Text</strong> action.</li>
     </ol>
     <label class="share-prefix">
@@ -39,6 +39,10 @@ async function copyPrefix() {
     </label>
     <button type="button" class="button quiet" onclick={copyPrefix}>Copy address</button>
     <span class="share-copy-status" role="status">{copyStatus}</span>
-    <p>In Safari or another app that shares URLs, choose <strong>Share</strong> → <strong>Save to Bookmarkable</strong>. Check the link and tap <strong>Save link</strong>.</p>
+    <p>In Safari or another app that shares links, choose <strong>Share</strong> → <strong>Save to Bookmarkable</strong>. Check the link and tap <strong>Save link</strong>.</p>
+    {#if !data.loopback}
+      <p><a href={data.testCapture} data-sveltekit-reload>Test the capture page</a> with an example link. The page asks before saving.</p>
+    {/if}
+    <p>If the shortcut fails, copy the link from the share sheet and paste it into <strong>Save link</strong> in <a href="/?view=queue">Read later</a>.</p>
   </div>
 </main>
