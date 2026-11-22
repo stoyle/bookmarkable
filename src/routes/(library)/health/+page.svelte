@@ -2,7 +2,10 @@
 import { enhance } from "$app/forms";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
-import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
+import {
+  allowsLiveArticle,
+  publisherCaptureNotice,
+} from "#lib/publisher-capture-notice.ts";
 import {
   healthViews,
   issueExplanation,
@@ -125,6 +128,9 @@ const descriptions = {
   {@const restriction = publisherCaptureNotice(item.error_code)}
   {#if restriction}
     <PublisherCaptureNotice notice={restriction} />
+    {#if item.unavailable && !item.has_copy && allowsLiveArticle(item.error_code)}
+      <p><a href={`/read/${item.id}`}>Read live</a></p>
+    {/if}
     {#if item.checked_at || item.has_copy}
       <p
   class="bookmark-meta">{item.checked_at ? `Checked ${date.format(item.checked_at)}` : ""}{item.checked_at && item.has_copy ? " · " : ""}{item.has_copy ? "Saved copy available" : ""}</p>

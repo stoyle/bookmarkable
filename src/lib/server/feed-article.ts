@@ -10,6 +10,9 @@ export function feedArticleFailure(error: unknown, fallback: string) {
       publisherRestriction: error.code,
     };
   }
+  if (error.code === "publisher_no_transform") {
+    return { error: issueExplanation(error.code) };
+  }
   if (error.verificationRequired) {
     return {
       error:

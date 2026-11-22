@@ -8,7 +8,10 @@ import {
 import { originalDirectParam } from "#lib/reader-assets.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
-import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
+import {
+  allowsLiveArticle,
+  publisherCaptureNotice,
+} from "#lib/publisher-capture-notice.ts";
 import { latestCaptureFailureCode } from "#lib/server/library-health.ts";
 import {
   bookmarkId,
@@ -119,8 +122,8 @@ export const load: PageServerLoad = async (
       bookmark,
       trackPosition,
       captureRestriction: !selected && bookmark.capture_state === "unavailable"
-        ? publisherCaptureNotice(await latestCaptureFailureCode(id))
-        : undefined,
+        ? await latestCaptureFailureCode(id)
+        : null,
       selected,
       article,
       previous,
@@ -181,7 +184,8 @@ export const load: PageServerLoad = async (
     : null;
   return {
     bookmark,
-    captureRestriction,
+    captureRestriction: publisherCaptureNotice(captureRestriction),
+    liveArticle: !bookmark.trashed_at && allowsLiveArticle(captureRestriction),
     article: article
       ? {
         title: article.title,

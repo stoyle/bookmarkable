@@ -96,16 +96,32 @@ export function extractOriginalArticle(
   }
 }
 
+type ArticleExtractionOptions = {
+  temporary?: boolean;
+  includeImages?: boolean;
+};
+
 export function extractArticle(
+  source: ArticleSource,
+  options?: ArticleExtractionOptions,
+) {
+  return extract(source, options);
+}
+
+export function extractLiveArticle(source: ArticleSource) {
+  const { title, byline, html } = extract(source, { temporary: true }, true);
+  return { title, byline, html };
+}
+
+function extract(
   { source, url, contentType }: ArticleSource,
-  { temporary = false, includeImages = !temporary }: {
-    temporary?: boolean;
-    includeImages?: boolean;
-  } = {},
+  { temporary = false, includeImages = !temporary }: ArticleExtractionOptions =
+    {},
+  live = false,
 ) {
   const dom = new JSDOM(source, { url, contentType });
   try {
-    requireArchivableDocument(dom.window.document, url);
+    if (!live) requireArchivableDocument(dom.window.document, url);
     const purifier = createDOMPurify(dom.window);
     const originalHtml = temporary
       ? ""

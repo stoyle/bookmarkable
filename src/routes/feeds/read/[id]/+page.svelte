@@ -5,7 +5,11 @@ import { invalidate } from "$app/navigation";
 import Icon from "#lib/Icon.svelte";
 import { mobileReaderToolbar } from "#lib/mobile-reader-toolbar.ts";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
-import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
+import LiveArticle from "#lib/LiveArticle.svelte";
+import {
+  allowsLiveArticle,
+  publisherCaptureNotice,
+} from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import {
   feedFrameFailureEvent,
@@ -41,6 +45,11 @@ let cleanUrl = $derived.by(() => {
 let originalUrl = $derived(`/feeds/read/${itemId}/original?assets=${mode}`);
 let failure = $derived(
   style === "original" ? originalFailure : article?.error ? article : undefined,
+);
+let liveRestriction = $derived(
+  allowsLiveArticle(failure?.publisherRestriction)
+    ? publisherCaptureNotice(failure?.publisherRestriction)
+    : undefined,
 );
 let feedText = $derived(data.item.reader_text || data.item.summary);
 let backLink: HTMLAnchorElement;
@@ -81,7 +90,7 @@ onMount(() => {
 });
 
 let warmUrl = $derived.by(() => {
-  if (displayedView !== viewKey) return;
+  if (displayedView !== viewKey || liveRestriction) return;
   const query = new URLSearchParams({ assets: mode, layout: style });
   for (const neighbor of [data.item.next_id, data.item.previous_id]) {
     if (neighbor) query.append("warm", neighbor);
@@ -297,6 +306,9 @@ $effect(() => {
   {#if article?.notice}<p class="status" role="status">{article.notice}</p>{/if}
   {#if article?.html}
     <article class="article-body">{@html article.html}</article>
+  {:else if liveRestriction}
+    <LiveArticle endpoint={`/feeds/read/${itemId}/live`} originalUrl={data.item.url}
+      heading={data.item.title} restriction={liveRestriction} fallback={feedExcerpt} />
   {:else if failure}
     {@const restriction = publisherCaptureNotice(failure.publisherRestriction)}
     {#if restriction}
@@ -304,12 +316,7 @@ $effect(() => {
     {:else}
       <p class="status" role="status">{failure.error}</p>
     {/if}
-    {#if feedText}
-      <section class="feed-excerpt" aria-label="From the feed">
-        <h2>From the feed</h2>
-        <div class="article-body">{feedText}</div>
-      </section>
-    {/if}
+    {@render feedExcerpt()}
     {#if !restriction || failure.publisherRestriction === "robots_unavailable"}
       <button type="button" class="button quiet" onclick={() => retry++}>Retry</button>
     {/if}
@@ -321,6 +328,15 @@ $effect(() => {
 
 {/if}
 </div>
+
+{#snippet feedExcerpt()}
+  {#if feedText}
+    <section class="feed-excerpt" aria-label="From the feed">
+  <h2>From the feed</h2>
+  <div class="article-body">{feedText}</div>
+</section>
+  {/if}
+{/snippet}
 
 {#snippet articleActions()}
 <div class="utility-nav feed-reader-actions">

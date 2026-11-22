@@ -15,6 +15,7 @@ import {
   publisherDomainPolicy,
 } from "./publisher-domains.ts";
 import {
+  cacheControlDirectives,
   cachePublisherAsset,
   type PublisherCache,
   publisherCache,
@@ -81,7 +82,7 @@ type Download = {
   timeoutMs: number;
   asset?: boolean;
   robotsFile?: boolean;
-  article?: boolean;
+  article?: "capture" | "live";
   validators?: {
     url: string;
     etag: string | null;
@@ -99,7 +100,7 @@ async function downloadPublicUrl(
     timeoutMs,
     asset = false,
     robotsFile = false,
-    article = false,
+    article,
     validators,
   }: Download,
   signal?: AbortSignal,
@@ -189,18 +190,6 @@ async function downloadPublicUrl(
       continue;
     }
 
-    const directive = article && status === 200
-      ? archiveDirectiveInHeaders(response.rawHeaders)
-      : undefined;
-    if (directive) {
-      response.destroy();
-      throw new PublicDownloadError(
-        archiveBlockCode("header", directive),
-        "The publisher asks reading services not to save this page.",
-        hostname,
-      );
-    }
-
     const contentType = response.headers["content-type"] || "";
     if (status === 304 && Object.keys(conditional).length) {
       response.destroy();
@@ -233,6 +222,33 @@ async function downloadPublicUrl(
         "The site did not return supported content.",
         undefined,
         verificationRequired,
+      );
+    }
+
+    if (article === "capture") {
+      const directive = archiveDirectiveInHeaders(response.rawHeaders);
+      const code = directive
+        ? archiveBlockCode("header", directive)
+        : cacheControlDirectives(response.headers).has("no-store")
+        ? "publisher_archive_no_store"
+        : null;
+      if (code) {
+        response.destroy();
+        throw new PublicDownloadError(
+          code,
+          "The publisher asks reading services not to save this page.",
+          hostname,
+        );
+      }
+    } else if (
+      article === "live" &&
+      cacheControlDirectives(response.headers).has("no-transform")
+    ) {
+      response.destroy();
+      throw new PublicDownloadError(
+        "publisher_no_transform",
+        "The publisher asks services to display this page in its original form.",
+        hostname,
       );
     }
 
@@ -403,6 +419,22 @@ export function fetchPublicPage(
   signal?: AbortSignal,
   policy?: PublisherDomainPolicy,
 ) {
+  return fetchArticlePage(input, "capture", signal, policy);
+}
+
+export function fetchLivePublicPage(
+  input: string,
+  signal?: AbortSignal,
+) {
+  return fetchArticlePage(input, "live", signal);
+}
+
+function fetchArticlePage(
+  input: string,
+  article: "capture" | "live",
+  signal?: AbortSignal,
+  policy?: PublisherDomainPolicy,
+) {
   return downloadPublicUrl(
     input,
     {
@@ -412,7 +444,7 @@ export function fetchPublicPage(
         /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type),
       maxBytes: 3 * 1024 * 1024,
       timeoutMs: 12_000,
-      article: true,
+      article,
     },
     signal,
     policy,

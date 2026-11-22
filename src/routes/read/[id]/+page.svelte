@@ -16,6 +16,7 @@ import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import Icon from "#lib/Icon.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
+import LiveArticle from "#lib/LiveArticle.svelte";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
   mobileReaderToolbar,
@@ -1243,6 +1244,8 @@ $effect(() => {
         </div>
       {/if}
     </article>
+  {:else if data.liveArticle && data.captureRestriction}
+    <LiveArticle endpoint={`/read/${bookmark.id}/live`} originalUrl={bookmark.url} heading={displayTitle} restriction={data.captureRestriction} />
   {:else if data.captureRestriction}
     <div role="status"><PublisherCaptureNotice notice={data.captureRestriction} originalUrl={bookmark.url} /></div>
   {:else}

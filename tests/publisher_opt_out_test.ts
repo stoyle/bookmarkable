@@ -3,14 +3,20 @@ import { Buffer } from "node:buffer";
 import { EventEmitter } from "node:events";
 import https from "node:https";
 import { Readable } from "node:stream";
-import { extractArticle } from "../src/lib/server/article.ts";
+import {
+  extractArticle,
+  extractLiveArticle,
+  extractOriginalArticle,
+} from "../src/lib/server/article.ts";
 import { archiveDirectiveInHeaders } from "../src/lib/server/archive-directives.ts";
 import { readLinkPreview } from "../src/lib/server/link-preview.ts";
 import { domainPolicy } from "../src/lib/server/publisher-domains.ts";
 import {
+  fetchLivePublicPage,
   fetchPublicPage,
   PublicDownloadError,
 } from "../src/lib/server/public-url.ts";
+import { allowsLiveArticle } from "../src/lib/publisher-capture-notice.ts";
 import { parseRobots } from "../src/lib/server/robots.ts";
 
 Deno.test("robots rules merge matching groups and compare paths and queries", () => {
@@ -122,11 +128,49 @@ Deno.test("article and preview extraction honor publisher archive directives", (
     url: "https://example.org/article",
     contentType: "text/html",
   };
-  for (const extract of [extractArticle, readLinkPreview]) {
+  for (
+    const extract of [extractArticle, extractOriginalArticle, readLinkPreview]
+  ) {
     assert.throws(() => extract(page), {
       code: "publisher_archive_meta_noarchive",
     });
   }
+});
+
+Deno.test("archive restrictions allow a sanitized live article without publisher assets", () => {
+  for (const directive of ["noarchive", "nocache"]) {
+    const page = {
+      source: Buffer.from(
+        `<meta name="robots" content="${directive}"><article><h1>News</h1>
+           <p>This is the live article. It is long enough to extract and to check how the live reader treats inline publisher resources.</p>
+           <img src="https://example.org/photo.png"><script>window.injected = true</script></article>`,
+      ),
+      url: "https://example.org/article",
+      contentType: "text/html",
+    };
+    const result = extractLiveArticle(page);
+    assert.match(result.html, /This is the live article/);
+    assert.doesNotMatch(result.html, /<img|<script|photo.png/);
+    assert.deepEqual(Object.keys(result).sort(), ["byline", "html", "title"]);
+  }
+  for (
+    const code of [
+      "publisher_archive_meta_noarchive",
+      "publisher_archive_header_nocache",
+      "publisher_archive_no_store",
+      "publisher_archive_blocked",
+    ]
+  ) assert.equal(allowsLiveArticle(code), true);
+  for (
+    const code of [
+      "robots_disallowed",
+      "robots_unavailable",
+      "publisher_opt_out",
+      "http_403",
+      "publisher_verification",
+      "threat_domain",
+    ]
+  ) assert.equal(allowsLiveArticle(code), false);
 });
 
 Deno.test("publisher downloads check redirect destinations and handle missing or unavailable robots files", async () => {
@@ -156,6 +200,21 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
         statusCode: 200,
         headers: { "content-type": "text/html" },
         rawHeaders: ["X-Robots-Tag", "Bookmarkable: noarchive"],
+      })
+      : ["93.184.216.38", "93.184.216.39", "93.184.216.40"].includes(
+          headers.host,
+        )
+      ? (path === "/robots.txt" ? { statusCode: 404, headers: {} } : {
+        statusCode: 200,
+        headers: {
+          "content-type": "text/html",
+          "cache-control": headers.host === "93.184.216.39"
+            ? "no-store, no-transform"
+            : "no-store",
+          ...(headers.host === "93.184.216.40"
+            ? { "cf-mitigated": "challenge" }
+            : {}),
+        },
       })
       : { statusCode: 200, headers: { "content-type": "text/plain" } };
     Object.assign(response, { rawHeaders: [] }, fields);
@@ -189,6 +248,28 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
       "93.184.216.37/robots.txt",
       "93.184.216.37/article",
     ]);
+    await fetchLivePublicPage("https://93.184.216.37/article");
+    await assert.rejects(
+      () => fetchPublicPage("https://93.184.216.38/article"),
+      { code: "publisher_archive_no_store" },
+    );
+    await fetchLivePublicPage("https://93.184.216.38/article");
+    await assert.rejects(
+      () => fetchLivePublicPage("https://93.184.216.39/article"),
+      { code: "publisher_no_transform" },
+    );
+    await assert.rejects(
+      () => fetchLivePublicPage("https://93.184.216.40/article"),
+      { code: "publisher_verification" },
+    );
+    await assert.rejects(
+      () => fetchLivePublicPage("https://93.184.216.34/source"),
+      { code: "robots_disallowed" },
+    );
+    await assert.rejects(
+      () => fetchLivePublicPage("https://93.184.216.36/article"),
+      { code: "robots_unavailable" },
+    );
   } finally {
     https.request = original;
   }

@@ -9,16 +9,20 @@ export interface PublisherCache {
   modified?: string;
 }
 
-export function publisherCache(
-  headers: IncomingHttpHeaders,
-  now = Date.now(),
-): PublisherCache {
-  const directives = new Map(
+export function cacheControlDirectives(headers: IncomingHttpHeaders) {
+  return new Map(
     (headers["cache-control"] ?? "").split(",").map((directive) => {
       const [name, value] = directive.trim().toLowerCase().split("=", 2);
       return [name, value?.replace(/^"|"$/g, "")];
     }),
   );
+}
+
+export function publisherCache(
+  headers: IncomingHttpHeaders,
+  now = Date.now(),
+): PublisherCache {
+  const directives = cacheControlDirectives(headers);
   const noStore = directives.has("no-store") || headers.vary?.trim() === "*";
   const age = Number(headers.age ?? 0);
   const maxAge = Number(

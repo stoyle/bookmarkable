@@ -125,6 +125,11 @@ Marking an article read removes it from Read later and keeps it in your library.
 entries while running and on startup. **Empty trash** immediately deletes the
 trash and its saved versions.
 
+When a publisher allows downloads but asks services to avoid storing a copy,
+Bookmarkable can load the article live as text. Live articles are excluded from
+the feed prefetch cache and library exports. Highlights, passage notes, and
+offline copies require a saved article version.
+
 **Library health** groups failed captures by recorded outcome and suggests
 duplicates that differ only in common tracking parameters. Each failure includes
 the recorded reason. Retry or move individual bookmarks to Trash, retry all

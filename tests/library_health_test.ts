@@ -35,7 +35,7 @@ Deno.test("capture explanations distinguish download, parsing, and publisher fai
   );
   assert.match(
     issueExplanation(archiveBlockCode("header", "nocache")),
-    /leave this article on its site/,
+    /avoid saving a copy/,
   );
   assert.deepEqual(
     publisherCaptureNotice(archiveBlockCode("header", "nocache"))?.technical,
