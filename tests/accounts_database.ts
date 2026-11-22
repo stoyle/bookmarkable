@@ -173,7 +173,8 @@ try {
   const owner = (await accountFromSession(ownerSession.token))!;
   assert.equal(owner.id, ownerId);
   assert.equal(owner.role, "admin");
-  assert.equal(owner.onboardingPending, false);
+  assert.equal(ownerSession.onboardingPending, true);
+  assert.equal(owner.onboardingPending, true);
   assert.equal(
     await beginCeremony("invite", origin, undefined, {
       token: setup,

@@ -7,6 +7,13 @@ import {
 } from "../src/lib/onboarding.ts";
 
 Deno.test("the tour opens at the first step and preserves Account replay between steps", () => {
+  assert.deepEqual([...tourSteps], [
+    "welcome",
+    "save",
+    "read",
+    "feeds",
+    "find",
+  ]);
   assert.equal(tourStep(null), "welcome");
   assert.equal(tourStep("unexpected"), "welcome");
   for (const step of tourSteps) {

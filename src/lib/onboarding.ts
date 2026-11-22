@@ -1,4 +1,4 @@
-export const tourSteps = ["welcome", "save", "read", "find"] as const;
+export const tourSteps = ["welcome", "save", "read", "feeds", "find"] as const;
 
 export function tourStep(value: string | null) {
   return tourSteps.find((step) => step === value) ?? tourSteps[0];
