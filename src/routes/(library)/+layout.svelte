@@ -7,6 +7,7 @@ import { openCommandPalette } from "#lib/navigation-commands.ts";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import { libraryUrl, readLibraryFilters } from "#lib/library-url.ts";
 import { captureBookmarklet } from "#lib/capture-link.ts";
+import { formatDeploymentTime } from "#lib/deployment-time.ts";
 import type { LayoutProps } from "./$types";
 
 let { children, data }: LayoutProps = $props();
@@ -16,13 +17,10 @@ let sidebarCollapsed = $state(false);
 let mobileMenuOpen = $state(false);
 let mobileMenu: HTMLDivElement;
 let mobileMenuToggle: HTMLButtonElement;
-const deploymentDate = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+let deploymentTimeZone = $state("UTC");
 
 onMount(() => {
+  deploymentTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   try {
     sidebarCollapsed =
       localStorage.getItem("bookmarkable-sidebar") === "collapsed";
@@ -211,17 +209,14 @@ function closeMenuOnEscape(event: KeyboardEvent) {
       </nav>
       <ThemePicker compact={sidebarCollapsed} />
     </div>
-    {#if data.deployment}
+    {#if data.deployment?.deployedAt || data.deployment?.revision}
       <div class="sidebar-deployment">
         {#if data.deployment.deployedAt}
-          <div>Deployed <time datetime={data.deployment.deployedAt}>{deploymentDate.format(Date.parse(data.deployment.deployedAt))} UTC</time></div>
-        {:else}
-          <div>Deploy time unavailable</div>
+          <div>Deployed <time datetime={data.deployment.deployedAt}
+            title={data.deployment.deployedAt}>{formatDeploymentTime(data.deployment.deployedAt, deploymentTimeZone)}</time></div>
         {/if}
         {#if data.deployment.revision}
           <div>Git <code title={data.deployment.revision}>{data.deployment.revision.slice(0, 12)}</code></div>
-        {:else}
-          <div>Git SHA unavailable</div>
         {/if}
       </div>
     {/if}

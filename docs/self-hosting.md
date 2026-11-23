@@ -62,10 +62,10 @@ database administrator. The runtime login must be able to assume it. If you run
 without the container, use `deno install --frozen`, `deno task build`,
 `deno task migrate` with dbmate available, and `deno task start`.
 
-In production, the menu shows the deployment timestamp in UTC and the app
-revision. Supply a deployment timestamp from your release pipeline when all
-replicas should show the same time. A restart of the same container keeps its
-original startup timestamp.
+In production, the menu shows the deployment timestamp in the reader’s local
+time and the app revision when they are available. Supply a deployment timestamp
+from your release pipeline when all replicas should show the same time. A
+restart of the same container keeps its original startup timestamp.
 
 Use `/login` for the readiness check. Configure `ADDRESS_HEADER` and `XFF_DEPTH`
 only for a trusted proxy chain that controls the client-address header. Verify
