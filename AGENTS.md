@@ -29,8 +29,8 @@ hosting it on the web.
   configured Apple Shortcut. Its fragment is cleared before any write, and its
   capture page asks before saving. It requires a reachable private instance.
 - Keep the library sidebar collapsible and remember its state. Provide keyboard
-  navigation and a visible shortcuts guide with a setting for single-key
-  shortcuts.
+  navigation and a desktop shortcuts guide with a setting for single-key
+  shortcuts. Use **D** to move the focused bookmark or open article to Trash.
 - On phones, put Read later, Feeds, and Library in the bottom tab bar. Put
   secondary links in its dismissible More menu. Give bookmark titles two lines
   and keep their actions accessible below the text.

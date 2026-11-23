@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { adjacentIndex, shortcutKey } from "../src/lib/shortcuts.ts";
+import { JSDOM } from "jsdom";
+import {
+  adjacentIndex,
+  bookmarkTrashKey,
+  moveBookmarkToTrash,
+  shortcutKey,
+} from "../src/lib/shortcuts.ts";
 
 const event = {
   key: "n",
@@ -48,4 +54,42 @@ Deno.test("bookmark keyboard navigation stays within the current page", () => {
   assert.equal(adjacentIndex(0, 3, -1), 0);
   assert.equal(adjacentIndex(1, 3, 1), 2);
   assert.equal(adjacentIndex(2, 3, 1), 2);
+});
+
+Deno.test("the trash shortcut submits the focused item's existing trash action once", () => {
+  const { window } = new JSDOM(`
+    <li id="focused"><details><summary>Manage</summary><form>
+      <button name="action" value="trash">Move to Trash</button>
+    </form></details></li>
+    <li id="other"><form><button name="action" value="trash">Move to Trash</button></form></li>
+    <li id="trashed"><form><button name="action" value="restore">Restore</button></form></li>
+  `);
+  try {
+    const focused = window.document.querySelector("#focused");
+    const submitted: string[] = [];
+    window.document.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (event.target instanceof window.Element) {
+        submitted.push(event.target.closest("li")!.id);
+      }
+    });
+    assert.equal(
+      shortcutKey(
+        { ...event, key: bookmarkTrashKey, repeat: true },
+        false,
+        false,
+      ),
+      undefined,
+    );
+    assert.equal(moveBookmarkToTrash(focused), true);
+    focused!.querySelector<HTMLButtonElement>("button")!.disabled = true;
+    assert.equal(moveBookmarkToTrash(focused), false);
+    assert.equal(
+      moveBookmarkToTrash(window.document.querySelector("#trashed")),
+      false,
+    );
+    assert.deepEqual(submitted, ["focused"]);
+  } finally {
+    window.close();
+  }
 });

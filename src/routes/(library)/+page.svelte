@@ -17,7 +17,12 @@ import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import TagInput from "#lib/TagInput.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { savedSearchPath } from "#lib/saved-search.ts";
-import { adjacentIndex, bookmarkStarKey } from "#lib/shortcuts.ts";
+import {
+  adjacentIndex,
+  bookmarkStarKey,
+  bookmarkTrashKey,
+  moveBookmarkToTrash,
+} from "#lib/shortcuts.ts";
 import { returnBookmark } from "#lib/library-return.ts";
 import Icon from "#lib/Icon.svelte";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
@@ -200,6 +205,8 @@ const shortcuts = {
   k: () => moveBookmark(-1),
   t: editFocusedTags,
   [bookmarkStarKey]: starFocusedBookmark,
+  [bookmarkTrashKey]: () =>
+    moveBookmarkToTrash(document.activeElement?.closest(".bookmark-row")),
   ArrowDown: () => moveBookmark(1, true),
   ArrowUp: () => moveBookmark(-1, true),
 };

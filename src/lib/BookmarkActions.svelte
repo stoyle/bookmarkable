@@ -2,6 +2,7 @@
 import { enhance } from "$app/forms";
 import Icon from "./Icon.svelte";
 import { dismissiblePopup } from "./popup-dismissal.ts";
+import { bookmarkTrashKey } from "./shortcuts.ts";
 
 let { id, trashed, action, from, label, editTags, inline = false }: {
   id: string;
@@ -14,6 +15,7 @@ let { id, trashed, action, from, label, editTags, inline = false }: {
 } = $props();
 
 let open = $state(false);
+let submitting = $state(false);
 let summary = $state<HTMLElement>();
 </script>
 
@@ -31,9 +33,17 @@ let summary = $state<HTMLElement>();
 
 {#snippet actions()}
   <form class:lifecycle-actions={inline} method="POST" {action}
-  use:enhance={() => async ({ update }) => {
-    open = false;
-    await update();
+  use:enhance={({ cancel }) => {
+    if (submitting) return cancel();
+    submitting = true;
+    return async ({ update }) => {
+      open = false;
+      try {
+        await update();
+      } finally {
+        submitting = false;
+      }
+    };
   }}>
   <input type="hidden" name="id" value={id}>
   <input type="hidden" name="from" value={from}>
@@ -43,7 +53,8 @@ let summary = $state<HTMLElement>();
       if (summary) editTags?.(summary);
     }}>Edit tags</button>
   {/if}
-  <button name="action" value={trashed ? "restore" : "trash"}
+  <button name="action" value={trashed ? "restore" : "trash"} disabled={submitting}
+    aria-keyshortcuts={trashed ? undefined : bookmarkTrashKey.toUpperCase()}
     class="button quiet">
       {trashed ? "Restore from Trash" : "Move to Trash"}
     </button>

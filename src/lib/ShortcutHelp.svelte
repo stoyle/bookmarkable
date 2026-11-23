@@ -9,6 +9,7 @@ import {
 import { assetModes } from "./reader-assets.ts";
 import {
   bookmarkStarKey,
+  bookmarkTrashKey,
   feedBookmarkKeys,
   feedLoadArticleKey,
   savedReaderFrameKeys,
@@ -53,6 +54,10 @@ const groups = [
         keys: [bookmarkStarKey.toUpperCase()],
         label: "Star or unstar the focused bookmark",
       },
+      {
+        keys: [bookmarkTrashKey.toUpperCase()],
+        label: "Move the focused bookmark to Trash",
+      },
       { keys: ["/"], label: "Search bookmarks" },
       { keys: ["N"], label: "Save a link" },
     ],
@@ -69,6 +74,10 @@ const groups = [
       {
         keys: [bookmarkStarKey.toUpperCase()],
         label: "Star or unstar the article",
+      },
+      {
+        keys: [bookmarkTrashKey.toUpperCase()],
+        label: "Move the article to Trash",
       },
       { keys: ["M"], label: "Mark read or unread" },
       { keys: ["R"], label: "Mark read and open next" },
@@ -252,10 +261,12 @@ function handleFrame(event: MessageEvent) {
 .palette-trigger {
   display: none;
 }
-@media (max-width: 700px) {
+@media (max-width: 700px), (hover: none) and (pointer: coarse) {
   .shortcuts-trigger {
     display: none;
   }
+}
+@media (max-width: 700px) {
   .palette-trigger {
     display: inline-flex;
     min-width: 44px;

@@ -9,7 +9,11 @@ import {
 import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import BookmarkStar from "#lib/BookmarkStar.svelte";
-import { bookmarkStarKey } from "#lib/shortcuts.ts";
+import {
+  bookmarkStarKey,
+  bookmarkTrashKey,
+  moveBookmarkToTrash,
+} from "#lib/shortcuts.ts";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
@@ -1008,6 +1012,7 @@ const shortcuts = {
   ArrowLeft: () => browseArticle(data.previousArticle),
   t: editTags,
   [bookmarkStarKey]: () => activate(starButton),
+  [bookmarkTrashKey]: () => moveBookmarkToTrash(readerLayout),
   r: () => activate(nextReadButton),
   h: () => toggleReaderPopover(passagesMenu),
   a: () => toggleReaderPopover(toolsMenu),

@@ -1,13 +1,24 @@
 export const feedLoadArticleKey = "f";
 export const feedBookmarkKeys = { queue: "s", library: "b" } as const;
 export const bookmarkStarKey = "s";
+export const bookmarkTrashKey = "d";
 
 export const readerNeighborKeys = ["ArrowLeft", "ArrowRight"] as const;
 export const savedReaderFrameKeys = [
   ...readerNeighborKeys,
   "t",
   bookmarkStarKey,
+  bookmarkTrashKey,
 ];
+
+export function moveBookmarkToTrash(scope?: ParentNode | null) {
+  const button = scope?.querySelector<HTMLButtonElement>(
+    'button[name="action"][value="trash"]',
+  );
+  if (!button || button.disabled) return false;
+  button.click();
+  return true;
+}
 
 type KeyEvent = Pick<
   KeyboardEvent,
