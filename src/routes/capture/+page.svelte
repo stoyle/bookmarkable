@@ -10,16 +10,24 @@ let input = $state<Capture>();
 let status = $state("Preparing link…");
 let link = $state("");
 let shared = $state(false);
+let sameTab = $state(false);
 let saving = $state(false);
 let failed = $state(false);
 let originalFragment = "";
 
 let timeout: number | undefined;
 
+function leaveCapture() {
+  window.clearTimeout(timeout);
+  if (sameTab) history.back();
+  else window.close();
+}
+
 async function prepare() {
   originalFragment = location.hash;
   const capture = captureFragment(location.hash);
   shared = capture.shared;
+  sameTab = capture.sameTab;
   if (location.hash) {
     await goto(location.pathname, { shallow: true, replace: true });
   }
@@ -58,7 +66,7 @@ async function save() {
     status = result.message;
     link = `/read/${result.id}`;
     if (!shared && result.created) {
-      timeout = window.setTimeout(() => window.close(), 2200);
+      timeout = window.setTimeout(leaveCapture, 2200);
     }
   } catch (error) {
     status = error instanceof Error
@@ -93,7 +101,7 @@ onMount(() => {
       {/if}
       {#if link}<a href={link} onclick={() => window.clearTimeout(timeout)}>View bookmark</a>{/if}
       {#if !shared && (link || failed)}
-        <button type="button" class="button quiet" onclick={() => window.close()}>Close</button>
+        <button type="button" class="button quiet" onclick={leaveCapture}>{sameTab ? "Back to page" : "Close"}</button>
       {/if}
       {#if (shared && input) || failed}<a href="/?view=library">{shared && input && !link && !failed ? "Cancel" : "Open library"}</a>{/if}
     </div>

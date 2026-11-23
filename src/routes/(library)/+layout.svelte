@@ -84,6 +84,9 @@ const sidebarGroups = [
 ] as const;
 
 let bookmarklet = $derived(captureBookmarklet(page.url.origin));
+let sameTabBookmarklet = $derived(
+  captureBookmarklet(page.url.origin, "same-tab"),
+);
 
 afterNavigate(() => mobileMenuOpen = false);
 
@@ -169,6 +172,11 @@ function closeMenuOnEscape(event: KeyboardEvent) {
         <a class="button quiet" href={bookmarklet}
           onclick={(event) => event.preventDefault()}>
           <Icon name="bookmark" size={15} /> Save to Bookmarkable
+        </a>
+        <p>If Orion opens a blank window, drag this version to your bookmarks bar instead. It saves in the current tab and takes you back after saving.</p>
+        <a class="button quiet" href={sameTabBookmarklet}
+          onclick={(event) => event.preventDefault()}>
+          <Icon name="bookmark" size={15} /> Save in this tab
         </a>
       </details>
     </div>

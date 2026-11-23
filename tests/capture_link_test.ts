@@ -17,6 +17,7 @@ Deno.test("iPhone capture keeps the full URL and requires confirmation", () => {
   assert.equal(handoff.search, "");
   const capture = captureFragment(handoff.hash);
   assert.equal(capture.shared, true);
+  assert.equal(capture.sameTab, false);
   assert.equal(capture.input.data?.url, url);
   assert.equal(captureFragment("#share=%").input.success, false);
   assert.equal(
@@ -71,9 +72,41 @@ Deno.test("the bookmarklet follows a new-tab capture link with the selected pass
     assert.equal(destination.search, "");
     assert.deepEqual(captureFragment(destination.hash), {
       shared: false,
+      sameTab: false,
       input: { success: true, data: input },
     });
   } finally {
     window.close();
   }
+});
+
+Deno.test("the same-tab bookmarklet navigates directly and retains the original URL and quote", () => {
+  const origin = "https://bookmarks.example.org";
+  const input = {
+    url: "https://example.org/story?q=one%26two#section",
+    title: "Story",
+    quote: "A & B + C",
+  };
+  let destination: URL | undefined;
+  const bookmark = new URL(captureBookmarklet(origin, "same-tab"));
+  assert.equal(bookmark.hash, "");
+  assert.equal(bookmark.search, "");
+  runInNewContext(decodeURIComponent(bookmark.pathname), {
+    location: {
+      href: input.url,
+      assign: (url: string) => destination = new URL(url),
+    },
+    document: { title: input.title },
+    window: { getSelection: () => input.quote },
+    URLSearchParams,
+  });
+  assert.ok(destination);
+  assert.equal(destination.origin, origin);
+  assert.equal(destination.pathname, "/capture");
+  assert.equal(destination.search, "");
+  assert.deepEqual(captureFragment(destination.hash), {
+    shared: false,
+    sameTab: true,
+    input: { success: true, data: input },
+  });
 });
