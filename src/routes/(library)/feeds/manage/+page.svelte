@@ -95,11 +95,11 @@ const checkDate = new Intl.DateTimeFormat("en", {
               {/if}
             </div>
             <details class="remove-feed" use:dismissiblePopup>
-              <summary class="button quiet" aria-label={`Remove ${title}`}>Remove</summary>
+              <summary class="button quiet" aria-label={`Unsubscribe from ${title}`}>Unsubscribe</summary>
               <form method="POST" action="?/unsubscribe" use:enhance>
                 <input type="hidden" name="feed" value={feed.id}>
-                <p>Remove this feed and its feed items? Saved bookmarks stay in your library.</p>
-                <button class="button quiet">Remove feed</button>
+                <p>Unsubscribing removes this feed and its items from Feeds. Saved bookmarks stay in your library.</p>
+                <button class="button quiet">Confirm unsubscribe</button>
               </form>
             </details>
           </li>
