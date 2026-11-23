@@ -46,10 +46,11 @@ update an older copy. The app prepares the reader after saving.
 If **Save to Bookmarkable** doesn't work, drag **Save in a new tab** to the
 bookmarks bar. It saves the page from a regular tab.
 
-Use **Save from iPhone** in the sidebar for a one-time Apple Shortcuts setup.
-The shortcut opens a confirmation page before saving. It requires a private
-Bookmarkable address your iPhone can reach. The default localhost address only
-works on the development Mac.
+Use **Save from iPhone** in the sidebar for instructions to install Bookmarkable
+on your Home Screen and set up an Apple Shortcut to save links from the share
+sheet. The shortcut opens a confirmation page before saving. Both workflows
+require a Bookmarkable address your iPhone can reach. The default localhost
+address only works on the development Mac.
 
 The library updates search results as you type. Use **Filters** to narrow
 results by website, tags, and reading status. Select several tags to match

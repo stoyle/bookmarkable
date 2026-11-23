@@ -22,10 +22,18 @@ async function copyPrefix() {
   <div class="capture-card share-setup">
     <h1>Save from iPhone</h1>
     {#if data.loopback}
-      <p class="share-setup-note">This address is local to this device. Open these instructions from a Bookmarkable address your iPhone can reach before setting up the shortcut.</p>
-    {:else}
-      <p>Use the iPhone share sheet to send a link to this Bookmarkable instance. Set up the shortcut once on your iPhone.</p>
+      <p class="share-setup-note">This address is local to this device. Use a Bookmarkable address your iPhone can reach to install the app or set up the shortcut.</p>
     {/if}
+    <h2>Add Bookmarkable to your Home Screen</h2>
+    <ol>
+      <li>Open Bookmarkable in <strong>Safari</strong> on your iPhone.</li>
+      <li>Tap <strong>Share</strong>. Depending on your Safari layout, it may be under the page menu.</li>
+      <li>Tap <strong>Add to Home Screen</strong>. If it’s missing, scroll down to <strong>Edit Actions</strong> to add it.</li>
+      <li>Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
+    </ol>
+    <p>Open Bookmarkable from its Home Screen icon. If prompted, sign in with your passkey.</p>
+    <h2>Save links from the share sheet</h2>
+    <p>Set up this Apple Shortcut once to send links to Bookmarkable from Safari and other apps.</p>
     <ol>
       <li>In <strong>Shortcuts</strong>, create a shortcut named <strong>Save to Bookmarkable</strong>. In its details, enable <strong>Show in Share Sheet</strong> and accept <strong>URLs</strong> and <strong>Text</strong>. Some apps share links as text.</li>
       <li>Add <strong>Get URLs from Input</strong> with <strong>Shortcut Input</strong> as its input. Add <strong>Get Item from List</strong> and take the first URL from that result.</li>
