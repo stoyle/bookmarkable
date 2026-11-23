@@ -65,8 +65,12 @@ let feedOptions = $derived([
 ]);
 let topicOptions = $derived([
   { value: "", label: "All topics" },
-  ...data.topics.map((topic) => ({ value: topic, label: topic })),
+  ...data.topics.filter(({ count }) => count > 0).map(({ topic, count }) => ({
+    value: topic,
+    label: `${topic} (${count})`,
+  })),
 ]);
+let emptyTopic = $derived(data.topics.find(({ count }) => count === 0)?.topic);
 let sourceIcons = $derived(
   new Map(data.subscriptions.map((feed) => [feed.id, feedIcon(feed)])),
 );
@@ -268,7 +272,7 @@ function rememberPosition(event: MouseEvent) {
               {#if data.showUnreadBadge}<Icon name="check" size={16} />{/if}
             </button>
           </form>
-          {#if unreadCount && data.status !== "read"}
+          {#if data.matchingUnread}
             <details class="feed-bulk" bind:this={bulkMenu} use:dismissiblePopup>
               <summary class="button quiet">Mark all read</summary>
               <form class="feed-confirmation" method="POST" action={action("markAll")}
@@ -279,7 +283,7 @@ function rememberPosition(event: MouseEvent) {
                     closeFeedOptions();
                   }
                 }}>
-                <p>Mark all unread items{data.date === "today" ? " from today" : data.date === "earlier" ? " from before today" : ""}
+                <p>Mark {data.matchingUnread} unread {data.matchingUnread === 1 ? "item" : "items"}{data.date === "today" ? " from today" : data.date === "earlier" ? " from before today" : ""}
                   {source ? ` in ${sources.get(source.id)}` : folderName ? ` in ${folderName}` : " across all feeds"}{data.topic ? ` under ${data.topic}` : ""} as read?</p>
                 <button class="button primary">Mark all read</button>
               </form>
@@ -371,9 +375,10 @@ function rememberPosition(event: MouseEvent) {
           <span>{dateLabels[data.date]}</span><Icon name="compare" size={14} />
         </a>
       </nav>
-      {#if data.topics.length}
+      {#if topicOptions.length > 1 || emptyTopic}
         <div class="topic-picker">
           <ChoicePicker name="topic" label="Topic" options={topicOptions} value={data.topic ?? ""}
+            emptySelectionLabel={emptyTopic ? `${emptyTopic} (0)` : undefined}
             searchPlaceholder={topicOptions.length > 8 ? "Find a topic" : undefined}
             hrefFor={(topic) => filtersUrl(filters, 1, data.feed, data.folder, topic || null)} />
         </div>

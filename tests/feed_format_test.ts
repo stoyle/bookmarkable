@@ -111,6 +111,44 @@ Deno.test("feed discussion links use RSS comments and Atom replies metadata", ()
   ]);
 });
 
+Deno.test("feeds can provide an explicitly labeled discussion link in item HTML", () => {
+  const atom = parseFeed(
+    Buffer.from(`<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><id>https://example.org/thread/42</id><link href="https://publisher.example/story"/>
+        <content type="html"><![CDATA[
+          <p>Article URL: <a href="https://publisher.example/story">Article</a></p>
+          <p>Comments URL: <a href="/thread/42">https://example.org/thread/42</a></p>
+        ]]></content>
+      </entry>
+      <entry><link href="/second"/>
+        <summary type="html"><![CDATA[<a rel="nofollow replies" href="/thread/43">Join in</a>]]></summary>
+        <link rel="replies" type="text/html" href="/official-thread/43"/>
+      </entry>
+      <entry><link href="/third"/><id>https://example.org/not-a-discussion</id>
+        <summary type="html"><![CDATA[<p>Comments from <a href="/another-story">another story</a></p>]]></summary>
+      </entry>
+      <entry><link href="/fourth"/>
+        <summary type="html"><![CDATA[<a href="javascript:alert(1)">Comments</a>]]></summary>
+      </entry>
+      <entry><link href="/fifth"/>
+        <summary type="html"><![CDATA[<a href="/a">Comments</a> or <a href="/b">Discussion</a>]]></summary>
+      </entry>
+      <entry><link href="/sixth"/>
+        <summary type="html"><![CDATA[<a rel="nofollow replies" href="/thread/44">Join in</a>]]></summary>
+      </entry>
+    </feed>`),
+    "https://example.org/atom",
+  );
+  assert.deepEqual(atom.entries.map(({ discussionUrl }) => discussionUrl), [
+    "https://example.org/thread/42",
+    "https://example.org/official-thread/43",
+    null,
+    null,
+    null,
+    "https://example.org/thread/44",
+  ]);
+});
+
 Deno.test("RSS thumbnails prefer Media RSS, then image enclosures and inline images", () => {
   const feed = parseFeed(
     Buffer.from(`

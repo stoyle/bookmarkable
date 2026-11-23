@@ -30,6 +30,15 @@ import { ownerId, withLibrary } from "../src/lib/server/library-db.ts";
 import { POST as openFeedDocument } from "../src/routes/feeds/read/[id]/document/+server.ts";
 
 import { actions as manageFeeds } from "../src/routes/(library)/feeds/manage/+page.server.ts";
+import { actions as feedActions } from "../src/routes/(library)/feeds/+page.server.ts";
+
+function markFeedSelectionRead(filters: Record<string, string>) {
+  const query = new URLSearchParams(filters);
+  const url = new URL(`http://localhost/feeds?/markAll&${query}`);
+  return feedActions.markAll(
+    { url } as Parameters<typeof feedActions.markAll>[0],
+  );
+}
 
 function removeFeed(id: string) {
   return manageFeeds.unsubscribe(
@@ -48,11 +57,12 @@ const article = "https://feeds.example.org/story";
 const secondArticle = "https://feeds.example.org/another";
 let requests = 0;
 const signal = new AbortController().signal;
-const refresh = () =>
+const refresh = (feed?: string) =>
   refreshDueFeeds(signal, (url, validators) => {
     requests++;
     assert.equal(url, feedUrl);
     if (requests === 2) assert.equal(validators?.etag, '"feed-one"');
+    if (feed) assert.equal(validators, undefined);
     return Promise.resolve({
       source: Buffer.from(
         `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"
@@ -60,10 +70,10 @@ const refresh = () =>
       <link>/home</link><description>Publisher description</description><image><url>/icon-${requests}.png</url></image>
       <item><guid>stable-one</guid><title>Story ${requests}</title><link>${article}</link>
       <slash:comments>${requests}</slash:comments><comments>/discussion-${requests}</comments>
-      <dc:creator>Editor ${requests}</dc:creator><category>Feature</category>
+      <dc:creator>Editor ${requests}</dc:creator><category>Feature</category><category>News</category>
       <description>Short description</description>
       <enclosure type="image/jpeg" url="/photo-${requests}.jpg"/><content:encoded><![CDATA[<p>Full feed entry ${requests}.</p>]]></content:encoded></item>
-      <item><guid>stable-two</guid><title>Another story</title><link>${secondArticle}</link><category>Brief</category></item>
+      <item><guid>stable-two</guid><title>Another story</title><link>${secondArticle}</link><category>Brief</category><category>News</category></item>
     </channel></rss>`,
       ),
       url,
@@ -73,7 +83,7 @@ const refresh = () =>
       notModified: false,
       headers: { etag: '"feed-one"' },
     });
-  });
+  }, { feed });
 
 try {
   await database().query(
@@ -88,7 +98,11 @@ try {
     assert.equal(requests, 0);
     assert.equal((await refresh()).checked, 1);
     const inbox = await feedInbox(id, "unread", 1);
-    assert.deepEqual(inbox.topics, ["Brief", "Feature"]);
+    assert.deepEqual(inbox.topics, [
+      { topic: "Brief", count: 1 },
+      { topic: "Feature", count: 1 },
+      { topic: "News", count: 2 },
+    ]);
     assert.equal(inbox.subscriptions[0].description, "Publisher description");
     assert.equal(
       inbox.subscriptions[0].website_url,
@@ -255,10 +269,27 @@ try {
       await findFeedIconUrl(feed.id),
       "https://feeds.example.org/icon-2.png",
     );
+    await database().query(
+      "UPDATE feed_items SET discussion_url = NULL WHERE id = $1",
+      [updated.id],
+    );
+    await database().query(
+      "UPDATE feed_subscriptions SET next_refresh_at = now() WHERE id = $1",
+      [feed.id],
+    );
+    assert.equal((await refresh(feed.id)).failed, 0);
+    assert.equal(
+      (await feedReadingItem(updated.id, feed.id))?.discussion_url,
+      "https://feeds.example.org/discussion-3",
+    );
     const lastSuccess =
       (await feedInbox(feed.id, "all", 1)).subscriptions[0].refreshed_at;
     assert.ok(lastSuccess);
-    const failDownload = () => Promise.reject(new Error("Offline fixture"));
+    let retryValidators: unknown = null;
+    const failDownload = (_url: string, validators?: unknown) => {
+      retryValidators = validators;
+      return Promise.reject(new Error("Offline fixture"));
+    };
     assert.equal(
       (await refreshDueFeeds(signal, failDownload, { feed: feed.id })).checked,
       0,
@@ -273,6 +304,7 @@ try {
     });
     assert.equal(retry.checked, 1);
     assert.equal(retry.failed, 1);
+    assert.equal(retryValidators, undefined);
     const failed = (await feedInbox(feed.id, "all", 1)).subscriptions[0];
     assert.ok(failed.refresh_error);
     assert.ok(failed.last_attempted_at);
@@ -281,10 +313,7 @@ try {
       (await refreshDueFeeds(signal, failDownload, { feed: feed.id })).checked,
       0,
     );
-    const day = feedDay(
-      "Europe/Oslo",
-      Temporal.Instant.from("2026-11-21T20:00Z"),
-    );
+    const day = feedDay("Europe/Oslo");
     await database().query(
       `UPDATE feed_items SET
          published_at = CASE WHEN id = $1 THEN $2::timestamptz ELSE NULL END,
@@ -302,10 +331,30 @@ try {
     );
     today = (await feedInbox(feed.id, "all", 1, day)).items;
     assert.deepEqual(today.map(({ id }) => id), [updated.id]);
+    assert.deepEqual((await feedInbox(feed.id, "all", 1, day)).topics, [
+      { topic: "Feature", count: 1 },
+      { topic: "News", count: 1 },
+    ]);
+    assert.deepEqual((await feedInbox(feed.id, "unread", 1, day)).topics, []);
+    const emptyTopic = await feedInbox(
+      feed.id,
+      "unread",
+      1,
+      day,
+      feed.folder,
+      "Feature",
+    );
+    assert.deepEqual(emptyTopic.topics, [{ topic: "Feature", count: 0 }]);
+    assert.deepEqual(emptyTopic.items, []);
     const earlier = { ...day, start: null, end: day.start };
     await database().query(
       "UPDATE feed_items SET discovered_at = $2 WHERE id = $1",
       [other.id, new Date(day.start.getTime() - 1)],
+    );
+    assert.deepEqual(
+      (await feedInbox(feed.id, "unread", 1, earlier, feed.folder, "Brief"))
+        .topics,
+      [{ topic: "Brief", count: 1 }, { topic: "News", count: 1 }],
     );
     assert.deepEqual(
       (await feedInbox(feed.id, "unread", 1, earlier)).items.map(({ id }) =>
@@ -327,14 +376,37 @@ try {
         ?.next_id,
       other.id,
     );
+    await markFeedItem(updated.id, false);
     assert.equal(
-      await markAllFeedItemsRead(feed.id, earlier, null, "Feature"),
-      0,
-    );
-    assert.equal(
-      await markAllFeedItemsRead(feed.id, earlier, null, "Brief"),
+      (await feedInbox(feed.id, "all", 2, earlier, feed.folder, "News"))
+        .matchingUnread,
       1,
     );
+    assert.equal(
+      (await feedInbox(feed.id, "read", 1, earlier, feed.folder, "News"))
+        .matchingUnread,
+      0,
+    );
+    const bulkScope = {
+      feed: feed.id,
+      folder: feed.folder,
+      date: "earlier",
+      tz: day.zone,
+    };
+    assert.deepEqual(
+      await markFeedSelectionRead({ ...bulkScope, topic: "Feature" }),
+      {
+        message: "No unread items in this view.",
+      },
+    );
+    assert.deepEqual(
+      await markFeedSelectionRead({ ...bulkScope, topic: "News" }),
+      {
+        message: "Marked 1 item as read.",
+      },
+    );
+    assert.equal((await feedReadingItem(updated.id, feed.id))?.read_at, null);
+    assert.ok((await feedReadingItem(other.id, feed.id))?.read_at);
     await markFeedItem(other.id, false);
     await database().query(
       "UPDATE feed_items SET discovered_at = $2 WHERE id = $1",
@@ -349,7 +421,16 @@ try {
       other.id,
     );
     await markFeedItem(updated.id, false);
-    assert.equal(await markAllFeedItemsRead(feed.id, day), 1);
+    assert.deepEqual(
+      await markFeedSelectionRead({
+        ...bulkScope,
+        date: "today",
+        topic: "News",
+      }),
+      {
+        message: "Marked 1 item as read.",
+      },
+    );
     assert.equal(await markAllFeedItemsRead(feed.id, day), 0);
     assert.equal(await feedUnreadCount(), 1);
     assert.equal(await markAllFeedItemsRead(null), 1);

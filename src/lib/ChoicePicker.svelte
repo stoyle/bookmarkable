@@ -12,6 +12,7 @@ let {
   onchange,
   hrefFor,
   searchPlaceholder,
+  emptySelectionLabel,
   inline = false,
   disabled = false,
 }: {
@@ -22,6 +23,7 @@ let {
   onchange?: (value: Value) => void;
   hrefFor?: (value: Value) => string;
   searchPlaceholder?: string;
+  emptySelectionLabel?: string;
   inline?: boolean;
   disabled?: boolean;
 } = $props();
@@ -32,6 +34,11 @@ let searchField: HTMLInputElement | undefined = $state();
 let query = $state("");
 let { selected, matches, hiddenSelection } = $derived(
   searchChoices(options, value, query),
+);
+let current: Choice<Value> | undefined = $derived(
+  emptySelectionLabel && selected?.value !== value
+    ? { value, label: emptySelectionLabel }
+    : selected,
 );
 
 $effect(() => {
@@ -102,13 +109,13 @@ function handleKey(event: KeyboardEvent) {
     else if (!hrefFor) searchField?.focus();
   }}>
   <summary class="button quiet choice-trigger" bind:this={trigger}
-    aria-label={selected ? `${label}: ${selected.label}` : label}
+    aria-label={current ? `${label}: ${current.label}` : label}
     aria-disabled={disabled}
     tabindex={disabled ? -1 : undefined} onclick={(event) => {
       if (disabled) event.preventDefault();
     }}>
-    {#if selected?.iconSrc}{@render choiceIcon(selected.iconSrc)}{/if}
-    <span>{selected?.label ?? label}</span>
+    {#if current?.iconSrc}{@render choiceIcon(current.iconSrc)}{/if}
+    <span>{current?.label ?? label}</span>
     <Icon name="chevron-down" size={14} />
   </summary>
   <fieldset class="choice-panel" {disabled}>
@@ -124,7 +131,7 @@ function handleKey(event: KeyboardEvent) {
       {#each matches as option (option.value)}
         <div class="choice-option">
           {#if hrefFor}
-            <a href={hrefFor(option.value)} aria-current={option.value === selected?.value ? "true" : undefined}
+            <a href={hrefFor(option.value)} aria-current={option.value === current?.value ? "true" : undefined}
               data-sveltekit-reload>
               {#if option.iconSrc}{@render choiceIcon(option.iconSrc)}{/if}
               <span>{option.label}</span><Icon name="check" size={15} />

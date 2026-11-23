@@ -65,7 +65,8 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     !inbox.folders.some(({ id }) => id === folder);
   if (
     missingFeed || missingFolder ||
-    (url.searchParams.has("topic") && (!topic || !inbox.topics.includes(topic)))
+    (url.searchParams.has("topic") &&
+      (!topic || !inbox.topics.some((choice) => choice.topic === topic)))
   ) {
     const context = new URLSearchParams();
     if (feed && !missingFeed) context.set("feed", feed);

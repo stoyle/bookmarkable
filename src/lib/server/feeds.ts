@@ -47,6 +47,28 @@ const pageSize = 30;
 const refreshBatch = 4;
 export const feedRefreshSlot = requestSlots(2);
 
+const unreadFeedScope = `i.read_at IS NULL
+  AND ($1::uuid IS NULL OR i.feed_id = $1)
+  AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $2)
+  AND ($3::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $3)
+  AND ($4::text IS NULL OR coalesce(f.folder_id::text, 'unfiled') = $4)
+  AND ($5::text IS NULL OR $5 = ANY(i.topics))`;
+
+function unreadFeedScopeParams(
+  feed: string | null,
+  day: FeedDateRange | undefined,
+  folder: string | null,
+  topic: string | null,
+) {
+  return [
+    feed,
+    day?.start ?? null,
+    day?.end ?? null,
+    folder,
+    feed ? topic : null,
+  ];
+}
+
 export async function listFeedSubscriptions() {
   const { rows } = await libraryQuery<Subscription>(
     `SELECT f.id, f.title, f.url, f.folder_id, f.description, f.website_url, md5(f.icon_url) AS icon_key,
@@ -99,7 +121,12 @@ export function feedInbox(
     );
     return {
       subscriptions,
-      topics: feed ? await listFeedTopics(feed, topic) : [],
+      matchingUnread: status === "read"
+        ? 0
+        : await feedUnreadCount(feed, day, folder, topic),
+      topics: feed
+        ? await listFeedTopics(feed, status, day, folder, topic)
+        : [],
       folders: await listFeedFolders(),
       items: rows.slice(0, pageSize),
       hasNext: rows.length > pageSize,
@@ -107,14 +134,30 @@ export function feedInbox(
   });
 }
 
-async function listFeedTopics(feed: string, selected: string | null) {
-  const { rows } = await libraryQuery<{ topic: string }>(
-    `SELECT topic FROM feed_items CROSS JOIN unnest(topics) AS topic
-     WHERE feed_id = $1 GROUP BY topic
-     ORDER BY (topic = $2) DESC NULLS LAST, count(*) DESC, topic LIMIT 100`,
-    [feed, selected],
+async function listFeedTopics(
+  feed: string,
+  status: FeedStatus,
+  day: FeedDateRange | undefined,
+  folder: string | null,
+  selected: string | null,
+) {
+  const { rows } = await libraryQuery<{ topic: string; count: number }>(
+    `WITH topic_counts AS (
+       SELECT topic, count(*) FILTER (
+         WHERE ($2::text = 'all' OR (i.read_at IS NULL) = ($2 = 'unread'))
+           AND ($3::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $3)
+           AND ($4::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $4)
+           AND ($5::text IS NULL OR coalesce(f.folder_id::text, 'unfiled') = $5)
+       )::int AS count
+       FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
+       CROSS JOIN unnest(i.topics) AS topic
+       WHERE i.feed_id = $1 GROUP BY topic
+     )
+     SELECT topic, count FROM topic_counts WHERE count > 0 OR topic = $6
+     ORDER BY (topic = $6) DESC NULLS LAST, count DESC, topic LIMIT 100`,
+    [feed, status, day?.start ?? null, day?.end ?? null, folder, selected],
   );
-  return rows.map(({ topic }) => topic).sort((a, b) => a.localeCompare(b));
+  return rows.sort((a, b) => a.topic.localeCompare(b.topic));
 }
 
 export const feedSubscriptionLimit = 50;
@@ -218,10 +261,16 @@ export async function markFeedItem(id: string, read: boolean) {
   )).rows[0];
 }
 
-export async function feedUnreadCount() {
+export async function feedUnreadCount(
+  feed: string | null = null,
+  day?: FeedDateRange,
+  folder: string | null = null,
+  topic: string | null = null,
+) {
   const { rows } = await libraryQuery<{ count: number }>(
-    `SELECT count(*)::int AS count FROM feed_subscriptions f
-     JOIN feed_items i ON i.feed_id = f.id WHERE i.read_at IS NULL`,
+    `SELECT count(*)::int AS count FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
+     WHERE ${unreadFeedScope}`,
+    unreadFeedScopeParams(feed, day, folder, topic),
   );
   return rows[0].count;
 }
@@ -235,13 +284,8 @@ export async function markAllFeedItemsRead(
   const { rowCount } = await libraryQuery(
     `UPDATE feed_items i SET read_at = now()
      FROM feed_subscriptions f
-     WHERE i.feed_id = f.id AND i.read_at IS NULL
-       AND ($1::uuid IS NULL OR i.feed_id = $1)
-       AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $2)
-       AND ($3::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $3)
-       AND ($4::text IS NULL OR coalesce(f.folder_id::text, 'unfiled') = $4)
-       AND ($5::text IS NULL OR $5 = ANY(i.topics))`,
-    [feed, day?.start ?? null, day?.end ?? null, folder, feed ? topic : null],
+     WHERE i.feed_id = f.id AND ${unreadFeedScope}`,
+    unreadFeedScopeParams(feed, day, folder, topic),
   );
   return rowCount ?? 0;
 }
@@ -282,13 +326,14 @@ async function refreshFeed(
   feed: FeedRefresh,
   signal: AbortSignal,
   download: typeof fetchPublicFeed,
+  reparse: boolean,
 ) {
   let response;
   let parsed;
   try {
     response = await download(
       feed.url,
-      feed.effective_url
+      feed.effective_url && !reparse
         ? {
           url: feed.effective_url,
           etag: feed.etag,
@@ -400,7 +445,13 @@ export async function refreshDueFeeds(
   while (checked < limit && !signal.aborted) {
     const feed = await claimDueFeed(scope);
     if (!feed) break;
-    const result = await refreshFeed(feed, signal, download);
+    // A manual single-feed refresh reparses the current document even if the publisher's copy is unchanged.
+    const result = await refreshFeed(
+      feed,
+      signal,
+      download,
+      Boolean(scope.feed),
+    );
     if (!result) break;
     checked++;
     if (result === "failed") failed++;

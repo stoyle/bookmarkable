@@ -75,6 +75,7 @@ function feedContent(
   element: Element | undefined,
   atom: boolean,
   article: string,
+  discussion?: { links: Set<string>; source: string },
 ) {
   if (!element) return { text: "", thumbnailUrl: null };
   const type = element.getAttribute("type")?.toLowerCase() || "text";
@@ -101,6 +102,17 @@ function feedContent(
     for (
       const node of markup.querySelectorAll("script, style, template, iframe")
     ) node.remove();
+    if (discussion) {
+      for (const link of markup.querySelectorAll("a[href]")) {
+        if (!isDiscussionLink(link)) continue;
+        const url = entryUrl(
+          link.getAttribute("href"),
+          element,
+          discussion.source,
+        );
+        if (url && url !== article) discussion.links.add(url);
+      }
+    }
     thumbnailUrl = articleThumbnail(markup, article);
     const walker = markup.ownerDocument.createTreeWalker(markup, 4);
     while (walker.nextNode()) {
@@ -121,6 +133,24 @@ function feedContent(
     .replace(/\s*[\r\n]+\s*/gu, "\n\n")
     .slice(0, 8000).trimEnd().toWellFormed();
   return { text: cleaned, thumbnailUrl };
+}
+
+function isDiscussionLink(link: Element) {
+  if (
+    link.getAttribute("rel")?.toLowerCase().split(/\s+/).includes("replies")
+  ) {
+    return true;
+  }
+  const label = link.textContent?.trim() ?? "";
+  if (/^(?:comments|discussion)$/i.test(label)) return true;
+  // Some feeds put an explicitly labeled URL in the item HTML.
+  const paragraph = link.parentElement;
+  const text = paragraph?.textContent?.trim() ?? "";
+  return paragraph?.localName === "p" && paragraph.children.length === 1 &&
+    !!label && text.endsWith(label) &&
+    /^(?:comments|discussion)(?: url)?:$/i.test(
+      text.slice(0, -label.length).trim(),
+    );
 }
 
 function imageEnclosure(node: Element) {
@@ -252,11 +282,16 @@ function feedText(
   atom: boolean,
   article: string,
   source: string,
+  discussionLinks?: Set<string>,
 ) {
+  const discussion = discussionLinks
+    ? { links: discussionLinks, source }
+    : undefined;
   const description = feedContent(
     field(item, atom ? "summary" : "description"),
     atom,
     article,
+    discussion,
   );
   const content = feedContent(
     atom ? field(item, "content") : children(item, "encoded").find(
@@ -264,6 +299,7 @@ function feedText(
     ),
     atom,
     article,
+    discussion,
   );
   const summary = compact(description.text || content.text, 320);
   const reader = content.text || description.text;
@@ -359,14 +395,25 @@ export function parseFeed(source: Buffer, url: string) {
           ? value(child, "published")
           : value(child, "pubDate") || value(child, "date"),
       );
+      const discussion = feedDiscussion(child, atom, url, target);
+      const discussionLinks = new Set<string>();
+      const text = feedText(
+        child,
+        atom,
+        target,
+        url,
+        discussion.discussionUrl ? undefined : discussionLinks,
+      );
       entries.push({
         key,
         url: target,
-        ...feedDiscussion(child, atom, url, target),
+        ...discussion,
+        discussionUrl: discussion.discussionUrl ??
+          (discussionLinks.size === 1 ? [...discussionLinks][0] : null),
         byline: feedByline(child, channel, atom),
         topics: feedTopics(child, atom),
         title: compact(value(child, "title") || target, 500),
-        ...feedText(child, atom, target, url),
+        ...text,
         publishedAt: Number.isFinite(date)
           ? new Date(date).toISOString()
           : null,
