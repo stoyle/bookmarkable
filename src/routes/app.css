@@ -234,6 +234,7 @@ button {
 
 .app-content {
   min-width: 0;
+  --page-heading-size: clamp(42px, 5.8vw, 64px);
 }
 
 .app-content > :is(.utility-page, .account-page, .capture-shell) {
@@ -249,6 +250,14 @@ button {
 .app-content > .utility-page h1:first-child,
 .app-content .capture-card h1:first-child {
   margin-block-start: 0;
+}
+
+.app-content > :is(.library, .utility-page, .account-page, .capture-shell) h1 {
+  font-family: var(--serif);
+  font-size: var(--page-heading-size);
+  font-weight: 400;
+  letter-spacing: -.025em;
+  line-height: .99;
 }
 
 .sidebar {
@@ -2173,6 +2182,9 @@ mark {
     display: block;
     padding-block-end: var(--mobile-nav-height);
   }
+  .app-content {
+    --page-heading-size: clamp(34px, 8.7vw, 46px);
+  }
   .sidebar {
     position: static;
     min-height: auto;
@@ -2295,9 +2307,6 @@ mark {
   .app-content > :is(.utility-page, .account-page, .capture-shell) {
     padding: 18px 14px 36px;
   }
-  .library h1 {
-    font-size: clamp(34px, 8.7vw, 46px);
-  }
   .library-tools > .button {
     min-height: 44px;
   }
@@ -2311,6 +2320,7 @@ mark {
     flex-shrink: 0;
   }
   .account-page .button,
+  .app-content > .utility-page .button,
   .capture-card .button {
     min-height: 44px;
   }

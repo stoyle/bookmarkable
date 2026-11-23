@@ -193,8 +193,12 @@ const checkDate = new Intl.DateTimeFormat("en", {
 }
 @media (max-width: 700px) {
   .manage-feeds .button,
-  .folder-form :global(.choice-trigger) {
+  .folder-form :global(.choice-trigger),
+  .folder-form > input {
     min-height: 44px;
+  }
+  .folder-form > input {
+    font-size: 16px;
   }
 }
 small {

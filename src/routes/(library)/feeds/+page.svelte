@@ -223,7 +223,7 @@ function rememberPosition(event: MouseEvent) {
           <form method="POST" action={action("unreadBadge")} use:enhance>
             <button class="button quiet" name="badge" value={data.showUnreadBadge ? "off" : "on"}
               aria-pressed={data.showUnreadBadge}>
-              <span>Show unread count in sidebar</span>
+              <span>Show unread feed count in navigation</span>
               {#if data.showUnreadBadge}<Icon name="check" size={16} />{/if}
             </button>
           </form>
@@ -401,20 +401,27 @@ function rememberPosition(event: MouseEvent) {
               {#if item.summary}<p>{item.summary}</p>{/if}
               <div class="utility-nav feed-actions">
                 {#if item.bookmark_id}
+                  {@const savedLabel = item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
                   <a class="button quiet" href={readerUrl(item.bookmark_id, "/")}>
-                    {item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
+                    <Icon name={item.bookmark_trashed_at ? "trash" : item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
+                    {savedLabel}
                   </a>
                 {:else}
                   <form method="POST" action={action("save")} use:enhance>
                     <input type="hidden" name="item" value={item.id}>
-                    <button class="button quiet" name="destination" value="queue">Save to Read later</button>
-                    <button class="button quiet" name="destination" value="library">Add to Library</button>
+                    <button class="button quiet" name="destination" value="queue" aria-label="Save to Read later" title="Save to Read later">
+                      <Icon name="clock" size={17} /><span>Save to Read later</span>
+                    </button>
+                    <button class="button quiet" name="destination" value="library" aria-label="Add to Library" title="Add to Library">
+                      <Icon name="bookmark-plus" size={17} /><span>Add to Library</span>
+                    </button>
                   </form>
                 {/if}
                 <form method="POST" action={action("mark")} use:enhance>
                   <input type="hidden" name="item" value={item.id}>
-                  <button class="button quiet" name="state" value={item.read_at ? "unread" : "read"}>
-                    {item.read_at ? "Mark unread" : "Mark read"}
+                  <button class="button quiet" name="state" value={item.read_at ? "unread" : "read"}
+                    aria-label={item.read_at ? "Mark unread" : "Mark read"} title={item.read_at ? "Mark unread" : "Mark read"}>
+                    <Icon name={item.read_at ? "select" : "check"} size={17} /><span>{item.read_at ? "Mark unread" : "Mark read"}</span>
                   </button>
                 </form>
               </div>
@@ -660,5 +667,18 @@ function rememberPosition(event: MouseEvent) {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+@media (max-width: 700px) {
+  .feed-actions .button {
+    min-height: 44px;
+  }
+  .feed-actions button.button {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .feed-actions button.button > span {
+    display: none;
+  }
 }
 </style>
