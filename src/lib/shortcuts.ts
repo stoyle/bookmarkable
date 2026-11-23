@@ -1,8 +1,13 @@
 export const feedLoadArticleKey = "f";
 export const feedBookmarkKeys = { queue: "s", library: "b" } as const;
+export const bookmarkStarKey = "s";
 
 export const readerNeighborKeys = ["ArrowLeft", "ArrowRight"] as const;
-export const savedReaderFrameKeys = [...readerNeighborKeys, "t"];
+export const savedReaderFrameKeys = [
+  ...readerNeighborKeys,
+  "t",
+  bookmarkStarKey,
+];
 
 type KeyEvent = Pick<
   KeyboardEvent,

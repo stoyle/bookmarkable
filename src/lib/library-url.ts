@@ -1,6 +1,6 @@
 import type { ReaderStyle } from "./reader-style.ts";
 
-export type LibraryView = "library" | "queue" | "trash";
+export type LibraryView = "library" | "queue" | "starred" | "trash";
 export type ReadingStatus = "" | "read" | "unread";
 export type LibrarySort = "" | "oldest";
 
@@ -15,7 +15,9 @@ export interface LibraryFilters {
 }
 
 export function libraryView(value: string | null): LibraryView {
-  return value === "queue" || value === "trash" ? value : "library";
+  return value === "queue" || value === "starred" || value === "trash"
+    ? value
+    : "library";
 }
 
 export function libraryDestination({ pathname, searchParams }: {

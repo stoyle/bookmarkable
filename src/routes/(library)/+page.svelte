@@ -11,12 +11,13 @@ import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import { bookmarkTagsTextLimit } from "#lib/bookmark-input.ts";
 import SaveLinkDialog from "#lib/SaveLinkDialog.svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
+import BookmarkStar from "#lib/BookmarkStar.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import TagInput from "#lib/TagInput.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { savedSearchPath } from "#lib/saved-search.ts";
-import { adjacentIndex } from "#lib/shortcuts.ts";
+import { adjacentIndex, bookmarkStarKey } from "#lib/shortcuts.ts";
 import { returnBookmark } from "#lib/library-return.ts";
 import Icon from "#lib/Icon.svelte";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
@@ -150,6 +151,37 @@ function editFocusedTags() {
   return true;
 }
 
+function starFocusedBookmark() {
+  const button = document.activeElement?.closest(".bookmark-row")
+    ?.querySelector<HTMLButtonElement>("[data-bookmark-star]");
+  if (!button || button.getAttribute("aria-disabled") === "true") return false;
+  button.click();
+  return true;
+}
+
+function restoreFocusAfterUnstar(id: string) {
+  if (filters.view !== "starred") return;
+  const links = bookmarkLinks();
+  const opened = links.find((link) => link.dataset.bookmarkId === id);
+  if (!opened?.closest(".bookmark-row")?.contains(document.activeElement)) {
+    return;
+  }
+  const order = links.map((link) => link.dataset.bookmarkId ?? "");
+  const path = activeUrl;
+  return () => {
+    if (activeUrl !== path || document.activeElement !== document.body) return;
+    const remaining = bookmarkLinks();
+    const target = returnBookmark(
+      id,
+      order,
+      remaining.map((link) => link.dataset.bookmarkId ?? ""),
+    );
+    (remaining.find((link) => link.dataset.bookmarkId === target) ??
+      searchInput)
+      ?.focus({ preventScroll: true });
+  };
+}
+
 function restoreTagFocus() {
   (tagTrigger?.isConnected ? tagTrigger : searchInput)?.focus({
     preventScroll: true,
@@ -167,6 +199,7 @@ const shortcuts = {
   j: () => moveBookmark(1),
   k: () => moveBookmark(-1),
   t: editFocusedTags,
+  [bookmarkStarKey]: starFocusedBookmark,
   ArrowDown: () => moveBookmark(1, true),
   ArrowUp: () => moveBookmark(-1, true),
 };
@@ -176,6 +209,7 @@ let title = $derived(
   {
     library: "Your library",
     queue: "Read later",
+    starred: "Starred",
     trash: "Trash",
   }[filters.view],
 );
@@ -701,6 +735,8 @@ function actionUrl(name: string) {
               <Icon name="external" size={16} />
             </a>
             {#if !bookmark.trashed_at}
+            <BookmarkStar id={bookmark.id} {label} starred={bookmark.starred}
+              action={actionUrl("star")} beforeSave={() => restoreFocusAfterUnstar(bookmark.id)} />
             <form method="POST" action={actionUrl("state")} use:enhance>
               <input type="hidden" name="id" value={bookmark.id}>
               <input type="hidden" name="state" value={bookmark.read_at ? "unread" : "read"}>
@@ -722,7 +758,7 @@ function actionUrl(name: string) {
     {:else}
       <section class="empty" aria-label="Library status">
         <span class="empty-icon">
-          <Icon name={hasFilters ? "search" : filters.view === "queue" ? "clock" : "bookmark"} size={24} />
+          <Icon name={hasFilters ? "search" : filters.view === "queue" ? "clock" : filters.view === "starred" ? "star" : "bookmark"} size={24} />
         </span>
         <h2>
           {hasFilters
@@ -731,6 +767,8 @@ function actionUrl(name: string) {
             ? "You’re all caught up"
             : filters.view === "trash"
             ? "Trash is empty"
+            : filters.view === "starred"
+            ? "No starred bookmarks yet"
             : "No bookmarks yet"}
         </h2>
         {#if hasFilters}
@@ -739,6 +777,8 @@ function actionUrl(name: string) {
           <a href="/?view=library">Browse the library <Icon name="arrow-right" size={15} /></a>
         {:else if filters.view === "library"}
           <p>Save a link to add your first article.</p>
+        {:else if filters.view === "starred"}
+          <a href="/?view=library">Browse the library <Icon name="arrow-right" size={15} /></a>
         {/if}
       </section>
     {/if}

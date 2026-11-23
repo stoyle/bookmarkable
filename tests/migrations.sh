@@ -28,6 +28,8 @@ migrate_database() {
 migrate_database "$fresh"
 test "$(psql_in_container -d "$fresh" -c "SELECT to_regclass('bookmark_versions')")" = bookmark_versions
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
+  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/starred_bookmark_database.ts
+DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
   deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/run_bookmark_database.ts
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
   deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/accounts_database.ts
@@ -54,6 +56,7 @@ SQL
 psql_in_container -d "$legacy" < scripts/adopt-dbmate.sql
 migrate_database "$legacy"
 test "$(psql_in_container -d "$legacy" -c "SELECT title FROM bookmarks")" = "Existing bookmark"
+test "$(psql_in_container -d "$legacy" -c "SELECT starred FROM bookmarks")" = f
 test "$(psql_in_container -d "$legacy" -c "SELECT latest_version FROM bookmarks")" = 2
 test "$(psql_in_container -d "$legacy" -c "SELECT article_html || original_html FROM bookmark_versions WHERE version = 1")" = "<p>Earlier reader</p><p>Earlier layout</p>"
 test "$(psql_in_container -d "$legacy" -c "SELECT article_html || original_html FROM bookmark_versions WHERE version = 2")" = "<p>Current reader</p><p>Current layout</p>"

@@ -8,6 +8,8 @@ import {
 } from "$app/navigation";
 import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
+import BookmarkStar from "#lib/BookmarkStar.svelte";
+import { bookmarkStarKey } from "#lib/shortcuts.ts";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
@@ -932,6 +934,7 @@ $effect(() => {
 });
 const backLabels: Record<string, string> = {
   queue: "Read later",
+  starred: "Starred",
   trash: "Trash",
 };
 let backLabel = $derived(
@@ -956,6 +959,7 @@ let notice = $state<{ text: string; error: boolean }>();
 let backLink: HTMLAnchorElement;
 let originalLink: HTMLAnchorElement;
 let stateButton = $state<HTMLButtonElement>();
+let starButton = $state<HTMLButtonElement>();
 let nextReadButton = $state<HTMLButtonElement>();
 let layoutMenu = $state<HTMLDetailsElement>();
 let layoutMenuOpen = $state(false);
@@ -1003,6 +1007,7 @@ const shortcuts = {
   ArrowRight: () => browseArticle(data.nextArticle),
   ArrowLeft: () => browseArticle(data.previousArticle),
   t: editTags,
+  [bookmarkStarKey]: () => activate(starButton),
   r: () => activate(nextReadButton),
   h: () => toggleReaderPopover(passagesMenu),
   a: () => toggleReaderPopover(toolsMenu),
@@ -1127,6 +1132,8 @@ $effect(() => {
     {#if !bookmark.trashed_at || data.previousArticle || data.nextArticle}
     <div class="reader-reading-actions">
     {#if !bookmark.trashed_at}
+    <BookmarkStar id={bookmark.id} starred={bookmark.starred}
+      action={`?/star&${viewParams}`} bind:button={starButton} />
     <form
       class="reading-state"
       method="POST"

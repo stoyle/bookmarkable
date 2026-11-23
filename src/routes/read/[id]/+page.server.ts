@@ -6,6 +6,7 @@ import {
 import { originalDirectParam, readerAssets } from "#lib/reader-assets.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
+import { starBookmark } from "#lib/server/bookmark-star.ts";
 import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
 import { latestCaptureFailureCode } from "#lib/server/library-health.ts";
 import {
@@ -259,6 +260,7 @@ export const load: PageServerLoad = async (
 };
 
 export const actions: Actions = {
+  star: starBookmark,
   originalAssets: async ({ cookies, params, request, url }) => {
     const id = validId(params.id);
     const command = (await request.formData()).get("mode");

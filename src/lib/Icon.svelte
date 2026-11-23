@@ -3,6 +3,8 @@ let { name, size = 20 }: {
   name:
     | "bookmark"
     | "bookmark-plus"
+    | "star"
+    | "star-filled"
     | "search"
     | "rss"
     | "plus"
@@ -52,6 +54,9 @@ let { name, size = 20 }: {
     <path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4z" />
   {:else if name === "bookmark-plus"}
     <path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4zM12 7v6m-3-3h6" />
+  {:else if name === "star" || name === "star-filled"}
+    <path fill={name === "star-filled" ? "currentColor" : "none"}
+      d="m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4L12 17.4l-5.7 3 1.1-6.4L2.8 9.5l6.4-.9z" />
   {:else if name === "search"}
     <circle cx="10.7" cy="10.7" r="6" /><path d="m15 15 4.5 4.5" />
   {:else if name === "rss"}

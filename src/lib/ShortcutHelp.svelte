@@ -8,6 +8,7 @@ import {
 } from "./navigation-commands.ts";
 import { assetModes } from "./reader-assets.ts";
 import {
+  bookmarkStarKey,
   feedBookmarkKeys,
   feedLoadArticleKey,
   savedReaderFrameKeys,
@@ -48,6 +49,10 @@ const groups = [
       },
       { keys: ["Enter"], label: "Open focused bookmark" },
       { keys: ["T"], label: "Edit tags on the focused bookmark" },
+      {
+        keys: [bookmarkStarKey.toUpperCase()],
+        label: "Star or unstar the focused bookmark",
+      },
       { keys: ["/"], label: "Search bookmarks" },
       { keys: ["N"], label: "Save a link" },
     ],
@@ -61,6 +66,10 @@ const groups = [
         label: "Next or previous article",
       },
       { keys: ["T"], label: "Edit article tags" },
+      {
+        keys: [bookmarkStarKey.toUpperCase()],
+        label: "Star or unstar the article",
+      },
       { keys: ["M"], label: "Mark read or unread" },
       { keys: ["R"], label: "Mark read and open next" },
       { keys: ["H"], label: "Toggle passages" },

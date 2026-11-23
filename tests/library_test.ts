@@ -13,6 +13,11 @@ Deno.test("main navigation keeps the active destination across filters and feed 
     libraryDestination(new URL(path, "https://bookmarkable.test"));
   assert.equal(destination("/?view=queue&sort=oldest"), "queue");
   assert.equal(destination("/?view=library&tag=news"), "library");
+  assert.equal(destination("/?view=starred&status=read"), "starred");
+  assert.equal(
+    libraryReturn("/?view=starred&tag=books"),
+    "/?view=starred&tag=books",
+  );
   assert.equal(destination("/?view=trash"), "trash");
   assert.equal(destination("/feeds?feed=example"), "feeds");
   assert.equal(destination("/feeds/manage"), "feeds");

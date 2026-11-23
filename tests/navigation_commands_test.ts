@@ -10,6 +10,7 @@ Deno.test("palette keeps matching destinations ahead of the library search", () 
     ["/export", "/?q=OPML"],
   );
   assert.equal(paletteCommands("rss folders", false)[0].href, "/feeds/manage");
+  assert.equal(paletteCommands("starred", false)[0].href, "/?view=starred");
 });
 
 Deno.test("free text becomes a normalized, safely encoded library search", () => {

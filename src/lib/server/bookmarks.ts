@@ -27,6 +27,7 @@ interface BookmarkSummary {
   tags: string[];
   saved_at: Date;
   read_at: Date | null;
+  starred: boolean;
   capture_state: CaptureState;
   has_reader: boolean;
   passage_count: number;
@@ -123,6 +124,7 @@ const bookmarkMatches = `WITH search AS (
        FROM bookmarks AS b CROSS JOIN search
        WHERE CASE $1
          WHEN 'queue' THEN trashed_at IS NULL AND (read_at IS NULL OR b.id = $8)
+         WHEN 'starred' THEN trashed_at IS NULL AND (starred OR b.id = $8)
          WHEN 'trash' THEN trashed_at > now() - interval '24 hours'
          ELSE trashed_at IS NULL
        END
@@ -171,7 +173,7 @@ export async function listBookmarks(filters: LibraryFilters) {
     `${bookmarkMatches}
      SELECT m.id, url, domain, ${bookmarkDisplayTitle} AS title, ${bookmarkExcerpt} AS excerpt,
        link_metadata->>'publisher' AS publisher, md5(${bookmarkThumbnail}) AS thumbnail_key, tags,
-       saved_at, read_at, capture_state, m.import_capture, trashed_at,
+       saved_at, read_at, starred, capture_state, m.import_capture, trashed_at,
        EXISTS (
          SELECT FROM bookmark_versions AS v
          WHERE v.bookmark_id = m.id AND v.version = m.latest_version AND v.article_html IS NOT NULL
@@ -243,7 +245,11 @@ export async function liveBookmarkIds(ids: (string | null)[]) {
 export async function listHosts(view: LibraryFilters["view"]) {
   const result = await libraryQuery<{ domain: string }>(
     `SELECT DISTINCT domain FROM bookmarks WHERE
-      CASE WHEN $1 = 'trash' THEN trashed_at > now() - interval '24 hours' ELSE trashed_at IS NULL END
+      CASE $1
+        WHEN 'trash' THEN trashed_at > now() - interval '24 hours'
+        WHEN 'starred' THEN starred AND trashed_at IS NULL
+        ELSE trashed_at IS NULL
+      END
       ORDER BY domain`,
     [view],
   );
@@ -271,13 +277,21 @@ export async function findBookmark(id: string) {
     `SELECT id, url, domain, ${bookmarkDisplayTitle} AS title, title_override,
       coalesce(byline, link_metadata->>'byline') AS byline, ${bookmarkExcerpt} AS excerpt,
       link_metadata->>'publisher' AS publisher, md5(${bookmarkThumbnail}) AS thumbnail_key, notes, tags,
-      saved_at, read_at, capture_state, import_capture, trashed_at,
+      saved_at, read_at, starred, capture_state, import_capture, trashed_at,
       latest_version, last_checked_at, last_check_changed
      FROM bookmarks WHERE id = $1
        AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`,
     [id],
   );
   return result.rows[0];
+}
+
+export async function setStarred(id: string, starred: boolean) {
+  const result = await libraryQuery(
+    "UPDATE bookmarks SET starred = $2 WHERE id = $1 AND trashed_at IS NULL",
+    [id, starred],
+  );
+  return result.rowCount === 1;
 }
 
 export async function setRead(id: string, read: boolean, version?: number) {

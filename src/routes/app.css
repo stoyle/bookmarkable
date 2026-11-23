@@ -553,6 +553,13 @@ textarea,
   width: 32px;
   padding: 0;
 }
+.button[data-bookmark-star][aria-pressed="true"] {
+  background: var(--nav-active);
+  color: var(--green);
+}
+.button[data-bookmark-star][aria-disabled="true"] {
+  cursor: wait;
+}
 .status {
   margin: 10px 0 0;
   color: var(--green);

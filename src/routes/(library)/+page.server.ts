@@ -3,6 +3,7 @@ import {
   isBookmarkCapError,
 } from "#lib/server/bookmark-cap.ts";
 import { fail, redirect } from "@sveltejs/kit";
+import { starBookmark } from "#lib/server/bookmark-star.ts";
 import {
   preferredReaderAssets,
   preferredTrackerFiltering,
@@ -75,6 +76,7 @@ export const load: PageServerLoad = async (
 };
 
 export const actions: Actions = {
+  star: starBookmark,
   readerAssets: async ({ request, url, cookies }) => {
     if (!saveReaderPreferences(cookies, await request.formData())) {
       return fail(400, { error: "Choose a reader privacy setting." });

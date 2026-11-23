@@ -11,6 +11,11 @@ const destinations = [
   { label: "Feeds", href: "/feeds", terms: "rss atom" },
   { label: "Library", href: libraryUrl(), terms: "bookmarks" },
   {
+    label: "Starred",
+    href: libraryUrl({ view: "starred" }),
+    terms: "favorites",
+  },
+  {
     label: "Search library",
     href: `${libraryUrl()}#search`,
     terms: "find",

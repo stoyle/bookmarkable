@@ -58,6 +58,8 @@ hosting it on the web.
   titles, URLs, notes, and extracted article text, with tag filters and excerpts
   that show why a result matched. Multi-tag filters match every selected tag.
   Bulk actions apply to explicitly selected bookmarks on the current page.
+- Star saved articles from the lists and the reader with the star button or
+  **S**. Keep stars independent of reading state and show them in Starred.
 - Preserve a Reader highlight's exact range and quote with its saved version.
   Show bookmarklet passages alongside highlights and keep their publisher
   selection as a quote. Link Reader highlights to the saved range and show
