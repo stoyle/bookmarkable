@@ -24,9 +24,11 @@ import { requestSlots } from "#lib/server/request-slots.ts";
 import { subscriptionUrl } from "#lib/server/feed-subscriptions.ts";
 import {
   feedInbox,
+  feedRefreshSlot,
   feedSubscriptionLimit,
   followedFeedUrls,
   markAllFeedItemsRead,
+  refreshDueFeeds,
   subscribeToFeeds,
   unsubscribeFromFeed,
 } from "#lib/server/feeds.ts";
@@ -86,6 +88,60 @@ export const actions: Actions = {
     }
     url.searchParams.delete("/readerAssets");
     redirect(303, url.pathname + url.search);
+  },
+
+  refresh: async ({ request, url, locals }) => {
+    if (!locals.account) {
+      return fail(401, { error: "Sign in to refresh feeds." });
+    }
+    const { feed, folder } = feedSelection(url);
+    const requested = (await request.formData()).get("feed");
+    const target = requested === null
+      ? feed
+      : bookmarkId.safeParse(requested).data;
+    if (target === undefined) {
+      return fail(400, { error: "Choose a valid feed." });
+    }
+    const release = feedRefreshSlot(locals.account.id);
+    if (!release) {
+      return fail(429, {
+        error: "A feed check is already running. Try again shortly.",
+      });
+    }
+    try {
+      const signal = AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(40_000),
+      ]);
+      const result = await refreshDueFeeds(
+        signal,
+        undefined,
+        { feed: target, folder },
+      );
+      if (signal.aborted) {
+        return fail(504, {
+          error: "The feed check timed out. Try again shortly.",
+        });
+      }
+      if (!result.checked) {
+        return {
+          refreshMessage: target
+            ? "Feed checks are at least two minutes apart. Try again shortly."
+            : "No feeds are due for a check.",
+        };
+      }
+      return {
+        refreshMessage: result.failed
+          ? `Checked ${result.checked} ${
+            result.checked === 1 ? "feed" : "feeds"
+          }. ${result.failed} could not refresh.`
+          : `Checked ${result.checked} ${
+            result.checked === 1 ? "feed" : "feeds"
+          }.`,
+      };
+    } finally {
+      release();
+    }
   },
 
   markAll: async ({ url }) => {

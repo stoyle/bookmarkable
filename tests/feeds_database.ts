@@ -163,6 +163,32 @@ try {
       "https://feeds.example.org/photo-2.jpg",
     );
     assert.ok(updated.read_at);
+    const lastSuccess =
+      (await feedInbox(feed.id, "all", 1)).subscriptions[0].refreshed_at;
+    assert.ok(lastSuccess);
+    const failDownload = () => Promise.reject(new Error("Offline fixture"));
+    assert.equal(
+      (await refreshDueFeeds(signal, failDownload, { feed: feed.id })).checked,
+      0,
+    );
+    await database().query(
+      "UPDATE feed_subscriptions SET last_attempted_at = now() - interval '3 minutes' WHERE id = $1",
+      [feed.id],
+    );
+    assert.equal((await refreshDueFeeds(signal, failDownload)).checked, 0);
+    const retry = await refreshDueFeeds(signal, failDownload, {
+      feed: feed.id,
+    });
+    assert.equal(retry.checked, 1);
+    assert.equal(retry.failed, 1);
+    const failed = (await feedInbox(feed.id, "all", 1)).subscriptions[0];
+    assert.ok(failed.refresh_error);
+    assert.ok(failed.last_attempted_at);
+    assert.deepEqual(failed.refreshed_at, lastSuccess);
+    assert.equal(
+      (await refreshDueFeeds(signal, failDownload, { feed: feed.id })).checked,
+      0,
+    );
     const day = feedDay(
       "Europe/Oslo",
       Temporal.Instant.from("2026-11-21T20:00Z"),

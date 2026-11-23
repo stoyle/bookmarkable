@@ -1,6 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
-import { enhance } from "$app/forms";
+import { enhance, type SubmitFunction } from "$app/forms";
 import { afterNavigate } from "$app/navigation";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import { type FeedView, setFeedView } from "#lib/feed-view.ts";
@@ -57,7 +57,31 @@ let unreadCount = $derived(
   source?.unread ??
     scopedFeeds.reduce((total, feed) => total + feed.unread, 0),
 );
-let issues = $derived(scopedFeeds.filter((feed) => feed.refresh_error));
+let issues = $derived(
+  (source ? [source] : scopedFeeds).filter((feed) => feed.refresh_error),
+);
+let latestCheck = $derived(scopedFeeds.reduce<Date | null>((latest, feed) => {
+  const attempted = feed.last_attempted_at;
+  return attempted && (!latest || attempted > latest) ? attempted : latest;
+}, null));
+let refreshTime = $derived(source ? source.last_attempted_at : latestCheck);
+const checkDate = new Intl.DateTimeFormat("en", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+let refreshing = $state(false);
+const refreshForm: SubmitFunction = ({ cancel }) => {
+  if (refreshing) return cancel();
+  refreshing = true;
+  return async ({ update }) => {
+    try {
+      await update();
+    } finally {
+      refreshing = false;
+    }
+  };
+};
 let validating = $state(false);
 let items: HTMLUListElement | undefined = $state();
 let feedMenu = $state<HTMLDetailsElement>();
@@ -302,12 +326,61 @@ function rememberPosition(event: MouseEvent) {
       <p class="feed-empty">Private mode hides feed images.</p>
     {/if}
 
-    {#if source?.refresh_error}
-      <p class="status failure" role="status">{source.refresh_error}</p>
-    {:else if source && !source.refreshed_at}
-      <p class="status" role="status">Waiting for the first refresh…</p>
-    {:else if !source && issues.length}
-      <p class="status" role="status">{issues.length} {issues.length === 1 ? "feed could" : "feeds could"} not refresh.</p>
+    {#if scopedFeeds.length}
+      <section class="feed-refresh" aria-label="Feed refresh">
+        <div class="feed-refresh-summary">
+          <p>
+            {#if refreshTime}
+              {source ? "Last checked" : "Latest check"} <time datetime={refreshTime.toISOString()}>{checkDate.format(refreshTime)} UTC</time>
+            {:else}
+              Waiting for the first check…
+            {/if}
+            <small>Automatic checks run about every 15 minutes while Bookmarkable is open.</small>
+          </p>
+          {#if !source?.refresh_error}
+            <form method="POST" action={action("refresh")} use:enhance={refreshForm}>
+              <button class="button quiet" disabled={refreshing}>{source ? "Refresh feed" : "Check due feeds"}</button>
+            </form>
+          {/if}
+        </div>
+        {#if issues.length}
+          <ul class="feed-refresh-list">
+            {#each issues as feed (feed.id)}
+              <li>
+                <div><strong>{sources.get(feed.id)}</strong>
+                  <small>{feed.refresh_error}</small>
+                  {#if feed.refreshed_at}
+                    <small>Last successful check <time datetime={feed.refreshed_at.toISOString()}>{checkDate.format(feed.refreshed_at)} UTC</time></small>
+                  {/if}
+                </div>
+                <form method="POST" action={action("refresh")} use:enhance={refreshForm}>
+                  <button class="button quiet" name="feed" value={feed.id}
+                    aria-label={`Retry ${sources.get(feed.id)}`} disabled={refreshing}>Retry</button>
+                </form>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if !source}
+          <details>
+            <summary>Feed check times</summary>
+            <ul class="feed-refresh-list">
+              {#each scopedFeeds as feed (feed.id)}
+                <li>
+                  <a href={filtersUrl(data.view, 1, feed.id, data.folder)}>{sources.get(feed.id)}</a>
+                  {#if feed.last_attempted_at}
+                    <time datetime={feed.last_attempted_at.toISOString()}>{checkDate.format(feed.last_attempted_at)} UTC</time>
+                  {:else}
+                    <small>Waiting for the first check</small>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          </details>
+        {/if}
+        {#if refreshing}<small role="status">Checking feeds…</small>{/if}
+        {#if form?.refreshMessage}<p class="status" role="status">{form.refreshMessage}</p>{/if}
+      </section>
     {/if}
 
     {#if data.items.length}
@@ -484,6 +557,47 @@ function rememberPosition(event: MouseEvent) {
 }
 .feed-controls a[aria-current="page"] {
   background: var(--nav-active);
+}
+.feed-refresh {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.feed-refresh-summary,
+.feed-refresh-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.feed-refresh-summary p {
+  margin: 0;
+}
+.feed-refresh small {
+  display: block;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+.feed-refresh-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.feed-refresh details summary {
+  cursor: pointer;
+}
+.feed-refresh details .feed-refresh-list {
+  margin-block-start: 8px;
+}
+@media (max-width: 700px) {
+  .feed-refresh .button {
+    min-height: 44px;
+  }
 }
 .feed-items {
   margin: 0 0 18px;

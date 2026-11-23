@@ -2,6 +2,7 @@ import { listFeedFolders } from "./feed-folders.ts";
 import type { FeedView } from "../feed-view.ts";
 import type { FeedDay } from "./feed-day.ts";
 import { bookmarkDigest } from "./bookmarks.ts";
+import { requestSlots } from "./request-slots.ts";
 import { parseFeed } from "./feed-format.ts";
 import type { NewFeedSubscription } from "./feed-subscriptions.ts";
 import {
@@ -17,6 +18,7 @@ interface Subscription {
   url: string;
   folder_id: string | null;
   refreshed_at: Date | null;
+  last_attempted_at: Date | null;
   refresh_error: string | null;
   unread: number;
 }
@@ -36,6 +38,7 @@ interface Item {
 
 const pageSize = 30;
 const refreshBatch = 4;
+export const feedRefreshSlot = requestSlots(2);
 
 export function feedInbox(
   feed: string | null,
@@ -46,7 +49,7 @@ export function feedInbox(
 ) {
   return withLibraryRead(async () => {
     const { rows: subscriptions } = await libraryQuery<Subscription>(
-      `SELECT f.id, f.title, f.url, f.folder_id, f.refreshed_at, f.refresh_error,
+      `SELECT f.id, f.title, f.url, f.folder_id, f.refreshed_at, f.last_attempted_at, f.refresh_error,
          count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread
        FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id
        GROUP BY f.id ORDER BY lower(f.title), f.id`,
@@ -213,15 +216,25 @@ interface FeedRefresh {
   lease: string;
 }
 
-async function claimDueFeed() {
+type RefreshScope = { feed?: string | null; folder?: string | null };
+
+async function claimDueFeed({ feed = null, folder = null }: RefreshScope) {
   const { rows } = await libraryQuery<FeedRefresh>(
     `WITH due AS (
-       SELECT id FROM feed_subscriptions WHERE next_refresh_at <= now()
+       SELECT id FROM feed_subscriptions
+       WHERE ($1::uuid IS NULL OR id = $1)
+         AND ($2::text IS NULL OR coalesce(folder_id::text, 'unfiled') = $2)
+         AND (next_refresh_at <= now() OR (
+           $1::uuid IS NOT NULL AND
+           (last_attempted_at IS NULL OR last_attempted_at <= now() - interval '2 minutes')
+         ))
        ORDER BY next_refresh_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
      )
-     UPDATE feed_subscriptions f SET next_refresh_at = now() + interval '2 minutes'
+     UPDATE feed_subscriptions f
+     SET next_refresh_at = now() + interval '15 minutes', last_attempted_at = now()
      FROM due WHERE f.id = due.id
      RETURNING f.id, url, effective_url, etag, last_modified, next_refresh_at::text AS lease`,
+    [feed, folder],
   );
   return rows[0];
 }
@@ -261,7 +274,7 @@ async function refreshFeed(
        WHERE id = $1 AND next_refresh_at = $2::timestamptz`,
       [feed.id, feed.lease, message],
     );
-    return true;
+    return "failed" as const;
   }
 
   const entries = parsed?.entries.map((entry) => ({
@@ -312,24 +325,30 @@ async function refreshFeed(
       [feed.id],
     );
   }
-  return true;
+  return "checked" as const;
 }
 
 export async function refreshDueFeeds(
   signal: AbortSignal,
   download = fetchPublicFeed,
+  scope: RefreshScope = {},
 ) {
   let checked = 0;
-  while (checked < refreshBatch && !signal.aborted) {
-    const feed = await claimDueFeed();
-    if (!feed || !await refreshFeed(feed, signal, download)) break;
+  let failed = 0;
+  const limit = scope.feed ? 1 : refreshBatch;
+  while (checked < limit && !signal.aborted) {
+    const feed = await claimDueFeed(scope);
+    if (!feed) break;
+    const result = await refreshFeed(feed, signal, download);
+    if (!result) break;
     checked++;
+    if (result === "failed") failed++;
   }
   const subscribed = checked > 0 || (!signal.aborted &&
     (await libraryQuery<{ subscribed: boolean }>(
       "SELECT EXISTS (SELECT FROM feed_subscriptions) AS subscribed",
     )).rows[0].subscribed);
-  return { checked, more: checked === refreshBatch, subscribed };
+  return { checked, failed, more: checked === refreshBatch, subscribed };
 }
 
 interface ReadingItem extends Item {

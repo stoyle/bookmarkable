@@ -152,7 +152,10 @@ still in Trash are included. Publisher assets are referenced by URL.
 **Feeds** follows RSS and Atom in a separate inbox with its own read state. Add
 a feed URL or import an OPML subscription list from **Feed options**. The inbox
 opens on **Unread**. While Bookmarkable is open in a visible tab, due feeds
-refresh in the background. Opening an item shows the feed text and marks it
+refresh roughly every 15 minutes. The inbox shows the latest check and lists
+individual check times and failures. Check due feeds from the inbox, or open one
+feed to refresh it manually. Failed feeds have a Retry button. Individual checks
+are at least two minutes apart. Opening an item shows the feed text and marks it
 read. Choose **Load full article**, press **F**, or pick a reader mode to fetch
 the publisher’s article. **Save to Read later** and **Add to Library** both save
 the linked article as a bookmark. The first also adds it to your reading queue.
