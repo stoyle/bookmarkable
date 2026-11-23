@@ -47,7 +47,7 @@ Deno.test("the bookmarklet follows a new-tab capture link with the selected pass
       }
     });
 
-    const bookmark = new URL(captureBookmarklet(origin));
+    const bookmark = new URL(captureBookmarklet(origin, "new-tab"));
     assert.equal(bookmark.hash, "");
     assert.equal(bookmark.search, "");
     const result = runInNewContext(
@@ -80,33 +80,45 @@ Deno.test("the bookmarklet follows a new-tab capture link with the selected pass
   }
 });
 
-Deno.test("the same-tab bookmarklet navigates directly and retains the original URL and quote", () => {
+Deno.test("the default bookmarklet opens the capture popup and retains the original URL and quote", () => {
   const origin = "https://bookmarks.example.org";
   const input = {
     url: "https://example.org/story?q=one%26two#section",
     title: "Story",
     quote: "A & B + C",
   };
-  let destination: URL | undefined;
-  const bookmark = new URL(captureBookmarklet(origin, "same-tab"));
+  const calls: string[][] = [];
+  const bookmark = new URL(captureBookmarklet(origin));
   assert.equal(bookmark.hash, "");
   assert.equal(bookmark.search, "");
   runInNewContext(decodeURIComponent(bookmark.pathname), {
-    location: {
-      href: input.url,
-      assign: (url: string) => destination = new URL(url),
-    },
+    location: { href: input.url },
     document: { title: input.title },
-    window: { getSelection: () => input.quote },
+    window: {
+      getSelection: () => input.quote,
+      open: (...args: string[]) => calls.push(args),
+    },
     URLSearchParams,
   });
-  assert.ok(destination);
+  assert.equal(calls.length, 1);
+  const [href, name, features] = calls[0];
+  assert.equal(name, "bookmarkable-capture");
+  assert.equal(features, "popup,noopener,noreferrer,width=460,height=260");
+  const destination = new URL(href);
   assert.equal(destination.origin, origin);
   assert.equal(destination.pathname, "/capture");
   assert.equal(destination.search, "");
   assert.deepEqual(captureFragment(destination.hash), {
     shared: false,
-    sameTab: true,
+    sameTab: false,
     input: { success: true, data: input },
   });
+});
+
+Deno.test("installed same-tab bookmarklets still request a return to the source page", () => {
+  const capture = captureFragment(
+    "#url=https%3A%2F%2Fexample.org%2F&sameTab=1",
+  );
+  assert.equal(capture.input.data?.url, "https://example.org/");
+  assert.equal(capture.sameTab, true);
 });

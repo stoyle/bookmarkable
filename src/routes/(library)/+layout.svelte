@@ -84,8 +84,8 @@ const sidebarGroups = [
 ] as const;
 
 let bookmarklet = $derived(captureBookmarklet(page.url.origin));
-let sameTabBookmarklet = $derived(
-  captureBookmarklet(page.url.origin, "same-tab"),
+let newTabBookmarklet = $derived(
+  captureBookmarklet(page.url.origin, "new-tab"),
 );
 
 afterNavigate(() => mobileMenuOpen = false);
@@ -168,15 +168,15 @@ function closeMenuOnEscape(event: KeyboardEvent) {
     <div class="sidebar-group sidebar-actions">
       <details class="bookmarklet">
         <summary><Icon name="link" size={17} /> Browser bookmarklet</summary>
-        <p>Drag this link to your bookmarks bar. When clicked, it opens a new tab to save the page you’re viewing. Select text first to save a passage, too.</p>
+        <p>Drag this link to your bookmarks bar. When clicked, it opens a small window to save the page you’re viewing. Select text first to save a passage, too.</p>
         <a class="button quiet" href={bookmarklet}
           onclick={(event) => event.preventDefault()}>
           <Icon name="bookmark" size={15} /> Save to Bookmarkable
         </a>
-        <p>If the first bookmarklet doesn’t work, drag this one to your bookmarks bar. It saves in the current tab and takes you back after saving.</p>
-        <a class="button quiet" href={sameTabBookmarklet}
+        <p>If the first bookmarklet doesn’t work, drag this one to your bookmarks bar. It saves the page in a new tab.</p>
+        <a class="button quiet" href={newTabBookmarklet}
           onclick={(event) => event.preventDefault()}>
-          <Icon name="bookmark" size={15} /> Save in this tab
+          <Icon name="bookmark" size={15} /> Save in a new tab
         </a>
       </details>
     </div>

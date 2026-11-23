@@ -4,11 +4,11 @@ const sharePrefix = "share=";
 
 export function captureBookmarklet(
   origin: string,
-  target: "new-tab" | "same-tab" = "new-tab",
+  target: "popup" | "new-tab" = "popup",
 ) {
   const captureUrl = JSON.stringify(origin + "/capture#");
-  const navigate = target === "same-tab"
-    ? `p.set("sameTab","1");location.assign(${captureUrl}+p)`
+  const navigate = target === "popup"
+    ? `window.open(${captureUrl}+p,"bookmarkable-capture","popup,noopener,noreferrer,width=460,height=260")`
     : 'const a=document.createElement("a");' +
       `a.href=${captureUrl}+p;a.target="_blank";a.rel="noopener noreferrer";` +
       "a.hidden=true;document.documentElement.append(a);a.click();a.remove()";
@@ -42,6 +42,7 @@ export function captureFragment(fragment: string) {
   const params = new URLSearchParams(value);
   return {
     shared: false,
+    // Existing same-tab bookmarklets still return to the source page.
     sameTab: params.get("sameTab") === "1",
     input: captureInput.safeParse({
       url: params.get("url") ?? "",
