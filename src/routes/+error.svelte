@@ -1,6 +1,7 @@
 <script lang="ts">
 import { page } from "$app/state";
 import Icon from "#lib/Icon.svelte";
+import BrandMark from "#lib/BrandMark.svelte";
 
 const missing = {
   page: {
@@ -41,7 +42,7 @@ let message = $derived(
 <div class="error-shell">
   <header>
     <a class="brand" href="/">
-      <span class="brand-icon"><Icon name="bookmark" size={18} /></span>
+      <BrandMark />
       <span>Bookmarkable</span>
     </a>
   </header>

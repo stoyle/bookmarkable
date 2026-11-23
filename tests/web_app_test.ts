@@ -1,9 +1,23 @@
 import assert from "node:assert/strict";
+import { bookPages, bookRibbon, brandFavicon } from "../src/lib/brand-mark.ts";
+
+Deno.test("the browser icon uses the selected palette and the shared book mark", () => {
+  const palette = ["#aabbfd", "#192447", "#c7adf1"] as const;
+  const url = brandFavicon(...palette);
+  assert.ok(url.startsWith("data:image/svg+xml,"));
+  assert.ok(!url.includes("#"));
+  const svg = decodeURIComponent(url.slice(url.indexOf(",") + 1));
+  for (const color of palette) assert.ok(svg.includes(`fill="${color}"`));
+  for (const path of [bookPages, bookRibbon]) {
+    assert.ok(svg.includes(`d="${path}"`));
+  }
+});
 
 Deno.test("Bookmarkable can launch from the Home Screen as a standalone app", async () => {
   const app = await Deno.readTextFile(
     new URL("../src/app.html", import.meta.url),
   );
+  assert.match(app, /rel="icon" href="\/favicon\.png"/);
   assert.match(
     app,
     /rel="manifest" href="\/app\.webmanifest"/,
@@ -22,14 +36,15 @@ Deno.test("Bookmarkable can launch from the Home Screen as a standalone app", as
   assert.equal(manifest.start_url, "./");
   assert.equal(manifest.scope, "./");
 
-  for (const size of [180, 192, 512]) {
-    const icon = size === 180
-      ? { src: "apple-touch-icon.png" }
-      : manifest.icons.find((icon: { sizes: string }) =>
-        icon.sizes === `${size}x${size}`
-      );
-    assert.ok(icon, `Missing ${size}px icon`);
-    const png = await Deno.readFile(new URL(icon.src, assets));
+  const icons = new Map<string, string>([
+    ["64x64", "favicon.png"],
+    ["180x180", "apple-touch-icon.png"],
+  ]);
+  for (const { sizes, src } of manifest.icons) icons.set(sizes, src);
+  for (const size of [64, 180, 192, 512]) {
+    const src = icons.get(`${size}x${size}`);
+    assert.ok(src, `Missing ${size}px icon`);
+    const png = await Deno.readFile(new URL(src, assets));
     assert.equal(new TextDecoder().decode(png.subarray(12, 16)), "IHDR");
     const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
     assert.equal(header.getUint32(16), size);

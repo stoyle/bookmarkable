@@ -31,6 +31,7 @@
   --muted: #58655c;
   --line: #dedfd5;
   --green: #304c3d;
+  --brand-ribbon: #e2a054;
   --accent: #e7eee3;
   --focus: #53704f;
   --sidebar: #f2f3eb;
@@ -61,6 +62,7 @@
   --muted: #a8b6ab;
   --line: #3b483e;
   --green: #9bc4a5;
+  --brand-ribbon: #e7af69;
   --accent: #2a3b30;
   --primary-ink: #17251b;
   --focus: #91b69a;
@@ -88,6 +90,7 @@
   --muted: #6a594e;
   --line: #e0ceba;
   --green: #81442e;
+  --brand-ribbon: #dc915d;
   --accent: #f3e1cd;
   --focus: #984d37;
   --sidebar: #f1e4d2;
@@ -109,6 +112,7 @@
   --muted: #4f6078;
   --line: #d5deed;
   --green: #345b9a;
+  --brand-ribbon: #e4a95b;
   --accent: #e6eefb;
   --focus: #456bb0;
   --sidebar: #e9eff9;
@@ -130,6 +134,7 @@
   --muted: #aebad2;
   --line: #40506e;
   --green: #aabbfd;
+  --brand-ribbon: #c7adf1;
   --accent: #2f3a58;
   --primary-ink: #192447;
   --focus: #9bafef;
@@ -151,6 +156,7 @@
   --muted: #cbb4a7;
   --line: #5c453c;
   --green: #efa78d;
+  --brand-ribbon: #f2b86f;
   --accent: #463027;
   --primary-ink: #321d15;
   --focus: #e7a287;
@@ -275,7 +281,6 @@ button {
   white-space: nowrap;
 }
 
-.brand-icon,
 .empty-icon {
   display: inline-grid;
   flex-shrink: 0;
@@ -283,12 +288,6 @@ button {
   border-radius: 10px;
 }
 
-.brand-icon {
-  width: 34px;
-  height: 34px;
-  color: var(--primary-ink);
-  background: var(--green);
-}
 .sidebar-group {
   border-top: 1px solid var(--line);
   margin-top: 9px;

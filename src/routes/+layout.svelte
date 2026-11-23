@@ -3,22 +3,45 @@ import { page } from "$app/state";
 import CommandPalette from "#lib/CommandPalette.svelte";
 import { invalidate } from "$app/navigation";
 import { onMount } from "svelte";
+import { brandFavicon } from "#lib/brand-mark.ts";
 import { readTheme, themeKey } from "#lib/theme.ts";
 import "./app.css";
 
 let { children, data } = $props();
 
 onMount(() => {
+  const root = document.documentElement;
+  const favicon = document.createElement("link");
+  favicon.rel = "icon";
+  favicon.type = "image/svg+xml";
+  favicon.sizes.add("any");
+  function syncFavicon() {
+    const palette = getComputedStyle(root);
+    favicon.href = brandFavicon(
+      palette.getPropertyValue("--green"),
+      palette.getPropertyValue("--primary-ink"),
+      palette.getPropertyValue("--brand-ribbon"),
+    );
+  }
+  syncFavicon();
+  document.head.append(favicon);
+  const themeObserver = new MutationObserver(syncFavicon);
+  themeObserver.observe(root, { attributeFilter: ["data-theme"] });
+
   function syncTheme(event: StorageEvent) {
     if (
       event.storageArea === localStorage &&
       (event.key === themeKey || event.key === null)
     ) {
-      document.documentElement.dataset.theme = readTheme(event.newValue);
+      root.dataset.theme = readTheme(event.newValue);
     }
   }
   window.addEventListener("storage", syncTheme);
-  return () => window.removeEventListener("storage", syncTheme);
+  return () => {
+    window.removeEventListener("storage", syncTheme);
+    themeObserver.disconnect();
+    favicon.remove();
+  };
 });
 
 $effect(() => {

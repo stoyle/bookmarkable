@@ -3,6 +3,7 @@ import { afterNavigate } from "$app/navigation";
 import { page } from "$app/state";
 import { onMount, tick } from "svelte";
 import Icon from "#lib/Icon.svelte";
+import BrandMark from "#lib/BrandMark.svelte";
 import { openCommandPalette } from "#lib/navigation-commands.ts";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import { libraryUrl, readLibraryFilters } from "#lib/library-url.ts";
@@ -121,7 +122,7 @@ function closeMenuOnEscape(event: KeyboardEvent) {
   <aside class="sidebar">
     <div class="sidebar-heading">
       <a class="brand" href="/" title="Bookmarkable">
-        <span class="brand-icon"><Icon name="bookmark" size={18} /></span>
+        <BrandMark />
         <span class="brand-name"
           class:desktop-sidebar-label-hidden={sidebarCollapsed}>Bookmarkable</span>
       </a>
