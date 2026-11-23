@@ -11,12 +11,15 @@ services:
   app:
     build:
       context: ..
+      args:
+        BOOKMARKABLE_GIT_SHA: ${BOOKMARKABLE_GIT_SHA:-}
     depends_on:
       - db
     environment:
       DATABASE_URL: postgres://bookmarkable:${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}@db:5432/bookmarkable?sslmode=disable
       ORIGIN: ${ORIGIN:?Set the public HTTPS origin}
       BOOKMARKABLE_SETUP_TOKEN: ${BOOKMARKABLE_SETUP_TOKEN:-}
+      BOOKMARKABLE_DEPLOYED_AT: ${BOOKMARKABLE_DEPLOYED_AT:-}
     ports:
       - "127.0.0.1:3000:3000"
     restart: unless-stopped

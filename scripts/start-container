@@ -10,4 +10,13 @@ case "${BOOKMARKABLE_DEV_USER:-off}" in
 esac
 
 dbmate --wait --migration-lock --migrations-dir migrations --no-dump-schema migrate
+
+if [ -z "${BOOKMARKABLE_DEPLOYED_AT:-}" ]; then
+  deploy_stamp="${TMPDIR:-/tmp}/bookmarkable-deployed-at"
+  if ! IFS= read -r BOOKMARKABLE_DEPLOYED_AT 2>/dev/null < "$deploy_stamp"; then
+    BOOKMARKABLE_DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf '%s\n' "$BOOKMARKABLE_DEPLOYED_AT" > "$deploy_stamp" || :
+  fi
+  export BOOKMARKABLE_DEPLOYED_AT
+fi
 exec sh ./scripts/start

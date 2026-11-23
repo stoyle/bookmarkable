@@ -30,7 +30,7 @@ Replace the example origin with your HTTPS URL, without a trailing slash. Start
 the app and database:
 
 ```sh
-docker compose --env-file .env -f docs/compose.yaml up -d --build
+BOOKMARKABLE_GIT_SHA="$(git rev-parse HEAD)" docker compose --env-file .env -f docs/compose.yaml up -d --build
 ```
 
 The app waits for PostgreSQL and applies the migrations. Once `/login` responds,
@@ -53,12 +53,19 @@ save a link, and see live updates before importing a library.
 | `DATABASE_URL`             | A private connection string for a dedicated PostgreSQL database. Use TLS as required by your database and network.          |
 | `BOOKMARKABLE_SETUP_TOKEN` | A 64-character lowercase hex secret for initial owner enrollment. Remove it after use.                                      |
 | `HOST`, `PORT`             | The app’s bind address and port. The container defaults to `0.0.0.0:3000`. Keep the port private behind your HTTPS ingress. |
+| `BOOKMARKABLE_GIT_SHA`     | The app commit SHA. Pass it as a Docker build argument, or set it at runtime for a standalone build.                        |
+| `BOOKMARKABLE_DEPLOYED_AT` | Optional deployment timestamp in ISO 8601 with a time zone. The container defaults to its first startup after migrations.   |
 
 The migration login needs to own the app database and create the restricted
 `bookmarkable_library` role or have that role provisioned and granted by the
 database administrator. The runtime login must be able to assume it. If you run
 without the container, use `deno install --frozen`, `deno task build`,
 `deno task migrate` with dbmate available, and `deno task start`.
+
+In production, the menu shows the deployment timestamp in UTC and the app
+revision. Supply a deployment timestamp from your release pipeline when all
+replicas should show the same time. A restart of the same container keeps its
+original startup timestamp.
 
 Use `/login` for the readiness check. Configure `ADDRESS_HEADER` and `XFF_DEPTH`
 only for a trusted proxy chain that controls the client-address header. Verify

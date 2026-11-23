@@ -16,6 +16,11 @@ let sidebarCollapsed = $state(false);
 let mobileMenuOpen = $state(false);
 let mobileMenu: HTMLDivElement;
 let mobileMenuToggle: HTMLButtonElement;
+const deploymentDate = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
 
 onMount(() => {
   try {
@@ -206,6 +211,20 @@ function closeMenuOnEscape(event: KeyboardEvent) {
       </nav>
       <ThemePicker compact={sidebarCollapsed} />
     </div>
+    {#if data.deployment}
+      <div class="sidebar-deployment">
+        {#if data.deployment.deployedAt}
+          <div>Deployed <time datetime={data.deployment.deployedAt}>{deploymentDate.format(Date.parse(data.deployment.deployedAt))} UTC</time></div>
+        {:else}
+          <div>Deploy time unavailable</div>
+        {/if}
+        {#if data.deployment.revision}
+          <div>Git <code title={data.deployment.revision}>{data.deployment.revision.slice(0, 12)}</code></div>
+        {:else}
+          <div>Git SHA unavailable</div>
+        {/if}
+      </div>
+    {/if}
     </div>
   </aside>
 

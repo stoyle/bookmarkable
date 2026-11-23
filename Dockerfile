@@ -20,6 +20,8 @@ RUN deno install --frozen --prod
 
 FROM deno AS production
 WORKDIR /app
+ARG BOOKMARKABLE_GIT_SHA
+ENV BOOKMARKABLE_GIT_SHA=${BOOKMARKABLE_GIT_SHA}
 ENV DENO_DIR=/tmp/deno DENO_NO_UPDATE_CHECK=1 HOST=0.0.0.0 PORT=3000
 COPY --from=dbmate /usr/local/bin/dbmate /usr/local/bin/dbmate
 COPY --from=build /app/build ./build

@@ -306,6 +306,13 @@ button {
   padding-block-start: 10px;
 }
 
+.sidebar-deployment {
+  padding: 8px 12px 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .sidebar-secondary {
   display: contents;
 }
@@ -1396,7 +1403,7 @@ mark {
     justify-content: center;
     padding-inline: 0;
   }
-  .sidebar-collapsed .bookmarklet {
+  .sidebar-collapsed :is(.bookmarklet, .sidebar-deployment) {
     display: none;
   }
   .sidebar-collapsed .nav a:has(.unread-badge) {
