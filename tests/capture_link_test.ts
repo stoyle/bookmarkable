@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { runInNewContext } from "node:vm";
+import { JSDOM } from "jsdom";
 import {
+  captureBookmarklet,
   captureFragment,
   shareCapturePrefix,
 } from "../src/lib/capture-link.ts";
@@ -22,14 +25,55 @@ Deno.test("iPhone capture keeps the full URL and requires confirmation", () => {
   );
 });
 
-Deno.test("the bookmarklet can still capture a passage with one click", () => {
+Deno.test("the bookmarklet follows a new-tab capture link with the selected passage", () => {
+  const origin = "https://bookmarks.example.org";
   const input = {
-    url: "https://example.org/story",
+    url: "https://example.org/story?a=1&b=2#heading",
     title: "Story",
     quote: "A & B + C",
   };
-  assert.deepEqual(captureFragment(`#${new URLSearchParams(input)}`), {
-    shared: false,
-    input: { success: true, data: input },
+  const { window } = new JSDOM("<title>Story</title><p>A &amp; B + C</p>", {
+    url: input.url,
   });
+  try {
+    const { document, location } = window;
+    window.getSelection()!.selectAllChildren(document.querySelector("p")!);
+    const links: HTMLAnchorElement[] = [];
+    document.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (event.target instanceof window.HTMLAnchorElement) {
+        links.push(event.target);
+      }
+    });
+
+    const bookmark = new URL(captureBookmarklet(origin));
+    assert.equal(bookmark.hash, "");
+    assert.equal(bookmark.search, "");
+    const result = runInNewContext(
+      decodeURIComponent(bookmark.pathname),
+      {
+        window,
+        document,
+        location,
+        URLSearchParams,
+      },
+    );
+    assert.equal(result, undefined);
+    assert.equal(links.length, 1);
+    const [link] = links;
+    assert.equal(link.target, "_blank");
+    assert.equal(link.relList.contains("noopener"), true);
+    assert.equal(link.relList.contains("noreferrer"), true);
+    assert.equal(link.isConnected, false);
+    const destination = new URL(link.href);
+    assert.equal(destination.origin, origin);
+    assert.equal(destination.pathname, "/capture");
+    assert.equal(destination.search, "");
+    assert.deepEqual(captureFragment(destination.hash), {
+      shared: false,
+      input: { success: true, data: input },
+    });
+  } finally {
+    window.close();
+  }
 });

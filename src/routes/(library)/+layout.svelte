@@ -6,6 +6,7 @@ import Icon from "#lib/Icon.svelte";
 import { openCommandPalette } from "#lib/navigation-commands.ts";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import { libraryUrl, readLibraryFilters } from "#lib/library-url.ts";
+import { captureBookmarklet } from "#lib/capture-link.ts";
 import type { LayoutProps } from "./$types";
 
 let { children, data }: LayoutProps = $props();
@@ -82,11 +83,7 @@ const sidebarGroups = [
   },
 ] as const;
 
-let bookmarklet = $derived(
-  `javascript:(()=>{const p=new URLSearchParams({url:location.href,title:document.title.slice(0,500)});const q=String(window.getSelection()||"").trim().slice(0,2000);if(q)p.set("quote",q);window.open(${
-    JSON.stringify(page.url.origin + "/capture#")
-  }+p,"bookmarkable-capture","popup,noopener,noreferrer,width=460,height=260")})()`,
-);
+let bookmarklet = $derived(captureBookmarklet(page.url.origin));
 
 afterNavigate(() => mobileMenuOpen = false);
 
