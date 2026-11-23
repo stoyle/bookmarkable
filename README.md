@@ -43,8 +43,9 @@ a public page. Select text before clicking to keep the passage with the
 bookmark. Drag the new bookmarklet over again to update an older copy. The app
 prepares the reader after saving.
 
-If Orion opens a blank window, drag **Save in this tab** to the bookmarks bar.
-It saves in the current tab and returns to the original page after confirmation.
+If **Save to Bookmarkable** doesn't work, drag **Save in this tab** to the
+bookmarks bar. It saves in the current tab and returns to the original page
+after confirmation.
 
 Use **Save from iPhone** in the sidebar for a one-time Apple Shortcuts setup.
 The shortcut opens a confirmation page before saving. It requires a private

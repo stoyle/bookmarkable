@@ -168,12 +168,12 @@ function closeMenuOnEscape(event: KeyboardEvent) {
     <div class="sidebar-group sidebar-actions">
       <details class="bookmarklet">
         <summary><Icon name="link" size={17} /> Browser bookmarklet</summary>
-        <p>Drag this link to your bookmarks bar. Click it on a page to save it. Select text first to save a passage, too.</p>
+        <p>Drag this link to your bookmarks bar. When clicked, it opens a new tab to save the page you’re viewing. Select text first to save a passage, too.</p>
         <a class="button quiet" href={bookmarklet}
           onclick={(event) => event.preventDefault()}>
           <Icon name="bookmark" size={15} /> Save to Bookmarkable
         </a>
-        <p>If Orion opens a blank window, drag this version to your bookmarks bar instead. It saves in the current tab and takes you back after saving.</p>
+        <p>If the first bookmarklet doesn’t work, drag this one to your bookmarks bar. It saves in the current tab and takes you back after saving.</p>
         <a class="button quiet" href={sameTabBookmarklet}
           onclick={(event) => event.preventDefault()}>
           <Icon name="bookmark" size={15} /> Save in this tab
