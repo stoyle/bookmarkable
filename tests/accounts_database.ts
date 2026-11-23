@@ -32,7 +32,11 @@ import {
   withLibrary,
 } from "../src/lib/server/library-db.ts";
 import { libraryExport } from "../src/lib/server/library-export.ts";
-import { beginCeremony, finishCeremony } from "../src/lib/server/passkeys.ts";
+import {
+  availableInvitation,
+  beginCeremony,
+  finishCeremony,
+} from "../src/lib/server/passkeys.ts";
 import {
   listPasskeys,
   removePasskey,
@@ -137,6 +141,12 @@ try {
   const setup = secretToken();
   Deno.env.set("BOOKMARKABLE_SETUP_TOKEN", setup);
   await registerSetupInvite();
+  const setupHash = tokenHash(setup);
+  assert.equal((await availableInvitation(setupHash))?.setup_user_id, ownerId);
+  const staleSetup = (await beginCeremony("invite", origin, undefined, {
+    token: setup,
+    name: "Second owner enrollment",
+  }))!;
   const setupOptions = (await beginCeremony("invite", origin, undefined, {
     token: setup,
     name: "Original owner",
@@ -175,6 +185,7 @@ try {
   assert.equal(owner.role, "admin");
   assert.equal(ownerSession.onboardingPending, true);
   assert.equal(owner.onboardingPending, true);
+  assert.equal(await availableInvitation(setupHash), undefined);
   assert.equal(
     await beginCeremony("invite", origin, undefined, {
       token: setup,
@@ -183,6 +194,33 @@ try {
     undefined,
   );
   await registerSetupInvite();
+  assert.equal(await availableInvitation(setupHash), undefined);
+
+  // An enrolled owner stays protected even if the setup row loses its used marker.
+  const { rows: [{ used_at: consumedAt }] } = await db.query<{ used_at: Date }>(
+    "SELECT used_at FROM app_invites WHERE token_hash = $1",
+    [setupHash],
+  );
+  assert.ok(consumedAt);
+  await db.query(
+    "UPDATE app_invites SET used_at = NULL WHERE token_hash = $1",
+    [
+      setupHash,
+    ],
+  );
+  assert.equal(await availableInvitation(setupHash), undefined);
+  assert.equal(
+    await finishCeremony(
+      staleSetup.cookie,
+      origin,
+      authenticator().registration(staleSetup.options.challenge),
+    ),
+    undefined,
+  );
+  await db.query("UPDATE app_invites SET used_at = $2 WHERE token_hash = $1", [
+    setupHash,
+    consumedAt,
+  ]);
 
   const backup = (await beginCeremony("add", origin, owner))!;
   const backupKey = authenticator();
@@ -206,6 +244,10 @@ try {
     "INSERT INTO app_invites (token_hash, label, expires_at) VALUES ($1, 'Member', now() + interval '7 days')",
     [tokenHash(invitation.token)],
   );
+  assert.equal(
+    (await availableInvitation(tokenHash(invitation.token)))?.setup_user_id,
+    null,
+  );
   const options =
     (await beginCeremony("invite", origin, undefined, invitation))!;
   const racing =
@@ -225,6 +267,10 @@ try {
     ),
   ]);
   assert.equal(Number(Boolean(registered)) + Number(Boolean(replayed)), 1);
+  assert.equal(
+    await availableInvitation(tokenHash(invitation.token)),
+    undefined,
+  );
   const member = (await accountFromSession((registered ?? replayed)?.token))!;
   assert.equal(member.role, "member");
   assert.equal(member.onboardingPending, true);

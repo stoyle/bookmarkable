@@ -18,6 +18,7 @@ import { database } from "#lib/server/db.ts";
 import { securityEvent } from "#lib/server/security-events.ts";
 import {
   allowAuthAttempt,
+  availableInvitation,
   beginCeremony,
   finishCeremony,
 } from "#lib/server/passkeys.ts";
@@ -26,6 +27,10 @@ import type { RequestHandler } from "./$types";
 const requestInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("login") }),
   z.object({ action: z.literal("add") }),
+  z.object({
+    action: z.literal("check-invite"),
+    token: z.string(),
+  }),
   z.object({
     action: z.literal("invite"),
     token: z.string().regex(tokenPattern),
@@ -74,6 +79,13 @@ export const POST: RequestHandler = async (
   const sessionName = sessionCookie(cookieSettings.secure);
   const ceremonyName = ceremonyCookie(cookieSettings.secure);
   const action = input.data.action;
+  if (action === "check-invite") {
+    const available = tokenPattern.test(input.data.token) &&
+      await availableInvitation(tokenHash(input.data.token));
+    return Response.json({ available: Boolean(available) }, {
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
   if (action === "invite" && locals.account) {
     return failure(409, "Sign out or open this invite in a private window.");
   }

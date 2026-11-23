@@ -1,9 +1,12 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import { onboardingReturnKey } from "#lib/onboarding.ts";
-import { usePasskey } from "#lib/passkey-client.ts";
+import { checkInvitation, usePasskey } from "#lib/passkey-client.ts";
 
-let invite = $state("");
+let invite = $state<string | null>(null);
+let inviteStatus = $state<"checking" | "ready" | "unavailable" | "failed">(
+  "checking",
+);
 let name = $state("");
 let busy = $state(false);
 let notice = $state("");
@@ -27,16 +30,28 @@ onMount(() => {
       location.pathname + location.search,
     );
   }
+  if (invite !== null) void loadInvitation(invite);
 });
+
+async function loadInvitation(token: string) {
+  inviteStatus = "checking";
+  try {
+    inviteStatus = await checkInvitation(token) ? "ready" : "unavailable";
+  } catch {
+    inviteStatus = "failed";
+  }
+}
 
 async function submit(event: SubmitEvent) {
   event.preventDefault();
-  if (busy) return;
+  if (busy || (invite !== null && inviteStatus !== "ready")) return;
   busy = true;
   notice = "";
   try {
     const { onboardingPending } = await usePasskey(
-      invite ? { action: "invite", name, token: invite } : { action: "login" },
+      invite === null
+        ? { action: "login" }
+        : { action: "invite", name, token: invite },
     );
     const target = destination + capture;
     try {
@@ -66,17 +81,30 @@ async function submit(event: SubmitEvent) {
 <main class="capture-shell">
   <div class="capture-card">
     <p class="wordmark">Bookmarkable</p>
-    <h1>{invite ? "Accept your invite" : "Sign in"}</h1>
-    <form class="save-form" onsubmit={submit}>
-      {#if invite}
-        <label for="display-name">Display name</label>
-        <input id="display-name" bind:value={name} required maxlength="80" autocomplete="nickname">
+    {#if invite !== null && inviteStatus !== "ready"}
+      <h1>Invitation</h1>
+      {#if inviteStatus === "checking"}
+        <p role="status">Checking invitation…</p>
+      {:else if inviteStatus === "unavailable"}
+        <p role="status">This invitation is unavailable. Invitations can only be used once.</p>
+        <p><a href="/login" data-sveltekit-reload>Sign in with an existing passkey</a></p>
+      {:else}
+        <p role="status">Could not check the invitation.</p>
+        <button class="button quiet" type="button" onclick={() => loadInvitation(invite ?? "")}>Try again</button>
       {/if}
-      <button class="button primary" disabled={busy}>
-        {busy ? "Waiting for passkey…" : invite ? "Create a passkey" : "Sign in with a passkey"}
-      </button>
-    </form>
-    {#if !invite}<p>New to Bookmarkable? Ask for an invitation.</p>{/if}
+    {:else}
+      <h1>{invite === null ? "Sign in" : "Accept your invite"}</h1>
+      <form class="save-form" onsubmit={submit}>
+        {#if invite !== null}
+          <label for="display-name">Display name</label>
+          <input id="display-name" bind:value={name} required maxlength="80" autocomplete="nickname">
+        {/if}
+        <button class="button primary" disabled={busy}>
+          {busy ? "Waiting for passkey…" : invite === null ? "Sign in with a passkey" : "Create a passkey"}
+        </button>
+      </form>
+      {#if invite === null}<p>New to Bookmarkable? Ask for an invitation.</p>{/if}
+    {/if}
     <p role="status">{notice}</p>
     <p><a href="/legal" target="_blank" rel="noreferrer">Terms, privacy and cookies (opens in a new tab)</a></p>
     <p><a href="/contact">Contact</a></p>

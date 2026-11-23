@@ -16,6 +16,11 @@ async function authRequest(data: object) {
   return body;
 }
 
+export async function checkInvitation(token: string) {
+  const result = await authRequest({ action: "check-invite", token });
+  return result.available === true;
+}
+
 export async function usePasskey(
   request: { action: "login" | "add" } | {
     action: "invite";

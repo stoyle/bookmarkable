@@ -40,6 +40,19 @@ export async function allowAuthAttempt(address: string) {
   return rows[0].requests <= 30;
 }
 
+export async function availableInvitation(inviteHash: string) {
+  const { rows } = await database().query<{ setup_user_id: string | null }>(
+    `SELECT i.setup_user_id FROM app_invites AS i WHERE i.token_hash = $1
+       AND i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()
+       AND (i.setup_user_id IS NULL OR EXISTS (
+         SELECT FROM app_users AS u WHERE u.id = i.setup_user_id AND u.disabled_at IS NULL
+           AND NOT EXISTS (SELECT FROM app_passkeys WHERE user_id = u.id)
+       ))`,
+    [inviteHash],
+  );
+  return rows[0];
+}
+
 export async function beginCeremony(
   kind: CeremonyKind,
   origin: string,
@@ -56,13 +69,9 @@ export async function beginCeremony(
   if (kind === "invite") {
     if (!invitation || account) return;
     inviteHash = tokenHash(invitation.token);
-    const { rows } = await db.query<{ setup_user_id: string | null }>(
-      `SELECT setup_user_id FROM app_invites WHERE token_hash = $1
-       AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now()`,
-      [inviteHash],
-    );
-    if (!rows[0]) return;
-    userId = rows[0].setup_user_id ?? randomUUID();
+    const available = await availableInvitation(inviteHash);
+    if (!available) return;
+    userId = available.setup_user_id ?? randomUUID();
     name = invitation.name;
   } else if (kind === "add") {
     if (!account?.recent || !account.sessionId || account.development) return;
@@ -206,6 +215,16 @@ export async function finishCeremony(
         if (!invite.rows[0]) return;
         if (invite.rows[0].setup_user_id) {
           if (invite.rows[0].setup_user_id !== ceremony.user_id) return;
+          const owner = await client.query(
+            "SELECT id FROM app_users WHERE id = $1 AND disabled_at IS NULL FOR UPDATE",
+            [ceremony.user_id],
+          );
+          if (!owner.rowCount) return;
+          const enrolled = await client.query(
+            "SELECT 1 FROM app_passkeys WHERE user_id = $1 LIMIT 1",
+            [ceremony.user_id],
+          );
+          if (enrolled.rowCount) return;
           await client.query(
             "UPDATE app_users SET name = $1, onboarding_pending = true WHERE id = $2",
             [
