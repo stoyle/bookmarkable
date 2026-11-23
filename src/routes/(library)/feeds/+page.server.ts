@@ -49,7 +49,7 @@ function feedSelection(url: URL) {
 }
 
 export const load: PageServerLoad = async ({ url, depends, cookies }) => {
-  depends("app:feeds");
+  depends("app:feeds", "app:library");
   const { feed, view, day, folder } = feedSelection(url);
   const requested = Number(url.searchParams.get("page"));
   const page = Number.isSafeInteger(requested)

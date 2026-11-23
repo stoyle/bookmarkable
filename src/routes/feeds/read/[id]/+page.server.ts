@@ -16,7 +16,7 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async (
   { params, url, depends, cookies },
 ) => {
-  depends("app:feeds");
+  depends("app:feeds", "app:library");
   const id = bookmarkId.safeParse(params.id);
   if (!id.success) error(404, "Feed item not found.");
   const feed = bookmarkId.safeParse(url.searchParams.get("feed")).data ?? null;

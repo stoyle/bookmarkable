@@ -1,15 +1,26 @@
 <script lang="ts">
-import { page } from "$app/state";
+import { navigating, page } from "$app/state";
 import CommandPalette from "#lib/CommandPalette.svelte";
 import { invalidate } from "$app/navigation";
 import { onMount } from "svelte";
 import { brandFavicon } from "#lib/brand-mark.ts";
+import { backgroundInvalidation } from "#lib/background-invalidation.ts";
 import sansFont from "../lib/fonts/instrument-sans-latin-wght-normal.woff2?url";
 import serifFont from "../lib/fonts/instrument-serif-latin-400-normal.woff2?url";
 import { readTheme, themeKey } from "#lib/theme.ts";
 import "./app.css";
 
 let { children, data } = $props();
+let signedIn = $derived(data.signedIn);
+const background = backgroundInvalidation(
+  () => Boolean(navigating.to) || document.hidden,
+  (resources) => void invalidate((url) => resources.has(url.href), true),
+);
+
+$effect(() => {
+  if (!signedIn) background.clear();
+  else if (!navigating.to) background.flush();
+});
 
 onMount(() => {
   const root = document.documentElement;
@@ -47,18 +58,20 @@ onMount(() => {
 });
 
 $effect(() => {
-  if (!data.signedIn) return;
+  if (!signedIn) return;
   let stream: EventSource | undefined;
   let timer: number | undefined;
   function refresh() {
     if (timer !== undefined || document.hidden) return;
     timer = window.setTimeout(() => {
       timer = undefined;
-      void invalidate((url) =>
-        url.protocol === "app:" &&
-        (url.pathname === "library" || url.pathname === "reader" ||
-          url.pathname === "capture-queue" || url.pathname === "health" ||
-          url.pathname === "tags" || url.pathname === "unread")
+      background.request(
+        "app:library",
+        "app:reader",
+        "app:capture-queue",
+        "app:health",
+        "app:tags",
+        "app:unread",
       );
     }, 75);
   }
@@ -77,6 +90,7 @@ $effect(() => {
   }
   function resume() {
     syncStream();
+    if (!document.hidden) background.flush();
     refresh();
   }
   syncStream();
@@ -91,7 +105,7 @@ $effect(() => {
 });
 
 $effect(() => {
-  if (!data.signedIn) return;
+  if (!signedIn) return;
   let timer: number | undefined;
   let pending: AbortController | undefined;
 
@@ -109,7 +123,7 @@ $effect(() => {
       if (response.ok) {
         const result = await response.json();
         subscribed = result.subscribed;
-        if (result.checked) void invalidate("app:feeds");
+        if (result.checked) background.request("app:feeds");
         if (result.more) delay = 1500;
       }
     } catch {
@@ -134,7 +148,7 @@ $effect(() => {
   }
 
   function restoreFeeds(event: PageTransitionEvent) {
-    if (event.persisted) void invalidate("app:feeds");
+    if (event.persisted) background.request("app:feeds");
     resumeFeeds();
   }
 
