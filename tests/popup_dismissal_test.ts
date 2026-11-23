@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import {
-  dismissibleBackdrop,
+  dismissibleDialog,
   dismissiblePopup,
 } from "../src/lib/popup-dismissal.ts";
 
@@ -74,7 +74,7 @@ Deno.test("a backdrop click closes a dialog only when dismissal is allowed", () 
     value: () => new window.DOMRect(10, 10, 60, 60),
   });
   let pending = true;
-  const action = dismissibleBackdrop(dialog, () => !pending);
+  const action = dismissibleDialog(dialog, () => !pending);
   function click(from: number, to: number) {
     dialog.dispatchEvent(
       new window.PointerEvent("pointerdown", {
@@ -97,6 +97,52 @@ Deno.test("a backdrop click closes a dialog only when dismissal is allowed", () 
     assert.equal(dialog.open, true);
     click(5, 5);
     assert.equal(dialog.open, false);
+  } finally {
+    action.destroy();
+    window.close();
+  }
+});
+
+Deno.test("Escape closes a dialog from a populated search without overriding child controls or pending saves", () => {
+  const { window } = new JSDOM(
+    '<dialog open><input type="search" value="feeds"></dialog>',
+  );
+  const dialog = window.document.querySelector("dialog")!;
+  const input = dialog.querySelector("input")!;
+  Object.defineProperty(dialog, "close", {
+    value: () => dialog.removeAttribute("open"),
+  });
+  let pending = true;
+  const action = dismissibleDialog(dialog, () => !pending);
+  function escape(options: KeyboardEventInit = {}) {
+    return input.dispatchEvent(
+      new window.KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+        ...options,
+      }),
+    );
+  }
+  try {
+    assert.equal(escape(), false);
+    assert.equal(dialog.open, true);
+    const cancel = () =>
+      dialog.dispatchEvent(new window.Event("cancel", { cancelable: true }));
+    assert.equal(cancel(), false);
+
+    pending = false;
+    assert.equal(cancel(), true);
+    assert.equal(escape({ isComposing: true }), true);
+    assert.equal(escape({ repeat: true }), false);
+    input.addEventListener("keydown", (event) => event.preventDefault(), {
+      once: true,
+    });
+    assert.equal(escape(), false);
+    assert.equal(dialog.open, true);
+    assert.equal(escape(), false);
+    assert.equal(dialog.open, false);
+    assert.equal(input.value, "feeds");
   } finally {
     action.destroy();
     window.close();

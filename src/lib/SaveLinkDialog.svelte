@@ -9,7 +9,7 @@ import {
   publisherCaptureNotice,
   type PublisherNotice,
 } from "./publisher-capture-notice.ts";
-import { dismissibleBackdrop } from "./popup-dismissal.ts";
+import { dismissibleDialog } from "./popup-dismissal.ts";
 import TagInput from "./TagInput.svelte";
 
 let { action, existingTags }: {
@@ -84,9 +84,8 @@ async function loadPreview() {
 </script>
 
 <dialog class="app-dialog" bind:this={dialog} aria-labelledby="save-heading"
-  use:dismissibleBackdrop={() => !saving}
-  onclose={resetPreview}
-  oncancel={(event) => { if (saving) event.preventDefault(); }}>
+  use:dismissibleDialog={() => !saving}
+  onclose={resetPreview}>
   <header class="dialog-heading">
     <h2 id="save-heading">Save link</h2>
     <button class="button icon-only" type="button" aria-label="Close"

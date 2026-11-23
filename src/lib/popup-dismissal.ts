@@ -1,3 +1,5 @@
+import { on } from "svelte/events";
+
 const popups = new WeakMap<Document, Set<HTMLDetailsElement>>();
 
 function closeOnOutsidePointer(event: PointerEvent) {
@@ -48,7 +50,7 @@ export function dismissiblePopup(popup: HTMLDetailsElement) {
   };
 }
 
-export function dismissibleBackdrop(
+export function dismissibleDialog(
   dialog: HTMLDialogElement,
   canDismiss = () => true,
 ) {
@@ -68,10 +70,24 @@ export function dismissibleBackdrop(
     }
     backdropPressed = false;
   }
+  // Search inputs can consume Escape before the browser dismisses the dialog.
+  const removeKeydown = on(dialog, "keydown", (event) => {
+    if (
+      !dialog.open || event.key !== "Escape" || event.defaultPrevented ||
+      event.isComposing
+    ) return;
+    event.preventDefault();
+    if (!event.repeat && canDismiss()) dialog.close();
+  });
+  const removeCancel = on(dialog, "cancel", (event) => {
+    if (!canDismiss()) event.preventDefault();
+  });
   dialog.addEventListener("pointerdown", pointerdown);
   dialog.addEventListener("click", click);
   return {
     destroy() {
+      removeKeydown();
+      removeCancel();
       dialog.removeEventListener("pointerdown", pointerdown);
       dialog.removeEventListener("click", click);
     },

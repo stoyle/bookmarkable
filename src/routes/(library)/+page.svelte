@@ -20,7 +20,7 @@ import { adjacentIndex } from "#lib/shortcuts.ts";
 import { returnBookmark } from "#lib/library-return.ts";
 import Icon from "#lib/Icon.svelte";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
-import { dismissibleBackdrop, dismissiblePopup } from "#lib/popup-dismissal.ts";
+import { dismissibleDialog, dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
   type LibraryFilters,
   libraryQuery,
@@ -393,8 +393,7 @@ function actionUrl(name: string) {
 
     <SaveLinkDialog bind:this={saveDialog} action={actionUrl("save")} existingTags={data.tags} />
     <dialog class="app-dialog" bind:this={tagDialog} aria-labelledby="list-tags-heading"
-      use:dismissibleBackdrop={() => !savingTags} onclose={restoreTagFocus}
-      oncancel={(event) => { if (savingTags) event.preventDefault(); }}>
+      use:dismissibleDialog={() => !savingTags} onclose={restoreTagFocus}>
       <header class="dialog-heading">
         <h2 id="list-tags-heading">Edit tags</h2>
         <button type="button" class="button icon-only" aria-label="Close"

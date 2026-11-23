@@ -3,7 +3,7 @@ import { afterNavigate } from "$app/navigation";
 import { page } from "$app/state";
 import { onMount, tick } from "svelte";
 import { commandPaletteEvent, paletteCommands } from "./navigation-commands.ts";
-import { dismissibleBackdrop } from "./popup-dismissal.ts";
+import { dismissibleDialog } from "./popup-dismissal.ts";
 import { adjacentIndex } from "./shortcuts.ts";
 
 let { admin }: { admin: boolean } = $props();
@@ -65,7 +65,7 @@ async function select(event: KeyboardEvent) {
 
 <dialog class="app-dialog command-palette"
   aria-labelledby="command-palette-title"
-  bind:this={dialog} use:dismissibleBackdrop>
+  bind:this={dialog} use:dismissibleDialog>
   <header class="dialog-heading">
     <h2 id="command-palette-title">Go to</h2>
     <button type="button" class="button quiet"

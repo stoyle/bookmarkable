@@ -1,6 +1,6 @@
 <script lang="ts">
 import Icon from "./Icon.svelte";
-import { dismissibleBackdrop } from "./popup-dismissal.ts";
+import { dismissibleDialog } from "./popup-dismissal.ts";
 import { readTheme, type Theme, themeGroups, themeKey } from "./theme.ts";
 
 let { compact = false }: { compact?: boolean } = $props();
@@ -38,7 +38,7 @@ function apply(event: SubmitEvent) {
 </button>
 
 <dialog class="app-dialog theme-dialog" aria-labelledby="theme-heading"
-  bind:this={dialog} use:dismissibleBackdrop>
+  bind:this={dialog} use:dismissibleDialog>
   <header class="dialog-heading">
     <h2 id="theme-heading">Choose a theme</h2>
     <button class="button icon-only" type="button"
