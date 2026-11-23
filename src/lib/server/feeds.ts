@@ -21,6 +21,7 @@ interface Subscription {
   last_attempted_at: Date | null;
   refresh_error: string | null;
   unread: number;
+  items: number;
 }
 
 interface Item {
@@ -40,6 +41,17 @@ const pageSize = 30;
 const refreshBatch = 4;
 export const feedRefreshSlot = requestSlots(2);
 
+export async function listFeedSubscriptions() {
+  const { rows } = await libraryQuery<Subscription>(
+    `SELECT f.id, f.title, f.url, f.folder_id, f.refreshed_at, f.last_attempted_at, f.refresh_error,
+         count(i.id)::int AS items,
+         count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread
+       FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id
+       GROUP BY f.id ORDER BY lower(f.title), f.id`,
+  );
+  return rows;
+}
+
 export function feedInbox(
   feed: string | null,
   view: FeedView,
@@ -48,12 +60,7 @@ export function feedInbox(
   folder: string | null = null,
 ) {
   return withLibraryRead(async () => {
-    const { rows: subscriptions } = await libraryQuery<Subscription>(
-      `SELECT f.id, f.title, f.url, f.folder_id, f.refreshed_at, f.last_attempted_at, f.refresh_error,
-         count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread
-       FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id
-       GROUP BY f.id ORDER BY lower(f.title), f.id`,
-    );
+    const subscriptions = await listFeedSubscriptions();
     const { rows } = await libraryQuery<
       Item & { thumbnail_key: string | null }
     >(
@@ -268,7 +275,7 @@ async function refreshFeed(
       : error instanceof PublicDownloadError &&
           error.code === "nonpublic_address"
       ? "The feed must be hosted at a public address."
-      : "The feed could not be reached. Bookmarkable will try again while the app is open.";
+      : "The feed could not be reached. Bookmarkable will retry when a signed-in tab is visible.";
     await libraryQuery(
       `UPDATE feed_subscriptions SET refresh_error = $3, next_refresh_at = now() + interval '15 minutes'
        WHERE id = $1 AND next_refresh_at = $2::timestamptz`,

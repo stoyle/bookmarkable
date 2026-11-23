@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { isActionFailure } from "@sveltejs/kit";
+import { accountUsage } from "../src/lib/server/account-usage.ts";
 import { Buffer } from "node:buffer";
 import { findBookmark, saveBookmark } from "../src/lib/server/bookmarks.ts";
 import { database } from "../src/lib/server/db.ts";
@@ -25,6 +27,19 @@ import {
 } from "../src/lib/server/feeds.ts";
 import { ownerId, withLibrary } from "../src/lib/server/library-db.ts";
 import { POST as openFeedDocument } from "../src/routes/feeds/read/[id]/document/+server.ts";
+
+import { actions as manageFeeds } from "../src/routes/(library)/feeds/manage/+page.server.ts";
+
+function removeFeed(id: string) {
+  return manageFeeds.unsubscribe(
+    {
+      request: new Request("http://localhost/feeds/manage?/unsubscribe", {
+        method: "POST",
+        body: new URLSearchParams({ feed: id }),
+      }),
+    } as Parameters<typeof manageFeeds.unsubscribe>[0],
+  );
+}
 
 const subscriber = "45c1ed09-030a-44cb-9197-56d6f4f5046b";
 const feedUrl = "https://feeds.example.org/feed.xml";
@@ -135,6 +150,9 @@ try {
     assert.equal(await markAllFeedItemsRead(null), 0);
     assert.equal(await feedReadingItem(feed.entry, null), undefined);
     assert.equal(await findFeedThumbnailUrl(feed.entry), null);
+    const removal = await removeFeed(feed.id);
+    assert.ok(isActionFailure(removal));
+    assert.equal(removal.status, 404);
     assert.equal(await unsubscribeFromFeed(feed.id), false);
     assert.deepEqual(await listFeedFolders(), []);
     assert.ok(!(await exportFeedOpml()).includes(feedUrl));
@@ -252,7 +270,17 @@ try {
       [direct.id, queued.id],
     );
     assert.equal(rows.length, 0);
-    assert.ok(await unsubscribeFromFeed(feed.id));
+    const beforeRemoval = (await accountUsage()).find(({ id }) =>
+      id === subscriber
+    );
+    assert.equal(beforeRemoval?.feeds, 1);
+    assert.ok(beforeRemoval && beforeRemoval.feed_bytes > 0);
+    assert.deepEqual(await removeFeed(feed.id), { message: "Feed removed." });
+    const afterRemoval = (await accountUsage()).find(({ id }) =>
+      id === subscriber
+    );
+    assert.equal(afterRemoval?.feeds, 0);
+    assert.equal(afterRemoval?.feed_bytes, 0);
     assert.ok(await findBookmark(direct.id));
     assert.ok(await subscribeToFeed(feedUrl));
     const imported = await subscribeToFeeds([

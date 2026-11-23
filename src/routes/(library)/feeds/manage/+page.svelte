@@ -1,10 +1,21 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
+import ChoicePicker from "#lib/ChoicePicker.svelte";
+import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import Icon from "#lib/Icon.svelte";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let names = $derived(new Map(data.folders.map(({ id, name }) => [id, name])));
+let destinations = $derived([
+  { value: "unfiled", label: "Unfiled" },
+  ...data.folders.map(({ id, name }) => ({ value: id, label: name })),
+]);
+const checkDate = new Intl.DateTimeFormat("en", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
 </script>
 
 <svelte:head>
@@ -51,32 +62,48 @@ let names = $derived(new Map(data.folders.map(({ id, name }) => [id, name])));
   </section>
 
   <section>
-    <h2>Move feeds</h2>
+    <h2>Subscriptions</h2>
     {#if data.subscriptions.length}
-      <form method="POST" action="?/move" use:enhance>
-        <div class="utility-nav folder-form">
-          <label for="destination">Destination</label>
-          <select id="destination" name="folder">
-            <option value="unfiled">Unfiled</option>
-            {#each data.folders as folder (folder.id)}
-              <option value={folder.id}>{folder.name}</option>
-            {/each}
-          </select>
-          <button class="button primary">Move selected</button>
-        </div>
-        <fieldset class="feed-list">
-          <legend class="visually-hidden">Feeds to move</legend>
-          {#each data.subscriptions as feed (feed.id)}
-            <label>
-              <input type="checkbox" name="feed" value={feed.id}>
-              <span>{feed.title || new URL(feed.url).hostname}</span>
-              <small>{(feed.folder_id && names.get(feed.folder_id)) || "Unfiled"}</small>
-            </label>
-          {/each}
-        </fieldset>
+      <form id="move-feeds" method="POST" action="?/move" class="utility-nav folder-form" use:enhance>
+        <ChoicePicker name="folder" label="Destination folder" options={destinations} value="unfiled"
+          searchPlaceholder={destinations.length > 8 ? "Find a folder" : undefined} />
+        <button class="button primary">Move selected</button>
       </form>
+      <ul class="feed-list">
+        {#each data.subscriptions as feed (feed.id)}
+          {@const title = feed.title || new URL(feed.url).hostname}
+          <li>
+            <input type="checkbox" form="move-feeds" name="feed" value={feed.id}
+              aria-label={`Select ${title} to move`}>
+            <div class="feed-description">
+              <a href={`/feeds?feed=${feed.id}`}><strong>{title}</strong></a>
+              <small>{feed.url}</small>
+              <small>{(feed.folder_id && names.get(feed.folder_id)) || "Unfiled"} · {feed.items} {feed.items === 1 ? "item" : "items"} · {feed.unread} unread</small>
+              {#if feed.last_attempted_at}
+                <small>Last checked <time datetime={feed.last_attempted_at.toISOString()}>{checkDate.format(feed.last_attempted_at)} UTC</time></small>
+              {:else}
+                <small>Waiting for the first check</small>
+              {/if}
+              {#if feed.refresh_error}
+                <small>{feed.refresh_error}</small>
+                {#if feed.refreshed_at}
+                  <small>Last successful check <time datetime={feed.refreshed_at.toISOString()}>{checkDate.format(feed.refreshed_at)} UTC</time></small>
+                {/if}
+              {/if}
+            </div>
+            <details class="remove-feed" use:dismissiblePopup>
+              <summary class="button quiet" aria-label={`Remove ${title}`}>Remove</summary>
+              <form method="POST" action="?/unsubscribe" use:enhance>
+                <input type="hidden" name="feed" value={feed.id}>
+                <p>Remove this feed and its feed items? Saved bookmarks stay in your library.</p>
+                <button class="button quiet">Remove feed</button>
+              </form>
+            </details>
+          </li>
+        {/each}
+      </ul>
     {:else}
-      <p>No feeds to move yet.</p>
+      <p>No feeds followed yet.</p>
     {/if}
   </section>
 </main>
@@ -88,8 +115,7 @@ let names = $derived(new Map(data.folders.map(({ id, name }) => [id, name])));
 .folder-form {
   margin-block: 8px;
 }
-.folder-form input,
-.folder-form select {
+.folder-form > input {
   max-width: 100%;
   min-width: 0;
   padding: 8px 10px;
@@ -104,11 +130,12 @@ let names = $derived(new Map(data.folders.map(({ id, name }) => [id, name])));
   padding: 0;
   border: 0;
 }
-.folder-list {
+.folder-list,
+.feed-list {
   list-style: none;
 }
 .folder-list li,
-.feed-list label {
+.feed-list li {
   border-bottom: 1px solid var(--line);
   padding: 8px 0;
   overflow-wrap: anywhere;
@@ -120,17 +147,38 @@ let names = $derived(new Map(data.folders.map(({ id, name }) => [id, name])));
 .folder-list details {
   display: inline;
 }
-.folder-list summary {
+.folder-list summary,
+.remove-feed summary {
   list-style: none;
 }
-.folder-list summary::-webkit-details-marker {
+.folder-list summary::-webkit-details-marker,
+.remove-feed summary::-webkit-details-marker {
   display: none;
 }
-.feed-list label {
+.feed-list li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 35%);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 8px;
-  align-items: center;
+  align-items: start;
+}
+.feed-description small {
+  display: block;
+}
+.remove-feed[open] {
+  grid-column: 2 / -1;
+}
+.remove-feed p {
+  margin-block: 6px;
+  font-size: 13px;
+}
+.remove-feed summary {
+  cursor: pointer;
+}
+@media (max-width: 700px) {
+  .manage-feeds .button,
+  .folder-form :global(.choice-trigger) {
+    min-height: 44px;
+  }
 }
 small {
   color: var(--muted);

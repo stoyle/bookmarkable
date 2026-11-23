@@ -335,7 +335,7 @@ function rememberPosition(event: MouseEvent) {
             {:else}
               Waiting for the first check…
             {/if}
-            <small>Automatic checks run about every 15 minutes while Bookmarkable is open.</small>
+            <small>Automatic checks run about every 15 minutes while a signed-in Bookmarkable tab is visible.</small>
           </p>
           {#if !source?.refresh_error}
             <form method="POST" action={action("refresh")} use:enhance={refreshForm}>

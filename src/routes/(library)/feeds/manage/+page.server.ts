@@ -8,19 +8,19 @@ import {
   removeFeedFolder,
   renameFeedFolder,
 } from "#lib/server/feed-folders.ts";
-import { feedSubscriptionLimit } from "#lib/server/feeds.ts";
-import { libraryQuery, withLibraryRead } from "#lib/server/library-db.ts";
+import {
+  feedSubscriptionLimit,
+  listFeedSubscriptions,
+  unsubscribeFromFeed,
+} from "#lib/server/feeds.ts";
+import { withLibraryRead } from "#lib/server/library-db.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = ({ depends }) => {
   depends("app:feeds");
   return withLibraryRead(async () => ({
     folders: await listFeedFolders(),
-    subscriptions: (await libraryQuery<
-      { id: string; title: string; url: string; folder_id: string | null }
-    >(
-      "SELECT id, title, url, folder_id FROM feed_subscriptions ORDER BY lower(title), url",
-    )).rows,
+    subscriptions: await listFeedSubscriptions(),
   }));
 };
 
@@ -62,6 +62,13 @@ export const actions: Actions = {
       return fail(404, { error: "Folder not found." });
     }
     return { message: "Folder removed. Its feeds are now Unfiled." };
+  },
+  unsubscribe: async ({ request }) => {
+    const id = bookmarkId.safeParse((await request.formData()).get("feed"));
+    if (!id.success || !await unsubscribeFromFeed(id.data)) {
+      return fail(404, { error: "Feed not found." });
+    }
+    return { message: "Feed removed." };
   },
   move: async ({ request }) => {
     const form = await request.formData();

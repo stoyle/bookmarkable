@@ -83,7 +83,7 @@ async function copyInvitation(link: string) {
   </section>
   <section class="account-section">
     <h2>Accounts and storage</h2>
-    <p>Storage estimates cover saved content, including bookmarks in recoverable Trash.</p>
+    <p>Bookmark storage includes recoverable Trash. Feed storage estimates cover subscriptions and their stored items.</p>
     {#if data.recent && data.canRevokeSessions}
       <details>
         <summary>Sign out everyone</summary>
@@ -104,6 +104,8 @@ async function copyInvitation(link: string) {
             <strong>{account.name}</strong>{account.role === "admin" ? " · Admin" : ""}{account.disabled_at ? " · Suspended" : ""}
             <br>
             <span>{countFormat.format(account.bookmarks)} {account.bookmarks === 1 ? "bookmark" : "bookmarks"} · {formatStorage(account.bytes)}</span>
+            <br>
+            <span>{countFormat.format(account.feeds)} {account.feeds === 1 ? "feed" : "feeds"} · {formatStorage(account.feed_bytes)}</span>
             {#if account.deletion_scheduled_at}
               <br>
               <span>Deletion scheduled for {deletionDateFormat.format(account.deletion_scheduled_at)} (UTC)</span>
