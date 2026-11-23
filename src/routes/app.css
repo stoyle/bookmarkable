@@ -620,6 +620,25 @@ textarea,
   height: 100%;
   object-fit: cover;
 }
+.feed-discussion-count {
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: var(--nav-active);
+  font-size: 11px;
+  line-height: 1;
+}
+@media (max-width: 700px) {
+  .feed-external-link:has(.feed-discussion-count) {
+    position: relative;
+  }
+  .feed-external-link:has(.feed-discussion-count) > svg {
+    transform: translateY(-4px);
+  }
+  .feed-external-link .feed-discussion-count {
+    position: absolute;
+    bottom: 2px;
+  }
+}
 .unread-indicator {
   display: inline-flex;
   gap: 4px;

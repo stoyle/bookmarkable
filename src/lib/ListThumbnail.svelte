@@ -1,13 +1,14 @@
 <script lang="ts">
 import Icon from "./Icon.svelte";
 
-let { src, fallback }: {
+let { src, fallback, compact = false }: {
   src?: string;
   fallback: "book" | "link" | "rss";
+  compact?: boolean;
 } = $props();
 </script>
 
-<div class="thumbnail-slot" aria-hidden="true">
+<div class="thumbnail-slot" class:compact aria-hidden="true">
   <Icon name={fallback} size={18} />
   {#if src}
     {#key src}
@@ -17,3 +18,12 @@ let { src, fallback }: {
     {/key}
   {/if}
 </div>
+
+<style>
+.compact img {
+  box-sizing: border-box;
+  background: var(--accent);
+  object-fit: contain;
+  padding: 8px;
+}
+</style>

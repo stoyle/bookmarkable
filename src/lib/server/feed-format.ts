@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
 import { JSDOM, VirtualConsole } from "jsdom";
+import { maxFeedTopicLength } from "../feed-view.ts";
 import {
   type NewFeedSubscription,
   subscriptionUrl,
@@ -10,11 +11,17 @@ import { articleThumbnail, thumbnailImageUrl } from "./thumbnail.ts";
 const xmlNamespace = "http://www.w3.org/XML/1998/namespace";
 const rssContentNamespace = "http://purl.org/rss/1.0/modules/content/";
 const mediaNamespace = "http://search.yahoo.com/mrss/";
+const threadingNamespace = "http://purl.org/syndication/thread/1.0";
+const creatorNamespace = "http://purl.org/dc/elements/1.1/";
+const slashNamespace = "http://purl.org/rss/1.0/modules/slash/";
 
 export interface FeedEntry {
   key: string;
   url: string;
   discussionUrl: string | null;
+  discussionCount: number | null;
+  byline: string | null;
+  topics: string[];
   title: string;
   summary: string;
   readerText: string;
@@ -120,6 +127,61 @@ function imageEnclosure(node: Element) {
   return node.getAttribute("type")?.trim().toLowerCase().startsWith("image/");
 }
 
+function namespacedValue(node: Element, name: string, namespace: string) {
+  return children(node, name).find((child) => child.namespaceURI === namespace)
+    ?.textContent?.trim();
+}
+
+function webLink(item: Element, atom: boolean, source: string) {
+  for (const link of children(item, "link")) {
+    if (atom && (link.getAttribute("rel") ?? "alternate") !== "alternate") {
+      continue;
+    }
+    const url = entryUrl(
+      atom ? link.getAttribute("href") : link.textContent,
+      link,
+      source,
+    );
+    if (url) return url;
+  }
+  return null;
+}
+
+function discussionCount(raw: string | null | undefined) {
+  if (!raw || !/^\d+$/.test(raw.trim())) return null;
+  const count = Number(raw);
+  return count <= 2_147_483_647 ? count : null;
+}
+
+function feedByline(item: Element, channel: Element, atom: boolean) {
+  if (atom) {
+    for (const source of [item, field(item, "source"), channel]) {
+      if (!source) continue;
+      const names = children(source, "author")
+        .map((author) => compact(value(author, "name"), 100)).filter(Boolean);
+      if (names.length) return compact([...new Set(names)].join(", "), 300);
+    }
+    return null;
+  }
+  const author = value(item, "author");
+  const name = namespacedValue(item, "creator", creatorNamespace) ||
+    (/\(([^()]+)\)$/.exec(author)?.[1] ?? (author.includes("@") ? "" : author));
+  return compact(name, 300) || null;
+}
+
+function feedTopics(item: Element, atom: boolean) {
+  const topics = children(item, "category").map((category) =>
+    compact(
+      (atom
+        ? category.getAttribute("label")?.trim() ||
+          category.getAttribute("term")
+        : category.textContent) ?? "",
+      maxFeedTopicLength,
+    ).trimEnd()
+  );
+  return [...new Set(topics.filter(Boolean))].slice(0, 12);
+}
+
 function feedDiscussion(
   item: Element,
   atom: boolean,
@@ -135,13 +197,31 @@ function feedDiscussion(
         (type && type !== "text/html" && type !== "application/xhtml+xml")
       ) continue;
       const url = entryUrl(link.getAttribute("href"), link, source);
-      if (url && url !== article) return url;
+      if (url && url !== article) {
+        return {
+          discussionUrl: url,
+          discussionCount:
+            discussionCount(link.getAttributeNS(threadingNamespace, "count")) ??
+              discussionCount(
+                namespacedValue(item, "total", threadingNamespace),
+              ),
+        };
+      }
     }
-    return null;
+    return { discussionUrl: null, discussionCount: null };
   }
-  const comments = field(item, "comments");
+  const comments = children(item, "comments").find((node) =>
+    node.namespaceURI === item.namespaceURI
+  );
   const url = comments && entryUrl(comments.textContent, comments, source);
-  return url && url !== article ? url : null;
+  return url && url !== article
+    ? {
+      discussionUrl: url,
+      discussionCount: discussionCount(
+        namespacedValue(item, "comments", slashNamespace),
+      ),
+    }
+    : { discussionUrl: null, discussionCount: null };
 }
 
 function feedMedia(item: Element, atom: boolean, source: string) {
@@ -264,19 +344,7 @@ export function parseFeed(source: Buffer, url: string) {
         .slice(0, 200)
     ) {
       const guid = value(child, atom ? "id" : "guid");
-      const links = children(child, "link");
-      const link = atom
-        ? links.find((link) =>
-          (!link.hasAttribute("rel") ||
-            link.getAttribute("rel") === "alternate") &&
-          entryUrl(link.getAttribute("href"), link, url)
-        )
-        : links[0];
-      const target = entryUrl(
-        atom ? link?.getAttribute("href") : link?.textContent,
-        link ?? child,
-        url,
-      ) ??
+      const target = webLink(child, atom, url) ??
         (!atom &&
             field(child, "guid")?.getAttribute("isPermaLink") !== "false" &&
             URL.canParse(guid)
@@ -288,13 +356,15 @@ export function parseFeed(source: Buffer, url: string) {
       seen.add(key);
       const date = Date.parse(
         atom
-          ? value(child, "published") || value(child, "updated")
+          ? value(child, "published")
           : value(child, "pubDate") || value(child, "date"),
       );
       entries.push({
         key,
         url: target,
-        discussionUrl: feedDiscussion(child, atom, url, target),
+        ...feedDiscussion(child, atom, url, target),
+        byline: feedByline(child, channel, atom),
+        topics: feedTopics(child, atom),
         title: compact(value(child, "title") || target, 500),
         ...feedText(child, atom, target, url),
         publishedAt: Number.isFinite(date)
@@ -302,7 +372,24 @@ export function parseFeed(source: Buffer, url: string) {
           : null,
       });
     }
-    return { title: compact(value(channel, "title"), 300), entries };
+    const websiteUrl = webLink(channel, atom, url);
+    const icon = atom
+      ? field(channel, "icon") ?? field(channel, "logo")
+      : field(field(channel, "image") ?? channel, "url");
+    return {
+      title: compact(value(channel, "title"), 300),
+      description: compact(
+        feedContent(
+          field(channel, atom ? "subtitle" : "description"),
+          atom,
+          websiteUrl ?? url,
+        ).text,
+        360,
+      ) || null,
+      websiteUrl,
+      iconUrl: icon ? entryUrl(icon.textContent, icon, url) : null,
+      entries,
+    };
   } finally {
     dom.window.close();
   }

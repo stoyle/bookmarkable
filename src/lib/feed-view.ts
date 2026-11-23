@@ -3,6 +3,26 @@ export const feedDates = ["any", "today", "earlier"] as const;
 export type FeedStatus = typeof feedStatuses[number];
 export type FeedDate = typeof feedDates[number];
 
+export const maxFeedTopicLength = 120;
+export const compactDiscussionCount = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+export function discussionLabel(count: number | null) {
+  return count === null
+    ? "Open discussion"
+    : `Open discussion (${count} ${count === 1 ? "reply" : "replies"})`;
+}
+
+export function readFeedTopic(value: string | null) {
+  return value && value.length <= maxFeedTopicLength &&
+      value === value.trim() &&
+      !value.includes("\0")
+    ? value
+    : null;
+}
+
 export function readFeedFilters(query: Pick<URLSearchParams, "get">) {
   const view = query.get("view");
   const date = query.get("date");

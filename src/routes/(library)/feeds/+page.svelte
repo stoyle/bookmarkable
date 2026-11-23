@@ -4,6 +4,8 @@ import { enhance, type SubmitFunction } from "$app/forms";
 import { afterNavigate } from "$app/navigation";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import {
+  compactDiscussionCount,
+  discussionLabel,
   type FeedDate,
   feedDates,
   type FeedStatus,
@@ -58,8 +60,22 @@ let feedOptions = $derived([
   ...data.subscriptions.map((feed) => ({
     value: `feed:${feed.id}`,
     label: `${sources.get(feed.id)} (${feed.unread})`,
+    iconSrc: feedIcon(feed),
   })),
 ]);
+let topicOptions = $derived([
+  { value: "", label: "All topics" },
+  ...data.topics.map((topic) => ({ value: topic, label: topic })),
+]);
+let sourceIcons = $derived(
+  new Map(data.subscriptions.map((feed) => [feed.id, feedIcon(feed)])),
+);
+
+function feedIcon(feed: { id: string; icon_key: string | null }) {
+  return data.assetMode !== "private" && feed.icon_key
+    ? `/feeds/icon/${feed.id}?v=${feed.icon_key}`
+    : undefined;
+}
 let unreadCount = $derived(
   source?.unread ??
     scopedFeeds.reduce((total, feed) => total + feed.unread, 0),
@@ -84,7 +100,9 @@ let latestCheck = $derived(scopedFeeds.reduce<Date | null>((latest, feed) => {
   const attempted = feed.last_attempted_at ?? feed.refreshed_at;
   return attempted && (!latest || attempted > latest) ? attempted : latest;
 }, null));
-let refreshTime = $derived(source ? source.last_attempted_at ?? source.refreshed_at : latestCheck);
+let refreshTime = $derived(
+  source ? source.last_attempted_at ?? source.refreshed_at : latestCheck,
+);
 const checkDate = new Intl.DateTimeFormat("en", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -143,10 +161,12 @@ function parameters(
   page = data.page,
   feed = data.feed,
   folder = data.folder,
+  topic = feed && feed === data.feed ? data.topic : null,
 ) {
   const params = new URLSearchParams();
   if (feed) params.set("feed", feed);
   if (folder) params.set("folder", folder);
+  if (topic) params.set("topic", topic);
   setFeedFilters(params, selection.status, selection.date);
   if (selection.date !== "any") {
     const zone = data.timeZone ?? browserTimeZone;
@@ -161,8 +181,9 @@ function filtersUrl(
   page: number,
   feed = data.feed,
   folder = data.folder,
+  topic = feed && feed === data.feed ? data.topic : null,
 ) {
-  const query = parameters(selection, page, feed, folder);
+  const query = parameters(selection, page, feed, folder, topic);
   return query ? `/feeds?${query}` : "/feeds";
 }
 
@@ -259,7 +280,7 @@ function rememberPosition(event: MouseEvent) {
                   }
                 }}>
                 <p>Mark all unread items{data.date === "today" ? " from today" : data.date === "earlier" ? " from before today" : ""}
-                  {source ? ` in ${sources.get(source.id)}` : folderName ? ` in ${folderName}` : " across all feeds"} as read?</p>
+                  {source ? ` in ${sources.get(source.id)}` : folderName ? ` in ${folderName}` : " across all feeds"}{data.topic ? ` under ${data.topic}` : ""} as read?</p>
                 <button class="button primary">Mark all read</button>
               </form>
             </details>
@@ -350,6 +371,13 @@ function rememberPosition(event: MouseEvent) {
           <span>{dateLabels[data.date]}</span><Icon name="compare" size={14} />
         </a>
       </nav>
+      {#if data.topics.length}
+        <div class="topic-picker">
+          <ChoicePicker name="topic" label="Topic" options={topicOptions} value={data.topic ?? ""}
+            searchPlaceholder={topicOptions.length > 8 ? "Find a topic" : undefined}
+            hrefFor={(topic) => filtersUrl(filters, 1, data.feed, data.folder, topic || null)} />
+        </div>
+      {/if}
     </div>
 
     {#if data.assetMode === "private" && data.items.some((item) => item.thumbnail_key)}
@@ -398,14 +426,16 @@ function rememberPosition(event: MouseEvent) {
     {#if data.items.length}
       <ul class="feed-items" aria-label="Feed items" bind:this={items}>
         {#each data.items as item (item.id)}
+          {@const thumbnail = item.thumbnail_key && data.assetMode !== "private"
+            ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}` : undefined}
           <li class:feed-unread={!item.read_at}>
-            <ListThumbnail fallback="rss" src={item.thumbnail_key && data.assetMode !== "private"
-              ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}` : undefined} />
+            <ListThumbnail fallback="rss" compact={!thumbnail} src={thumbnail ?? sourceIcons.get(item.feed_id)} />
             <div class="feed-content">
               <div class="bookmark-meta">
                 <span>{sources.get(item.feed_id)}</span>
                 <span aria-hidden="true">·</span>
                 <time datetime={item.displayed_at.toISOString()}>{date.format(item.displayed_at)}</time>
+                {#if item.byline}<span aria-hidden="true">·</span><span>{item.byline}</span>{/if}
                 {#if !item.read_at}<span class="unread-indicator">Unread</span>{/if}
               </div>
               <h2><a class="feed-open" href={`/feeds/read/${item.id}${parameters() ? `?${parameters()}` : ""}`}
@@ -418,8 +448,11 @@ function rememberPosition(event: MouseEvent) {
                 </a>
                 {#if item.discussion_url}
                   <a class="button quiet feed-external-link" href={item.discussion_url} target="_blank" rel="noreferrer"
-                    aria-label="Open discussion" title="Open discussion">
+                    aria-label={discussionLabel(item.discussion_count)} title={discussionLabel(item.discussion_count)}>
                     <Icon name="discussion" size={17} /><span>Open discussion</span>
+                    {#if item.discussion_count !== null}
+                      <small class="feed-discussion-count" aria-hidden="true">{compactDiscussionCount.format(item.discussion_count)}</small>
+                    {/if}
                   </a>
                 {/if}
                 {#if item.bookmark_id}
@@ -574,16 +607,21 @@ function rememberPosition(event: MouseEvent) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .topic-picker {
+    grid-column: 1 / -1;
+  }
   .feed-filters .button {
     padding-inline: 4px;
     font-size: 13px;
   }
 }
-.feed-picker {
+.feed-picker,
+.topic-picker {
   max-width: min(68vw, 270px);
   min-width: min(150px, 68vw);
 }
-.feed-picker :global(.choice-panel) {
+.feed-picker :global(.choice-panel),
+.topic-picker :global(.choice-panel) {
   inset-inline: 0 auto;
 }
 .feed-filters .active {

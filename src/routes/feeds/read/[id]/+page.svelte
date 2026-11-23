@@ -3,6 +3,7 @@ import { enhance } from "$app/forms";
 import { onMount, untrack } from "svelte";
 import { goto, invalidate } from "$app/navigation";
 import Icon from "#lib/Icon.svelte";
+import { compactDiscussionCount, discussionLabel } from "#lib/feed-view.ts";
 import { mobileReaderToolbar } from "#lib/mobile-reader-toolbar.ts";
 import type { BlockedReaderAsset } from "#lib/reader-asset-notice.ts";
 import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
@@ -288,7 +289,8 @@ $effect(() => {
       <time datetime={data.item.displayed_at.toISOString()}>{date.format(data.item.displayed_at)}</time>
     </p>
     <h1>{title}</h1>
-    {#if fullArticle && article?.byline}<p>{article.byline}</p>{/if}
+    {#if fullArticle && article?.byline}<p>{article.byline}</p>
+    {:else if data.item.byline}<p>{data.item.byline}</p>{/if}
     {@render articleActions()}
     {@render feedback()}
   </header>
@@ -349,8 +351,11 @@ $effect(() => {
       </a>
       {#if data.item.discussion_url}
         <a class="button quiet feed-external-link" href={data.item.discussion_url} target="_blank" rel="noreferrer"
-          aria-label="Open discussion" title="Open discussion">
+          aria-label={discussionLabel(data.item.discussion_count)} title={discussionLabel(data.item.discussion_count)}>
           <Icon name="discussion" size={17} /><span>Open discussion</span>
+          {#if data.item.discussion_count !== null}
+            <small class="feed-discussion-count" aria-hidden="true">{compactDiscussionCount.format(data.item.discussion_count)}</small>
+          {/if}
         </a>
       {/if}
       {#if data.item.bookmark_id}

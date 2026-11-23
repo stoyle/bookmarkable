@@ -17,11 +17,17 @@ const checkDate = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
-function focusUnsubscribeConfirmation(event: ToggleEvent & { currentTarget: HTMLDetailsElement }) {
-  if (event.currentTarget.open) event.currentTarget.querySelector("button")?.focus();
+function focusUnsubscribeConfirmation(
+  event: ToggleEvent & { currentTarget: HTMLDetailsElement },
+) {
+  if (event.currentTarget.open) {
+    event.currentTarget.querySelector("button")?.focus();
+  }
 }
 
-function cancelUnsubscribe(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+function cancelUnsubscribe(
+  event: MouseEvent & { currentTarget: HTMLButtonElement },
+) {
   const confirmation = event.currentTarget.closest("details");
   if (!confirmation) return;
   confirmation.open = false;
@@ -93,6 +99,12 @@ function cancelUnsubscribe(event: MouseEvent & { currentTarget: HTMLButtonElemen
                 <a href={`/feeds?feed=${feed.id}`}><strong>{title}</strong></a>
                 {#if feed.refresh_error}<span class="feed-failure">Refresh failed</span>{/if}
               </div>
+              {#if feed.description}<small>{feed.description}</small>{/if}
+              {#if feed.website_url}
+                <a class="feed-website" href={feed.website_url} target="_blank" rel="noreferrer">
+                  <Icon name="external" size={13} /> Open website
+                </a>
+              {/if}
               <small>{feed.url}</small>
               <small>{(feed.folder_id && names.get(feed.folder_id)) || "Unfiled"} · {feed.items} {feed.items === 1 ? "item" : "items"} · {feed.unread} unread</small>
               {#if lastCheck}
@@ -196,6 +208,12 @@ function cancelUnsubscribe(event: MouseEvent & { currentTarget: HTMLButtonElemen
 }
 .feed-description small {
   display: block;
+}
+.feed-website {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
 }
 .feed-check-schedule {
   color: var(--muted);

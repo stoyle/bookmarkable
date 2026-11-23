@@ -107,6 +107,7 @@ function handleKey(event: KeyboardEvent) {
     tabindex={disabled ? -1 : undefined} onclick={(event) => {
       if (disabled) event.preventDefault();
     }}>
+    {#if selected?.iconSrc}{@render choiceIcon(selected.iconSrc)}{/if}
     <span>{selected?.label ?? label}</span>
     <Icon name="chevron-down" size={14} />
   </summary>
@@ -124,7 +125,10 @@ function handleKey(event: KeyboardEvent) {
         <div class="choice-option">
           {#if hrefFor}
             <a href={hrefFor(option.value)} aria-current={option.value === selected?.value ? "true" : undefined}
-              data-sveltekit-reload>{option.label}<Icon name="check" size={15} /></a>
+              data-sveltekit-reload>
+              {#if option.iconSrc}{@render choiceIcon(option.iconSrc)}{/if}
+              <span>{option.label}</span><Icon name="check" size={15} />
+            </a>
           {:else}
             <input type="radio" {name} value={option.value} aria-label={option.label}
               checked={option.value === selected?.value}
@@ -145,6 +149,12 @@ function handleKey(event: KeyboardEvent) {
   </fieldset>
 </details>
 
+{#snippet choiceIcon(src: string)}
+  <img class="choice-icon" {src} alt="" width="16" height="16"
+  loading="lazy" decoding="async"
+  onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
+{/snippet}
+
 <style>
 .choice-picker {
   position: relative;
@@ -161,8 +171,14 @@ function handleKey(event: KeyboardEvent) {
   display: none;
 }
 .choice-trigger > span {
+  flex: 1;
+  text-align: start;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.choice-icon {
+  flex-shrink: 0;
+  object-fit: contain;
 }
 .choice-trigger > :global(svg) {
   flex-shrink: 0;
@@ -239,6 +255,9 @@ function handleKey(event: KeyboardEvent) {
 .choice-option :is(span, a) :global(svg) {
   flex-shrink: 0;
   visibility: hidden;
+}
+.choice-option a > span {
+  flex: 1;
 }
 .choice-option:hover > :is(span, a),
 .choice-option a[aria-current],

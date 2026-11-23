@@ -3,7 +3,11 @@ import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
 import { opmlFileError } from "#lib/import-file.ts";
-import { readFeedFilters, setFeedFilters } from "#lib/feed-view.ts";
+import {
+  readFeedFilters,
+  readFeedTopic,
+  setFeedFilters,
+} from "#lib/feed-view.ts";
 import { feedDateRange } from "#lib/server/feed-day.ts";
 import {
   setFeedUnreadBadge,
@@ -42,24 +46,30 @@ function feedSelection(url: URL) {
     folder: feedFolder(url.searchParams.get("folder")),
     status,
     date,
+    topic: feed ? readFeedTopic(url.searchParams.get("topic")) : null,
     day: feedDateRange(date, url.searchParams.get("tz")),
   };
 }
 
 export const load: PageServerLoad = async ({ url, depends, cookies }) => {
   depends("app:feeds", "app:library");
-  const { feed, status, date, day, folder } = feedSelection(url);
+  const { feed, status, date, day, folder, topic } = feedSelection(url);
   const requested = Number(url.searchParams.get("page"));
   const page = Number.isSafeInteger(requested)
     ? Math.min(Math.max(requested, 1), 1000)
     : 1;
-  const inbox = await feedInbox(feed, status, page, day, folder);
+  const inbox = await feedInbox(feed, status, page, day, folder, topic);
+  const missingFeed = feed &&
+    !inbox.subscriptions.some(({ id }) => id === feed);
+  const missingFolder = folder && folder !== "unfiled" &&
+    !inbox.folders.some(({ id }) => id === folder);
   if (
-    (feed && !inbox.subscriptions.some(({ id }) => id === feed)) ||
-    (folder && folder !== "unfiled" &&
-      !inbox.folders.some(({ id }) => id === folder))
+    missingFeed || missingFolder ||
+    (url.searchParams.has("topic") && (!topic || !inbox.topics.includes(topic)))
   ) {
     const context = new URLSearchParams();
+    if (feed && !missingFeed) context.set("feed", feed);
+    if (folder && !missingFolder) context.set("folder", folder);
     setFeedFilters(context, status, date);
     if (day && day.zone !== "UTC") context.set("tz", day.zone);
     redirect(303, context.size ? `/feeds?${context}` : "/feeds");
@@ -70,6 +80,7 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     folder,
     status,
     date,
+    topic,
     page,
     timeZone: day?.zone,
     showUnreadBadge: showFeedUnreadBadge(cookies),
@@ -144,7 +155,7 @@ export const actions: Actions = {
   },
 
   markAll: async ({ url }) => {
-    const { feed, status, date, day, folder } = feedSelection(url);
+    const { feed, status, date, day, folder, topic } = feedSelection(url);
     if (url.searchParams.has("feed") && !feed) {
       return fail(400, { error: "Choose a valid feed." });
     }
@@ -162,9 +173,12 @@ export const actions: Actions = {
     if (url.searchParams.has("folder") && !folder) {
       return fail(400, { error: "Choose a valid folder." });
     }
+    if (url.searchParams.has("topic") && !topic) {
+      return fail(400, { error: "Choose a valid feed topic." });
+    }
     const marked = status === "read"
       ? 0
-      : await markAllFeedItemsRead(feed, day, folder);
+      : await markAllFeedItemsRead(feed, day, folder, topic);
     if (Number(url.searchParams.get("page")) > 1) {
       url.searchParams.delete("/markAll");
       url.searchParams.delete("page");

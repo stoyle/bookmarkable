@@ -185,6 +185,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   const cachedReaderResource = originalSnapshot ||
     event.route.id === "/read/[id]/image/[index]" ||
     event.route.id === "/thumbnail/[id]" ||
+    event.route.id === "/feeds/icon/[id]" ||
     event.route.id === "/feeds/thumbnail/[id]";
   if (!cachedReaderResource || !response.headers.has("Cache-Control")) {
     response.headers.set("Cache-Control", "private, no-store");

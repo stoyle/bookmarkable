@@ -17,6 +17,7 @@ import {
   feedInbox,
   feedReadingItem,
   feedUnreadCount,
+  findFeedIconUrl,
   findFeedThumbnailUrl,
   markAllFeedItemsRead,
   markFeedItem,
@@ -54,12 +55,15 @@ const refresh = () =>
     if (requests === 2) assert.equal(validators?.etag, '"feed-one"');
     return Promise.resolve({
       source: Buffer.from(
-        `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Example</title>
+        `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"
+            xmlns:slash="http://purl.org/rss/1.0/modules/slash/"><channel><title>Example</title>
+      <link>/home</link><description>Publisher description</description><image><url>/icon-${requests}.png</url></image>
       <item><guid>stable-one</guid><title>Story ${requests}</title><link>${article}</link>
-      <comments>/discussion-${requests}</comments>
+      <slash:comments>${requests}</slash:comments><comments>/discussion-${requests}</comments>
+      <dc:creator>Editor ${requests}</dc:creator><category>Feature</category>
       <description>Short description</description>
       <enclosure type="image/jpeg" url="/photo-${requests}.jpg"/><content:encoded><![CDATA[<p>Full feed entry ${requests}.</p>]]></content:encoded></item>
-      <item><guid>stable-two</guid><title>Another story</title><link>${secondArticle}</link></item>
+      <item><guid>stable-two</guid><title>Another story</title><link>${secondArticle}</link><category>Brief</category></item>
     </channel></rss>`,
       ),
       url,
@@ -84,6 +88,17 @@ try {
     assert.equal(requests, 0);
     assert.equal((await refresh()).checked, 1);
     const inbox = await feedInbox(id, "unread", 1);
+    assert.deepEqual(inbox.topics, ["Brief", "Feature"]);
+    assert.equal(inbox.subscriptions[0].description, "Publisher description");
+    assert.equal(
+      inbox.subscriptions[0].website_url,
+      "https://feeds.example.org/home",
+    );
+    assert.ok(inbox.subscriptions[0].icon_key);
+    assert.equal(
+      await findFeedIconUrl(id),
+      "https://feeds.example.org/icon-1.png",
+    );
     assert.equal(inbox.subscriptions[0].unread, 2);
     assert.equal(await feedUnreadCount(), 2);
     const [newer, older] = inbox.items;
@@ -91,6 +106,26 @@ try {
     assert.equal((await feedReadingItem(older.id, id))?.previous_id, newer.id);
     assert.equal((await feedReadingItem(newer.id, id))?.bookmark_id, null);
     const entry = inbox.items.find((item) => item.url === article)!;
+    assert.equal(entry.byline, "Editor 1");
+    assert.equal(entry.discussion_count, 1);
+    assert.deepEqual(
+      (await feedInbox(id, "unread", 1, undefined, null, "Feature")).items.map((
+        { id },
+      ) => id),
+      [entry.id],
+    );
+    const topicReading = await feedReadingItem(
+      entry.id,
+      id,
+      undefined,
+      null,
+      "all",
+      "Feature",
+    );
+    assert.equal(topicReading?.previous_id, null);
+    assert.equal(topicReading?.next_id, null);
+    assert.equal(topicReading?.byline, "Editor 1");
+    assert.equal(topicReading?.discussion_count, 1);
     assert.equal(
       entry.discussion_url,
       "https://feeds.example.org/discussion-1",
@@ -159,6 +194,7 @@ try {
     assert.equal(await markAllFeedItemsRead(null), 0);
     assert.equal(await feedReadingItem(feed.entry, null), undefined);
     assert.equal(await findFeedThumbnailUrl(feed.entry), null);
+    assert.equal(await findFeedIconUrl(feed.id), null);
     const removal = await removeFeed(feed.id);
     assert.ok(isActionFailure(removal));
     assert.equal(removal.status, 404);
@@ -185,6 +221,12 @@ try {
       item.id === feed.entry
     )!;
     assert.equal(updated.title, "Story 2");
+    assert.equal(updated.byline, "Editor 2");
+    assert.equal(updated.discussion_count, 2);
+    assert.equal(
+      await findFeedIconUrl(feed.id),
+      "https://feeds.example.org/icon-2.png",
+    );
     assert.equal(
       updated.discussion_url,
       "https://feeds.example.org/discussion-2",
@@ -194,6 +236,25 @@ try {
       "https://feeds.example.org/photo-2.jpg",
     );
     assert.ok(updated.read_at);
+    await database().query(
+      "UPDATE feed_subscriptions SET next_refresh_at = now() WHERE id = $1",
+      [feed.id],
+    );
+    const unchanged = await refreshDueFeeds(signal, (url) =>
+      Promise.resolve({
+        url,
+        source: Buffer.alloc(0),
+        contentType: "application/rss+xml",
+        encoding: "identity",
+        transferredBytes: 0,
+        notModified: true,
+        headers: {},
+      }));
+    assert.equal(unchanged.checked, 1);
+    assert.equal(
+      await findFeedIconUrl(feed.id),
+      "https://feeds.example.org/icon-2.png",
+    );
     const lastSuccess =
       (await feedInbox(feed.id, "all", 1)).subscriptions[0].refreshed_at;
     assert.ok(lastSuccess);
@@ -266,7 +327,14 @@ try {
         ?.next_id,
       other.id,
     );
-    assert.equal(await markAllFeedItemsRead(feed.id, earlier), 1);
+    assert.equal(
+      await markAllFeedItemsRead(feed.id, earlier, null, "Feature"),
+      0,
+    );
+    assert.equal(
+      await markAllFeedItemsRead(feed.id, earlier, null, "Brief"),
+      1,
+    );
     await markFeedItem(other.id, false);
     await database().query(
       "UPDATE feed_items SET discovered_at = $2 WHERE id = $1",

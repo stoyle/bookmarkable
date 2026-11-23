@@ -27,19 +27,14 @@ Deno.test("compact feed actions keep accessible names when their captions are hi
     feed,
     /aria-label=\{item\.read_at \? "Mark unread" : "Mark read"\}/,
   );
-  for (
-    const [field, label] of [
-      ["url", "Open original"],
-      ["discussion_url", "Open discussion"],
-    ]
-  ) {
-    assert.match(
-      feed,
-      new RegExp(
-        `href=\\{item\\.${field}\\} target="_blank"[^>]*aria-label="${label}"`,
-      ),
-    );
-  }
+  assert.match(
+    feed,
+    /href=\{item\.url\} target="_blank"[^>]*aria-label="Open original"/,
+  );
+  assert.match(
+    feed,
+    /href=\{item\.discussion_url\} target="_blank"[^>]*aria-label=\{discussionLabel\(item\.discussion_count\)\}/,
+  );
   assert.match(feed, /\.feed-actions \.button \{\s*min-height: 44px/);
 });
 

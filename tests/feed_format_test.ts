@@ -69,6 +69,9 @@ Deno.test("RSS preserves item identity, resolves links, and returns plain summar
     title: "A story",
     url: "https://example.org/story",
     discussionUrl: null,
+    discussionCount: null,
+    byline: null,
+    topics: [],
     summary: "Plain description.",
     readerText: "",
     thumbnailUrl: null,
@@ -223,8 +226,53 @@ Deno.test("Atom resolves inherited XML bases and chooses alternate article links
     "https://example.net/feeds.xml",
   );
   assert.equal(feed.entries[0].url, "https://example.org/news/2026/story");
-  assert.equal(feed.entries[0].publishedAt, "2026-11-21T09:00:00.000Z");
+  assert.equal(feed.entries[0].publishedAt, null);
   assert.equal(feed.entries[0].summary, "A summary");
+});
+
+Deno.test("Atom publisher metadata, byline inheritance, topics, and reply counts", () => {
+  const feed = parseFeed(
+    Buffer.from(
+      `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:thr="http://purl.org/syndication/thread/1.0"
+        xml:base="https://publisher.example/">
+      <title>Daily posts</title><subtitle type="html">Independent &lt;em&gt;news&lt;/em&gt;</subtitle>
+      <link rel="self" href="/feed"/><link rel="alternate" href="/home"/><icon href="ignored.png">/icon.png</icon>
+      <author><name>Feed author</name><email>private@example.org</email></author>
+      <entry>
+        <link href="/first"/><author><name>Ada</name></author><author><name>Grace</name></author>
+        <source><author><name>Source author</name></author></source>
+        <category term="systems" label="Computer systems"/><category term="systems" label="Computer systems"/>
+        <category term="science"/><category term=""/>
+        <published>2026-11-20T12:00:00Z</published><updated>2026-11-23T13:00:00Z</updated>
+        <link rel="replies" type="application/atom+xml" thr:count="80" href="/comments.xml"/>
+        <link rel="replies" type="text/html" thr:count="0" href="/discussion"/>
+        <thr:total>100</thr:total>
+      </entry>
+      <entry><link href="/second"/><source><author><name>Source author</name></author></source>
+        <updated>2026-11-23T13:00:00Z</updated>
+        <link rel="replies" thr:count="-3" href="/thread"/><thr:total>24</thr:total>
+      </entry>
+      <entry><link href="/third"/><link rel="replies" thr:count="2147483648" href="/third-thread"/></entry>
+    </feed>`,
+    ),
+    "https://publisher.example/feed",
+  );
+  assert.equal(feed.description, "Independent news");
+  assert.equal(feed.websiteUrl, "https://publisher.example/home");
+  assert.equal(feed.iconUrl, "https://publisher.example/icon.png");
+  assert.deepEqual(feed.entries.map(({ byline }) => byline), [
+    "Ada, Grace",
+    "Source author",
+    "Feed author",
+  ]);
+  assert.deepEqual(feed.entries[0].topics, ["Computer systems", "science"]);
+  assert.deepEqual(feed.entries.map(({ discussionCount }) => discussionCount), [
+    0,
+    24,
+    null,
+  ]);
+  assert.equal(feed.entries[0].publishedAt, "2026-11-20T12:00:00.000Z");
+  assert.equal(feed.entries[1].publishedAt, null);
 });
 
 Deno.test("feeds reject DTDs and unrelated XML", () => {
