@@ -76,7 +76,10 @@ const checkDate = new Intl.DateTimeFormat("en", {
             <input type="checkbox" form="move-feeds" name="feed" value={feed.id}
               aria-label={`Select ${title} to move`}>
             <div class="feed-description">
-              <a href={`/feeds?feed=${feed.id}`}><strong>{title}</strong></a>
+              <div class="feed-name">
+                <a href={`/feeds?feed=${feed.id}`}><strong>{title}</strong></a>
+                {#if feed.refresh_error}<span class="feed-failure">Refresh failed</span>{/if}
+              </div>
               <small>{feed.url}</small>
               <small>{(feed.folder_id && names.get(feed.folder_id)) || "Unfiled"} · {feed.items} {feed.items === 1 ? "item" : "items"} · {feed.unread} unread</small>
               {#if feed.last_attempted_at}
@@ -160,6 +163,20 @@ const checkDate = new Intl.DateTimeFormat("en", {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 8px;
   align-items: start;
+}
+.feed-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.feed-failure {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--error) 12%, var(--surface));
+  color: var(--error);
+  font-size: 12px;
+  font-weight: 650;
 }
 .feed-description small {
   display: block;
