@@ -104,21 +104,23 @@ export const GET: RequestHandler = async (
   }
 
   let snapshot: Snapshot;
+  let archiveRestriction: string | undefined;
   let directSources: DirectSources | undefined;
   const filtering = preferredTrackerFiltering(cookies);
   const policy = publisherDomainPolicy(filtering);
   const release = live && locals.account ? liveSlots(locals.account.id) : null;
   try {
-    const original = saved ??
-      (release && live && locals.account
-        ? await feedDocumentCache.get(
-          locals.account.id,
-          live.url,
-          "original",
-          request.signal,
-        )
-        : null);
+    const liveDocument = release && live && locals.account
+      ? await feedDocumentCache.get(
+        locals.account.id,
+        live.url,
+        "original",
+        request.signal,
+      )
+      : null;
+    const original = saved ?? liveDocument;
     if (!original) throw new Error("The live reader is busy");
+    archiveRestriction = liveDocument?.archiveRestriction;
     if (mode === "direct") {
       const filtered = filtering || live
         ? filterDirectSnapshot(original.html, original.url, policy)
@@ -191,6 +193,7 @@ export const GET: RequestHandler = async (
       nonce,
       snapshot.missingAssets,
       mode === "proxied",
+      archiveRestriction,
     ),
     { headers },
   );

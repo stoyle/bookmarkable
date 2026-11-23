@@ -18,7 +18,7 @@ let { notice, hint, originalUrl, technicalDetails }: {
     <strong>{notice.title}</strong>
     <p>{notice.detail}</p>
     {#if hint}<p>{hint}</p>{/if}
-    {#if originalUrl}<p><a href={originalUrl} target="_blank" rel="noreferrer">Open the original</a></p>{/if}
+    {#if originalUrl}<p><a class="original-link" href={originalUrl} target="_blank" rel="noreferrer">Open original</a></p>{/if}
     {#if technicalDetails}
       {@render technicalDetails()}
     {:else if notice.technical}
@@ -55,6 +55,9 @@ let { notice, hint, originalUrl, technicalDetails }: {
   margin: 3px 0 0;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+.original-link {
+  font-weight: 650;
 }
 code {
   padding: 1px 4px;

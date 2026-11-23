@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   archiveBlockCode,
   publisherCaptureNotice,
+  publisherLiveNotice,
 } from "../src/lib/publisher-capture-notice.ts";
 import {
   captureIssue,
@@ -53,6 +54,17 @@ Deno.test("capture explanations distinguish download, parsing, and publisher fai
     publisherCaptureNotice("publisher_archive_blocked")?.technical?.directive,
     undefined,
   );
+});
+
+Deno.test("live notices distinguish archive restrictions from blocked downloads", () => {
+  const code = archiveBlockCode("header", "noarchive");
+  const capture = publisherCaptureNotice(code);
+  const live = publisherLiveNotice(code);
+  assert.equal(live?.title, "Reading live from the publisher");
+  assert.equal(live?.detail, capture?.detail);
+  assert.deepEqual(live?.technical, capture?.technical);
+  assert.equal(publisherLiveNotice("robots_disallowed"), undefined);
+  assert.equal(publisherLiveNotice("http_403"), undefined);
 });
 
 Deno.test("likely duplicates only strip common tracking params", () => {

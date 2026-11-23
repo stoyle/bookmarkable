@@ -77,3 +77,10 @@ export function allowsLiveArticle(code: string | null | undefined) {
     code === "publisher_archive_no_store" ||
     /^publisher_archive_(header|meta)_(noarchive|nocache)$/.test(code ?? "");
 }
+
+export function publisherLiveNotice(code: string | null | undefined) {
+  const notice = allowsLiveArticle(code)
+    ? publisherCaptureNotice(code)
+    : undefined;
+  if (notice) return { ...notice, title: "Reading live from the publisher" };
+}

@@ -37,8 +37,7 @@ function unavailable(
   return new Response(
     frame
       ? attachFeedFrameShortcuts(html, frame.origin, nonce, {
-        ...failure,
-        itemId: frame.itemId,
+        failure: { ...failure, itemId: frame.itemId },
       })
       : html,
     {
@@ -88,17 +87,22 @@ export const GET: RequestHandler = async (
       policy,
     )).html;
     const nonce = randomBytes(18).toString("base64");
-    return new Response(attachFeedFrameShortcuts(html, url.origin, nonce), {
-      headers: {
-        "Cache-Control": "private, no-store",
-        "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": snapshotAssetPolicy(
-          mode,
-          nonce,
-          direct?.sources,
-        ),
+    return new Response(
+      attachFeedFrameShortcuts(html, url.origin, nonce, {
+        archiveRestriction: document.archiveRestriction,
+      }),
+      {
+        headers: {
+          "Cache-Control": "private, no-store",
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": snapshotAssetPolicy(
+            mode,
+            nonce,
+            direct?.sources,
+          ),
+        },
       },
-    });
+    );
   } catch (error) {
     return unavailable(
       422,

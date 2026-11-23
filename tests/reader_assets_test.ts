@@ -51,6 +51,8 @@ Deno.test("Original reports its first position before the frame's assets finish 
       origin,
       "test",
       true,
+      false,
+      "publisher_archive_header_noarchive",
     ),
     { runScripts: "outside-only" },
   );
@@ -81,6 +83,7 @@ Deno.test("Original reports its first position before the frame's assets finish 
       offset: 0,
       extent: 400,
       missingAssets: true,
+      archiveRestriction: "publisher_archive_header_noarchive",
     }]);
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "2" }));
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "o" }));
@@ -144,6 +147,7 @@ Deno.test("Original feed frame reports readiness and forwards shortcuts to the a
       "<html><body>Article</body></html>",
       origin,
       "test",
+      { archiveRestriction: "publisher_archive_meta_nocache" },
     ),
     { runScripts: "outside-only" },
   );
@@ -183,7 +187,10 @@ Deno.test("Original feed frame reports readiness and forwards shortcuts to the a
       window.dispatchEvent(new window.KeyboardEvent("keydown", event));
     }
     assert.deepEqual(JSON.parse(JSON.stringify(messages)), [
-      { type: feedFrameReadyEvent },
+      {
+        type: feedFrameReadyEvent,
+        archiveRestriction: "publisher_archive_meta_nocache",
+      },
       { type: "bookmarkable-reader-shortcut", key: "Escape" },
       { type: "bookmarkable-reader-shortcut", key: "o" },
       { type: "bookmarkable-reader-shortcut", key: "s" },

@@ -18,7 +18,10 @@ import Icon from "#lib/Icon.svelte";
 import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import { type LiveArticle, liveReaderCache } from "#lib/live-reader-cache.ts";
-import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
+import {
+  publisherCaptureNotice,
+  publisherLiveNotice,
+} from "#lib/publisher-capture-notice.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
   mobileReaderToolbar,
@@ -66,6 +69,7 @@ let liveNotice = $derived(
     liveArticle?.restriction ?? liveArticle?.publisherRestriction,
   ),
 );
+let liveArchiveNotice = $derived(publisherLiveNotice(liveArticle?.restriction));
 let liveRetry = $state(0);
 let livePrevious = $derived(data.previousLive);
 let liveNext = $derived(data.nextLive);
@@ -120,6 +124,7 @@ let frameKey = $derived(
 );
 let missingAssetsFrame = $state<HTMLIFrameElement>();
 let loadedFrame = $state<HTMLIFrameElement>();
+let originalLiveNotice = $state<ReturnType<typeof publisherLiveNotice>>();
 let slowFrame = $state<HTMLIFrameElement>();
 let originalSrc = $derived(
   data.liveOriginal
@@ -681,6 +686,11 @@ function framePosition(event: MessageEvent) {
   if (extent === null || offset === null) return;
   if (event.data.kind === "initial") {
     loadedFrame = frame;
+    originalLiveNotice = publisherLiveNotice(
+      typeof event.data.archiveRestriction === "string"
+        ? event.data.archiveRestriction
+        : undefined,
+    );
     missingAssetsFrame = event.data.missingAssets === true ? frame : undefined;
     const target = restoredOffset(data.resumePosition, extent);
     lastPosition = target;
@@ -1278,6 +1288,9 @@ $effect(() => {
     </form>
   </div>
 {/if}
+{#if originalView && data.liveOriginal && frame && loadedFrame === frame && originalLiveNotice}
+  <PublisherCaptureNotice notice={originalLiveNotice} originalUrl={bookmark.url} />
+{/if}
 </div>
 {#if form && "copyError" in form}
   <p class="reader-notice failure" role="alert">{form.copyError}</p>
@@ -1357,8 +1370,9 @@ $effect(() => {
   </header>
 
   <ReaderAssetNotice blocked={liveArticle?.blocked ?? data.blockedAssets} />
-  {#if liveArticle?.html && liveNotice}
-    <PublisherCaptureNotice notice={{ ...liveNotice, detail: `${liveNotice.detail} Highlights and passage notes are unavailable for this live article.` }} originalUrl={bookmark.url} />
+  {#if liveArticle?.html && liveArchiveNotice}
+    <PublisherCaptureNotice notice={liveArchiveNotice}
+      hint="Highlights and passage notes are unavailable for this live article." originalUrl={bookmark.url} />
   {/if}
   {#if articleHtml}
     <article class="article-body" aria-label={displayTitle}>

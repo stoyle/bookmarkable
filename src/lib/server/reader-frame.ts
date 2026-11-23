@@ -18,8 +18,11 @@ export function attachReaderFrameTracking(
   nonce: string,
   missingAssets = false,
   fitProxiedPhotos = false,
+  archiveRestriction?: string,
 ) {
   const source = JSON.stringify(origin).replaceAll("<", "\\u003c");
+  const initial = JSON.stringify({ missingAssets, archiveRestriction })
+    .replaceAll("<", "\\u003c");
   const script = `<script nonce="${nonce}">(() => {
     const origin = ${source};
     ${forwardShortcuts([...modeKeys, ...savedReaderFrameKeys], "origin")}
@@ -44,7 +47,7 @@ export function attachReaderFrameTracking(
       parent.postMessage({
         type: "bookmarkable-position", kind,
         offset: Math.max(0, Math.round(root.scrollTop)), extent,
-        ...(kind === "initial" ? { missingAssets: ${missingAssets} } : {})
+        ...(kind === "initial" ? ${initial} : {})
       }, origin);
     }
     addEventListener("message", event => {
@@ -68,7 +71,10 @@ export function attachFeedFrameShortcuts(
   html: string,
   origin: string,
   nonce: string,
-  failure?: { itemId: string; error: string; publisherRestriction?: string },
+  { failure, archiveRestriction }: {
+    failure?: { itemId: string; error: string; publisherRestriction?: string };
+    archiveRestriction?: string;
+  } = {},
 ) {
   const target = JSON.stringify(origin).replaceAll("<", "\\u003c");
   const keys = [
@@ -82,19 +88,14 @@ export function attachFeedFrameShortcuts(
     "Escape",
     "?",
   ];
-  const message = failure
-    ? JSON.stringify({ ...failure, type: feedFrameFailureEvent }).replaceAll(
-      "<",
-      "\\u003c",
-    )
-    : undefined;
-  const script = `<script nonce="${nonce}">${forwardShortcuts(keys, target)}${
-    message
-      ? `parent.postMessage(${message}, ${target});`
-      : `parent.postMessage({ type: ${
-        JSON.stringify(feedFrameReadyEvent)
-      } }, ${target});
-        addEventListener("scroll", () => {
+  const message = JSON.stringify(
+    failure
+      ? { ...failure, type: feedFrameFailureEvent }
+      : { type: feedFrameReadyEvent, archiveRestriction },
+  ).replaceAll("<", "\\u003c");
+  const script = `<script nonce="${nonce}">${forwardShortcuts(keys, target)}
+    parent.postMessage(${message}, ${target});${
+    failure ? "" : `addEventListener("scroll", () => {
           if (!matchMedia("(max-width: 700px)").matches) return;
           const root = document.scrollingElement;
           if (!root) return;

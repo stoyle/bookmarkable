@@ -7,7 +7,10 @@ import { mobileReaderToolbar } from "#lib/mobile-reader-toolbar.ts";
 import type { BlockedReaderAsset } from "#lib/reader-asset-notice.ts";
 import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
-import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
+import {
+  publisherCaptureNotice,
+  publisherLiveNotice,
+} from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import {
   feedFrameFailureEvent,
@@ -67,6 +70,7 @@ let mounted = $state(false);
 let slowOriginal = $state(false);
 let frame = $state<HTMLIFrameElement>();
 let loadedFrame = $state<HTMLIFrameElement>();
+let originalLiveNotice = $state<ReturnType<typeof publisherLiveNotice>>();
 let modePicker = $state<HTMLDetailsElement>();
 let openedItem = $state<string>();
 let resume = $derived(data.resume);
@@ -153,6 +157,11 @@ function receiveOriginalStatus(event: MessageEvent) {
   ) return;
   if (event.data?.type === feedFrameReadyEvent) {
     loadedFrame = frame;
+    originalLiveNotice = publisherLiveNotice(
+      typeof event.data.archiveRestriction === "string"
+        ? event.data.archiveRestriction
+        : undefined,
+    );
     return;
   }
   if (
@@ -240,6 +249,9 @@ $effect(() => {
     {@render articleActions()}
     {@render feedback()}
   </div>
+  {#if frame && loadedFrame === frame && originalLiveNotice}
+    <PublisherCaptureNotice notice={originalLiveNotice} originalUrl={data.item.url} />
+  {/if}
 {/if}
 </div>
 
@@ -289,15 +301,17 @@ $effect(() => {
     <a class="button primary" href={articleUrl} bind:this={loadArticleLink}
       aria-keyshortcuts={feedLoadArticleKey.toUpperCase()}>Load full article</a>
   {:else if article?.html}
-    {#if article.archiveRestriction}<p class="status">Reading live from the publisher.</p>{/if}
+    {@const notice = publisherLiveNotice(article.archiveRestriction)}
+    {#if notice}<PublisherCaptureNotice {notice} originalUrl={data.item.url} />{/if}
     <article class="article-body">{@html article.html}</article>
   {:else if failure}
     {@const restriction = publisherCaptureNotice(failure.publisherRestriction)}
-    {#if restriction}
-      <div role="status"><PublisherCaptureNotice notice={restriction} /></div>
-    {:else}
-      <p class="status" role="status">{failure.error}</p>
-    {/if}
+    <div role="status">
+      <PublisherCaptureNotice notice={restriction ?? {
+        title: "Live article unavailable",
+        detail: failure.error ?? "The live article couldn’t be loaded.",
+      }} originalUrl={data.item.url} />
+    </div>
     {#if mode !== "private" && !restriction}<a class="button quiet" href={privateUrl} data-sveltekit-reload>Read in Private</a>{/if}
     {@render feedExcerpt()}
     {#if !restriction || failure.publisherRestriction === "robots_unavailable"}
