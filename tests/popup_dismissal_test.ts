@@ -1,9 +1,69 @@
 import assert from "node:assert/strict";
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
+import { type AST, parse } from "svelte/compiler";
 import {
   dismissibleDialog,
   dismissiblePopup,
 } from "../src/lib/popup-dismissal.ts";
+
+function unguardedDialogs(source: string, filename: string) {
+  const lines: number[] = [];
+  function visit(node: unknown) {
+    if (!node || typeof node !== "object") return;
+    if ("type" in node) {
+      const element = node as AST.RegularElement | AST.SvelteElement;
+      const tag = element.type === "RegularElement"
+        ? element.name
+        : element.type === "SvelteElement" && element.tag.type === "Literal"
+        ? element.tag.value
+        : undefined;
+      if (
+        typeof tag === "string" && tag.toLowerCase() === "dialog" &&
+        !element.attributes.some((attribute) =>
+          attribute.type === "UseDirective" &&
+          attribute.name === "dismissibleDialog"
+        )
+      ) lines.push(source.slice(0, element.start).split("\n").length);
+    }
+    Object.values(node).forEach(visit);
+  }
+  visit(parse(source, { filename, modern: true }).fragment);
+  return lines;
+}
+
+Deno.test("dialog guard finds nested and static dynamic dialogs without the shared action", () => {
+  const source = [
+    "<dialog use:dismissibleDialog />",
+    "{#if show}<dialog><input type='search'></dialog>{/if}",
+    '<svelte:element this={"dialog"} />',
+    '<svelte:element this={"dialog"} use:dismissibleDialog />',
+    "<!-- <dialog> -->",
+    '<div role="dialog">Nonmodal popover</div>',
+  ].join("\n");
+  assert.deepEqual(unguardedDialogs(source, "Guard.svelte"), [2, 3]);
+});
+
+Deno.test("application dialogs use the shared Escape and backdrop dismissal action", async () => {
+  const sourceDir = fileURLToPath(new URL("../src/", import.meta.url));
+  const filenames = (await readdir(sourceDir, { recursive: true }))
+    .filter((filename) => filename.endsWith(".svelte")).sort();
+  assert.ok(filenames.length, "Expected application components to check");
+  const violations: string[] = [];
+  for (const filename of filenames) {
+    const source = await Deno.readTextFile(join(sourceDir, filename));
+    for (const line of unguardedDialogs(source, filename)) {
+      violations.push(`src/${filename}:${line}`);
+    }
+  }
+  assert.deepEqual(
+    violations,
+    [],
+    "Add use:dismissibleDialog to these <dialog> elements",
+  );
+});
 
 Deno.test("popup dismissal closes the focused submenu first and restores focus on Escape", () => {
   const { window } = new JSDOM(`
