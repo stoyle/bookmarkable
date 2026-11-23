@@ -10,6 +10,7 @@ import { onMount, tick } from "svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
+import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
 import { readerAssetShortcuts } from "#lib/reader-assets.ts";
 import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
@@ -941,16 +942,6 @@ let action = $derived(bookmark.read_at ? "Mark unread" : "Mark read");
 let fromQueue = $derived(
   backLabel === "Read later" && !bookmark.read_at,
 );
-let articleNeighbors = $derived(
-  [
-    {
-      label: "Previous article",
-      previous: true,
-      href: data.previousArticle,
-    },
-    { label: "Next article", previous: false, href: data.nextArticle },
-  ] as const,
-);
 let tagOverride = $state<{ id: string; value: string } | undefined>();
 let tagDraft = $derived(
   tagOverride?.id === bookmark.id
@@ -1161,19 +1152,7 @@ $effect(() => {
       {/if}
     </form>
     {/if}
-    {#if data.previousArticle || data.nextArticle}
-      <nav class="reader-neighbors" aria-label="Browse articles">
-        {#each articleNeighbors as { label, previous, href } (label)}
-          {#if href}
-            <a class="button icon-only" {href} aria-label={label} title={label}
-              aria-keyshortcuts={previous ? "P ArrowLeft" : "N ArrowRight"}
-              data-sveltekit-preload-data="tap">
-              <span class="reader-chevron" class:previous aria-hidden="true"></span>
-            </a>
-          {/if}
-        {/each}
-      </nav>
-    {/if}
+    <ReaderNeighbors previous={data.previousArticle} next={data.nextArticle} />
     </div>
     {/if}
     {#if data.highlights.length || article.has_reader || (data.privateReader && liveArticle?.revision)}
@@ -1195,20 +1174,6 @@ $effect(() => {
         <Icon name="more" size={18} />
       </summary>
       <div class="reader-tools-panel">
-        {#if data.previousArticle || data.nextArticle}
-          <nav class="reader-menu-neighbors" aria-label="Browse articles">
-            {#each articleNeighbors as { label, previous, href } (label)}
-              {#if href}
-                <a class="button quiet" {href} aria-keyshortcuts={previous ? "P ArrowLeft" : "N ArrowRight"}
-                  data-sveltekit-preload-data="tap">
-                  {#if previous}<span class="reader-chevron previous" aria-hidden="true"></span>{/if}
-                  {label}
-                  {#if !previous}<span class="reader-chevron" aria-hidden="true"></span>{/if}
-                </a>
-              {/if}
-            {/each}
-          </nav>
-        {/if}
         <a class="button quiet reader-tools-link" href={libraryUrl({ view: "queue" })}>
           <Icon name="clock" size={16} /> Read later
           <span class="unread-badge">{data.unread}<span class="visually-hidden"> unread</span></span>
@@ -1431,6 +1396,7 @@ $effect(() => {
 
 </main>
 {/if}
+<ReaderNeighbors previous={data.previousArticle} next={data.nextArticle} mobile />
 </div>
 
 {#snippet passages()}

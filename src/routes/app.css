@@ -843,6 +843,58 @@ mark {
 .reader-chevron.previous {
   transform: translateX(1px) rotate(-135deg);
 }
+.reader-neighbors-mobile {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  :root {
+    --reader-neighbors-height: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  :root:has(.reader-neighbors-mobile) {
+    scroll-padding-block-end: var(--reader-neighbors-height);
+  }
+  .reader-chrome .reader-neighbors {
+    display: none;
+  }
+  .reading-layout:has(> .reader-neighbors-mobile):not(.original-view, .original-feed-reader) {
+    padding-block-end: var(--reader-neighbors-height);
+  }
+  .reader-neighbors-mobile {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 0;
+    min-height: var(--reader-neighbors-height);
+    padding: 5px max(12px, env(safe-area-inset-right, 0px))
+      calc(5px + env(safe-area-inset-bottom, 0px))
+      max(12px, env(safe-area-inset-left, 0px));
+    border-block-start: 1px solid var(--line);
+    background: var(--paper);
+  }
+  :is(.original-view, .original-feed-reader) > .reader-neighbors-mobile {
+    position: static;
+    flex: none;
+  }
+  .reader-neighbors-mobile .button {
+    grid-row: 1;
+    min-height: 44px;
+    padding-inline: 13px;
+  }
+  .reader-neighbor-previous {
+    grid-column: 1;
+    justify-self: start;
+  }
+  .reader-neighbor-next {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .reading-layout:has(> .reader-neighbors-mobile) .passage-feedback {
+    inset-block-end: calc(var(--reader-neighbors-height) + .5rem);
+  }
+}
+
 .lifecycle-actions {
   flex-wrap: wrap;
 }
@@ -2417,10 +2469,6 @@ mark {
   }
 }
 
-.reader-menu-neighbors {
-  display: none;
-}
-
 @media (max-width: 550px) {
   .article-reader-bar .reading-state .primary > span,
   .article-reader-bar .reader-layout-label,
@@ -2430,20 +2478,6 @@ mark {
   }
   .article-reader-bar .reader-layout-icon {
     display: inline-flex;
-  }
-}
-
-@media (max-width: 440px) {
-  .article-reader-bar .reader-neighbors {
-    display: none;
-  }
-  .reader-menu-neighbors {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  .reader-menu-neighbors .button {
-    flex: 1 0 auto;
   }
 }
 

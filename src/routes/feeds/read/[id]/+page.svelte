@@ -1,7 +1,7 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import { onMount, untrack } from "svelte";
-import { invalidate } from "$app/navigation";
+import { goto, invalidate } from "$app/navigation";
 import Icon from "#lib/Icon.svelte";
 import { mobileReaderToolbar } from "#lib/mobile-reader-toolbar.ts";
 import type { BlockedReaderAsset } from "#lib/reader-asset-notice.ts";
@@ -12,6 +12,7 @@ import {
   publisherLiveNotice,
 } from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
+import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
 import {
   feedFrameFailureEvent,
   feedFrameReadyEvent,
@@ -58,8 +59,10 @@ let failure = $derived(
 );
 let feedText = $derived(data.item.reader_text || data.item.summary);
 let backLink: HTMLAnchorElement;
-let previousLink = $state<HTMLAnchorElement>();
-let nextLink = $state<HTMLAnchorElement>();
+let previousItem = $derived(
+  data.item.previous_id ? itemUrl(data.item.previous_id) : null,
+);
+let nextItem = $derived(data.item.next_id ? itemUrl(data.item.next_id) : null);
 let originalLink: HTMLAnchorElement | undefined;
 let loadArticleLink = $state<HTMLAnchorElement>();
 let stateButton: HTMLButtonElement | undefined;
@@ -117,12 +120,17 @@ function activate(element?: HTMLAnchorElement | HTMLButtonElement) {
   element.click();
 }
 
+function browse(href: string | null) {
+  if (!href) return false;
+  void goto(href);
+}
+
 const shortcuts = {
   ...readerAssetShortcuts(() => modePicker),
-  n: () => activate(nextLink),
-  p: () => activate(previousLink),
-  ArrowRight: () => activate(nextLink),
-  ArrowLeft: () => activate(previousLink),
+  n: () => browse(nextItem),
+  p: () => browse(previousItem),
+  ArrowRight: () => browse(nextItem),
+  ArrowLeft: () => browse(previousItem),
   o: () => activate(originalLink),
   [feedLoadArticleKey]: () => activate(loadArticleLink),
   m: () => activate(stateButton),
@@ -220,7 +228,7 @@ $effect(() => {
 </svelte:head>
 <svelte:window onmessage={receiveOriginalStatus} />
 
-<div class:original-feed-reader={originalLayout}>
+<div class="reading-layout" class:original-feed-reader={originalLayout}>
 <div class="reader-chrome" use:mobileReaderToolbar={originalLayout ? frame : undefined}>
 <nav class="reader-bar" aria-label="Feed reader navigation">
   <a class="reader-back" href={data.back} bind:this={backLink}
@@ -230,16 +238,7 @@ $effect(() => {
   <div class="reader-actions">
     <ReaderAssetsPicker action={assetAction} {mode}
       filtering={data.trackerFiltering} toolbar bind:element={modePicker} />
-    {#if data.item.previous_id}
-      <a class="button icon-only" href={itemUrl(data.item.previous_id)} title="Previous" aria-label="Previous" aria-keyshortcuts="P ArrowLeft" bind:this={previousLink}>
-        <span class="reader-chevron previous" aria-hidden="true"></span>
-      </a>
-    {/if}
-    {#if data.item.next_id}
-      <a class="button icon-only" href={itemUrl(data.item.next_id)} title="Next unread" aria-label="Next unread" aria-keyshortcuts="N ArrowRight" bind:this={nextLink}>
-        <span class="reader-chevron" aria-hidden="true"></span>
-      </a>
-    {/if}
+    <ReaderNeighbors previous={previousItem} next={nextItem} feed />
     <ShortcutHelp actions={shortcuts} feedReader mobilePalette {frame} />
   </div>
 </nav>
@@ -324,6 +323,7 @@ $effect(() => {
 </main>
 
 {/if}
+<ReaderNeighbors previous={previousItem} next={nextItem} feed mobile />
 </div>
 
 {#snippet feedExcerpt()}
