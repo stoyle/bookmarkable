@@ -10,6 +10,8 @@ import {
 } from "#lib/server/reader-assets.ts";
 import {
   bookmarkId,
+  bookmarkTags,
+  bookmarkTagsTextLimit,
   bulkInput,
   lifecycleAction,
   saveInput,
@@ -28,6 +30,7 @@ import {
   listTags,
   saveBookmark,
   setRead,
+  updateBookmarkTags,
 } from "#lib/server/bookmarks.ts";
 import { findReadingProgress } from "#lib/server/reading-progress.ts";
 import { withLibraryRead } from "#lib/server/library-db.ts";
@@ -119,6 +122,20 @@ export const actions: Actions = {
     };
   },
 
+  tags: async ({ request }) => {
+    const form = await request.formData();
+    const id = bookmarkId.safeParse(form.get("id"));
+    const tags = bookmarkTags.safeParse(form.get("tags"));
+    if (!id.success) return fail(400, { error: "Choose a valid bookmark." });
+    if (!tags.success) {
+      return fail(400, { error: tags.error.issues[0].message });
+    }
+    if (!await updateBookmarkTags(id.data, tags.data)) {
+      return fail(404, { error: "Bookmark not found." });
+    }
+    return { message: "Tags updated." };
+  },
+
   lifecycle: async ({ request }) => {
     const form = await request.formData();
     const id = bookmarkId.safeParse(form.get("id"));
@@ -148,7 +165,7 @@ export const actions: Actions = {
       return fail(400, {
         error: result.error.issues[0].message,
         input: String(form.get("url") || "").slice(0, 4096),
-        tags: String(form.get("tags") || "").slice(0, 800),
+        tags: String(form.get("tags") || "").slice(0, bookmarkTagsTextLimit),
       });
     }
 
@@ -160,7 +177,7 @@ export const actions: Actions = {
       return fail(409, {
         error: bookmarkCapMessage,
         input: result.data.url,
-        tags: String(form.get("tags") ?? "").slice(0, 800),
+        tags: String(form.get("tags") ?? "").slice(0, bookmarkTagsTextLimit),
       });
     }
   },

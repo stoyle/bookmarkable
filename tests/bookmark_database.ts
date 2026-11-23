@@ -56,9 +56,11 @@ import {
   saveBookmark,
   setRead,
   trashGoneBookmarks,
+  updateBookmarkTags,
   updateDetails,
 } from "../src/lib/server/bookmarks.ts";
 import { actions as readerActions } from "../src/routes/read/[id]/+page.server.ts";
+import { actions as libraryActions } from "../src/routes/(library)/+page.server.ts";
 import { liveProgressVersion } from "../src/lib/reading-progress.ts";
 import {
   findReadingProgress,
@@ -202,6 +204,27 @@ try {
     notes: "Nedenfor finner du blåbær og multer.",
   });
   assert.equal((await findBookmark(oldest.id))?.title, "Norske skogsbær");
+  const editTags = (id: string, tags: string) =>
+    libraryActions.tags(
+      {
+        request: new Request("http://localhost/?/tags&view=queue", {
+          method: "POST",
+          body: new URLSearchParams({ id, tags }),
+        }),
+      } as Parameters<typeof libraryActions.tags>[0],
+    );
+  assert.deepEqual(await editTags(oldest.id, " Test tag, test TAG "), {
+    message: "Tags updated.",
+  });
+  const retagged = await findBookmark(oldest.id);
+  assert.deepEqual(retagged?.tags, ["test tag"]);
+  assert.equal(retagged?.title, "Norske skogsbær");
+  assert.equal(retagged?.notes, "Nedenfor finner du blåbær og multer.");
+  assert.equal(retagged?.read_at, null);
+  assert.equal((await editTags(oldest.id, "x".repeat(41)))?.status, 400);
+  assert.deepEqual(await editTags(oldest.id, ""), { message: "Tags updated." });
+  assert.deepEqual((await findBookmark(oldest.id))?.tags, []);
+  await editTags(oldest.id, "norsk");
   const norwegian = (await listBookmarks(filters("q=blåb&tag=norsk")))
     .bookmarks;
   assert.deepEqual(norwegian.map(({ id }) => id), [oldest.id]);
@@ -329,6 +352,7 @@ try {
     (error) =>
       isRedirect(error) && error.status === 303 && error.location === from,
   );
+  assert.equal(await updateBookmarkTags(oldest.id, ["test tag"]), false);
   await saveReadingProgress(oldest.id, 1, 530, "reader", 700);
   assert.equal(await changeBookmarkLifecycle(oldest.id, "restore"), true);
   assert.equal(await setRead(oldest.id, true, 1), true);
@@ -763,6 +787,10 @@ https://example.dev/parallel`,
   const suspendedBookmark = await withLibrary(
     suspendedOwner,
     () => saveBookmark({ url: "https://example.org/suspended-capture" }),
+  );
+  assert.equal(
+    await updateBookmarkTags(suspendedBookmark.id, ["foreign"]),
+    false,
   );
   assert.equal(
     await withLibrary(suspendedOwner, () => queueCapture(suspendedBookmark.id)),

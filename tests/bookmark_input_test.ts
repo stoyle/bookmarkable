@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { detailsInput, saveInput } from "../src/lib/bookmark-input.ts";
+import {
+  bookmarkTags,
+  detailsInput,
+  saveInput,
+} from "../src/lib/bookmark-input.ts";
 import { bookmarkTitle } from "../src/lib/bookmark-title.ts";
 
 Deno.test("capture title and tags are normalized without requiring either field", () => {
@@ -20,6 +24,18 @@ Deno.test("capture title and tags are normalized without requiring either field"
   assert.equal(
     detailsInput.parse({ tags: "", notes: "", title: " " }).title,
     "",
+  );
+});
+
+Deno.test("a bookmark with 20 maximum-length tags can be edited as a comma-separated list", () => {
+  const tags = Array.from(
+    { length: 20 },
+    (_, i) => String(i).padStart(40, "a"),
+  );
+  assert.deepEqual(bookmarkTags.parse(tags.join(", ")), tags);
+  assert.equal(
+    bookmarkTags.safeParse([...tags, "new"].join(",")).success,
+    false,
   );
 });
 

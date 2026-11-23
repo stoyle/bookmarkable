@@ -47,6 +47,7 @@ const groups = [
         label: "Next or previous bookmark",
       },
       { keys: ["Enter"], label: "Open focused bookmark" },
+      { keys: ["T"], label: "Edit tags on the focused bookmark" },
       { keys: ["/"], label: "Search bookmarks" },
       { keys: ["N"], label: "Save a link" },
     ],

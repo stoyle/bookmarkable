@@ -3,23 +3,25 @@ import { enhance } from "$app/forms";
 import Icon from "./Icon.svelte";
 import { dismissiblePopup } from "./popup-dismissal.ts";
 
-let { id, trashed, action, from, label, inline = false }: {
+let { id, trashed, action, from, label, editTags, inline = false }: {
   id: string;
   trashed: boolean;
   action: string;
   from: string;
   label?: string;
+  editTags?: (trigger: HTMLElement) => void;
   inline?: boolean;
 } = $props();
 
 let open = $state(false);
+let summary = $state<HTMLElement>();
 </script>
 
 {#if inline}
   {@render actions()}
 {:else}
   <details class="bookmark-actions" bind:open use:dismissiblePopup>
-    <summary class="button icon-only" title="Manage bookmark"
+    <summary class="button icon-only" title="Manage bookmark" bind:this={summary}
       aria-label={label ? `Manage bookmark: ${label}` : "Manage bookmark"}>
       <Icon name="more" size={17} />
     </summary>
@@ -35,6 +37,12 @@ let open = $state(false);
   }}>
   <input type="hidden" name="id" value={id}>
   <input type="hidden" name="from" value={from}>
+  {#if editTags && !trashed && !inline}
+    <button type="button" class="button quiet" onclick={() => {
+      open = false;
+      if (summary) editTags?.(summary);
+    }}>Edit tags</button>
+  {/if}
   <button name="action" value={trashed ? "restore" : "trash"}
     class="button quiet">
       {trashed ? "Restore from Trash" : "Move to Trash"}

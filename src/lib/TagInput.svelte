@@ -1,5 +1,6 @@
 <script lang="ts">
 import { tick } from "svelte";
+import { bookmarkTagsTextLimit } from "./bookmark-input.ts";
 import { completeTag, suggestTags } from "./tag-suggestions.ts";
 
 let {
@@ -79,7 +80,7 @@ function handleKey(event: KeyboardEvent) {
 </script>
 
 <div class="tag-entry" class:inline>
-  <input {id} name="tags" type="text" maxlength="800" bind:this={input} {value} {placeholder}
+  <input {id} name="tags" type="text" maxlength={bookmarkTagsTextLimit} bind:this={input} {value} {placeholder}
     {readonly} {required} autocomplete="off" role="combobox" aria-autocomplete="list"
     aria-expanded={open} aria-controls={open ? listId : undefined}
     aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}

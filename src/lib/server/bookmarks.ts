@@ -325,6 +325,14 @@ export async function bulkUpdateBookmarks(
   )).rowCount ?? 0;
 }
 
+export async function updateBookmarkTags(id: string, tags: string[]) {
+  const result = await libraryQuery(
+    "UPDATE bookmarks SET tags = $2 WHERE id = $1 AND trashed_at IS NULL",
+    [id, tags],
+  );
+  return result.rowCount === 1;
+}
+
 export async function updateDetails(
   id: string,
   { title, tags, notes }: { title?: string; tags: string[]; notes: string },

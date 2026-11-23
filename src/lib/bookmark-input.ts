@@ -28,15 +28,23 @@ const title = z.string().transform((input) => withoutNull(input).trim()).pipe(
   z.string().max(500, "Use up to 500 characters for a title."),
 );
 
-const tags = z.string().max(800).transform(withoutNull).transform((
+const maxTags = 20;
+const maxTagLength = 40;
+export const bookmarkTagsTextLimit = maxTags * maxTagLength + (maxTags - 1) * 2;
+
+export const bookmarkTags = z.string().max(bookmarkTagsTextLimit).transform(
+  withoutNull,
+).transform((
   input,
 ) => [
   ...new Set(
     input.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean),
   ),
 ]).pipe(
-  z.array(z.string().max(40, "Each tag can have up to 40 characters.")).max(
-    20,
+  z.array(
+    z.string().max(maxTagLength, "Each tag can have up to 40 characters."),
+  ).max(
+    maxTags,
     "Use up to 20 tags.",
   ),
 );
@@ -44,12 +52,12 @@ const tags = z.string().max(800).transform(withoutNull).transform((
 export const saveInput = z.object({
   url: bookmarkUrl,
   title: title.optional(),
-  tags: tags.optional(),
+  tags: bookmarkTags.optional(),
 });
 
 export const detailsInput = z.object({
   title: title.optional(),
-  tags,
+  tags: bookmarkTags,
   notes: z.string().trim().max(8000, "Notes can have up to 8,000 characters.")
     .transform(withoutNull),
 });
@@ -73,7 +81,7 @@ export const bulkInput = z.object({
   ids: z.array(bookmarkId).min(1, "Select at least one bookmark.").max(100)
     .transform((ids) => [...new Set(ids)]),
   action: bulkAction,
-  tags,
+  tags: bookmarkTags,
 });
 
 const passageText = z.string().max(2000, "Select up to 2,000 characters.")

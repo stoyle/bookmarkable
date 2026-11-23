@@ -8,6 +8,7 @@ import {
 } from "$app/navigation";
 import { onDestroy, tick } from "svelte";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
+import { bookmarkTagsTextLimit } from "#lib/bookmark-input.ts";
 import SaveLinkDialog from "#lib/SaveLinkDialog.svelte";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
@@ -19,7 +20,7 @@ import { adjacentIndex } from "#lib/shortcuts.ts";
 import { returnBookmark } from "#lib/library-return.ts";
 import Icon from "#lib/Icon.svelte";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
-import { dismissiblePopup } from "#lib/popup-dismissal.ts";
+import { dismissibleBackdrop, dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
   type LibraryFilters,
   libraryQuery,
@@ -36,6 +37,12 @@ let searchInput: HTMLInputElement;
 let bookmarkList = $state<HTMLUListElement>();
 let keyboardInput = false;
 let restoredFocus = $state("");
+let tagDialog: HTMLDialogElement;
+let tagTarget = $state<{ id: string; label: string }>();
+let tagDraft = $state("");
+let tagError = $state("");
+let savingTags = $state(false);
+let tagTrigger: HTMLElement | undefined;
 const returnKey = "bookmarkable-library-return";
 interface ReadingReturn {
   path: string;
@@ -124,6 +131,33 @@ function moveBookmark(step: 1 | -1, arrow = false) {
   return true;
 }
 
+async function editBookmarkTags(id: string, trigger: HTMLElement) {
+  const bookmark = data.bookmarks.find((item) => item.id === id);
+  if (!bookmark || bookmark.trashed_at || tagTarget) return;
+  tagTarget = { id, label: bookmarkTitle(bookmark.title, bookmark.url) };
+  tagTrigger = trigger;
+  tagDraft = bookmark.tags.join(", ");
+  tagError = "";
+  await tick();
+  tagDialog.showModal();
+  tagDialog.querySelector<HTMLInputElement>("#list-bookmark-tags")?.focus();
+}
+
+function editFocusedTags() {
+  const link = bookmarkLinks().find((item) => item === document.activeElement);
+  if (!link?.dataset.bookmarkId || filters.view === "trash") return false;
+  void editBookmarkTags(link.dataset.bookmarkId, link);
+  return true;
+}
+
+function restoreTagFocus() {
+  (tagTrigger?.isConnected ? tagTrigger : searchInput)?.focus({
+    preventScroll: true,
+  });
+  tagTarget = undefined;
+  tagTrigger = undefined;
+}
+
 const shortcuts = {
   "/": () => {
     searchInput.focus();
@@ -132,6 +166,7 @@ const shortcuts = {
   n: () => saveDialog.open(),
   j: () => moveBookmark(1),
   k: () => moveBookmark(-1),
+  t: editFocusedTags,
   ArrowDown: () => moveBookmark(1, true),
   ArrowUp: () => moveBookmark(-1, true),
 };
@@ -357,13 +392,51 @@ function actionUrl(name: string) {
     </header>
 
     <SaveLinkDialog bind:this={saveDialog} action={actionUrl("save")} existingTags={data.tags} />
+    <dialog class="app-dialog" bind:this={tagDialog} aria-labelledby="list-tags-heading"
+      use:dismissibleBackdrop={() => !savingTags} onclose={restoreTagFocus}
+      oncancel={(event) => { if (savingTags) event.preventDefault(); }}>
+      <header class="dialog-heading">
+        <h2 id="list-tags-heading">Edit tags</h2>
+        <button type="button" class="button icon-only" aria-label="Close"
+          disabled={savingTags} onclick={() => tagDialog.close()}><Icon name="close" size={17} /></button>
+      </header>
+      {#if tagTarget}
+        <p>{tagTarget.label}</p>
+        <form method="POST" action={actionUrl("tags")} class="save-form"
+          use:enhance={({ cancel }) => {
+            if (savingTags) return cancel();
+            savingTags = true;
+            tagError = "";
+            return async ({ result, update }) => {
+              try {
+                if (result.type === "failure") {
+                  tagError = typeof result.data?.error === "string"
+                    ? result.data.error : "Could not update tags.";
+                } else {
+                  await update({ reset: false });
+                  if (result.type === "success") tagDialog.close();
+                }
+              } finally {
+                savingTags = false;
+              }
+            };
+          }}>
+          <input type="hidden" name="id" value={tagTarget.id}>
+          <label for="list-bookmark-tags">Tags</label>
+          <TagInput id="list-bookmark-tags" tags={data.tags} bind:value={tagDraft}
+            placeholder="Tags, separated by commas" readonly={savingTags} inline />
+          {#if tagError}<p class="status failure" role="alert">{tagError}</p>{/if}
+          <button class="button primary" disabled={savingTags}>{savingTags ? "Saving…" : "Save tags"}</button>
+        </form>
+      {/if}
+    </dialog>
     <noscript>
       <form method="POST" action={actionUrl("save")} class="save-fallback">
         <label for="save-fallback-url">Article URL</label>
         <input id="save-fallback-url" name="url" type="url" maxlength="4096" required
           value={form && "input" in form ? form.input : ""}>
         <label for="save-fallback-tags">Tags (optional)</label>
-        <input id="save-fallback-tags" name="tags" type="text" maxlength="800"
+        <input id="save-fallback-tags" name="tags" type="text" maxlength={bookmarkTagsTextLimit}
           value={form && "tags" in form ? form.tags : ""}>
         <button class="button primary">Save link</button>
       </form>
@@ -641,7 +714,8 @@ function actionUrl(name: string) {
             </form>
             {/if}
             <BookmarkActions id={bookmark.id} {label}
-              trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl} />
+              trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl}
+              editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
             </div>
           </li>
         {/each}
