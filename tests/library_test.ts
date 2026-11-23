@@ -1,11 +1,24 @@
 import assert from "node:assert/strict";
 import {
+  libraryDestination,
   libraryQuery,
   libraryReturn,
   libraryUrl,
   readLibraryFilters,
 } from "../src/lib/library-url.ts";
 import { canPrefixSearch } from "../src/lib/server/search-query.ts";
+
+Deno.test("main navigation keeps the active destination across filters and feed subpages", () => {
+  const destination = (path: string) =>
+    libraryDestination(new URL(path, "https://bookmarkable.test"));
+  assert.equal(destination("/?view=queue&sort=oldest"), "queue");
+  assert.equal(destination("/?view=library&tag=news"), "library");
+  assert.equal(destination("/?view=trash"), "trash");
+  assert.equal(destination("/feeds?feed=example"), "feeds");
+  assert.equal(destination("/feeds/manage"), "feeds");
+  assert.equal(destination("/capture/iphone"), "more");
+  assert.equal(destination("/admin/inbox"), "more");
+});
 
 Deno.test("live search normalizes input the same way as a library request", () => {
   assert.equal(libraryQuery("  brook\0lyn  "), "brooklyn");

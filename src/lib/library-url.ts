@@ -18,6 +18,16 @@ export function libraryView(value: string | null): LibraryView {
   return value === "queue" || value === "trash" ? value : "library";
 }
 
+export function libraryDestination({ pathname, searchParams }: {
+  pathname: string;
+  searchParams: Pick<URLSearchParams, "get">;
+}) {
+  if (pathname === "/") return libraryView(searchParams.get("view"));
+  return pathname === "/feeds" || pathname.startsWith("/feeds/")
+    ? "feeds"
+    : "more";
+}
+
 export function libraryQuery(value: string) {
   return value.replaceAll("\0", "").trim().slice(0, 300);
 }

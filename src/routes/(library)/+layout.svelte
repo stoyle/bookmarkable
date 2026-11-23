@@ -6,7 +6,11 @@ import Icon from "#lib/Icon.svelte";
 import BrandMark from "#lib/BrandMark.svelte";
 import { openCommandPalette } from "#lib/navigation-commands.ts";
 import ThemePicker from "#lib/ThemePicker.svelte";
-import { libraryUrl, readLibraryFilters } from "#lib/library-url.ts";
+import {
+  libraryDestination,
+  libraryUrl,
+  readLibraryFilters,
+} from "#lib/library-url.ts";
 import { captureBookmarklet } from "#lib/capture-link.ts";
 import { formatDeploymentTime } from "#lib/deployment-time.ts";
 import type { LayoutProps } from "./$types";
@@ -14,6 +18,7 @@ import type { LayoutProps } from "./$types";
 let { children, data }: LayoutProps = $props();
 let libraryPage = $derived(page.url.pathname === "/");
 let filters = $derived(readLibraryFilters(page.url.searchParams));
+let activeDestination = $derived(libraryDestination(page.url));
 let sidebarCollapsed = $state(false);
 let mobileMenuOpen = $state(false);
 let mobileMenu: HTMLDivElement;
@@ -135,22 +140,25 @@ function closeMenuOnEscape(event: KeyboardEvent) {
         aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         onclick={toggleSidebar}><Icon name="sidebar" size={17} /></button>
-      <button type="button" class="button quiet mobile-menu-toggle"
-        bind:this={mobileMenuToggle}
-        aria-expanded={mobileMenuOpen} aria-controls="sidebar-secondary"
-        onclick={toggleMobileMenu}>
-        <Icon name={mobileMenuOpen ? "close" : "menu"} size={18} /> Menu
-      </button>
     </div>
 
-    <nav id="library-navigation" aria-label="Library" class="nav">
+    <div class="sidebar-navigation">
+      <nav id="library-navigation" aria-label="Main navigation" class="nav">
       {#each navigation as item (item.view)}
         {@render destination(item, item.view === "trash")}
       {/each}
+      <button type="button" class="mobile-menu-toggle"
+        class:active={mobileMenuOpen || activeDestination === "trash" || activeDestination === "more"}
+        bind:this={mobileMenuToggle}
+        aria-expanded={mobileMenuOpen} aria-controls="sidebar-secondary"
+        onclick={toggleMobileMenu}>
+        <Icon name={mobileMenuOpen ? "close" : "more"} size={17} />
+        <span>More</span>
+      </button>
     </nav>
 
-    <div id="sidebar-secondary" class="sidebar-secondary"
-      class:mobile-open={mobileMenuOpen} bind:this={mobileMenu}>
+      <div id="sidebar-secondary" class="sidebar-secondary"
+        class:mobile-open={mobileMenuOpen} bind:this={mobileMenu}>
     <nav class="nav sidebar-group mobile-library-secondary" aria-label="More library views">
       {#each navigation.filter(({ view }) => view === "trash") as item (item.view)}
         {@render destination(item)}
@@ -222,6 +230,7 @@ function closeMenuOnEscape(event: KeyboardEvent) {
       </div>
     {/if}
     </div>
+    </div>
   </aside>
 
   <div class="app-content" id="main-content" tabindex="-1">
@@ -230,9 +239,7 @@ function closeMenuOnEscape(event: KeyboardEvent) {
 </div>
 
 {#snippet destination(item: typeof navigation[number], desktopOnly = false)}
-        {@const active = item.view === "feeds"
-          ? page.url.pathname === "/feeds" || page.url.pathname.startsWith("/feeds/")
-          : libraryPage && filters.view === item.view}
+        {@const active = item.view === activeDestination}
         <a class:active class:desktop-library-link={desktopOnly}
   aria-current={active ? "page" : undefined}
   title={sidebarCollapsed ? item.label : undefined}
