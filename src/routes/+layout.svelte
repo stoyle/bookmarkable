@@ -4,6 +4,8 @@ import CommandPalette from "#lib/CommandPalette.svelte";
 import { invalidate } from "$app/navigation";
 import { onMount } from "svelte";
 import { brandFavicon } from "#lib/brand-mark.ts";
+import sansFont from "../lib/fonts/instrument-sans-latin-wght-normal.woff2?url";
+import serifFont from "../lib/fonts/instrument-serif-latin-400-normal.woff2?url";
 import { readTheme, themeKey } from "#lib/theme.ts";
 import "./app.css";
 
@@ -148,6 +150,13 @@ $effect(() => {
   };
 });
 </script>
+
+<svelte:head>
+  <link rel="preload" href={sansFont} as="font" type="font/woff2"
+    crossorigin="anonymous">
+  <link rel="preload" href={serifFont} as="font" type="font/woff2"
+    crossorigin="anonymous">
+</svelte:head>
 
 {@render children()}
 {#if data.signedIn && page.url.pathname !== "/onboarding"}

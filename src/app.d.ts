@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 import type { Account } from "./lib/server/accounts.ts";
 
 declare global {
