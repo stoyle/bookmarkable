@@ -1,6 +1,6 @@
 import { listFeedFolders } from "./feed-folders.ts";
-import type { FeedView } from "../feed-view.ts";
-import type { FeedDay } from "./feed-day.ts";
+import type { FeedStatus } from "../feed-view.ts";
+import type { FeedDateRange } from "./feed-day.ts";
 import { bookmarkDigest } from "./bookmarks.ts";
 import { requestSlots } from "./request-slots.ts";
 import { parseFeed } from "./feed-format.ts";
@@ -28,6 +28,7 @@ interface Item {
   id: string;
   feed_id: string;
   url: string;
+  discussion_url: string | null;
   title: string;
   summary: string;
   displayed_at: Date;
@@ -54,9 +55,9 @@ export async function listFeedSubscriptions() {
 
 export function feedInbox(
   feed: string | null,
-  view: FeedView,
+  status: FeedStatus,
   page: number,
-  day?: FeedDay,
+  day?: FeedDateRange,
   folder: string | null = null,
 ) {
   return withLibraryRead(async () => {
@@ -64,21 +65,21 @@ export function feedInbox(
     const { rows } = await libraryQuery<
       Item & { thumbnail_key: string | null }
     >(
-      `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.read_at, md5(i.thumbnail_url) AS thumbnail_key,
+      `SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.summary, i.read_at, md5(i.thumbnail_url) AS thumbnail_key,
          coalesce(i.published_at, i.discovered_at) AS displayed_at,
          b.id AS bookmark_id, b.read_at AS bookmark_read_at,
          b.trashed_at AS bookmark_trashed_at
        FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
        LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
          AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
-       WHERE ($1::uuid IS NULL OR i.feed_id = $1) AND (NOT $2::boolean OR i.read_at IS NULL)
-         AND ($5::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $5
-           AND coalesce(i.published_at, i.discovered_at) < $6::timestamptz)
+       WHERE ($1::uuid IS NULL OR i.feed_id = $1) AND ($2::text = 'all' OR (i.read_at IS NULL) = ($2 = 'unread'))
+         AND ($5::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $5)
+         AND ($6::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $6)
          AND ($7::text IS NULL OR coalesce(f.folder_id::text, 'unfiled') = $7)
        ORDER BY displayed_at DESC, i.id DESC LIMIT $3 OFFSET $4`,
       [
         feed,
-        view === "unread",
+        status,
         pageSize + 1,
         (page - 1) * pageSize,
         day?.start ?? null,
@@ -198,7 +199,7 @@ export async function feedUnreadCount() {
 
 export async function markAllFeedItemsRead(
   feed: string | null,
-  day?: FeedDay,
+  day?: FeedDateRange,
   folder: string | null = null,
 ) {
   const { rowCount } = await libraryQuery(
@@ -206,8 +207,8 @@ export async function markAllFeedItemsRead(
      FROM feed_subscriptions f
      WHERE i.feed_id = f.id AND i.read_at IS NULL
        AND ($1::uuid IS NULL OR i.feed_id = $1)
-       AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $2
-         AND coalesce(i.published_at, i.discovered_at) < $3::timestamptz)
+       AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $2)
+           AND ($3::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $3)
        AND ($4::text IS NULL OR coalesce(f.folder_id::text, 'unfiled') = $4)`,
     [feed, day?.start ?? null, day?.end ?? null, folder],
   );
@@ -288,6 +289,7 @@ async function refreshFeed(
     item_key: bookmarkDigest(entry.key).toString("hex"),
     url_digest: bookmarkDigest(entry.url).toString("hex"),
     url: entry.url,
+    discussion_url: entry.discussionUrl,
     title: entry.title,
     summary: entry.summary,
     reader_text: entry.readerText,
@@ -301,16 +303,20 @@ async function refreshFeed(
          next_refresh_at = now() + interval '15 minutes', refresh_error = NULL
        WHERE id = $1 AND next_refresh_at = $2::timestamptz RETURNING id
      )
-     INSERT INTO feed_items (feed_id, item_key, url, url_digest, title, summary, reader_text, thumbnail_url, published_at)
-     SELECT f.id, decode(i.item_key, 'hex'), i.url, decode(i.url_digest, 'hex'), i.title, i.summary, i.reader_text, i.thumbnail_url, i.published_at
+     INSERT INTO feed_items (feed_id, item_key, url, url_digest, discussion_url, title, summary, reader_text, thumbnail_url, published_at)
+     SELECT f.id, decode(i.item_key, 'hex'), i.url, decode(i.url_digest, 'hex'),
+       i.discussion_url, i.title, i.summary, i.reader_text, i.thumbnail_url, i.published_at
      FROM refreshed f CROSS JOIN jsonb_to_recordset($7::jsonb) AS i (
-       item_key text, url text, url_digest text, title text, summary text, reader_text text, thumbnail_url text, published_at timestamptz
+       item_key text, url text, url_digest text, discussion_url text, title text, summary text,
+       reader_text text, thumbnail_url text, published_at timestamptz
      )
      ON CONFLICT (feed_id, item_key) DO UPDATE SET url = excluded.url, url_digest = excluded.url_digest,
-       title = excluded.title, summary = excluded.summary, reader_text = excluded.reader_text,
+       discussion_url = excluded.discussion_url, title = excluded.title, summary = excluded.summary, reader_text = excluded.reader_text,
        thumbnail_url = excluded.thumbnail_url, published_at = excluded.published_at
-     WHERE (feed_items.url, feed_items.title, feed_items.summary, feed_items.reader_text, feed_items.thumbnail_url, feed_items.published_at)
-       IS DISTINCT FROM (excluded.url, excluded.title, excluded.summary, excluded.reader_text, excluded.thumbnail_url, excluded.published_at)`,
+     WHERE (feed_items.url, feed_items.discussion_url, feed_items.title, feed_items.summary,
+         feed_items.reader_text, feed_items.thumbnail_url, feed_items.published_at)
+       IS DISTINCT FROM (excluded.url, excluded.discussion_url, excluded.title, excluded.summary,
+         excluded.reader_text, excluded.thumbnail_url, excluded.published_at)`,
     [
       feed.id,
       feed.lease,
@@ -369,29 +375,32 @@ interface ReadingItem extends Item {
 export async function feedReadingItem(
   id: string,
   feed: string | null,
-  day?: FeedDay,
+  day?: FeedDateRange,
   folder: string | null = null,
+  status: FeedStatus = "unread",
 ) {
   const { rows } = await libraryQuery<ReadingItem>(
-    `SELECT i.id, i.feed_id, i.title, i.url, i.summary, i.reader_text, i.read_at,
+    `SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.summary, i.reader_text, i.read_at,
        coalesce(i.published_at, i.discovered_at) AS displayed_at,
        f.title AS feed_title, f.url AS feed_url,
        b.id AS bookmark_id, b.read_at AS bookmark_read_at,
        b.trashed_at AS bookmark_trashed_at,
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
          WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
+           AND ($6::text <> 'read' OR j.read_at IS NOT NULL)
            AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
-           AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3
-             AND coalesce(j.published_at, j.discovered_at) < $4::timestamptz)
+           AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3)
+           AND ($4::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) < $4)
            AND (coalesce(j.published_at, j.discovered_at), j.id)
              > (coalesce(i.published_at, i.discovered_at), i.id)
          ORDER BY coalesce(j.published_at, j.discovered_at), j.id
          LIMIT 1) AS previous_id,
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
-         WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id) AND j.read_at IS NULL
+         WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
+           AND ($6::text = 'all' OR (j.read_at IS NULL) = ($6 = 'unread'))
            AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
-           AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3
-             AND coalesce(j.published_at, j.discovered_at) < $4::timestamptz)
+           AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3)
+           AND ($4::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) < $4)
            AND (coalesce(j.published_at, j.discovered_at), j.id)
              < (coalesce(i.published_at, i.discovered_at), i.id)
          ORDER BY coalesce(j.published_at, j.discovered_at) DESC, j.id DESC
@@ -400,7 +409,7 @@ export async function feedReadingItem(
      LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
        AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
      WHERE i.id = $1 AND ($2::uuid IS NULL OR i.feed_id = $2)`,
-    [id, feed, day?.start ?? null, day?.end ?? null, folder],
+    [id, feed, day?.start ?? null, day?.end ?? null, folder, status],
   );
   return rows[0];
 }

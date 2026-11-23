@@ -3,8 +3,8 @@ import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
 import { opmlFileError } from "#lib/import-file.ts";
-import { feedView, setFeedView } from "#lib/feed-view.ts";
-import { feedDay } from "#lib/server/feed-day.ts";
+import { readFeedFilters, setFeedFilters } from "#lib/feed-view.ts";
+import { feedDateRange } from "#lib/server/feed-day.ts";
 import {
   setFeedUnreadBadge,
   showFeedUnreadBadge,
@@ -36,33 +36,31 @@ import type { Actions, PageServerLoad } from "./$types";
 
 function feedSelection(url: URL) {
   const feed = bookmarkId.safeParse(url.searchParams.get("feed")).data ?? null;
-  const view = feedView(url.searchParams.get("view"));
-  const day = view === "today"
-    ? feedDay(url.searchParams.get("tz"))
-    : undefined;
+  const { status, date } = readFeedFilters(url.searchParams);
   return {
     feed,
     folder: feedFolder(url.searchParams.get("folder")),
-    view,
-    day,
+    status,
+    date,
+    day: feedDateRange(date, url.searchParams.get("tz")),
   };
 }
 
 export const load: PageServerLoad = async ({ url, depends, cookies }) => {
   depends("app:feeds", "app:library");
-  const { feed, view, day, folder } = feedSelection(url);
+  const { feed, status, date, day, folder } = feedSelection(url);
   const requested = Number(url.searchParams.get("page"));
   const page = Number.isSafeInteger(requested)
     ? Math.min(Math.max(requested, 1), 1000)
     : 1;
-  const inbox = await feedInbox(feed, view, page, day, folder);
+  const inbox = await feedInbox(feed, status, page, day, folder);
   if (
     (feed && !inbox.subscriptions.some(({ id }) => id === feed)) ||
     (folder && folder !== "unfiled" &&
       !inbox.folders.some(({ id }) => id === folder))
   ) {
     const context = new URLSearchParams();
-    setFeedView(context, view);
+    setFeedFilters(context, status, date);
     if (day && day.zone !== "UTC") context.set("tz", day.zone);
     redirect(303, context.size ? `/feeds?${context}` : "/feeds");
   }
@@ -70,7 +68,8 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     ...inbox,
     feed,
     folder,
-    view,
+    status,
+    date,
     page,
     timeZone: day?.zone,
     showUnreadBadge: showFeedUnreadBadge(cookies),
@@ -145,18 +144,27 @@ export const actions: Actions = {
   },
 
   markAll: async ({ url }) => {
-    const { feed, view, day, folder } = feedSelection(url);
+    const { feed, status, date, day, folder } = feedSelection(url);
     if (url.searchParams.has("feed") && !feed) {
       return fail(400, { error: "Choose a valid feed." });
     }
     const requestedView = url.searchParams.get("view");
-    if (requestedView !== null && requestedView !== view) {
+    if (
+      requestedView !== null && requestedView !== status &&
+      requestedView !== "today"
+    ) {
       return fail(400, { error: "Choose a valid feed view." });
+    }
+    const requestedDate = url.searchParams.get("date");
+    if (requestedDate !== null && requestedDate !== date) {
+      return fail(400, { error: "Choose a valid feed date filter." });
     }
     if (url.searchParams.has("folder") && !folder) {
       return fail(400, { error: "Choose a valid folder." });
     }
-    const marked = await markAllFeedItemsRead(feed, day, folder);
+    const marked = status === "read"
+      ? 0
+      : await markAllFeedItemsRead(feed, day, folder);
     if (Number(url.searchParams.get("page")) > 1) {
       url.searchParams.delete("/markAll");
       url.searchParams.delete("page");

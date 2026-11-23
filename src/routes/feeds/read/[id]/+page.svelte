@@ -238,7 +238,7 @@ $effect(() => {
   <div class="reader-actions">
     <ReaderAssetsPicker action={assetAction} {mode}
       filtering={data.trackerFiltering} toolbar bind:element={modePicker} />
-    <ReaderNeighbors previous={previousItem} next={nextItem} feed />
+    <ReaderNeighbors previous={previousItem} next={nextItem} feed nextUnread={data.status === "unread"} />
     <ShortcutHelp actions={shortcuts} feedReader mobilePalette {frame} />
   </div>
 </nav>
@@ -323,7 +323,7 @@ $effect(() => {
 </main>
 
 {/if}
-<ReaderNeighbors previous={previousItem} next={nextItem} feed mobile />
+<ReaderNeighbors previous={previousItem} next={nextItem} feed nextUnread={data.status === "unread"} mobile />
 </div>
 
 {#snippet feedExcerpt()}
@@ -343,10 +343,16 @@ $effect(() => {
           <Icon name="rss" size={17} /><span>Show feed text</span>
         </a>
       {/if}
-      <a class="button quiet feed-original-link" href={data.item.url} target="_blank" rel="noreferrer" bind:this={originalLink}
+      <a class="button quiet feed-external-link" href={data.item.url} target="_blank" rel="noreferrer" bind:this={originalLink}
         aria-label="Open original" title="Open original" aria-keyshortcuts="O">
         <Icon name="external" size={17} /><span>Open original</span>
       </a>
+      {#if data.item.discussion_url}
+        <a class="button quiet feed-external-link" href={data.item.discussion_url} target="_blank" rel="noreferrer"
+          aria-label="Open discussion" title="Open discussion">
+          <Icon name="discussion" size={17} /><span>Open discussion</span>
+        </a>
+      {/if}
       {#if data.item.bookmark_id}
         {@const savedLabel = data.item.bookmark_trashed_at ? "In Trash" : data.item.bookmark_read_at ? "In Library" : "In Read later"}
         <a class="button quiet" href={readerUrl(data.item.bookmark_id, "/")} data-sveltekit-reload aria-label={savedLabel} title={savedLabel}>
@@ -413,7 +419,7 @@ $effect(() => {
   flex-wrap: wrap;
   gap: 6px;
 }
-.feed-reader-actions .button:not(.feed-original-link) > :global(svg) {
+.feed-reader-actions .button:not(.feed-external-link) > :global(svg) {
   display: none;
 }
 @media (max-width: 700px) {
@@ -434,8 +440,14 @@ $effect(() => {
   .feed-reader-actions .button > span {
     display: none;
   }
-  .feed-reader-actions .button:not(.feed-original-link) > :global(svg) {
+  .feed-reader-actions .button:not(.feed-external-link) > :global(svg) {
     display: block;
+  }
+}
+@media (max-width: 342px) {
+  .feed-reader-actions,
+  .feed-reader-actions form {
+    gap: 4px;
   }
 }
 .feed-excerpt {

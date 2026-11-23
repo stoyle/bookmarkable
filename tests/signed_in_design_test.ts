@@ -27,5 +27,29 @@ Deno.test("compact feed actions keep accessible names when their captions are hi
     feed,
     /aria-label=\{item\.read_at \? "Mark unread" : "Mark read"\}/,
   );
+  for (
+    const [field, label] of [
+      ["url", "Open original"],
+      ["discussion_url", "Open discussion"],
+    ]
+  ) {
+    assert.match(
+      feed,
+      new RegExp(
+        `href=\\{item\\.${field}\\} target="_blank"[^>]*aria-label="${label}"`,
+      ),
+    );
+  }
   assert.match(feed, /\.feed-actions \.button \{\s*min-height: 44px/);
+});
+
+Deno.test("the unsubscribe confirmation replaces its trigger and can be canceled", async () => {
+  const manage = await Deno.readTextFile(
+    new URL(
+      "../src/routes/(library)/feeds/manage/+page.svelte",
+      import.meta.url,
+    ),
+  );
+  assert.match(manage, /\.remove-feed\[open\] > summary \{\s*display: none/);
+  assert.match(manage, /type="button" onclick=\{cancelUnsubscribe\}>Cancel/);
 });

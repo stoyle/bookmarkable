@@ -3,18 +3,24 @@ let {
   previous,
   next,
   feed = false,
+  nextUnread = true,
   mobile = false,
 }: {
   previous: string | null;
   next: string | null;
   feed?: boolean;
+  nextUnread?: boolean;
   mobile?: boolean;
 } = $props();
 
 const previousLabel = $derived(
   feed ? "Previous feed item" : "Previous article",
 );
-const nextLabel = $derived(feed ? "Next unread feed item" : "Next article");
+const nextLabel = $derived(
+  feed
+    ? (nextUnread ? "Next unread feed item" : "Next feed item")
+    : "Next article",
+);
 </script>
 
 {#if previous || next}
@@ -32,7 +38,7 @@ const nextLabel = $derived(feed ? "Next unread feed item" : "Next article");
       <a class="button reader-neighbor-next" class:icon-only={!mobile} class:quiet={mobile} href={next}
         aria-label={nextLabel} title={nextLabel} aria-keyshortcuts="N ArrowRight"
         data-sveltekit-preload-data="tap">
-        {#if mobile}<span>{feed ? "Next unread" : "Next"}</span>{/if}
+        {#if mobile}<span>{feed && nextUnread ? "Next unread" : "Next"}</span>{/if}
         <span class="reader-chevron" aria-hidden="true"></span>
       </a>
     {/if}

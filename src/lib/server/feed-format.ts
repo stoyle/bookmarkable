@@ -14,6 +14,7 @@ const mediaNamespace = "http://search.yahoo.com/mrss/";
 export interface FeedEntry {
   key: string;
   url: string;
+  discussionUrl: string | null;
   title: string;
   summary: string;
   readerText: string;
@@ -117,6 +118,30 @@ function feedContent(
 
 function imageEnclosure(node: Element) {
   return node.getAttribute("type")?.trim().toLowerCase().startsWith("image/");
+}
+
+function feedDiscussion(
+  item: Element,
+  atom: boolean,
+  source: string,
+  article: string,
+) {
+  if (atom) {
+    for (const link of children(item, "link")) {
+      const type = link.getAttribute("type")?.split(";")[0].trim()
+        .toLowerCase();
+      if (
+        link.getAttribute("rel") !== "replies" ||
+        (type && type !== "text/html" && type !== "application/xhtml+xml")
+      ) continue;
+      const url = entryUrl(link.getAttribute("href"), link, source);
+      if (url && url !== article) return url;
+    }
+    return null;
+  }
+  const comments = field(item, "comments");
+  const url = comments && entryUrl(comments.textContent, comments, source);
+  return url && url !== article ? url : null;
 }
 
 function feedMedia(item: Element, atom: boolean, source: string) {
@@ -269,6 +294,7 @@ export function parseFeed(source: Buffer, url: string) {
       entries.push({
         key,
         url: target,
+        discussionUrl: feedDiscussion(child, atom, url, target),
         title: compact(value(child, "title") || target, 500),
         ...feedText(child, atom, target, url),
         publishedAt: Number.isFinite(date)

@@ -16,6 +16,17 @@ const checkDate = new Intl.DateTimeFormat("en", {
   timeStyle: "short",
   timeZone: "UTC",
 });
+
+function focusUnsubscribeConfirmation(event: ToggleEvent & { currentTarget: HTMLDetailsElement }) {
+  if (event.currentTarget.open) event.currentTarget.querySelector("button")?.focus();
+}
+
+function cancelUnsubscribe(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+  const confirmation = event.currentTarget.closest("details");
+  if (!confirmation) return;
+  confirmation.open = false;
+  confirmation.querySelector("summary")?.focus();
+}
 </script>
 
 <svelte:head>
@@ -64,6 +75,7 @@ const checkDate = new Intl.DateTimeFormat("en", {
   <section>
     <h2>Subscriptions</h2>
     {#if data.subscriptions.length}
+      <p class="feed-check-schedule">Automatic checks run about every 15 minutes while a signed-in Bookmarkable tab is visible.</p>
       <form id="move-feeds" method="POST" action="?/move" class="utility-nav folder-form" use:enhance>
         <ChoicePicker name="folder" label="Destination folder" options={destinations} value="unfiled"
           searchPlaceholder={destinations.length > 8 ? "Find a folder" : undefined} />
@@ -72,6 +84,7 @@ const checkDate = new Intl.DateTimeFormat("en", {
       <ul class="feed-list">
         {#each data.subscriptions as feed (feed.id)}
           {@const title = feed.title || new URL(feed.url).hostname}
+          {@const lastCheck = feed.last_attempted_at ?? feed.refreshed_at}
           <li>
             <input type="checkbox" form="move-feeds" name="feed" value={feed.id}
               aria-label={`Select ${title} to move`}>
@@ -82,8 +95,8 @@ const checkDate = new Intl.DateTimeFormat("en", {
               </div>
               <small>{feed.url}</small>
               <small>{(feed.folder_id && names.get(feed.folder_id)) || "Unfiled"} · {feed.items} {feed.items === 1 ? "item" : "items"} · {feed.unread} unread</small>
-              {#if feed.last_attempted_at}
-                <small>Last checked <time datetime={feed.last_attempted_at.toISOString()}>{checkDate.format(feed.last_attempted_at)} UTC</time></small>
+              {#if lastCheck}
+                <small>Last checked <time datetime={lastCheck.toISOString()}>{checkDate.format(lastCheck)} UTC</time></small>
               {:else}
                 <small>Waiting for the first check</small>
               {/if}
@@ -94,12 +107,15 @@ const checkDate = new Intl.DateTimeFormat("en", {
                 {/if}
               {/if}
             </div>
-            <details class="remove-feed" use:dismissiblePopup>
+            <details class="remove-feed" use:dismissiblePopup ontoggle={focusUnsubscribeConfirmation}>
               <summary class="button quiet" aria-label={`Unsubscribe from ${title}`}>Unsubscribe</summary>
               <form method="POST" action="?/unsubscribe" use:enhance>
                 <input type="hidden" name="feed" value={feed.id}>
                 <p>Unsubscribing removes this feed and its items from Feeds. Saved bookmarks stay in your library.</p>
-                <button class="button quiet">Confirm unsubscribe</button>
+                <div class="utility-nav">
+                  <button class="button quiet" type="button" onclick={cancelUnsubscribe}>Cancel</button>
+                  <button class="button quiet">Confirm unsubscribe</button>
+                </div>
               </form>
             </details>
           </li>
@@ -181,8 +197,15 @@ const checkDate = new Intl.DateTimeFormat("en", {
 .feed-description small {
   display: block;
 }
+.feed-check-schedule {
+  color: var(--muted);
+  font-size: 13px;
+}
 .remove-feed[open] {
   grid-column: 2 / -1;
+}
+.remove-feed[open] > summary {
+  display: none;
 }
 .remove-feed p {
   margin-block: 6px;

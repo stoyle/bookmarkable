@@ -1,8 +1,8 @@
 import { error } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
-import { feedView, setFeedView } from "#lib/feed-view.ts";
-import { feedDay } from "#lib/server/feed-day.ts";
+import { readFeedFilters, setFeedFilters } from "#lib/feed-view.ts";
+import { feedDateRange } from "#lib/server/feed-day.ts";
 import { layoutForReaderMode } from "#lib/reader-style.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
 import { feedReadingItem } from "#lib/server/feeds.ts";
@@ -21,17 +21,15 @@ export const load: PageServerLoad = async (
   if (!id.success) error(404, "Feed item not found.");
   const feed = bookmarkId.safeParse(url.searchParams.get("feed")).data ?? null;
   const folder = feedFolder(url.searchParams.get("folder"));
-  const view = feedView(url.searchParams.get("view"));
-  const day = view === "today"
-    ? feedDay(url.searchParams.get("tz"))
-    : undefined;
-  const item = await feedReadingItem(id.data, feed, day, folder);
+  const { status, date } = readFeedFilters(url.searchParams);
+  const day = feedDateRange(date, url.searchParams.get("tz"));
+  const item = await feedReadingItem(id.data, feed, day, folder, status);
   if (!item) error(404, "Feed item not found.");
 
   const context = new URLSearchParams();
   if (feed) context.set("feed", feed);
   if (folder) context.set("folder", folder);
-  setFeedView(context, view);
+  setFeedFilters(context, status, date);
   if (day && day.zone !== "UTC") context.set("tz", day.zone);
   const page = Number(url.searchParams.get("page"));
   if (Number.isSafeInteger(page) && page > 1 && page <= 1000) {
@@ -45,6 +43,7 @@ export const load: PageServerLoad = async (
   }
   return {
     item,
+    status,
     timeZone: day?.zone,
     back,
     context: context.size ? `?${context}` : "",

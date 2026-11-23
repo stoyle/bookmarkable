@@ -32,6 +32,7 @@ let { name, size = 20 }: {
     | "health"
     | "info"
     | "compare"
+    | "discussion"
     | "quote"
     | "note"
     | "more";
@@ -100,6 +101,8 @@ let { name, size = 20 }: {
     <path d="M4 7h16m-3-3 3 3-3 3M20 17H4m3-3-3 3 3 3" />
   {:else if name === "quote"}
     <path d="M10 8H6a2 2 0 0 0-2 2v5h5v-3H6m14-4h-4a2 2 0 0 0-2 2v5h5v-3h-3" />
+  {:else if name === "discussion"}
+    <path d="M7 17l-3 3V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3zm1-8h8m-8 4h5" />
   {:else if name === "note"}
     <path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8 8h8m-8 4h6" />
   {:else if name === "tag"}

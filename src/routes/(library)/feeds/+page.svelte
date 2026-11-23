@@ -3,7 +3,14 @@ import { onMount } from "svelte";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { afterNavigate } from "$app/navigation";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
-import { type FeedView, setFeedView } from "#lib/feed-view.ts";
+import {
+  type FeedDate,
+  feedDates,
+  type FeedStatus,
+  feedStatuses,
+  nextFeedFilter,
+  setFeedFilters,
+} from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
 import { opmlFileAccept, opmlFileError } from "#lib/import-file.ts";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
@@ -57,14 +64,27 @@ let unreadCount = $derived(
   source?.unread ??
     scopedFeeds.reduce((total, feed) => total + feed.unread, 0),
 );
+const statusLabels: Record<FeedStatus, string> = {
+  unread: "Unread",
+  read: "Read",
+  all: "Any status",
+};
+const dateLabels: Record<FeedDate, string> = {
+  any: "Any date",
+  today: "New today",
+  earlier: "Before today",
+};
+let filters = $derived({ status: data.status, date: data.date });
+let nextStatus = $derived(nextFeedFilter(feedStatuses, data.status));
+let nextDate = $derived(nextFeedFilter(feedDates, data.date));
 let issues = $derived(
   (source ? [source] : scopedFeeds).filter((feed) => feed.refresh_error),
 );
 let latestCheck = $derived(scopedFeeds.reduce<Date | null>((latest, feed) => {
-  const attempted = feed.last_attempted_at;
+  const attempted = feed.last_attempted_at ?? feed.refreshed_at;
   return attempted && (!latest || attempted > latest) ? attempted : latest;
 }, null));
-let refreshTime = $derived(source ? source.last_attempted_at : latestCheck);
+let refreshTime = $derived(source ? source.last_attempted_at ?? source.refreshed_at : latestCheck);
 const checkDate = new Intl.DateTimeFormat("en", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -119,7 +139,7 @@ let date = $derived(
 );
 
 function parameters(
-  view = data.view,
+  selection = filters,
   page = data.page,
   feed = data.feed,
   folder = data.folder,
@@ -127,8 +147,8 @@ function parameters(
   const params = new URLSearchParams();
   if (feed) params.set("feed", feed);
   if (folder) params.set("folder", folder);
-  setFeedView(params, view);
-  if (view === "today") {
+  setFeedFilters(params, selection.status, selection.date);
+  if (selection.date !== "any") {
     const zone = data.timeZone ?? browserTimeZone;
     if (zone !== "UTC") params.set("tz", zone);
   }
@@ -137,12 +157,12 @@ function parameters(
 }
 
 function filtersUrl(
-  view: FeedView,
+  selection: { status: FeedStatus; date: FeedDate },
   page: number,
   feed = data.feed,
   folder = data.folder,
 ) {
-  const query = parameters(view, page, feed, folder);
+  const query = parameters(selection, page, feed, folder);
   return query ? `/feeds?${query}` : "/feeds";
 }
 
@@ -193,7 +213,7 @@ function rememberPosition(event: MouseEvent) {
     sessionStorage.setItem(
       scrollKey,
       JSON.stringify({
-        url: filtersUrl(data.view, data.page),
+        url: filtersUrl(filters, data.page),
         top: window.scrollY,
       }),
     );
@@ -227,7 +247,7 @@ function rememberPosition(event: MouseEvent) {
               {#if data.showUnreadBadge}<Icon name="check" size={16} />{/if}
             </button>
           </form>
-          {#if unreadCount}
+          {#if unreadCount && data.status !== "read"}
             <details class="feed-bulk" bind:this={bulkMenu} use:dismissiblePopup>
               <summary class="button quiet">Mark all read</summary>
               <form class="feed-confirmation" method="POST" action={action("markAll")}
@@ -238,7 +258,7 @@ function rememberPosition(event: MouseEvent) {
                     closeFeedOptions();
                   }
                 }}>
-                <p>Mark all unread items{data.view === "today" ? " from today" : ""}
+                <p>Mark all unread items{data.date === "today" ? " from today" : data.date === "earlier" ? " from before today" : ""}
                   {source ? ` in ${sources.get(source.id)}` : folderName ? ` in ${folderName}` : " across all feeds"} as read?</p>
                 <button class="button primary">Mark all read</button>
               </form>
@@ -311,14 +331,24 @@ function rememberPosition(event: MouseEvent) {
           searchPlaceholder={feedOptions.length > 8 ? "Find a feed or folder" : undefined}
           hrefFor={(choice) => {
             const [kind, id] = choice.split(":");
-            return filtersUrl(data.view, 1, kind === "feed" ? id : null, kind === "folder" ? id : null);
+            return filtersUrl(filters, 1, kind === "feed" ? id : null, kind === "folder" ? id : null);
           }} />
       </div>
       <ReaderAssetsPicker action={action("readerAssets")} mode={data.assetMode} filtering={data.trackerFiltering} />
-      <nav aria-label="Feed reading state" class="feed-filters">
-        <a class="button quiet" href={filtersUrl("unread", 1)} aria-current={data.view === "unread" ? "page" : undefined}>Unread ({unreadCount})</a>
-        <a class="button quiet" href={filtersUrl("all", 1)} aria-current={data.view === "all" ? "page" : undefined}>All items</a>
-        <a class="button quiet" href={filtersUrl("today", 1)} aria-current={data.view === "today" ? "page" : undefined}>New today</a>
+      <nav aria-label="Feed filters" class="feed-filters">
+        <a class="button quiet" class:active={data.status !== "all"}
+          href={filtersUrl({ ...filters, status: nextStatus }, 1)}
+          aria-label={`Reading status: ${statusLabels[data.status]}, ${unreadCount} unread. Change to ${statusLabels[nextStatus]}`}
+          title={`Change to ${statusLabels[nextStatus]}`}>
+          <span>{statusLabels[data.status]}</span><span class="unread-badge">{unreadCount}</span>
+          <Icon name="compare" size={14} />
+        </a>
+        <a class="button quiet" class:active={data.date !== "any"}
+          href={filtersUrl({ ...filters, date: nextDate }, 1)}
+          aria-label={`Date: ${dateLabels[data.date]}. Change to ${dateLabels[nextDate]}`}
+          title={`Change to ${dateLabels[nextDate]}`}>
+          <span>{dateLabels[data.date]}</span><Icon name="compare" size={14} />
+        </a>
       </nav>
     </div>
 
@@ -331,15 +361,14 @@ function rememberPosition(event: MouseEvent) {
         <div class="feed-refresh-summary">
           <p>
             {#if refreshTime}
-              {source ? "Last checked" : "Latest check"} <time datetime={refreshTime.toISOString()}>{checkDate.format(refreshTime)} UTC</time>
+              Checked <time datetime={refreshTime.toISOString()}>{checkDate.format(refreshTime)} UTC</time>
             {:else}
               Waiting for the first check…
             {/if}
-            <small>Automatic checks run about every 15 minutes while a signed-in Bookmarkable tab is visible.</small>
           </p>
           {#if !source?.refresh_error}
             <form method="POST" action={action("refresh")} use:enhance={refreshForm}>
-              <button class="button quiet" disabled={refreshing}>{source ? "Refresh feed" : "Check due feeds"}</button>
+              <button class="button quiet" disabled={refreshing}>{source ? "Refresh feed" : "Check feeds"}</button>
             </form>
           {/if}
         </div>
@@ -360,23 +389,6 @@ function rememberPosition(event: MouseEvent) {
               </li>
             {/each}
           </ul>
-        {/if}
-        {#if !source}
-          <details>
-            <summary>Feed check times</summary>
-            <ul class="feed-refresh-list">
-              {#each scopedFeeds as feed (feed.id)}
-                <li>
-                  <a href={filtersUrl(data.view, 1, feed.id, data.folder)}>{sources.get(feed.id)}</a>
-                  {#if feed.last_attempted_at}
-                    <time datetime={feed.last_attempted_at.toISOString()}>{checkDate.format(feed.last_attempted_at)} UTC</time>
-                  {:else}
-                    <small>Waiting for the first check</small>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          </details>
         {/if}
         {#if refreshing}<small role="status">Checking feeds…</small>{/if}
         {#if form?.refreshMessage}<p class="status" role="status">{form.refreshMessage}</p>{/if}
@@ -400,6 +412,16 @@ function rememberPosition(event: MouseEvent) {
                 data-sveltekit-reload onclick={rememberPosition}>{item.title}</a></h2>
               {#if item.summary}<p>{item.summary}</p>{/if}
               <div class="utility-nav feed-actions">
+                <a class="button quiet feed-external-link" href={item.url} target="_blank" rel="noreferrer"
+                  aria-label="Open original" title="Open original">
+                  <Icon name="external" size={17} /><span>Open original</span>
+                </a>
+                {#if item.discussion_url}
+                  <a class="button quiet feed-external-link" href={item.discussion_url} target="_blank" rel="noreferrer"
+                    aria-label="Open discussion" title="Open discussion">
+                    <Icon name="discussion" size={17} /><span>Open discussion</span>
+                  </a>
+                {/if}
                 {#if item.bookmark_id}
                   {@const savedLabel = item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
                   <a class="button quiet" href={readerUrl(item.bookmark_id, "/")}>
@@ -430,12 +452,14 @@ function rememberPosition(event: MouseEvent) {
         {/each}
       </ul>
     {:else}
-      <p class="feed-empty">{data.view === "unread" ? "No unread items." : data.view === "today" ? "No new items today." : "No feed items yet."}</p>
+      <p class="feed-empty">
+        No {data.status === "all" ? "" : `${data.status} `}items{data.date === "today" ? " today" : data.date === "earlier" ? " from before today" : ""}.
+      </p>
     {/if}
     {#if data.page > 1 || data.hasNext}
       <nav class="utility-nav" aria-label="Feed pages">
-        {#if data.page > 1}<a class="button quiet" href={filtersUrl(data.view, data.page - 1)}>Previous</a>{/if}
-        {#if data.hasNext}<a class="button quiet" href={filtersUrl(data.view, data.page + 1)}>Next</a>{/if}
+        {#if data.page > 1}<a class="button quiet" href={filtersUrl(filters, data.page - 1)}>Previous</a>{/if}
+        {#if data.hasNext}<a class="button quiet" href={filtersUrl(filters, data.page + 1)}>Next</a>{/if}
       </nav>
     {/if}
   {:else}
@@ -548,7 +572,7 @@ function rememberPosition(event: MouseEvent) {
   .feed-filters {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .feed-filters .button {
     padding-inline: 4px;
@@ -562,8 +586,13 @@ function rememberPosition(event: MouseEvent) {
 .feed-picker :global(.choice-panel) {
   inset-inline: 0 auto;
 }
-.feed-controls a[aria-current="page"] {
+.feed-filters .active {
   background: var(--nav-active);
+}
+.feed-filters .unread-badge {
+  margin-inline-start: 0;
+  background: var(--green);
+  color: var(--primary-ink);
 }
 .feed-refresh {
   display: grid;
@@ -572,7 +601,12 @@ function rememberPosition(event: MouseEvent) {
   color: var(--muted);
   font-size: 13px;
 }
-.feed-refresh-summary,
+.feed-refresh-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
 .feed-refresh-list li {
   display: flex;
   flex-wrap: wrap;
@@ -594,12 +628,6 @@ function rememberPosition(event: MouseEvent) {
   padding: 0;
   margin: 0;
   list-style: none;
-}
-.feed-refresh details summary {
-  cursor: pointer;
-}
-.feed-refresh details .feed-refresh-list {
-  margin-block-start: 8px;
 }
 @media (max-width: 700px) {
   .feed-refresh .button {
@@ -672,12 +700,12 @@ function rememberPosition(event: MouseEvent) {
   .feed-actions .button {
     min-height: 44px;
   }
-  .feed-actions button.button {
+  .feed-actions :is(button.button, .feed-external-link) {
     width: 44px;
     justify-content: center;
     padding: 0;
   }
-  .feed-actions button.button > span {
+  .feed-actions :is(button.button, .feed-external-link) > span {
     display: none;
   }
 }

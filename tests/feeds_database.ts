@@ -56,6 +56,7 @@ const refresh = () =>
       source: Buffer.from(
         `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>Example</title>
       <item><guid>stable-one</guid><title>Story ${requests}</title><link>${article}</link>
+      <comments>/discussion-${requests}</comments>
       <description>Short description</description>
       <enclosure type="image/jpeg" url="/photo-${requests}.jpg"/><content:encoded><![CDATA[<p>Full feed entry ${requests}.</p>]]></content:encoded></item>
       <item><guid>stable-two</guid><title>Another story</title><link>${secondArticle}</link></item>
@@ -90,6 +91,14 @@ try {
     assert.equal((await feedReadingItem(older.id, id))?.previous_id, newer.id);
     assert.equal((await feedReadingItem(newer.id, id))?.bookmark_id, null);
     const entry = inbox.items.find((item) => item.url === article)!;
+    assert.equal(
+      entry.discussion_url,
+      "https://feeds.example.org/discussion-1",
+    );
+    assert.equal(
+      (await feedReadingItem(entry.id, id))?.discussion_url,
+      entry.discussion_url,
+    );
     assert.equal(entry.summary, "Short description");
     assert.ok(entry.thumbnail_key);
     assert.equal(
@@ -177,6 +186,10 @@ try {
     )!;
     assert.equal(updated.title, "Story 2");
     assert.equal(
+      updated.discussion_url,
+      "https://feeds.example.org/discussion-2",
+    );
+    assert.equal(
       await findFeedThumbnailUrl(updated.id),
       "https://feeds.example.org/photo-2.jpg",
     );
@@ -218,7 +231,7 @@ try {
        WHERE feed_id = $4`,
       [updated.id, day.start, day.end, feed.id],
     );
-    let today = (await feedInbox(feed.id, "today", 1, day)).items;
+    let today = (await feedInbox(feed.id, "all", 1, day)).items;
     assert.equal(today.length, 2);
     assert.ok(today.some((item) => item.id === updated.id && item.read_at));
     const other = today.find((item) => item.id !== updated.id)!;
@@ -226,8 +239,39 @@ try {
       "UPDATE feed_items SET discovered_at = $2 WHERE id = $1",
       [other.id, day.end],
     );
-    today = (await feedInbox(feed.id, "today", 1, day)).items;
+    today = (await feedInbox(feed.id, "all", 1, day)).items;
     assert.deepEqual(today.map(({ id }) => id), [updated.id]);
+    const earlier = { ...day, start: null, end: day.start };
+    await database().query(
+      "UPDATE feed_items SET discovered_at = $2 WHERE id = $1",
+      [other.id, new Date(day.start.getTime() - 1)],
+    );
+    assert.deepEqual(
+      (await feedInbox(feed.id, "unread", 1, earlier)).items.map(({ id }) =>
+        id
+      ),
+      [other.id],
+    );
+    assert.deepEqual(
+      (await feedInbox(feed.id, "read", 1, day)).items.map(({ id }) => id),
+      [updated.id],
+    );
+    assert.equal(
+      (await feedReadingItem(updated.id, feed.id, undefined, null, "read"))
+        ?.next_id,
+      null,
+    );
+    assert.equal(
+      (await feedReadingItem(updated.id, feed.id, undefined, null, "all"))
+        ?.next_id,
+      other.id,
+    );
+    assert.equal(await markAllFeedItemsRead(feed.id, earlier), 1);
+    await markFeedItem(other.id, false);
+    await database().query(
+      "UPDATE feed_items SET discovered_at = $2 WHERE id = $1",
+      [other.id, day.end],
+    );
     assert.equal(
       (await feedReadingItem(updated.id, feed.id, day))?.previous_id,
       null,

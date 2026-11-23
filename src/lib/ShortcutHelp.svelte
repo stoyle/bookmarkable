@@ -106,7 +106,7 @@ const feedGroups = [
   {
     name: "Feed Reader",
     shortcuts: [
-      { keys: ["→"], alternative: ["N"], label: "Next unread item" },
+      { keys: ["→"], alternative: ["N"], label: "Next feed item" },
       { keys: ["←"], alternative: ["P"], label: "Previous item" },
       {
         keys: [feedBookmarkKeys.queue.toUpperCase()],

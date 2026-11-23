@@ -68,11 +68,44 @@ Deno.test("RSS preserves item identity, resolves links, and returns plain summar
     key: "entry-1",
     title: "A story",
     url: "https://example.org/story",
+    discussionUrl: null,
     summary: "Plain description.",
     readerText: "",
     thumbnailUrl: null,
     publishedAt: "2026-11-21T08:00:00.000Z",
   }]);
+});
+
+Deno.test("feed discussion links use RSS comments and Atom replies metadata", () => {
+  const rss = parseFeed(
+    Buffer.from(`<rss><channel>
+      <item><link>https://article.example/story</link><comments>/discussion?id=1&amp;sort=new</comments></item>
+      <item><link>/unsafe</link><comments>javascript:alert(1)</comments></item>
+      <item><link>/same</link><comments>/same</comments></item>
+      <item><link>/no-comments</link><description>Comments</description></item>
+    </channel></rss>`),
+    "https://example.org/rss",
+  );
+  assert.deepEqual(rss.entries.map(({ discussionUrl }) => discussionUrl), [
+    "https://example.org/discussion?id=1&sort=new",
+    null,
+    null,
+    null,
+  ]);
+  const atom = parseFeed(
+    Buffer.from(`<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><link href="/story"/>
+        <link rel="replies" type="application/atom+xml" href="/comments.xml"/>
+        <link rel="replies" type="text/html" xml:base="/thread/" href="1"/>
+      </entry>
+      <entry><link href="/feed-only"/><link rel="replies" type="application/atom+xml" href="/comments.xml"/></entry>
+    </feed>`),
+    "https://example.org/atom",
+  );
+  assert.deepEqual(atom.entries.map(({ discussionUrl }) => discussionUrl), [
+    "https://example.org/thread/1",
+    null,
+  ]);
 });
 
 Deno.test("RSS thumbnails prefer Media RSS, then image enclosures and inline images", () => {

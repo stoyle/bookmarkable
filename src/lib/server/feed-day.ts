@@ -1,3 +1,5 @@
+import type { FeedDate } from "../feed-view.ts";
+
 export function feedDay(timeZone: string | null, now = Temporal.Now.instant()) {
   let zone = "UTC";
   if (timeZone && timeZone.length <= 100) {
@@ -16,4 +18,16 @@ export function feedDay(timeZone: string | null, now = Temporal.Now.instant()) {
   };
 }
 
-export type FeedDay = ReturnType<typeof feedDay>;
+export type FeedDateRange = { zone: string; start: Date | null; end: Date };
+
+export function feedDateRange(
+  date: FeedDate,
+  timeZone: string | null,
+  now?: Temporal.Instant,
+): FeedDateRange | undefined {
+  if (date === "any") return;
+  const day = feedDay(timeZone, now);
+  return date === "today"
+    ? day
+    : { zone: day.zone, start: null, end: day.start };
+}
