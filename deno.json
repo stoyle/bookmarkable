@@ -14,7 +14,7 @@
     "check": "deno run -P=tooling --no-prompt npm:@sveltejs/kit sync && deno run --no-prompt --allow-read --allow-write=. --deny-write=.git,.aws,.codex,.agents --allow-env --allow-sys=uid,gid,homedir --allow-ffi=node_modules --deny-import npm:svelte-check --tsconfig ./tsconfig.json",
     "migrate": "dbmate --migrations-dir migrations --no-dump-schema migrate",
     "start": "sh ./scripts/start",
-    "test": "deno test --cached-only --frozen-lockfile --deny-net --deny-import --no-prompt --allow-read=node_modules,src/lib --allow-env"
+    "test": "deno test --cached-only --frozen-lockfile --deny-net --deny-import --no-prompt --allow-read=node_modules,src --allow-env"
   },
   "permissions": {
     "tooling": {

@@ -104,6 +104,8 @@ hosting it on the web.
   data on the server before writing it.
 - Commit coherent, working increments as you build features.
 - Add repeatable regression tests for behavior changed by a feature or fix.
+- Use `ChoicePicker` for dropdown choices in Bookmarkable. The standard test
+  suite rejects native `<select>` elements in application templates.
 - Prefer platform APIs and add dependencies only when they solve a clear
   problem. Choose actively maintained projects with established maintainers.
 - Dismiss transient menus and popovers on Escape or an outside click. Return
