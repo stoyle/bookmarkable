@@ -1,6 +1,32 @@
 import assert from "node:assert/strict";
 import { bookPages, bookRibbon, brandFavicon } from "../src/lib/brand-mark.ts";
 
+Deno.test("mobile tabs reserve the same bottom clearance as the scrolling page", async () => {
+  const css = await Deno.readTextFile(
+    new URL("../src/routes/app.css", import.meta.url),
+  );
+  assert.match(
+    css,
+    /--mobile-nav-bottom:\s*max\(\s*var\(--mobile-nav-min-bottom\),\s*env\(safe-area-inset-bottom, 0px\)/,
+  );
+  assert.match(
+    css,
+    /--mobile-nav-height:\s*calc\(64px \+ var\(--mobile-nav-bottom\)\)/,
+  );
+  assert.match(
+    css,
+    /\.sidebar-navigation\s*\{[^}]*padding-block-end:\s*var\(--mobile-nav-bottom\)/,
+  );
+  assert.match(
+    css,
+    /\.app-shell\s*\{[^}]*padding-block-end:\s*var\(--mobile-nav-height\)/,
+  );
+  assert.match(
+    css,
+    /\(display-mode: standalone\)\s*\{\s*:root\s*\{\s*--mobile-nav-min-bottom:\s*16px/,
+  );
+});
+
 Deno.test("the browser icon uses the selected palette and the shared book mark", () => {
   const palette = ["#aabbfd", "#192447", "#c7adf1"] as const;
   const url = brandFavicon(...palette);

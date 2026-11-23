@@ -2159,7 +2159,12 @@ mark {
 
 @media (max-width: 700px) {
   :root {
-    --mobile-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
+    --mobile-nav-min-bottom: 8px;
+    --mobile-nav-bottom: max(
+      var(--mobile-nav-min-bottom),
+      env(safe-area-inset-bottom, 0px)
+    );
+    --mobile-nav-height: calc(64px + var(--mobile-nav-bottom));
   }
   :root:has(.app-shell) {
     scroll-padding-block-end: var(--mobile-nav-height);
@@ -2194,7 +2199,7 @@ mark {
     z-index: 7;
     inset: auto 0 0;
     min-height: var(--mobile-nav-height);
-    padding-block-end: env(safe-area-inset-bottom, 0px);
+    padding-block-end: var(--mobile-nav-bottom);
     padding-inline: max(8px, env(safe-area-inset-left, 0px))
       max(8px, env(safe-area-inset-right, 0px));
     border-block-start: 1px solid var(--line);
@@ -2308,6 +2313,12 @@ mark {
   .account-page .button,
   .capture-card .button {
     min-height: 44px;
+  }
+}
+
+@media (max-width: 700px) and (display-mode: standalone) {
+  :root {
+    --mobile-nav-min-bottom: 16px;
   }
 }
 
