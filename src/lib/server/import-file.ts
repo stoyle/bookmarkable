@@ -100,6 +100,27 @@ function pinboardXml(source: string): SourceBookmark[] {
   }
 }
 
+function bookmarkFolderTags(link: Element) {
+  const tags: string[] = [];
+  for (
+    let list = link.closest("dl");
+    list;
+    list = list.parentElement?.closest("dl") ?? null
+  ) {
+    let heading = list.previousElementSibling;
+    while (heading?.matches("p, dd")) heading = heading.previousElementSibling;
+    // Exports can put the folder list inside its DT or immediately after it.
+    const folder = list.parentElement?.matches("dt")
+      ? list.parentElement
+      : heading;
+    const name = folder?.matches("dt")
+      ? folder.querySelector(":scope > h3")?.textContent
+      : undefined;
+    if (name) tags.push(name);
+  }
+  return tags.reverse();
+}
+
 function bookmarkHtml(source: string): SourceBookmark[] {
   const document = JSDOM.fragment(source);
   if (
@@ -118,7 +139,10 @@ function bookmarkHtml(source: string): SourceBookmark[] {
       notes: description?.localName === "dd"
         ? description.textContent
         : undefined,
-      tags: text(link.getAttribute("tags")).split(","),
+      tags: [
+        ...text(link.getAttribute("tags")).split(","),
+        ...bookmarkFolderTags(link),
+      ],
       savedAt: link.getAttribute("add_date"),
       unread: link.getAttribute("toread"),
     };

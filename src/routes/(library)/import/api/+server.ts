@@ -74,9 +74,10 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
       existing: bookmarks.length - newBookmarks.length,
       remaining,
       unread: newBookmarks.filter(({ unread }) => unread).length,
-      sample: newBookmarks.slice(0, 5).map(({ url, title }) => ({
+      sample: newBookmarks.slice(0, 5).map(({ url, title, tags }) => ({
         url,
         title,
+        tags,
       })),
     });
   } catch (error) {

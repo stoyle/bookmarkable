@@ -163,10 +163,11 @@ Each feed keeps up to 500 of its most recent items.
 
 **Import bookmarks** previews Pinboard JSON or XML, browser bookmark HTML, and
 plain URL lists. In Pinboard, choose **Settings → Backup → JSON** to preserve
-titles, notes, tags, saved dates, and the Read later flag. HTML contributes
-bookmark titles and any supported metadata in the file. Links without a reading
-status go straight to the library by default. An import adds new links and
-leaves existing bookmarks alone.
+titles, notes, tags, saved dates, and the Read later flag. For browser
+bookmarks, export an HTML file from your browser's bookmark manager. Each
+containing folder adds a tag, and the import preview shows the tags on its
+sample bookmarks. Links without a reading status go straight to the library by
+default. An import adds new links and leaves existing bookmarks alone.
 
 The PostgreSQL `jobs` table records requests and outcomes for private copies and
 link metadata. They use the `article_capture` and `bookmark_metadata` types.

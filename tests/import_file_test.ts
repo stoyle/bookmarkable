@@ -98,10 +98,36 @@ Deno.test("browser HTML extracts bookmarks inside folders and ignores unrelated 
     url: "https://example.net/a",
     title: "A & B",
     notes: "A description",
-    tags: ["one", "two"],
+    tags: ["one", "two", "a folder"],
     savedAt: "2023-11-14T22:13:20.000Z",
     unread: false,
   }]);
+});
+
+Deno.test("browser folder tags follow nested lists and stay within each folder", () => {
+  const { bookmarks } = parseImportFile(
+    `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+    <H1>Bookmarks</H1>
+    <DL><p>
+      <DT><H3>Research &amp; Design</H3></DT>
+      <DD>Folder description</DD>
+      <DL><p>
+        <DT><H3>Typography</H3>
+        <DL><p><DT><A HREF="https://example.net/type" TAGS="Typography">Type</A></DL>
+        <DT><A HREF="https://example.net/research">Research</A>
+      </DL>
+      <DT><H3>Recipes</H3>
+      <DL><p><DT><A HREF="https://example.net/food">Food</A></DL>
+      <DT><A HREF="https://example.net/root">Root</A>
+    </DL>`,
+    false,
+  );
+  assert.deepEqual(bookmarks.map(({ title, tags }) => [title, tags]), [
+    ["Type", ["typography", "research & design"]],
+    ["Research", ["research & design"]],
+    ["Food", ["recipes"]],
+    ["Root", []],
+  ]);
 });
 
 Deno.test("URL lists honor the reading preference and metadata limits are bounded", () => {

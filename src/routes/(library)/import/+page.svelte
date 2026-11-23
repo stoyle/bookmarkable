@@ -19,7 +19,7 @@ interface Summary {
 interface Preview extends Summary {
   unread: number;
   remaining: number | null;
-  sample: { url: string; title: string }[];
+  sample: { url: string; title: string; tags: string[] }[];
 }
 
 let file = $state<File>();
@@ -97,6 +97,7 @@ async function run(operation: "preview" | "import") {
     </nav>
     <h1>Import bookmarks</h1>
     <p>Use a Pinboard JSON or XML export, a browser bookmarks HTML file, or a text file with one URL per line.</p>
+    <p class="import-hint">Export your bookmarks as HTML from your browser’s bookmark manager. Folder names become tags, including nested folders.</p>
     <p class="import-hint">For Pinboard, choose <strong>Settings → Backup → JSON</strong> for the most complete metadata.</p>
 
     <form onsubmit={(event) => { event.preventDefault(); void run("preview"); }}>
@@ -129,7 +130,10 @@ async function run(operation: "preview" | "import") {
         {#if preview.sample.length}
           <ul class="import-sample" aria-label="Sample of bookmarks to add">
             {#each preview.sample as item (item.url)}
-              <li><strong>{item.title}</strong><small>{item.url}</small></li>
+              <li>
+                <strong>{item.title}</strong><small>{item.url}</small>
+                {#if item.tags.length}<small>Tags: {item.tags.join(", ")}</small>{/if}
+              </li>
             {/each}
           </ul>
           <button type="button" class="button primary" disabled={busy || (preview.remaining !== null && preview.added > preview.remaining)} onclick={() => run("import")}>
