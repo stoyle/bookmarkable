@@ -58,7 +58,7 @@ Deno.test("input borders stand out against page and field backgrounds in every t
   ];
   assert.equal(palettes.length, 6);
 
-  function luminance(hex: string) {
+  function luminance(hex: string): number {
     const channels = hex.match(/[0-9a-f]{2}/gi)?.map((pair) => {
       const value = Number.parseInt(pair, 16) / 255;
       return value <= 0.04045
@@ -78,8 +78,10 @@ Deno.test("input borders stand out against page and field backgrounds in every t
         new RegExp(`--${background}:\\s*(#[0-9a-f]{6})`),
       )?.[1];
       assert.ok(color);
-      const [a, b] = [luminance(border), luminance(color)];
-      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const foregroundLight = luminance(border);
+      const backgroundLight = luminance(color);
+      const ratio = (Math.max(foregroundLight, backgroundLight) + 0.05) /
+        (Math.min(foregroundLight, backgroundLight) + 0.05);
       assert.ok(
         ratio >= 3,
         `${selector.trim()} has low contrast on ${background}`,

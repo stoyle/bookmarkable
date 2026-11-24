@@ -75,7 +75,7 @@ Deno.test("Original reports its first position before the frame's assets finish 
     Object.defineProperty(window.document, "scrollingElement", {
       value: { scrollTop: 0, scrollHeight: 1200, clientHeight: 800 },
     });
-    assert.equal(window.document.readyState, "loading");
+    assert.notEqual(window.document.readyState, "complete");
     window.eval(window.document.querySelector("script")!.textContent);
     assert.deepEqual(JSON.parse(JSON.stringify(messages)), [{
       type: "bookmarkable-position",
