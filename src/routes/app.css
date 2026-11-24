@@ -1197,21 +1197,21 @@ mark {
   background: var(--paper);
   font-size: 14px;
 }
-.reader-asset-spinner {
+.loading-spinner {
   width: 17px;
   height: 17px;
   border: 2px solid var(--line);
   border-top-color: var(--green);
   border-radius: 50%;
-  animation: reader-asset-spin .8s linear infinite;
+  animation: loading-spin .8s linear infinite;
 }
-@keyframes reader-asset-spin {
+@keyframes loading-spin {
   to {
     transform: rotate(360deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .reader-asset-spinner {
+  .loading-spinner {
     animation: none;
   }
 }

@@ -5,6 +5,7 @@ import { invalidate } from "$app/navigation";
 import { onMount } from "svelte";
 import { brandFavicon } from "#lib/brand-mark.ts";
 import { backgroundInvalidation } from "#lib/background-invalidation.ts";
+import { setFeedRefresh } from "#lib/feed-refresh-context.ts";
 import sansFont from "../lib/fonts/instrument-sans-latin-wght-normal.woff2?url";
 import serifFont from "../lib/fonts/instrument-serif-latin-400-normal.woff2?url";
 import { readTheme, themeKey } from "#lib/theme.ts";
@@ -12,6 +13,17 @@ import "./app.css";
 
 let { children, data } = $props();
 let signedIn = $derived(data.signedIn);
+let checkingFeeds = $state(false);
+const feedDateOptions = { dateStyle: "medium", timeStyle: "short" } as const;
+let feedCheckDate = $state<Intl.DateTimeFormat>();
+setFeedRefresh({
+  get checking() {
+    return checkingFeeds;
+  },
+  formatDate(date) {
+    return feedCheckDate?.format(date) ?? "…";
+  },
+});
 const background = backgroundInvalidation(
   () => Boolean(navigating.to) || document.hidden,
   (resources) => void invalidate((url) => resources.has(url.href), true),
@@ -23,6 +35,7 @@ $effect(() => {
 });
 
 onMount(() => {
+  feedCheckDate = new Intl.DateTimeFormat(undefined, feedDateOptions);
   const root = document.documentElement;
   const favicon = document.createElement("link");
   favicon.rel = "icon";
@@ -119,6 +132,10 @@ $effect(() => {
     window.clearTimeout(timer);
     if (document.hidden || pending) return;
     const controller = pending = new AbortController();
+    // Routine polls usually find nothing due. Show feedback only if it takes a moment.
+    const indicator = window.setTimeout(() => {
+      if (pending === controller) checkingFeeds = true;
+    }, 200);
     let delay = 120_000;
     let subscribed = true;
     try {
@@ -135,7 +152,11 @@ $effect(() => {
     } catch {
       // A later visit or visibility change can retry the refresh.
     } finally {
-      if (pending === controller) pending = undefined;
+      window.clearTimeout(indicator);
+      if (pending === controller) {
+        pending = undefined;
+        checkingFeeds = false;
+      }
       if (subscribed && !document.hidden && !controller.signal.aborted) {
         timer = window.setTimeout(refreshFeeds, delay);
       }
@@ -151,6 +172,7 @@ $effect(() => {
     window.clearTimeout(timer);
     pending?.abort();
     pending = undefined;
+    checkingFeeds = false;
   }
 
   function restoreFeeds(event: PageTransitionEvent) {

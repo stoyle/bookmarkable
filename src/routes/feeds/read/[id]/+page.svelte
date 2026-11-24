@@ -277,7 +277,7 @@ $effect(() => {
         {#if slowOriginal}
           <span role="status">Original layout timed out.</span>
         {:else}
-          <span class="reader-asset-spinner" aria-hidden="true"></span>
+          <span class="loading-spinner" aria-hidden="true"></span>
           <span role="status">Preparing original layout…</span>
         {/if}
         {#if slowOriginal}

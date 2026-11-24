@@ -1351,7 +1351,7 @@ $effect(() => {
         {#if frame && slowFrame === frame}
           <span role="status">Original layout is taking longer than expected.</span>
         {:else}
-          <span class="reader-asset-spinner" aria-hidden="true"></span>
+          <span class="loading-spinner" aria-hidden="true"></span>
           <span role="status">Preparing original layout…</span>
         {/if}
         {#if article.has_reader || data.liveArticle}

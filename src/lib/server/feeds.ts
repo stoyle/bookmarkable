@@ -22,7 +22,7 @@ interface Subscription {
   website_url: string | null;
   icon_key: string | null;
   refreshed_at: Date | null;
-  last_attempted_at: Date | null;
+  last_checked_at: Date | null;
   refresh_error: string | null;
   unread: number;
   items: number;
@@ -73,7 +73,7 @@ function unreadFeedScopeParams(
 export async function listFeedSubscriptions() {
   const { rows } = await libraryQuery<Subscription>(
     `SELECT f.id, f.title, f.url, f.folder_id, f.description, f.website_url, md5(f.icon_url) AS icon_key,
-         f.refreshed_at, f.last_attempted_at, f.refresh_error,
+         f.refreshed_at, f.last_checked_at, f.refresh_error,
          count(i.id)::int AS items,
          count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread
        FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id
@@ -372,7 +372,8 @@ async function refreshFeed(
       ? "The feed must be hosted at a public address."
       : "The feed could not be reached. Bookmarkable will retry when a signed-in tab is visible.";
     await libraryQuery(
-      `UPDATE feed_subscriptions SET refresh_error = $3, next_refresh_at = now() + interval '15 minutes'
+      `UPDATE feed_subscriptions SET refresh_error = $3, last_checked_at = now(),
+         next_refresh_at = now() + interval '15 minutes'
        WHERE id = $1 AND next_refresh_at = $2::timestamptz`,
       [feed.id, feed.lease, message],
     );
@@ -399,7 +400,7 @@ async function refreshFeed(
          description = CASE WHEN $8 THEN $9 ELSE description END,
          website_url = CASE WHEN $8 THEN $10 ELSE website_url END,
          icon_url = CASE WHEN $8 THEN $11 ELSE icon_url END,
-         effective_url = $4, etag = $5, last_modified = $6, refreshed_at = now(),
+         effective_url = $4, etag = $5, last_modified = $6, refreshed_at = now(), last_checked_at = now(),
          next_refresh_at = now() + interval '15 minutes', refresh_error = NULL
        WHERE id = $1 AND next_refresh_at = $2::timestamptz RETURNING id
      )

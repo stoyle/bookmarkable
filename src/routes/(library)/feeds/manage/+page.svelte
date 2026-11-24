@@ -3,6 +3,7 @@ import { enhance } from "$app/forms";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import Icon from "#lib/Icon.svelte";
+import { getFeedRefresh } from "#lib/feed-refresh-context.ts";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
@@ -11,11 +12,7 @@ let destinations = $derived([
   { value: "unfiled", label: "Unfiled" },
   ...data.folders.map(({ id, name }) => ({ value: id, label: name })),
 ]);
-const checkDate = new Intl.DateTimeFormat("en", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+const feedRefresh = getFeedRefresh();
 
 function focusUnsubscribeConfirmation(
   event: ToggleEvent & { currentTarget: HTMLDetailsElement },
@@ -90,7 +87,7 @@ function cancelUnsubscribe(
       <ul class="feed-list">
         {#each data.subscriptions as feed (feed.id)}
           {@const title = feed.title || new URL(feed.url).hostname}
-          {@const lastCheck = feed.last_attempted_at ?? feed.refreshed_at}
+          {@const lastCheck = feed.last_checked_at ?? feed.refreshed_at}
           <li>
             <input type="checkbox" form="move-feeds" name="feed" value={feed.id}
               aria-label={`Select ${title} to move`}>
@@ -108,14 +105,14 @@ function cancelUnsubscribe(
               <small>{feed.url}</small>
               <small>{(feed.folder_id && names.get(feed.folder_id)) || "Unfiled"} · {feed.items} {feed.items === 1 ? "item" : "items"} · {feed.unread} unread</small>
               {#if lastCheck}
-                <small>Last checked <time datetime={lastCheck.toISOString()}>{checkDate.format(lastCheck)} UTC</time></small>
+                <small>Last checked <time datetime={lastCheck.toISOString()}>{feedRefresh.formatDate(lastCheck)}</time></small>
               {:else}
                 <small>Waiting for the first check</small>
               {/if}
               {#if feed.refresh_error}
                 <small>{feed.refresh_error}</small>
                 {#if feed.refreshed_at}
-                  <small>Last successful check <time datetime={feed.refreshed_at.toISOString()}>{checkDate.format(feed.refreshed_at)} UTC</time></small>
+                  <small>Last successful check <time datetime={feed.refreshed_at.toISOString()}>{feedRefresh.formatDate(feed.refreshed_at)}</time></small>
                 {/if}
               {/if}
             </div>

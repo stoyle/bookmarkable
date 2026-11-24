@@ -392,19 +392,32 @@ try {
       return Promise.reject(controller.signal.reason);
     }, { feed: feed.id });
     assert.equal(canceled.checked, 0);
-    assert.equal(
-      (await feedInbox(feed.id, "all", 1)).subscriptions[0].refresh_error,
-      null,
-    );
-    const retry = await refreshDueFeeds(signal, failDownload, {
-      feed: feed.id,
-    });
+    const afterCancel = (await feedInbox(feed.id, "all", 1)).subscriptions[0];
+    assert.equal(afterCancel.refresh_error, null);
+    assert.deepEqual(afterCancel.last_checked_at, lastSuccess);
+
+    const started = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const retryPending = refreshDueFeeds(signal, async (url, validators) => {
+      started.resolve();
+      await finish.promise;
+      return failDownload(url, validators);
+    }, { feed: feed.id });
+    await started.promise;
+    try {
+      const checking = (await feedInbox(feed.id, "all", 1)).subscriptions[0];
+      assert.deepEqual(checking.last_checked_at, lastSuccess);
+      assert.equal(checking.refresh_error, null);
+    } finally {
+      finish.resolve();
+    }
+    const retry = await retryPending;
     assert.equal(retry.checked, 1);
     assert.equal(retry.failed, 1);
     assert.equal(retryValidators, undefined);
     const failed = (await feedInbox(feed.id, "all", 1)).subscriptions[0];
     assert.ok(failed.refresh_error);
-    assert.ok(failed.last_attempted_at);
+    assert.ok(failed.last_checked_at && failed.last_checked_at > lastSuccess);
     assert.deepEqual(failed.refreshed_at, lastSuccess);
     assert.equal(
       (await refreshDueFeeds(signal, failDownload, { feed: feed.id })).checked,

@@ -14,6 +14,7 @@ import {
   setFeedFilters,
 } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
+import { getFeedRefresh } from "#lib/feed-refresh-context.ts";
 import { opmlFileAccept, opmlFileError } from "#lib/import-file.ts";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
 import ListActionFeedback from "#lib/ListActionFeedback.svelte";
@@ -105,18 +106,15 @@ let issues = $derived(
   (source ? [source] : scopedFeeds).filter((feed) => feed.refresh_error),
 );
 let latestCheck = $derived(scopedFeeds.reduce<Date | null>((latest, feed) => {
-  const attempted = feed.last_attempted_at ?? feed.refreshed_at;
-  return attempted && (!latest || attempted > latest) ? attempted : latest;
+  const checked = feed.last_checked_at ?? feed.refreshed_at;
+  return checked && (!latest || checked > latest) ? checked : latest;
 }, null));
 let refreshTime = $derived(
-  source ? source.last_attempted_at ?? source.refreshed_at : latestCheck,
+  source ? source.last_checked_at ?? source.refreshed_at : latestCheck,
 );
-const checkDate = new Intl.DateTimeFormat("en", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+const feedRefresh = getFeedRefresh();
 let refreshing = $state(false);
+let checking = $derived(refreshing || feedRefresh.checking);
 const refreshForm: SubmitFunction = ({ cancel }) => {
   if (refreshing) return cancel();
   refreshing = true;
@@ -423,15 +421,17 @@ function rememberPosition(
       <section class="feed-refresh" aria-label="Feed refresh">
         <div class="feed-refresh-summary">
           <p>
-            {#if refreshTime}
-              Checked <time datetime={refreshTime.toISOString()}>{checkDate.format(refreshTime)} UTC</time>
+            {#if checking}
+              <span class="feed-checking" role="status"><span class="loading-spinner" aria-hidden="true"></span> Checking feeds…</span>
+            {:else if refreshTime}
+              Checked <time datetime={refreshTime.toISOString()}>{feedRefresh.formatDate(refreshTime)}</time>
             {:else}
               Waiting for the first check…
             {/if}
           </p>
           {#if !source?.refresh_error}
             <form method="POST" action={action("refresh")} use:enhance={refreshForm}>
-              <button class="button quiet" disabled={refreshing}>{source ? "Refresh feed" : "Check feeds"}</button>
+              <button class="button quiet" disabled={checking}>{source ? "Refresh feed" : "Check feeds"}</button>
             </form>
           {/if}
         </div>
@@ -442,19 +442,18 @@ function rememberPosition(
                 <div><strong>{sources.get(feed.id)}</strong>
                   <small>{feed.refresh_error}</small>
                   {#if feed.refreshed_at}
-                    <small>Last successful check <time datetime={feed.refreshed_at.toISOString()}>{checkDate.format(feed.refreshed_at)} UTC</time></small>
+                    <small>Last successful check <time datetime={feed.refreshed_at.toISOString()}>{feedRefresh.formatDate(feed.refreshed_at)}</time></small>
                   {/if}
                 </div>
                 <form method="POST" action={action("refresh")} use:enhance={refreshForm}>
                   <button class="button quiet" name="feed" value={feed.id}
-                    aria-label={`Retry ${sources.get(feed.id)}`} disabled={refreshing}>Retry</button>
+                    aria-label={`Retry ${sources.get(feed.id)}`} disabled={checking}>Retry</button>
                 </form>
               </li>
             {/each}
           </ul>
         {/if}
-        {#if refreshing}<small role="status">Checking feeds…</small>{/if}
-        {#if form?.refreshMessage}<p class="status" role="status">{form.refreshMessage}</p>{/if}
+        {#if !checking && form?.refreshMessage}<p class="status" role="status">{form.refreshMessage}</p>{/if}
       </section>
     {/if}
 
@@ -692,6 +691,11 @@ function rememberPosition(
 }
 .feed-refresh-summary p {
   margin: 0;
+}
+.feed-checking {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .feed-refresh small {
   display: block;
