@@ -1,5 +1,5 @@
 <script lang="ts">
-import { afterNavigate } from "$app/navigation";
+import { afterNavigate, onNavigate } from "$app/navigation";
 import { page } from "$app/state";
 import { onMount, tick } from "svelte";
 import Icon from "#lib/Icon.svelte";
@@ -13,6 +13,11 @@ import {
 } from "#lib/library-url.ts";
 import { captureBookmarklet } from "#lib/capture-link.ts";
 import { formatDeploymentTime } from "#lib/deployment-time.ts";
+import {
+  changesPrimaryTab,
+  libraryTabMotion,
+  transitionLibraryTab,
+} from "#lib/library-tab-transition.ts";
 import type { LayoutProps } from "./$types";
 
 let { children, data }: LayoutProps = $props();
@@ -99,6 +104,18 @@ let newTabBookmarklet = $derived(
 );
 
 afterNavigate(() => mobileMenuOpen = false);
+
+onNavigate(({ from, to, complete }) => {
+  if (
+    document.startViewTransition && matchMedia(libraryTabMotion).matches &&
+    changesPrimaryTab(from?.url, to?.url)
+  ) {
+    return transitionLibraryTab(
+      document.startViewTransition.bind(document),
+      complete,
+    );
+  }
+});
 
 function dismissMenu(event: PointerEvent) {
   if (

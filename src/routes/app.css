@@ -2185,6 +2185,41 @@ mark {
   white-space: nowrap;
 }
 
+@media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+  :root:has(.app-shell) {
+    view-transition-name: none;
+  }
+  .app-content {
+    view-transition-name: library-tab-content;
+  }
+  ::view-transition {
+    clip-path: inset(0 0 var(--mobile-nav-height) 0);
+    pointer-events: none;
+  }
+  ::view-transition-group(library-tab-content) {
+    animation: none;
+  }
+  ::view-transition-old(library-tab-content) {
+    animation: 150ms ease-out both library-tab-out;
+  }
+  ::view-transition-new(library-tab-content) {
+    animation: 150ms ease-out both library-tab-in;
+  }
+}
+
+@keyframes library-tab-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes library-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
 @media (max-width: 700px) {
   :root {
     --mobile-nav-min-bottom: 8px;
