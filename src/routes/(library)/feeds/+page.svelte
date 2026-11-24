@@ -294,6 +294,7 @@ function rememberPosition(
           <button type="button" class="button quiet" aria-expanded={panel === "add"} aria-controls="feed-subscribe"
             onclick={() => toggleSetup("add")}><Icon name="plus" size={16} /> Add feed</button>
           <a class="button quiet" href="/feeds/manage">Manage feeds</a>
+          <a class="button quiet" href="/feeds/rules?new=1">Create hide rule</a>
           <a class="button quiet" href="/feeds/rules">Manage hide rules</a>
           {#if !data.hidden}
             <a class="button quiet" href={filtersUrl({ ...filters, status: "all" }, 1, data.feed, data.folder, data.topic, true)}>Hidden items</a>
@@ -531,21 +532,12 @@ function rememberPosition(
                     <button class="button quiet" name="visible" value="yes"
                       aria-label={`Show this item: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Show this item</button>
                   </form>
-                {:else}
-                  <details class="feed-item-menu" use:dismissiblePopup>
-                    <summary class="button quiet icon-only" aria-label={`More actions for ${item.title}`}>
-                      <Icon name="more" size={16} />
-                    </summary>
-                    <div class="feed-item-menu-panel">
-                      <a class="button quiet" href={`/feeds/rules?new=1&feed=${item.feed_id}&item=${item.id}`}>Create hide rule</a>
-                      {#if item.keep_visible}
-                        <form method="POST" action={action("visibility")} use:enhance={itemAction.submit}>
-                          <input type="hidden" name="item" value={item.id}>
-                          <button class="button quiet" name="visible" value="rules">Apply hide rules again</button>
-                        </form>
-                      {/if}
-                    </div>
-                  </details>
+                {:else if item.keep_visible}
+                  <form method="POST" action={action("visibility")} use:enhance={itemAction.submit}>
+                    <input type="hidden" name="item" value={item.id}>
+                    <button class="button quiet" name="visible" value="rules"
+                      aria-label={`Apply hide rules again: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Apply hide rules again</button>
+                  </form>
                 {/if}
               </div>
             </div>
@@ -747,32 +739,6 @@ function rememberPosition(
 }
 .feed-hide-reason {
   color: var(--muted);
-}
-.feed-item-menu {
-  position: relative;
-}
-@media (max-width: 700px) {
-  .feed-item-menu > summary {
-    min-width: 44px;
-  }
-}
-.feed-item-menu-panel {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-start: calc(100% + 5px);
-  display: grid;
-  min-width: max-content;
-  gap: 4px;
-  padding: 6px;
-  z-index: 2;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: 0 6px 18px var(--shadow);
-}
-.feed-item-menu-panel .button {
-  width: 100%;
-  justify-content: start;
 }
 .feed-items {
   margin: 0 0 18px;

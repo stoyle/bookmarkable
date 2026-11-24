@@ -41,7 +41,8 @@ export const load: PageServerLoad = ({ depends, url }) => {
       editing: editing?.id ?? null,
       draft: {
         name: editing?.name ?? "",
-        terms: editing?.terms.join("\n") ?? "",
+        terms: editing?.expression ?? editing?.terms.join("\n") ?? "",
+        boolean: editing ? editing.expression !== null : true,
         scope: editing?.feed_id
           ? `feed:${editing.feed_id}`
           : editing?.folder_id

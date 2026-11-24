@@ -697,6 +697,41 @@ try {
       [shopping, "Black Friday"],
       [sponsored, "sponsored"],
     ]);
+    const booleanDraft = {
+      ...draft,
+      boolean: true,
+      terms: '(Weekend AND sponsored) OR "Black Friday"',
+    };
+    const booleanRule = parseFeedHideDraft(booleanDraft);
+    assert.ok(!("error" in booleanRule));
+    assert.equal((await previewFeedHideRule(booleanRule, true)).count, 1);
+    assert.deepEqual(
+      (await previewFeedHideRule(booleanRule, false)).examples.map(({ id }) =>
+        id
+      ),
+      [shopping, sponsored],
+    );
+    assert.equal(
+      await saveFeedHideRule(null, booleanDraft, booleanRule, null),
+      "saved",
+    );
+    const [booleanSaved] = await listFeedHideRules();
+    assert.equal(booleanSaved.expression, booleanDraft.terms);
+    const booleanHidden = await feedInbox(
+      target,
+      "all",
+      1,
+      undefined,
+      null,
+      null,
+      true,
+    );
+    assert.deepEqual(booleanHidden.items.map(({ id }) => id), [
+      shopping,
+      sponsored,
+    ]);
+    assert.equal(await removeFeedHideRule(booleanSaved.id), true);
+
     assert.equal(await saveFeedHideRule(null, draft, parsed, null), "saved");
     const [rule] = await listFeedHideRules();
     const visible = await feedInbox(target, "all", 1);

@@ -95,11 +95,14 @@ const saveForm: SubmitFunction = ({ cancel }) => {
           <ChoicePicker name="scope" label="Applies to" options={scopes} value={draft.scope}
             searchPlaceholder={scopes.length > 8 ? "Find a feed or folder" : undefined}
             inline onchange={() => previewStale = true} />
+          <label class="rule-checkbox">
+            <input type="checkbox" name="boolean" value="1" checked={draft.boolean}> Use Boolean expressions
+          </label>
           <label>Words or phrases
             <textarea name="terms" value={draft.terms} rows="4" maxlength="1800" required
               aria-describedby="rule-terms-help"></textarea>
           </label>
-          <small id="rule-terms-help">Enter one word or phrase per line. Any match in the title or summary hides the item.</small>
+          <small id="rule-terms-help">Use one phrase per line to match any of them. In Boolean mode, use uppercase AND and OR, parentheses to group, and quotes for literal phrases containing operators. AND takes precedence over OR.</small>
           <label class="rule-checkbox">
             <input type="checkbox" name="titleOnly" value="1" checked={draft.titleOnly}> Match titles only
           </label>
@@ -122,7 +125,7 @@ const saveForm: SubmitFunction = ({ cancel }) => {
           {#if preview.examples.length}
             <ul>
               {#each preview.examples as item (item.id)}
-                <li><strong>{item.title}</strong><br><small>{item.feed} · Matched “{item.term}”</small></li>
+                <li><strong>{item.title}</strong><br><small>{item.feed}{#if item.term} · Matched “{item.term}”{/if}</small></li>
               {/each}
             </ul>
           {/if}
@@ -130,6 +133,7 @@ const saveForm: SubmitFunction = ({ cancel }) => {
             <input type="hidden" name="name" value={reviewed.name}>
             <input type="hidden" name="terms" value={reviewed.terms}>
             <input type="hidden" name="scope" value={reviewed.scope}>
+            <input type="hidden" name="boolean" value={reviewed.boolean ? "1" : "0"}>
             <input type="hidden" name="titleOnly" value={reviewed.titleOnly ? "1" : "0"}>
             <input type="hidden" name="expiresOn" value={reviewed.expiresOn}>
             <input type="hidden" name="timeZone" value={timeZone}>
@@ -147,7 +151,7 @@ const saveForm: SubmitFunction = ({ cancel }) => {
         <li>
           <div>
             <strong>{rule.name}</strong>
-            <small>{scope} · {rule.terms.join(", ")}</small>
+            <small>{scope} · {rule.expression ?? rule.terms.join(", ")}</small>
             {#if !rule.enabled}<small>Paused</small>
             {:else if rule.expired}<small>Expired</small>
             {:else if rule.expires_on}<small>Hide through <time datetime={rule.expires_on}>{rule.expires_on}</time></small>{/if}
