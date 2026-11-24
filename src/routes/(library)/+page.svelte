@@ -21,6 +21,7 @@ import {
   adjacentIndex,
   bookmarkStarKey,
   bookmarkTrashKey,
+  focusListItem,
   moveBookmarkToTrash,
 } from "#lib/shortcuts.ts";
 import {
@@ -52,7 +53,6 @@ let saveDialog: SaveLinkDialog;
 let searchInput: HTMLInputElement;
 let bookmarkList = $state<HTMLUListElement>();
 let keyboardInput = false;
-let restoredFocus = $state("");
 let tagDialog: HTMLDialogElement;
 let tagTarget = $state<{ id: string; label: string }>();
 let tagDraft = $state("");
@@ -100,7 +100,6 @@ async function restoreReadingReturn(saved: ListReturn) {
   (link ?? searchInput)?.focus({
     preventScroll: Boolean(link && saved.rowTop !== null),
   });
-  restoredFocus = link?.dataset.itemId ?? "";
   keyboardInput = true;
 }
 
@@ -396,7 +395,7 @@ function actionUrl(name: string) {
 </script>
 
 <svelte:document
-  onpointerdown={() => { keyboardInput = false; restoredFocus = ""; }}
+  onpointerdown={() => { keyboardInput = false; }}
   onkeydown={() => { keyboardInput = true; }} />
 
 <svelte:head>
@@ -663,10 +662,10 @@ function actionUrl(name: string) {
           </button>
         </form>
       {/if}
-      <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList}>
+      <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList} use:focusListItem>
         {#each data.bookmarks as bookmark (bookmark.id)}
           {@const label = bookmarkTitle(bookmark.title, bookmark.url)}
-          <li class="bookmark-row" class:restored-focus={restoredFocus === bookmark.id}>
+          <li class="bookmark-row">
             <div class="bookmark-leading">
               {#if selecting && filters.view !== "trash"}
                 <input class="bookmark-selection" type="checkbox" form="bulk-bookmarks"
@@ -704,8 +703,7 @@ function actionUrl(name: string) {
                   <span aria-hidden="true">·</span><span>Link only</span>
                 {/if}
               </div>
-              <h2><a class="bookmark-title" data-item-id={bookmark.id} href={readUrl(bookmark.id)} title={label}
-                onblur={() => { if (restoredFocus === bookmark.id) restoredFocus = ""; }}>{label}</a></h2>
+              <h2><a class="bookmark-title" data-item-id={bookmark.id} href={readUrl(bookmark.id)} title={label}>{label}</a></h2>
               {#if bookmark.snippet}
                 <p class="excerpt search-match">
                   {#each bookmark.snippet.split(new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g")) as part}

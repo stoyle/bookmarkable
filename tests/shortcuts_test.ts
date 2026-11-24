@@ -3,6 +3,7 @@ import { JSDOM } from "jsdom";
 import {
   adjacentIndex,
   bookmarkTrashKey,
+  focusListItem,
   moveBookmarkToTrash,
   shortcutKey,
 } from "../src/lib/shortcuts.ts";
@@ -54,6 +55,53 @@ Deno.test("bookmark keyboard navigation stays within the current page", () => {
   assert.equal(adjacentIndex(0, 3, -1), 0);
   assert.equal(adjacentIndex(1, 3, 1), 2);
   assert.equal(adjacentIndex(2, 3, 1), 2);
+});
+
+Deno.test("clicking row content focuses the item for shortcuts without taking over row controls", () => {
+  const { window } = new JSDOM(`
+    <ul>
+      <li><a href="/one" data-item-id="one">One</a>
+        <button type="button">Manage</button></li>
+      <li><a href="/two" data-item-id="two">Two</a>
+        <p>Excerpt</p><form><button name="action" value="trash">Move to Trash</button></form></li>
+    </ul>
+  `);
+  try {
+    const doc = window.document;
+    const list = doc.querySelector("ul")!;
+    const action = focusListItem(list);
+    const first = doc.querySelector<HTMLAnchorElement>('[data-item-id="one"]')!;
+    const second = doc.querySelector<HTMLAnchorElement>(
+      '[data-item-id="two"]',
+    )!;
+    const excerpt = doc.querySelector("p")!;
+    const control = doc.querySelector("button")!;
+    let trashRequests = 0;
+    list.addEventListener("submit", (event) => {
+      event.preventDefault();
+      assert.equal(event.target, second.parentElement!.querySelector("form"));
+      trashRequests++;
+    });
+
+    first.focus();
+    excerpt.dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, metaKey: true }),
+    );
+    assert.equal(doc.activeElement, first);
+    excerpt.click();
+    assert.equal(doc.activeElement, second);
+    assert.equal(moveBookmarkToTrash(doc.activeElement.closest("li")), true);
+    assert.equal(trashRequests, 1);
+
+    control.focus();
+    control.click();
+    assert.equal(doc.activeElement, control);
+    action.destroy();
+    excerpt.click();
+    assert.equal(doc.activeElement, control);
+  } finally {
+    window.close();
+  }
 });
 
 Deno.test("the trash shortcut submits the focused item's existing trash action once", () => {

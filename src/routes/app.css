@@ -1634,8 +1634,7 @@ mark {
   background: var(--accent);
   color: var(--green);
 }
-.bookmark-row:has(.bookmark-title:focus-visible),
-.bookmark-row.restored-focus {
+.bookmark-row:has(.bookmark-title:focus) {
   background: var(--nav-active);
 }
 .shortcut-group {

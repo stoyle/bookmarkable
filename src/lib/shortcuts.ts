@@ -68,3 +68,29 @@ export function focusAdjacent(
   next.focus();
   return true;
 }
+
+export function focusListItem(list: HTMLUListElement) {
+  function selectRow(event: MouseEvent) {
+    if (
+      event.defaultPrevented || event.button !== 0 || event.altKey ||
+      event.ctrlKey || event.metaKey || event.shiftKey ||
+      list.ownerDocument.getSelection()?.isCollapsed === false
+    ) return;
+
+    const target = event.target as Element | null;
+    if (
+      target?.closest?.("a, button, input, label, summary, [contenteditable]")
+    ) {
+      return;
+    }
+    const row = target?.closest?.("li");
+    if (row?.parentElement === list) {
+      row.querySelector<HTMLAnchorElement>("a[data-item-id]")?.focus({
+        preventScroll: true,
+      });
+    }
+  }
+
+  list.addEventListener("click", selectRow);
+  return { destroy: () => list.removeEventListener("click", selectRow) };
+}

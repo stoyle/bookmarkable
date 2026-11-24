@@ -21,7 +21,7 @@ import ListActionFeedback from "#lib/ListActionFeedback.svelte";
 import { listAction } from "#lib/list-action.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
-import { focusAdjacent } from "#lib/shortcuts.ts";
+import { focusAdjacent, focusListItem } from "#lib/shortcuts.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import { readerUrl } from "#lib/library-url.ts";
 import { listRowTop, restoreListRow } from "#lib/library-return.ts";
@@ -465,7 +465,7 @@ function rememberPosition(
     {/if}
 
     {#if data.items.length}
-      <ul class="feed-items" aria-label="Feed items" bind:this={items}>
+      <ul class="feed-items" aria-label="Feed items" bind:this={items} use:focusListItem>
         {#each data.items as item (item.id)}
           {@const thumbnail = item.thumbnail_key && data.assetMode !== "private"
             ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}` : undefined}
@@ -771,12 +771,14 @@ function rememberPosition(
 .feed-open:hover {
   text-decoration: underline;
 }
-.feed-open::after {
-  position: absolute;
-  inset: 0;
-  content: "";
+@media (hover: none) and (pointer: coarse) {
+  .feed-open::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
 }
-.feed-items li:has(.feed-open:focus-visible) {
+.feed-items li:has(.feed-open:focus) {
   outline: 2px solid var(--green);
   outline-offset: 3px;
 }
