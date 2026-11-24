@@ -1,4 +1,6 @@
-type Direction = "previous" | "next";
+export type ReaderSwipeDirection = "previous" | "next";
+export const readerFrameSwipeEvent = "bookmarkable-reader-swipe";
+
 type Swipe = {
   identifier: number;
   x: number;
@@ -7,9 +9,11 @@ type Swipe = {
   scrollY: number;
 };
 
+// The Original reader's nonced bridge also runs this function in its frame.
+// Keep it self-contained so its serialized source needs no module imports.
 export function readerSwipe(
   node: HTMLElement,
-  navigate: (direction: Direction) => boolean,
+  navigate: (direction: ReaderSwipeDirection) => boolean,
 ) {
   const document = node.ownerDocument;
   const view = document.defaultView!;

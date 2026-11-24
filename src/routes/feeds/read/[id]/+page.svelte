@@ -14,7 +14,7 @@ import {
 } from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
-import { readerSwipe } from "#lib/reader-swipe.ts";
+import { readerSwipe, type ReaderSwipeDirection } from "#lib/reader-swipe.ts";
 import { animateReaderNeighbors } from "#lib/reader-navigation-transition.ts";
 import {
   feedFrameFailureEvent,
@@ -141,6 +141,10 @@ function browse(href: string | null) {
   return true;
 }
 
+function swipeItem(direction: ReaderSwipeDirection) {
+  return !saving && browse(direction === "next" ? nextItem : previousItem);
+}
+
 const shortcuts = {
   ...readerAssetShortcuts(() => modePicker),
   n: () => browse(nextItem),
@@ -255,7 +259,7 @@ $effect(() => {
     <ReaderAssetsPicker action={assetAction} {mode}
       filtering={data.trackerFiltering} toolbar bind:element={modePicker} />
     <ReaderNeighbors previous={previousItem} next={nextItem} feed nextUnread={data.status === "unread" && !data.position} position={data.position} />
-    <ShortcutHelp actions={shortcuts} feedReader mobilePalette {frame} />
+    <ShortcutHelp actions={shortcuts} feedReader mobilePalette {frame} onSwipe={swipeItem} />
   </div>
 </nav>
 
@@ -271,7 +275,7 @@ $effect(() => {
 </div>
 
 {#if originalLayout}
-  <main class="original-page">
+  <main class="original-page" use:readerSwipe={swipeItem}>
     <h1 class="visually-hidden">{data.item.title}</h1>
     {#if !frame || loadedFrame !== frame}
       <div class="reader-asset-loading">
@@ -296,8 +300,7 @@ $effect(() => {
     {/if}
   </main>
 {:else}
-<main class="reader" use:readerSwipe={(direction) =>
-  !saving && browse(direction === "next" ? nextItem : previousItem)}>
+<main class="reader" use:readerSwipe={swipeItem}>
   <header class="reader-heading">
     <p class="bookmark-meta">
       <span>{data.item.feed_title || new URL(data.item.feed_url).hostname}</span>

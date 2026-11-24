@@ -8,6 +8,10 @@ import {
 } from "./navigation-commands.ts";
 import { assetModes } from "./reader-assets.ts";
 import {
+  readerFrameSwipeEvent,
+  type ReaderSwipeDirection,
+} from "./reader-swipe.ts";
+import {
   bookmarkStarKey,
   bookmarkTrashKey,
   feedBookmarkKeys,
@@ -28,12 +32,14 @@ let {
   feedList = false,
   mobilePalette = false,
   frame,
+  onSwipe,
 }: {
   actions: Actions;
   feedReader?: boolean;
   feedList?: boolean;
   mobilePalette?: boolean;
   frame?: HTMLIFrameElement;
+  onSwipe?: (direction: ReaderSwipeDirection) => boolean;
 } = $props();
 let dialog: HTMLDialogElement;
 let singleKeys = $state(true);
@@ -184,6 +190,11 @@ function handleFrame(event: MessageEvent) {
   ) return;
   if (event.data?.type === commandPaletteEvent) {
     openCommandPalette();
+    return;
+  }
+  if (event.data?.type === readerFrameSwipeEvent) {
+    const direction = event.data.direction;
+    if (direction === "previous" || direction === "next") onSwipe?.(direction);
     return;
   }
   if (

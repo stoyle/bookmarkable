@@ -4,6 +4,7 @@ import {
   feedFrameFailureEvent,
   feedFrameReadyEvent,
 } from "../reader-assets.ts";
+import { readerFrameSwipeEvent, readerSwipe } from "../reader-swipe.ts";
 import {
   feedBookmarkKeys,
   readerNeighborKeys,
@@ -26,6 +27,7 @@ export function attachReaderFrameTracking(
   const script = `<script nonce="${nonce}">(() => {
     const origin = ${source};
     ${forwardShortcuts([...modeKeys, ...savedReaderFrameKeys], "origin")}
+    ${forwardSwipes("origin")}
     if (${fitProxiedPhotos}) {
       for (const photo of document.querySelectorAll("img[data-bookmarkable-photo]")) {
         const fit = () => {
@@ -94,6 +96,7 @@ export function attachFeedFrameShortcuts(
       : { type: feedFrameReadyEvent, archiveRestriction },
   ).replaceAll("<", "\\u003c");
   const script = `<script nonce="${nonce}">${forwardShortcuts(keys, target)}
+    ${forwardSwipes(target)}
     parent.postMessage(${message}, ${target});${
     failure ? "" : `addEventListener("scroll", () => {
           if (!matchMedia("(max-width: 700px)").matches) return;
@@ -107,6 +110,15 @@ export function attachFeedFrameShortcuts(
         }, { passive: true });`
   }</script>`;
   return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
+}
+
+function forwardSwipes(target: string) {
+  return `(${readerSwipe.toString()})(document.documentElement, direction => {
+    parent.postMessage({ type: ${
+    JSON.stringify(readerFrameSwipeEvent)
+  }, direction }, ${target});
+    return true;
+  });`;
 }
 
 function forwardShortcuts(keys: readonly string[], target: string) {

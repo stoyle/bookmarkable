@@ -18,7 +18,7 @@ import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
 import { readListReturn, writeListReturn } from "#lib/library-return.ts";
-import { readerSwipe } from "#lib/reader-swipe.ts";
+import { readerSwipe, type ReaderSwipeDirection } from "#lib/reader-swipe.ts";
 import { animateReaderNeighbors } from "#lib/reader-navigation-transition.ts";
 import { readerAssetShortcuts } from "#lib/reader-assets.ts";
 import TagInput from "#lib/TagInput.svelte";
@@ -1013,6 +1013,12 @@ function browseArticle(href: string | null) {
   return true;
 }
 
+function swipeArticle(direction: ReaderSwipeDirection) {
+  return browseArticle(
+    direction === "next" ? data.nextArticle : data.previousArticle,
+  );
+}
+
 function rememberTrashReturn() {
   const saved = readListReturn(sessionStorage, data.back);
   const id = bookmark.id;
@@ -1241,7 +1247,7 @@ $effect(() => {
           </a>
           <div class="reader-preferences">
             <ThemePicker compact />
-            <ShortcutHelp actions={shortcuts} mobilePalette {frame} />
+            <ShortcutHelp actions={shortcuts} mobilePalette {frame} onSwipe={swipeArticle} />
           </div>
         </div>
         {#if data.selected && !bookmark.trashed_at && (article.has_reader || article.has_original)}
@@ -1347,7 +1353,7 @@ $effect(() => {
     {/if}
   </main>
 {:else if originalView}
-  <main class="original-page" id="article">
+  <main class="original-page" id="article" use:readerSwipe={swipeArticle}>
     <h1 class="visually-hidden">{displayTitle}</h1>
     {#if !frame || loadedFrame !== frame}
       <div class="reader-asset-loading">
@@ -1374,8 +1380,7 @@ $effect(() => {
     {/key}
   </main>
 {:else}
-<main class="reader" id="article" use:readerSwipe={(direction) =>
-  browseArticle(direction === "next" ? data.nextArticle : data.previousArticle)}>
+<main class="reader" id="article" use:readerSwipe={swipeArticle}>
   <header class="reader-heading">
     <p class="bookmark-meta">
       <span>{bookmark.domain}</span>

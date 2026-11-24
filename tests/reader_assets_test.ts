@@ -37,11 +37,75 @@ import {
   attachFeedFrameShortcuts,
   attachReaderFrameTracking,
 } from "../src/lib/server/reader-frame.ts";
+import { readerFrameSwipeEvent } from "../src/lib/reader-swipe.ts";
 import {
   cachePublisherAsset,
   publisherCache,
   publisherRasterResponse,
 } from "../src/lib/server/publisher-cache.ts";
+
+Deno.test("both Original reader frames forward horizontal swipes to the app", () => {
+  const origin = "https://bookmarkable.test";
+  const html =
+    '<html><body><p>Article text</p><a href="/related">Related</a></body></html>';
+  for (const attach of [attachReaderFrameTracking, attachFeedFrameShortcuts]) {
+    const { window } = new JSDOM(attach(html, origin, "test"), {
+      runScripts: "outside-only",
+    });
+    try {
+      const doc = window.document;
+      const messages: string[] = [];
+      Object.defineProperty(doc.documentElement, "clientWidth", { value: 390 });
+      Object.defineProperty(window, "ResizeObserver", {
+        value: class {
+          observe() {}
+        },
+      });
+      Object.defineProperty(window, "parent", {
+        value: {
+          postMessage(
+            { type, direction }: { type: string; direction: string },
+            target: string,
+          ) {
+            assert.equal(target, origin);
+            if (type === readerFrameSwipeEvent) messages.push(direction);
+          },
+        },
+      });
+      const script = doc.querySelector("script")!;
+      assert.equal(script.nonce, "test");
+      window.eval(script.textContent);
+
+      const swipe = (target: Element, x: number, endX: number, endY = 150) => {
+        const start = new window.Event("touchstart", { bubbles: true });
+        const end = new window.Event("touchend", {
+          bubbles: true,
+          cancelable: true,
+        });
+        Object.assign(start, {
+          touches: [{ clientX: x, clientY: 150, identifier: 1 }],
+        });
+        Object.assign(end, {
+          touches: [],
+          changedTouches: [{ clientX: endX, clientY: endY, identifier: 1 }],
+        });
+        target.dispatchEvent(start);
+        target.dispatchEvent(end);
+        return end.defaultPrevented;
+      };
+
+      const paragraph = doc.querySelector("p")!;
+      assert.ok(swipe(paragraph, 250, 110));
+      assert.ok(swipe(paragraph, 110, 250));
+      assert.equal(swipe(paragraph, 250, 240, 300), false);
+      assert.equal(swipe(paragraph, 5, 250), false);
+      assert.equal(swipe(doc.querySelector("a")!, 250, 110), false);
+      assert.deepEqual(messages, ["next", "previous"]);
+    } finally {
+      window.close();
+    }
+  }
+});
 
 Deno.test("Original reports its first position before the frame's assets finish loading", () => {
   const origin = "https://bookmarkable.test";
