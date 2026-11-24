@@ -63,9 +63,11 @@ let failure = $derived(
 let feedText = $derived(data.item.reader_text || data.item.summary);
 let backLink: HTMLAnchorElement;
 let previousItem = $derived(
-  data.item.previous_id ? itemUrl(data.item.previous_id) : null,
+  data.item.previous_id ? neighborUrl(data.item.previous_id) : null,
 );
-let nextItem = $derived(data.item.next_id ? itemUrl(data.item.next_id) : null);
+let nextItem = $derived(
+  data.item.next_id ? neighborUrl(data.item.next_id) : null,
+);
 animateReaderNeighbors(() =>
   fullArticle ? undefined : { previous: previousItem, next: nextItem }
 );
@@ -113,6 +115,12 @@ let date = $derived(
 
 function itemUrl(id: string, context = data.context) {
   return `/feeds/read/${id}${context}`;
+}
+
+function neighborUrl(id: string) {
+  const query = new URLSearchParams(data.context);
+  if (fullArticle) query.set("article", "1");
+  return itemUrl(id, querySuffix(query));
 }
 
 onMount(() => {

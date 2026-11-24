@@ -4,13 +4,23 @@ import Icon from "./Icon.svelte";
 import { dismissiblePopup } from "./popup-dismissal.ts";
 import { bookmarkTrashKey } from "./shortcuts.ts";
 
-let { id, trashed, action, from, label, editTags, inline = false }: {
+let {
+  id,
+  trashed,
+  action,
+  from,
+  label,
+  editTags,
+  beforeChange,
+  inline = false,
+}: {
   id: string;
   trashed: boolean;
   action: string;
   from: string;
   label?: string;
   editTags?: (trigger: HTMLElement) => void;
+  beforeChange?: () => (() => void) | undefined;
   inline?: boolean;
 } = $props();
 
@@ -35,10 +45,12 @@ let summary = $state<HTMLElement>();
   <form class:lifecycle-actions={inline} method="POST" {action}
   use:enhance={({ cancel }) => {
     if (submitting) return cancel();
+    const restore = beforeChange?.();
     submitting = true;
-    return async ({ update }) => {
+    return async ({ result, update }) => {
       try {
         await update();
+        if (result.type === "success") restore?.();
       } finally {
         open = false;
         submitting = false;

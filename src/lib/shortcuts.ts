@@ -11,11 +11,15 @@ export const savedReaderFrameKeys = [
   bookmarkTrashKey,
 ];
 
-export function moveBookmarkToTrash(scope?: ParentNode | null) {
+export function moveBookmarkToTrash(
+  scope?: ParentNode | null,
+  before?: () => void,
+) {
   const button = scope?.querySelector<HTMLButtonElement>(
     'button[name="action"][value="trash"]',
   );
   if (!button || button.disabled) return false;
+  before?.();
   button.click();
   return true;
 }

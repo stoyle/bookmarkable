@@ -147,6 +147,19 @@ try {
     assert.equal(nextPosition?.list_position, 2);
     assert.equal(nextPosition?.list_total, 2);
     assert.equal(nextPosition?.previous_id, newer.id);
+    const openedAfterRead = new Date(listedAt.getTime() + 2000);
+    const anchoredOlderItem = await feedReadingItem(
+      older.id,
+      id,
+      undefined,
+      null,
+      "unread",
+      null,
+      openedAfterRead,
+      newer.id,
+    );
+    assert.equal(anchoredOlderItem?.previous_id, newer.id);
+    assert.equal(anchoredOlderItem?.list_total, 2);
     await markFeedItem(newer.id, false);
     assert.equal((await feedReadingItem(newer.id, id))?.bookmark_id, null);
     const entry = inbox.items.find((item) => item.url === article)!;

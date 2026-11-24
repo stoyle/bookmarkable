@@ -17,6 +17,7 @@ import {
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
+import { readListReturn, writeListReturn } from "#lib/library-return.ts";
 import { readerSwipe } from "#lib/reader-swipe.ts";
 import { animateReaderNeighbors } from "#lib/reader-navigation-transition.ts";
 import { readerAssetShortcuts } from "#lib/reader-assets.ts";
@@ -1001,6 +1002,24 @@ function browseArticle(href: string | null) {
   return true;
 }
 
+function rememberTrashReturn() {
+  const saved = readListReturn(sessionStorage, data.back);
+  const id = bookmark.id;
+  const neighborId = (href: string | null) =>
+    href ? new URL(href, location.href).pathname.split("/").at(-1) : undefined;
+  writeListReturn(sessionStorage, {
+    path: data.back,
+    offset: saved?.offset ?? 0,
+    rowTop: saved?.rowTop ?? null,
+    opened: id,
+    order: saved?.order.includes(id)
+      ? saved.order
+      : [neighborId(data.previousArticle), id, neighborId(data.nextArticle)]
+        .filter((item): item is string => Boolean(item)),
+    keyboard: true,
+  });
+}
+
 function toggleReaderPopover(menu?: HTMLDetailsElement) {
   const summary = menu?.querySelector("summary");
   if (!summary) return false;
@@ -1025,7 +1044,8 @@ const shortcuts = {
   ArrowLeft: () => browseArticle(data.previousArticle),
   t: editTags,
   [bookmarkStarKey]: () => activate(starButton),
-  [bookmarkTrashKey]: () => moveBookmarkToTrash(readerLayout),
+  [bookmarkTrashKey]: () =>
+    moveBookmarkToTrash(readerLayout, rememberTrashReturn),
   r: () => activate(nextReadButton),
   h: () => toggleReaderPopover(passagesMenu),
   a: () => toggleReaderPopover(toolsMenu),

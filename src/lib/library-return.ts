@@ -45,3 +45,38 @@ export function listRowTop(link: HTMLAnchorElement | undefined) {
   const height = link?.ownerDocument.defaultView?.innerHeight ?? 0;
   return bounds && bounds.bottom > 0 && bounds.top < height ? bounds.top : null;
 }
+export const libraryReturnKey = "bookmarkable-library-return";
+
+export interface ListReturn {
+  path: string;
+  opened: string;
+  order: string[];
+  offset: number;
+  rowTop: number | null;
+  keyboard: boolean;
+}
+
+export function readListReturn(
+  storage: Storage,
+  path: string,
+): ListReturn | null {
+  try {
+    const saved = JSON.parse(storage.getItem(libraryReturnKey) ?? "null") as
+      | ListReturn
+      | null;
+    return saved?.path === path && Number.isFinite(saved.offset) &&
+        Array.isArray(saved.order)
+      ? saved
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeListReturn(storage: Storage, snapshot: ListReturn) {
+  try {
+    storage.setItem(libraryReturnKey, JSON.stringify(snapshot));
+  } catch {
+    // Returning still uses the browser's normal navigation without storage.
+  }
+}

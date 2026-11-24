@@ -481,6 +481,7 @@ export async function feedReadingItem(
   status: FeedStatus = "unread",
   topic: string | null = null,
   listedAt: Date | null = null,
+  listAnchor: string | null = null,
 ) {
   const { rows } = await libraryQuery<ReadingItem>(
     `WITH ordered AS (
@@ -489,7 +490,7 @@ export async function feedReadingItem(
        FROM feed_items j JOIN feed_subscriptions s ON j.feed_id = s.id
        WHERE $8::timestamptz IS NOT NULL AND j.discovered_at <= $8
          AND ($2::uuid IS NULL OR j.feed_id = $2)
-         AND ($6::text = 'all' OR (j.read_at IS NULL OR j.read_at >= $8) = ($6 = 'unread'))
+         AND ($6::text = 'all' OR j.id = $9::uuid OR (j.read_at IS NULL OR j.read_at >= $8) = ($6 = 'unread'))
          AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
          AND ($7::text IS NULL OR $7 = ANY(j.topics))
          AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3)
@@ -541,6 +542,7 @@ export async function feedReadingItem(
       status,
       feed ? topic : null,
       listedAt,
+      listAnchor,
     ],
   );
   return rows[0];

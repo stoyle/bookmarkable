@@ -1,4 +1,4 @@
-import { error } from "@sveltejs/kit";
+import { error, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
 import {
@@ -28,14 +28,20 @@ export const load: PageServerLoad = async (
   const { status, date } = readFeedFilters(url.searchParams);
   const topic = feed ? readFeedTopic(url.searchParams.get("topic")) : null;
   const timestamp = Number(url.searchParams.get("listAt"));
-  const listedAt =
-    Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= Date.now()
-      ? new Date(timestamp)
-      : null;
+  const now = Date.now();
+  if (!Number.isSafeInteger(timestamp) || timestamp <= 0 || timestamp > now) {
+    const query = new URLSearchParams(url.search);
+    query.set("listAt", String(now));
+    query.set("listAnchor", id.data);
+    redirect(307, `${url.pathname}?${query}`);
+  }
+  const listedAt = new Date(timestamp);
+  const anchor =
+    bookmarkId.safeParse(url.searchParams.get("listAnchor")).data ?? null;
   const day = feedDateRange(
     date,
     url.searchParams.get("tz"),
-    listedAt ? Temporal.Instant.fromEpochMilliseconds(timestamp) : undefined,
+    Temporal.Instant.fromEpochMilliseconds(timestamp),
   );
   const item = await feedReadingItem(
     id.data,
@@ -45,6 +51,7 @@ export const load: PageServerLoad = async (
     status,
     topic,
     listedAt,
+    anchor,
   );
   if (!item) error(404, "Feed item not found.");
 
@@ -62,7 +69,8 @@ export const load: PageServerLoad = async (
   const position = item.list_position && item.list_total
     ? { index: item.list_position, total: item.list_total }
     : null;
-  if (position) context.set("listAt", String(timestamp));
+  context.set("listAt", String(timestamp));
+  if (anchor) context.set("listAnchor", anchor);
   const assetMode = feedReaderAssets(url, cookies);
   const style = layoutForReaderMode(assetMode);
   if (assetMode !== "private") {

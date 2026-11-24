@@ -24,9 +24,13 @@ import {
   moveBookmarkToTrash,
 } from "#lib/shortcuts.ts";
 import {
+  libraryReturnKey,
+  type ListReturn,
   listRowTop,
+  readListReturn,
   restoreListRow,
   returnBookmark,
+  writeListReturn,
 } from "#lib/library-return.ts";
 import Icon from "#lib/Icon.svelte";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
@@ -56,15 +60,6 @@ let tagError = $state("");
 let savingTags = $state(false);
 const readingAction = listAction("id");
 let tagTrigger: HTMLElement | undefined;
-const returnKey = "bookmarkable-library-return";
-interface ReadingReturn {
-  path: string;
-  opened: string;
-  order: string[];
-  offset: number;
-  rowTop: number | null;
-  keyboard: boolean;
-}
 
 function bookmarkLinks() {
   return Array.from(
@@ -72,10 +67,10 @@ function bookmarkLinks() {
   );
 }
 
-function rememberReadingReturn(opened: string) {
+function bookmarkPosition(opened: string): ListReturn {
   const links = bookmarkLinks();
   const selected = links.find((link) => link.dataset.itemId === opened);
-  const snapshot: ReadingReturn = {
+  return {
     path: activeUrl,
     opened,
     order: links.map((link) => link.dataset.itemId ?? ""),
@@ -85,37 +80,41 @@ function rememberReadingReturn(opened: string) {
       keyboardInput && document.activeElement?.closest(".bookmark-row"),
     ),
   };
-  try {
-    sessionStorage.setItem(returnKey, JSON.stringify(snapshot));
-  } catch {
-    // The page is still usable when session storage is unavailable.
-  }
 }
 
 function takeReadingReturn() {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(returnKey) ?? "null") as
-      | ReadingReturn
-      | null;
-    if (
-      saved?.path !== activeUrl || !Number.isFinite(saved.offset) ||
-      !Array.isArray(saved.order)
-    ) return null;
-    sessionStorage.removeItem(returnKey);
+    const saved = readListReturn(sessionStorage, activeUrl);
+    if (saved) sessionStorage.removeItem(libraryReturnKey);
     return saved;
   } catch {
     return null;
   }
 }
 
-async function restoreReadingReturn(saved: ReadingReturn) {
+async function restoreReadingReturn(saved: ListReturn) {
   await tick();
   if (activeUrl !== saved.path) return;
   const link = restoreListRow(saved, bookmarkLinks());
-  if (!link || !saved.keyboard) return;
-  link.focus({ preventScroll: true });
-  restoredFocus = link.dataset.itemId ?? "";
+  if (!saved.keyboard) return;
+  (link ?? searchInput)?.focus({
+    preventScroll: Boolean(link && saved.rowTop !== null),
+  });
+  restoredFocus = link?.dataset.itemId ?? "";
   keyboardInput = true;
+}
+
+function restoreAfterTrash(id: string) {
+  const saved = bookmarkPosition(id);
+  if (!saved.keyboard) return;
+  const focused = document.activeElement;
+  return () => {
+    if (
+      activeUrl !== saved.path || (document.activeElement !== focused &&
+        document.activeElement !== document.body)
+    ) return;
+    void restoreReadingReturn(saved);
+  };
 }
 
 function moveBookmark(step: 1 | -1, arrow = false) {
@@ -198,8 +197,12 @@ const shortcuts = {
   k: () => moveBookmark(-1),
   t: editFocusedTags,
   [bookmarkStarKey]: starFocusedBookmark,
-  [bookmarkTrashKey]: () =>
-    moveBookmarkToTrash(document.activeElement?.closest(".bookmark-row")),
+  [bookmarkTrashKey]: () => {
+    keyboardInput = true;
+    return moveBookmarkToTrash(
+      document.activeElement?.closest(".bookmark-row"),
+    );
+  },
   ArrowDown: () => moveBookmark(1, true),
   ArrowUp: () => moveBookmark(-1, true),
 };
@@ -262,7 +265,7 @@ function clearSearchTimer() {
 
 beforeNavigate(({ type, to }) => {
   if (to?.route.id === "/read/[id]" && to.params?.id) {
-    rememberReadingReturn(to.params.id);
+    writeListReturn(sessionStorage, bookmarkPosition(to.params.id));
   }
   if (
     type === "goto" && to &&
@@ -745,6 +748,7 @@ function actionUrl(name: string) {
             {/if}
             <BookmarkActions id={bookmark.id} {label}
               trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl}
+              beforeChange={() => restoreAfterTrash(bookmark.id)}
               editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
             </div>
           </li>

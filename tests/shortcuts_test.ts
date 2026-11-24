@@ -81,7 +81,14 @@ Deno.test("the trash shortcut submits the focused item's existing trash action o
       ),
       undefined,
     );
-    assert.equal(moveBookmarkToTrash(focused), true);
+    let prepared = false;
+    assert.equal(
+      moveBookmarkToTrash(focused, () => {
+        prepared = true;
+      }),
+      true,
+    );
+    assert.ok(prepared);
     focused!.querySelector<HTMLButtonElement>("button")!.disabled = true;
     assert.equal(moveBookmarkToTrash(focused), false);
     assert.equal(
