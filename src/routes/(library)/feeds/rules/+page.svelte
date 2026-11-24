@@ -9,6 +9,8 @@ import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let draft = $derived(form?.draft ?? data.draft);
+let booleanEnabled = $derived(draft.boolean ?? false);
+let titleOnly = $derived(draft.titleOnly);
 let feedNames = $derived(new Map(data.feeds.map(({ id, name }) => [id, name])));
 let folderNames = $derived(
   new Map(data.folders.map(({ id, name }) => [id, name])),
@@ -95,25 +97,31 @@ const saveForm: SubmitFunction = ({ cancel }) => {
           <ChoicePicker name="scope" label="Applies to" options={scopes} value={draft.scope}
             searchPlaceholder={scopes.length > 8 ? "Find a feed or folder" : undefined}
             inline onchange={() => previewStale = true} />
-          <label class="rule-checkbox">
-            <input type="checkbox" name="boolean" value="1" checked={draft.boolean}> Use Boolean expressions
-          </label>
+          <div class="rule-options">
+            <label class="rule-checkbox">
+              <input type="checkbox" name="boolean" value="1" bind:checked={booleanEnabled}> Use Boolean expressions
+            </label>
+            <label class="rule-checkbox">
+              <input type="checkbox" name="titleOnly" value="1" bind:checked={titleOnly}> Match titles only
+            </label>
+          </div>
           <label>Words or phrases
             <textarea name="terms" value={draft.terms} rows="4" maxlength="1800" required
               aria-describedby="rule-terms-help"></textarea>
           </label>
           <div class="rule-pattern-help" id="rule-terms-help">
-            <p>Enter one phrase per line to match any of them. Turn on <strong>Use Boolean expressions</strong> to combine phrases with uppercase <code>AND</code> and <code>OR</code>.</p>
-            <ul>
-              <li><code>("Black Friday" OR "Cyber Monday")</code> matches either phrase.</li>
-              <li><code>sponsored AND ("Black Friday" OR "Cyber Monday")</code> requires <code>sponsored</code> and either phrase.</li>
-              <li><code>"Buy AND Save"</code> matches the phrase with the word <code>AND</code> in it.</li>
-            </ul>
-            <p>Use parentheses to group terms. <code>AND</code> takes precedence over <code>OR</code>. Matching is case-insensitive.</p>
+            <p>Matches in {titleOnly ? "titles" : "titles and summaries"} are case-insensitive.</p>
+            {#if booleanEnabled}
+              <p>Use uppercase <code>AND</code> and <code>OR</code>. Parentheses group terms, and <code>AND</code> takes precedence over <code>OR</code>.</p>
+              <ul>
+                <li><code>("Black Friday" OR "Cyber Monday")</code> matches either phrase.</li>
+                <li><code>sponsored AND ("Black Friday" OR "Cyber Monday")</code> requires <code>sponsored</code> and either phrase.</li>
+                <li><code>"Buy AND Save"</code> matches the phrase with the word <code>AND</code> in it.</li>
+              </ul>
+            {:else}
+              <p>Enter one phrase per line. An item matches if it contains any of those phrases.</p>
+            {/if}
           </div>
-          <label class="rule-checkbox">
-            <input type="checkbox" name="titleOnly" value="1" checked={draft.titleOnly}> Match titles only
-          </label>
           <label>Hide through (optional)
             <input type="date" name="expiresOn" max="9998-12-31" value={draft.expiresOn}>
           </label>
@@ -230,11 +238,23 @@ const saveForm: SubmitFunction = ({ cancel }) => {
 .rule-pattern-help ul {
   padding-inline-start: 20px;
 }
+.rule-options {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
 .rule-checkbox {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 10px;
   min-height: 44px;
+  padding: 8px 12px;
+}
+.rule-checkbox + .rule-checkbox {
+  border-block-start: 1px solid var(--line);
+}
+.rule-fields:enabled .rule-checkbox {
+  cursor: pointer;
 }
 .rule-list small,
 .rule-preview small {

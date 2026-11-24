@@ -210,6 +210,58 @@ button {
   outline-offset: 4px;
 }
 
+input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  flex: none;
+  margin: 0;
+  vertical-align: middle;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+input[type="checkbox"]:enabled:hover {
+  border-color: var(--green);
+}
+input[type="checkbox"]:is(:checked, :indeterminate) {
+  border-color: var(--green);
+  background: var(--green);
+}
+input[type="checkbox"]:checked::before {
+  content: "";
+  inline-size: 7px;
+  block-size: 12px;
+  border: solid var(--primary-ink);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+input[type="checkbox"]:indeterminate::before {
+  content: "";
+  inline-size: 11px;
+  block-size: 2px;
+  border: 0;
+  border-radius: 1px;
+  background: var(--primary-ink);
+  transform: none;
+}
+input[type="checkbox"]:disabled {
+  opacity: .6;
+  cursor: default;
+}
+@media (forced-colors: active) {
+  input[type="checkbox"] {
+    appearance: auto;
+    display: inline-block;
+  }
+  input[type="checkbox"]::before {
+    display: none;
+  }
+}
+
 .visually-hidden,
 .skip-link:not(:focus) {
   position: absolute;
@@ -1717,11 +1769,6 @@ mark {
 }
 .bookmark-leading {
   flex-direction: column;
-}
-.bookmark-selection {
-  width: 16px;
-  height: 16px;
-  margin: 0;
 }
 .tag-filter {
   display: grid;
