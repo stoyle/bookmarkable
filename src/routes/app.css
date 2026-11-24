@@ -1304,6 +1304,18 @@ mark {
 .app-dialog::backdrop {
   background: #10171188;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .command-palette[open] {
+    --overlay-enter-offset: -4px;
+    animation: 120ms ease-out overlay-enter;
+  }
+}
+@keyframes overlay-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--overlay-enter-offset));
+  }
+}
 .dialog-heading,
 .dialog-actions {
   display: flex;
@@ -2418,6 +2430,13 @@ mark {
 @media (max-width: 700px) and (display-mode: standalone) {
   :root {
     --mobile-nav-min-bottom: 16px;
+  }
+}
+
+@media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+  .sidebar-secondary.mobile-open {
+    --overlay-enter-offset: 6px;
+    animation: 140ms ease-out overlay-enter;
   }
 }
 

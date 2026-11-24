@@ -27,6 +27,20 @@ Deno.test("mobile tabs reserve the same bottom clearance as the scrolling page",
   );
 });
 
+Deno.test("overlay entrances are limited to open controls and respect reduced motion", async () => {
+  const css = await Deno.readTextFile(
+    new URL("../src/routes/app.css", import.meta.url),
+  );
+  assert.match(
+    css,
+    /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.command-palette\[open\]\s*\{[^}]*animation:[^;]*overlay-enter/,
+  );
+  assert.match(
+    css,
+    /@media \(max-width: 700px\) and \(prefers-reduced-motion: no-preference\)\s*\{\s*\.sidebar-secondary\.mobile-open\s*\{[^}]*animation:[^;]*overlay-enter/,
+  );
+});
+
 Deno.test("the browser icon uses the selected palette and the shared book mark", () => {
   const palette = ["#aabbfd", "#192447", "#c7adf1"] as const;
   const url = brandFavicon(...palette);
