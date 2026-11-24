@@ -17,6 +17,9 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - "/tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777"
     depends_on:
       - db
     environment:

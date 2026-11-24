@@ -46,10 +46,11 @@ Register a backup passkey before inviting members. Check that you can sign in,
 save a link, and see live updates before importing a library.
 
 The production image uses a non-root distroless runtime. The Compose example
-also drops all Linux capabilities for the app and sets `no-new-privileges`.
-Apply those settings on managed hosts that expose them. Use container logs for
-startup diagnostics and keep `/tmp` writable for Deno's cache and the deployment
-timestamp.
+drops all Linux capabilities for the app, sets `no-new-privileges`, and makes
+the app's root filesystem read-only. A writable, non-executable 32 MiB temporary
+mount at `/tmp` holds Deno's cache and the deployment timestamp. Apply these
+settings on managed hosts that expose them. Use container logs for startup
+diagnostics.
 
 ## Using your own runtime or database
 
@@ -69,9 +70,11 @@ without the container, use `deno install --frozen`, `deno task build`,
 `deno task migrate` with dbmate available, and `deno task start`.
 
 In production, the menu shows the deployment timestamp in the reader’s local
-time and the app revision when they are available. Supply a deployment timestamp
-from your release pipeline when all replicas should show the same time. A
-restart of the same container keeps its original startup timestamp.
+time and the app revision when they are available. Set
+`BOOKMARKABLE_DEPLOYED_AT` from your release pipeline to keep the timestamp
+consistent across restarts and replicas. The Compose example clears its
+temporary mount when the container stops, so the default timestamp is
+recalculated at the next start.
 
 Use `/login` for the readiness check. Configure `ADDRESS_HEADER` and `XFF_DEPTH`
 only for a trusted proxy chain that controls the client-address header. Verify
