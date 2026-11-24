@@ -102,7 +102,15 @@ const saveForm: SubmitFunction = ({ cancel }) => {
             <textarea name="terms" value={draft.terms} rows="4" maxlength="1800" required
               aria-describedby="rule-terms-help"></textarea>
           </label>
-          <small id="rule-terms-help">Use one phrase per line to match any of them. In Boolean mode, use uppercase AND and OR, parentheses to group, and quotes for literal phrases containing operators. AND takes precedence over OR.</small>
+          <div class="rule-pattern-help" id="rule-terms-help">
+            <p>Enter one phrase per line to match any of them. Turn on <strong>Use Boolean expressions</strong> to combine phrases with uppercase <code>AND</code> and <code>OR</code>.</p>
+            <ul>
+              <li><code>("Black Friday" OR "Cyber Monday")</code> matches either phrase.</li>
+              <li><code>sponsored AND ("Black Friday" OR "Cyber Monday")</code> requires <code>sponsored</code> and either phrase.</li>
+              <li><code>"Buy AND Save"</code> matches the phrase with the word <code>AND</code> in it.</li>
+            </ul>
+            <p>Use parentheses to group terms. <code>AND</code> takes precedence over <code>OR</code>. Matching is case-insensitive.</p>
+          </div>
           <label class="rule-checkbox">
             <input type="checkbox" name="titleOnly" value="1" checked={draft.titleOnly}> Match titles only
           </label>
@@ -121,6 +129,9 @@ const saveForm: SubmitFunction = ({ cancel }) => {
         <div class="rule-preview">
           <p role="status">
             {preview.count} matching {preview.count === 1 ? "item" : "items"} in your feeds, {preview.unread} unread.
+            {#if preview.alreadyHidden}
+              {preview.alreadyHidden} already hidden. {preview.count - preview.alreadyHidden} newly hidden if enabled and active.
+            {/if}
           </p>
           {#if preview.examples.length}
             <ul>
@@ -207,13 +218,24 @@ const saveForm: SubmitFunction = ({ cancel }) => {
   background: var(--surface);
   color: var(--ink);
 }
+.rule-pattern-help {
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.rule-pattern-help p,
+.rule-pattern-help ul {
+  margin: 0 0 6px;
+}
+.rule-pattern-help ul {
+  padding-inline-start: 20px;
+}
 .rule-checkbox {
   display: flex;
   align-items: center;
   gap: 7px;
   min-height: 44px;
 }
-.rule-fields small,
 .rule-list small,
 .rule-preview small {
   color: var(--muted);

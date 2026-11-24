@@ -41,6 +41,8 @@ import { POST as openFeedDocument } from "../src/routes/feeds/read/[id]/document
 import { actions as manageFeeds } from "../src/routes/(library)/feeds/manage/+page.server.ts";
 import { actions as feedActions } from "../src/routes/(library)/feeds/+page.server.ts";
 
+import { actions as hideRuleActions } from "../src/routes/(library)/feeds/rules/+page.server.ts";
+
 function markFeedSelectionRead(filters: Record<string, string>) {
   const query = new URLSearchParams(filters);
   const url = new URL(`http://localhost/feeds?/markAll&${query}`);
@@ -693,6 +695,7 @@ try {
     const preview = await previewFeedHideRule(parsed, false);
     assert.equal(preview.count, 2);
     assert.equal(preview.unread, 1);
+    assert.equal(preview.alreadyHidden, 0);
     assert.deepEqual(preview.examples.map(({ id, term }) => [id, term]), [
       [shopping, "Black Friday"],
       [sponsored, "sponsored"],
@@ -734,6 +737,31 @@ try {
 
     assert.equal(await saveFeedHideRule(null, draft, parsed, null), "saved");
     const [rule] = await listFeedHideRules();
+    const ruleUrl = new URL("http://localhost/feeds/rules?/preview&new=1");
+    const previewEditedRule = (terms: string) =>
+      hideRuleActions.preview(
+        {
+          url: ruleUrl,
+          locals: { account: { id: ownerId } },
+          request: new Request(ruleUrl, {
+            method: "POST",
+            body: new URLSearchParams({
+              ...draft,
+              terms,
+              titleOnly: "0",
+              boolean: "1",
+            }),
+          }),
+        } as Parameters<typeof hideRuleActions.preview>[0],
+      );
+    const edited = await previewEditedRule(
+      '("Black Friday" OR "Cyber Monday")',
+    );
+    assert.ok(!isActionFailure(edited) && "preview" in edited);
+    assert.equal(edited.preview?.count, 1);
+    assert.equal(edited.preview?.alreadyHidden, 1);
+    assert.equal(edited.preview?.examples[0].id, shopping);
+
     const visible = await feedInbox(target, "all", 1);
     const hidden = await feedInbox(
       target,

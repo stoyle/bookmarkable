@@ -38,6 +38,7 @@ export async function previewFeedHideRule(rule: ValidRule, titleOnly: boolean) {
     valid: boolean;
     count: number;
     unread: number;
+    alreadyHidden: number;
     examples: {
       id: string;
       title: string;
@@ -62,6 +63,8 @@ export async function previewFeedHideRule(rule: ValidRule, titleOnly: boolean) {
      SELECT ${validScope} AS valid,
        (SELECT count(*)::int FROM matches) AS count,
        (SELECT count(*)::int FROM matches WHERE read_at IS NULL) AS unread,
+       (SELECT count(*)::int FROM matches m
+        WHERE EXISTS (SELECT FROM feed_item_hides WHERE item_id = m.id)) AS "alreadyHidden",
        coalesce((SELECT json_agg(json_build_object(
          'id', s.id, 'title', s.title, 'feed', s.feed, 'term', CASE WHEN $5 IS NULL THEN (
            SELECT term FROM unnest($3::text[]) WITH ORDINALITY AS terms(term, sequence)
