@@ -13,6 +13,7 @@ type FeedDocument = {
   url: string;
   title?: string;
   byline?: string | null;
+  language?: string;
   readerImages?: (string | null)[];
   archiveRestriction?: string;
 };
@@ -87,6 +88,7 @@ export function createFeedDocumentCache(
     const size = 2 * (
       key.length + document.html.length + document.url.length +
       (document.title?.length ?? 0) + (document.byline?.length ?? 0) +
+      (document.language?.length ?? 0) +
       (document.readerImages?.reduce(
         (sum, image) => sum + (image?.length ?? 0) + 8,
         0,

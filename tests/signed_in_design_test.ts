@@ -17,23 +17,23 @@ Deno.test("compact feed actions keep accessible names when their captions are hi
   );
   assert.match(
     feed,
-    /name="destination" value="queue" aria-label="Save to Read later"/,
+    /name="destination" value="queue" aria-label=\{`Save to Read later: \$\{item\.title\}`\}/,
   );
   assert.match(
     feed,
-    /name="destination" value="library" aria-label="Add to Library"/,
+    /name="destination" value="library" aria-label=\{`Add to Library: \$\{item\.title\}`\}/,
   );
   assert.match(
     feed,
-    /aria-label=\{item\.read_at \? "Mark unread" : "Mark read"\}/,
+    /aria-label=\{`\$\{item\.read_at \? "Mark unread" : "Mark read"\}: \$\{item\.title\}`\}/,
   );
   assert.match(
     feed,
-    /href=\{item\.url\} target="_blank"[^>]*aria-label="Open original"/,
+    /href=\{item\.url\} target="_blank"[^>]*aria-label=\{`Open original: \$\{item\.title\}`\}/,
   );
   assert.match(
     feed,
-    /href=\{item\.discussion_url\} target="_blank"[^>]*aria-label=\{discussionLabel\(item\.discussion_count\)\}/,
+    /href=\{item\.discussion_url\} target="_blank"[^>]*aria-label=\{`\$\{discussionLabel\(item\.discussion_count\)\}: \$\{item\.title\}`\}/,
   );
   assert.match(feed, /\.feed-actions \.button \{\s*min-height: 44px/);
 });
@@ -47,4 +47,43 @@ Deno.test("the unsubscribe confirmation replaces its trigger and can be canceled
   );
   assert.match(manage, /\.remove-feed\[open\] > summary \{\s*display: none/);
   assert.match(manage, /type="button" onclick=\{cancelUnsubscribe\}>Cancel/);
+});
+
+Deno.test("input borders stand out against page and field backgrounds in every theme", async () => {
+  const css = await Deno.readTextFile(
+    new URL("../src/routes/app.css", import.meta.url),
+  );
+  const palettes = [
+    ...css.matchAll(/([^{}]+)\{([^{}]*--control-border:[^{}]*)\}/g),
+  ];
+  assert.equal(palettes.length, 6);
+
+  function luminance(hex: string) {
+    const channels = hex.match(/[0-9a-f]{2}/gi)?.map((pair) => {
+      const value = Number.parseInt(pair, 16) / 255;
+      return value <= 0.04045
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    assert.ok(channels && channels.length === 3);
+    const [red, green, blue] = channels;
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  }
+
+  for (const [, selector, rules] of palettes) {
+    const border = rules.match(/--control-border:\s*(#[0-9a-f]{6})/)?.[1];
+    assert.ok(border);
+    for (const background of ["paper", "surface"]) {
+      const color = rules.match(
+        new RegExp(`--${background}:\\s*(#[0-9a-f]{6})`),
+      )?.[1];
+      assert.ok(color);
+      const [a, b] = [luminance(border), luminance(color)];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      assert.ok(
+        ratio >= 3,
+        `${selector.trim()} has low contrast on ${background}`,
+      );
+    }
+  }
 });

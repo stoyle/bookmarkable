@@ -52,7 +52,14 @@ const readerTags = [
   "details",
   "summary",
 ];
-const readerAttributes = ["href", "colspan", "rowspan", "scope", "start"];
+const readerAttributes = [
+  "href",
+  "colspan",
+  "rowspan",
+  "scope",
+  "start",
+  "lang",
+];
 
 export function privateReaderHtml(html: string) {
   const dom = new JSDOM();
@@ -132,15 +139,23 @@ export function extractLiveArticle(
   source: ArticleSource,
   includeImages = false,
 ) {
-  const { title, byline, html, archiveRestriction, readerImages } = extract(
-    source,
-    {
-      temporary: true,
-      includeImages,
-    },
-    true,
-  );
-  return { title, byline, html, archiveRestriction, readerImages };
+  const { title, byline, html, archiveRestriction, readerImages, metadata } =
+    extract(
+      source,
+      {
+        temporary: true,
+        includeImages,
+      },
+      true,
+    );
+  return {
+    title,
+    byline,
+    html,
+    archiveRestriction,
+    readerImages,
+    language: metadata.language,
+  };
 }
 
 function extract(

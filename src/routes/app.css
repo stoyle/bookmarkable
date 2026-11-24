@@ -32,6 +32,7 @@
   --ink: #202b25;
   --muted: #58655c;
   --line: #dedfd5;
+  --control-border: #788478;
   --green: #304c3d;
   --brand-ribbon: #e2a054;
   --accent: #e7eee3;
@@ -63,6 +64,7 @@
   --ink: #e2eae2;
   --muted: #a8b6ab;
   --line: #3b483e;
+  --control-border: #6b816f;
   --green: #9bc4a5;
   --brand-ribbon: #e7af69;
   --accent: #2a3b30;
@@ -91,6 +93,7 @@
   --ink: #35291f;
   --muted: #6a594e;
   --line: #e0ceba;
+  --control-border: #89705e;
   --green: #81442e;
   --brand-ribbon: #dc915d;
   --accent: #f3e1cd;
@@ -113,6 +116,7 @@
   --ink: #202f47;
   --muted: #4f6078;
   --line: #d5deed;
+  --control-border: #667996;
   --green: #345b9a;
   --brand-ribbon: #e4a95b;
   --accent: #e6eefb;
@@ -135,6 +139,7 @@
   --ink: #e6ecfa;
   --muted: #aebad2;
   --line: #40506e;
+  --control-border: #7183a7;
   --green: #aabbfd;
   --brand-ribbon: #c7adf1;
   --accent: #2f3a58;
@@ -157,6 +162,7 @@
   --ink: #f4e6dd;
   --muted: #cbb4a7;
   --line: #5c453c;
+  --control-border: #99796c;
   --green: #efa78d;
   --brand-ribbon: #f2b86f;
   --accent: #463027;
@@ -491,7 +497,7 @@ button {
   gap: 10px;
   align-items: center;
   padding-left: 13px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   color: var(--muted);
   background: var(--surface);
@@ -516,7 +522,7 @@ select,
 textarea,
 .bookmark-details input {
   padding: 7px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   color: var(--ink);
   background: var(--surface);
@@ -900,7 +906,8 @@ mark {
 
 @media (max-width: 700px) {
   :root {
-    --reader-neighbors-height: calc(56px + env(safe-area-inset-bottom, 0px));
+    --reader-neighbors-bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    --reader-neighbors-height: calc(56px + var(--reader-neighbors-bottom));
   }
   :root:has(.reader-neighbors-mobile) {
     scroll-padding-block-end: var(--reader-neighbors-height);
@@ -919,7 +926,7 @@ mark {
     inset: auto 0 0;
     min-height: var(--reader-neighbors-height);
     padding: 5px max(12px, env(safe-area-inset-right, 0px))
-      calc(5px + env(safe-area-inset-bottom, 0px))
+      calc(5px + var(--reader-neighbors-bottom))
       max(12px, env(safe-area-inset-left, 0px));
     border-block-start: 1px solid var(--line);
     background: var(--paper);
@@ -1662,7 +1669,7 @@ mark {
 .save-search-options input {
   min-width: 0;
   padding: 5px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--paper);
   color: var(--ink);

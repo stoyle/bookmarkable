@@ -121,7 +121,7 @@ function handleKey(event: KeyboardEvent) {
 input {
   width: 100%;
   padding: 7px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   background: var(--surface);
   color: var(--ink);

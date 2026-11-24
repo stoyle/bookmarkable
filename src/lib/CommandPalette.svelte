@@ -45,7 +45,7 @@ async function select(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing) return;
   if (event.key === "Enter" && matches[selected]) {
     event.preventDefault();
-    dialog.querySelector<HTMLAnchorElement>(`#command-${selected} a`)?.click();
+    dialog.querySelector<HTMLAnchorElement>(`#command-${selected}`)?.click();
   } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     selected = adjacentIndex(
@@ -81,8 +81,9 @@ async function select(event: KeyboardEvent) {
     autocomplete="off">
   <ul id="command-destinations" role="listbox" aria-label="Commands">
     {#each matches as command, index (command.href)}
-      <li id={`command-${index}`} role="option" aria-selected={selected === index}>
-        <a href={command.href} tabindex="-1" data-sveltekit-reload={page.url.pathname.startsWith("/feeds/read/") ? "" : undefined}
+      <li role="presentation">
+        <a id={`command-${index}`} role="option" aria-selected={selected === index}
+          href={command.href} tabindex="-1" data-sveltekit-reload={page.url.pathname.startsWith("/feeds/read/") ? "" : undefined}
           onclick={() => dialog.close()}>{command.label}</a>
       </li>
     {/each}
@@ -94,7 +95,7 @@ async function select(event: KeyboardEvent) {
   box-sizing: border-box;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
@@ -114,7 +115,7 @@ async function select(event: KeyboardEvent) {
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.command-palette li[aria-selected="true"] a,
+.command-palette a[aria-selected="true"],
 .command-palette li a:hover {
   background: var(--nav-active);
 }

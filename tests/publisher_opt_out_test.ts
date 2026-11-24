@@ -144,14 +144,19 @@ Deno.test("article and preview extraction honor publisher archive directives", (
 Deno.test("unrestricted live articles can include images when requested", () => {
   const page = {
     source: Buffer.from(
-      `<article><h1>News</h1><p>${"Readable text. ".repeat(30)}</p>
-      <img src="/photo.jpg" alt="Photo"><script>alert(1)</script></article>`,
+      `<html lang="nb"><article><h1>News</h1><p>${
+        "Readable text. ".repeat(30)
+      }</p>
+      <p lang="en">An English quotation.</p><img src="/photo.jpg" alt="Photo">
+      <script>alert(1)</script></article></html>`,
     ),
     url: "https://example.org/news",
     contentType: "text/html",
   };
   assert.doesNotMatch(extractLiveArticle(page).html, /<img/);
   const article = extractLiveArticle(page, true);
+  assert.equal(article.language, "nb");
+  assert.match(article.html, /<p lang="en">An English quotation/);
   assert.equal(article.html, extractArticle(page).html);
   assert.equal(
     extractLiveOriginalArticle(page).html,
@@ -197,6 +202,7 @@ Deno.test("archive restrictions preserve live rendering without allowing a saved
       "archiveRestriction",
       "byline",
       "html",
+      "language",
       "readerImages",
       "title",
     ]);

@@ -147,7 +147,7 @@ function cancelUnsubscribe(
   max-width: 100%;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);

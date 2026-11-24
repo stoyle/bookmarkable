@@ -37,6 +37,7 @@ export async function readLiveArticle(
   return {
     title: article.title,
     byline: article.byline,
+    language: article.language,
     html: article.html,
     restriction,
     cacheUntil,

@@ -33,6 +33,7 @@ let article = $state<
     archiveRestriction?: string;
     title?: string;
     byline?: string | null;
+    language?: string;
     error?: string;
     publisherRestriction?: string;
     blocked?: BlockedReaderAsset[];
@@ -303,7 +304,7 @@ $effect(() => {
       <span aria-hidden="true">·</span>
       <time datetime={data.item.displayed_at.toISOString()}>{date.format(data.item.displayed_at)}</time>
     </p>
-    <h1>{title}</h1>
+    <h1 lang={fullArticle ? article?.language : undefined}>{title}</h1>
     {#if fullArticle && article?.byline}<p>{article.byline}</p>
     {:else if data.item.byline}<p>{data.item.byline}</p>{/if}
     {@render articleActions()}
@@ -319,7 +320,7 @@ $effect(() => {
   {:else if article?.html}
     {@const notice = publisherLiveNotice(article.archiveRestriction)}
     {#if notice}<PublisherCaptureNotice {notice} originalUrl={data.item.url} />{/if}
-    <article class="article-body">{@html article.html}</article>
+    <article class="article-body" lang={article.language}>{@html article.html}</article>
   {:else if failure}
     {@const restriction = publisherCaptureNotice(failure.publisherRestriction)}
     <div role="status">

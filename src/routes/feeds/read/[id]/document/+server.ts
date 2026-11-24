@@ -61,6 +61,7 @@ export const POST: RequestHandler = async (
         html,
         title,
         byline,
+        language,
         readerImages,
         archiveRestriction,
         url: source,
@@ -94,6 +95,7 @@ export const POST: RequestHandler = async (
         ...rendered,
         title,
         byline,
+        language,
         archiveRestriction,
         read: mark,
       }, { headers });

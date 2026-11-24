@@ -477,12 +477,12 @@ function rememberPosition(
               {#if item.summary}<p>{item.summary}</p>{/if}
               <div class="utility-nav feed-actions">
                 <a class="button quiet feed-external-link" href={item.url} target="_blank" rel="noreferrer"
-                  aria-label="Open original" title="Open original">
+                  aria-label={`Open original: ${item.title}`} title="Open original">
                   <Icon name="external" size={17} /><span>Open original</span>
                 </a>
                 {#if item.discussion_url}
                   <a class="button quiet feed-external-link" href={item.discussion_url} target="_blank" rel="noreferrer"
-                    aria-label={discussionLabel(item.discussion_count)} title={discussionLabel(item.discussion_count)}>
+                    aria-label={`${discussionLabel(item.discussion_count)}: ${item.title}`} title={discussionLabel(item.discussion_count)}>
                     <Icon name="discussion" size={17} /><span>Open discussion</span>
                     {#if item.discussion_count !== null}
                       <small class="feed-discussion-count" aria-hidden="true">{compactDiscussionCount.format(item.discussion_count)}</small>
@@ -491,18 +491,18 @@ function rememberPosition(
                 {/if}
                 {#if item.bookmark_id}
                   {@const savedLabel = item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
-                  <a class="button quiet" href={readerUrl(item.bookmark_id, "/")}>
+                  <a class="button quiet" href={readerUrl(item.bookmark_id, "/")} aria-label={`${savedLabel}: ${item.title}`}>
                     <Icon name={item.bookmark_trashed_at ? "trash" : item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
                     {savedLabel}
                   </a>
                 {:else}
                   <form method="POST" action={action("save")} use:enhance={itemAction.submit}>
                     <input type="hidden" name="item" value={item.id}>
-                    <button class="button quiet" name="destination" value="queue" aria-label="Save to Read later" title="Save to Read later"
+                    <button class="button quiet" name="destination" value="queue" aria-label={`Save to Read later: ${item.title}`} title="Save to Read later"
                       disabled={itemAction.pending.has(item.id)}>
                       <Icon name="clock" size={17} /><span>Save to Read later</span>
                     </button>
-                    <button class="button quiet" name="destination" value="library" aria-label="Add to Library" title="Add to Library"
+                    <button class="button quiet" name="destination" value="library" aria-label={`Add to Library: ${item.title}`} title="Add to Library"
                       disabled={itemAction.pending.has(item.id)}>
                       <Icon name="bookmark-plus" size={17} /><span>Add to Library</span>
                     </button>
@@ -512,7 +512,7 @@ function rememberPosition(
                   <input type="hidden" name="item" value={item.id}>
                   <button class="button quiet" name="state" value={item.read_at ? "unread" : "read"}
                     disabled={itemAction.pending.has(item.id)}
-                    aria-label={item.read_at ? "Mark unread" : "Mark read"} title={item.read_at ? "Mark unread" : "Mark read"}>
+                    aria-label={`${item.read_at ? "Mark unread" : "Mark read"}: ${item.title}`} title={item.read_at ? "Mark unread" : "Mark read"}>
                     <Icon name={item.read_at ? "select" : "check"} size={17} /><span>{item.read_at ? "Mark unread" : "Mark read"}</span>
                   </button>
                 </form>
@@ -547,7 +547,7 @@ function rememberPosition(
   flex: 1 1 240px;
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);

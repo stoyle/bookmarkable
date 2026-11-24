@@ -6,6 +6,7 @@ export interface LiveArticle {
   html?: string;
   title?: string;
   byline?: string | null;
+  language?: string;
   blocked?: BlockedReaderAsset[];
   restriction?: string;
   publisherRestriction?: string;

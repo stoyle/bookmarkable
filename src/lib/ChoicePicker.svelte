@@ -224,7 +224,7 @@ function handleKey(event: KeyboardEvent) {
   min-width: 0;
   width: 100%;
   padding: 7px 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 5px;
   background: var(--paper);
   color: var(--ink);

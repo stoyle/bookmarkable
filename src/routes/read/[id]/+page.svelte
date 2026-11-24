@@ -95,6 +95,9 @@ let displayTitle = $derived(
 );
 let articleHtml = $derived(article.article_html ?? liveArticle?.html);
 let displayByline = $derived(article.byline ?? liveArticle?.byline);
+let articleLanguage = $derived(
+  article.metadata?.language ?? liveArticle?.language,
+);
 
 onMount(() => () => liveCache.retain([]));
 
@@ -1378,7 +1381,7 @@ $effect(() => {
       <span>{bookmark.domain}</span>
       {#if displayByline}<span aria-hidden="true">·</span><span>{displayByline}</span>{/if}
     </p>
-    <h1>{displayTitle}</h1>
+    <h1 lang={data.historical || !bookmark.title_override ? articleLanguage : undefined}>{displayTitle}</h1>
     {#if bookmark.tags.length}
       <ul class="tags reader-tags" aria-label="Tags">
         {#each bookmark.tags as tag (tag)}
@@ -1396,7 +1399,7 @@ $effect(() => {
   {#if articleHtml}
     <article class="article-body" aria-label={displayTitle}>
       <!-- Article HTML is sanitized on the server. -->
-      <div bind:this={passageRoot} tabindex="-1">{@html articleHtml}</div>
+      <div bind:this={passageRoot} tabindex="-1" lang={articleLanguage}>{@html articleHtml}</div>
       {#if selection && selectionAnchor && !selectingWithPointer && selectionMatchesView(selection) && !bookmark.trashed_at}
         <button type="button" class="button primary passage-capture" class:below={selectionAnchor.below}
           style:--selection-x={`${selectionAnchor.x}px`} style:top={`${selectionAnchor.y}px`}
