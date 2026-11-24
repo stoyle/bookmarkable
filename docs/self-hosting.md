@@ -45,6 +45,10 @@ docker compose --env-file .env -f docs/compose.yaml up -d --force-recreate app
 Register a backup passkey before inviting members. Check that you can sign in,
 save a link, and see live updates before importing a library.
 
+The production image uses a non-root distroless runtime. Use container logs for
+startup diagnostics and keep `/tmp` writable for Deno's cache and the deployment
+timestamp.
+
 ## Using your own runtime or database
 
 | Setting                    | Value                                                                                                                       |
