@@ -4,6 +4,15 @@ import { accountUsage } from "../src/lib/server/account-usage.ts";
 import { Buffer } from "node:buffer";
 import { findBookmark, saveBookmark } from "../src/lib/server/bookmarks.ts";
 import { database } from "../src/lib/server/db.ts";
+import { parseFeedHideDraft } from "../src/lib/feed-hide-rules.ts";
+import {
+  keepFeedItemVisible,
+  listFeedHideRules,
+  previewFeedHideRule,
+  removeFeedHideRule,
+  saveFeedHideRule,
+  setFeedHideRuleEnabled,
+} from "../src/lib/server/feed-hide-rules.ts";
 import {
   createFeedFolder,
   listFeedFolders,
@@ -642,6 +651,147 @@ try {
     assert.ok(inbox.subscriptions.some(({ title }) => title === "Feed 0"));
     assert.equal(inbox.items.length, 0);
   });
+  const hideFixtures = await withLibrary(ownerId, async () => {
+    const target = await subscribeToFeed("https://example.org/hide-rule");
+    const outside = await subscribeToFeed("https://example.org/outside-rule");
+    assert.ok(target && outside);
+    const seed = (
+      feed: string,
+      title: string,
+      summary: string,
+      hours: number,
+    ) =>
+      database().query<{ id: string }>(
+        `INSERT INTO feed_items (feed_id, title, summary, item_key, url_digest, url, published_at)
+         VALUES ($1, $2, $3, decode(md5($2), 'hex'), decode(md5($2), 'hex'),
+           'https://example.org/items/' || md5($2), now() - $4::int * interval '1 hour') RETURNING id`,
+        [feed, title, summary, hours],
+      ).then(({ rows }) => rows[0].id);
+    const science = await seed(target, "Science update", "", 0);
+    const shopping = await seed(target, "BLACK—Friday deals", "", 1);
+    const sponsored = await seed(
+      target,
+      "Weekend guide",
+      "A sponsored feature",
+      2,
+    );
+    const books = await seed(target, "Unsponsored books", "", 3);
+    const split = await seed(target, "Black", "Friday", 4);
+    const otherFeed = await seed(outside, "Black Friday deals", "", 1);
+    await markFeedItem(sponsored, true);
+
+    const draft = {
+      name: "Shopping promos",
+      terms: "Black Friday\nsponsored",
+      scope: `feed:${target}`,
+      titleOnly: false,
+      expiresOn: "",
+    };
+    const parsed = parseFeedHideDraft(draft);
+    assert.ok(!("error" in parsed));
+    assert.equal((await previewFeedHideRule(parsed, true)).count, 1);
+    const preview = await previewFeedHideRule(parsed, false);
+    assert.equal(preview.count, 2);
+    assert.equal(preview.unread, 1);
+    assert.deepEqual(preview.examples.map(({ id, term }) => [id, term]), [
+      [shopping, "Black Friday"],
+      [sponsored, "sponsored"],
+    ]);
+    assert.equal(await saveFeedHideRule(null, draft, parsed, null), "saved");
+    const [rule] = await listFeedHideRules();
+    const visible = await feedInbox(target, "all", 1);
+    const hidden = await feedInbox(
+      target,
+      "all",
+      1,
+      undefined,
+      null,
+      null,
+      true,
+    );
+    assert.equal(visible.matchingCount, 3);
+    assert.equal(await feedUnreadCount(target), 3);
+    assert.deepEqual(visible.items.map(({ id }) => id), [
+      science,
+      books,
+      split,
+    ]);
+    assert.deepEqual(hidden.items.map(({ id }) => id), [shopping, sponsored]);
+    assert.deepEqual(hidden.items[0].hidden_by, ["Shopping promos"]);
+    assert.equal(hidden.matchingUnread, 0);
+    assert.equal(
+      (await feedInbox(outside, "unread", 1)).items[0]?.id,
+      otherFeed,
+    );
+
+    const listedAt = new Date(Date.now() + 1000);
+    const read = await feedReadingItem(
+      science,
+      target,
+      undefined,
+      null,
+      "unread",
+      null,
+      listedAt,
+    );
+    assert.equal(read?.list_total, 3);
+    assert.equal(read?.next_id, books);
+    assert.equal(await markAllFeedItemsRead(target), 3);
+    assert.equal((await feedReadingItem(shopping, target))?.read_at, null);
+
+    await seed(target, "New Black Friday specials", "", 0);
+    assert.equal(
+      (await feedInbox(target, "all", 1, undefined, null, null, true))
+        .matchingCount,
+      3,
+    );
+    assert.equal(await keepFeedItemVisible(shopping, true), true);
+    assert.equal((await feedInbox(target, "unread", 1)).items[0]?.id, shopping);
+    assert.equal(await keepFeedItemVisible(shopping, false), true);
+    assert.equal(await setFeedHideRuleEnabled(rule.id, false), true);
+    assert.equal(await feedUnreadCount(target), 2);
+    assert.equal(await setFeedHideRuleEnabled(rule.id, true), true);
+    assert.equal(await feedUnreadCount(target), 0);
+    assert.equal(
+      await saveFeedHideRule(
+        rule.id,
+        { ...draft, expiresOn: "2000-01-01" },
+        parsed,
+        "Europe/Oslo",
+      ),
+      "saved",
+    );
+    assert.equal((await listFeedHideRules())[0].expired, true);
+    assert.equal(await feedUnreadCount(target), 2);
+
+    assert.equal(await createFeedFolder("Promotions"), true);
+    const folder = (await listFeedFolders()).find(({ name }) =>
+      name === "Promotions"
+    )!.id;
+    const folderDraft = { ...draft, scope: `folder:${folder}` };
+    const folderRule = parseFeedHideDraft(folderDraft);
+    assert.ok(!("error" in folderRule));
+    assert.equal(
+      await saveFeedHideRule(rule.id, folderDraft, folderRule, null),
+      "saved",
+    );
+    assert.equal((await previewFeedHideRule(folderRule, false)).count, 0);
+    assert.equal(await moveFeedSubscriptions([outside], folder), 1);
+    assert.equal((await previewFeedHideRule(folderRule, false)).count, 1);
+    assert.equal(await feedUnreadCount(outside), 0);
+    assert.equal(await feedUnreadCount(target), 2);
+    return { rule: rule.id, item: shopping };
+  });
+
+  await withLibrary(subscriber, async () => {
+    assert.deepEqual(await listFeedHideRules(), []);
+    assert.equal(await keepFeedItemVisible(hideFixtures.item, true), false);
+    assert.equal(await removeFeedHideRule(hideFixtures.rule), false);
+  });
+  assert.equal(
+    await withLibrary(ownerId, () => removeFeedHideRule(hideFixtures.rule)),
+    true,
+  );
   console.log(
     "Feed refresh, saved reading state, account isolation, and capture destinations passed.",
   );

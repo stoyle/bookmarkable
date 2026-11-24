@@ -1,3 +1,4 @@
+import { keepFeedItemVisible } from "#lib/server/feed-hide-rules.ts";
 import { Buffer } from "node:buffer";
 import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
@@ -46,6 +47,7 @@ function feedSelection(url: URL) {
     folder: feedFolder(url.searchParams.get("folder")),
     status,
     date,
+    hidden: url.searchParams.get("hidden") === "1",
     topic: feed ? readFeedTopic(url.searchParams.get("topic")) : null,
     day: feedDateRange(date, url.searchParams.get("tz")),
   };
@@ -54,12 +56,12 @@ function feedSelection(url: URL) {
 export const load: PageServerLoad = async ({ url, depends, cookies }) => {
   const listedAt = Date.now();
   depends("app:feeds", "app:library");
-  const { feed, status, date, day, folder, topic } = feedSelection(url);
+  const { feed, status, date, day, folder, topic, hidden } = feedSelection(url);
   const requested = Number(url.searchParams.get("page"));
   const page = Number.isSafeInteger(requested)
     ? Math.min(Math.max(requested, 1), 1000)
     : 1;
-  const inbox = await feedInbox(feed, status, page, day, folder, topic);
+  const inbox = await feedInbox(feed, status, page, day, folder, topic, hidden);
   const missingFeed = feed &&
     !inbox.subscriptions.some(({ id }) => id === feed);
   const missingFolder = folder && folder !== "unfiled" &&
@@ -73,11 +75,13 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     if (feed && !missingFeed) context.set("feed", feed);
     if (folder && !missingFolder) context.set("folder", folder);
     setFeedFilters(context, status, date);
+    if (hidden) context.set("hidden", "1");
     if (day && day.zone !== "UTC") context.set("tz", day.zone);
     redirect(303, context.size ? `/feeds?${context}` : "/feeds");
   }
   return {
     ...inbox,
+    hidden,
     listedAt,
     feed,
     folder,
@@ -95,6 +99,23 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
 const validationSlot = requestSlots(2);
 
 export const actions: Actions = {
+  visibility: async ({ request }) => {
+    const fields = await request.formData();
+    const item = bookmarkId.safeParse(fields.get("item"));
+    const visible = fields.get("visible");
+    if (!item.success || (visible !== "yes" && visible !== "rules")) {
+      return fail(400, { error: "Choose a feed item." });
+    }
+    if (!await keepFeedItemVisible(item.data, visible === "yes")) {
+      return fail(404, { error: "Feed item not found." });
+    }
+    return {
+      message: visible === "yes"
+        ? "Item shown in Feeds."
+        : "Hide rules apply to this item again.",
+    };
+  },
+
   readerAssets: async ({ cookies, request, url }) => {
     if (!saveReaderPreferences(cookies, await request.formData())) {
       return fail(400, { error: "Choose a reader privacy setting." });
@@ -158,7 +179,12 @@ export const actions: Actions = {
   },
 
   markAll: async ({ url }) => {
-    const { feed, status, date, day, folder, topic } = feedSelection(url);
+    const { feed, status, date, day, folder, topic, hidden } = feedSelection(
+      url,
+    );
+    if (hidden) {
+      return fail(400, { error: "Open Feeds to mark visible items read." });
+    }
     if (url.searchParams.has("feed") && !feed) {
       return fail(400, { error: "Choose a valid feed." });
     }

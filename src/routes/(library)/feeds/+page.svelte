@@ -64,7 +64,7 @@ let feedOptions = $derived([
   })),
   ...data.subscriptions.map((feed) => ({
     value: `feed:${feed.id}`,
-    label: `${sources.get(feed.id)} (${feed.unread})`,
+    label: `${sources.get(feed.id)}${data.hidden ? "" : ` (${feed.unread})`}`,
     iconSrc: feedIcon(feed),
   })),
 ]);
@@ -164,11 +164,13 @@ function parameters(
   feed = data.feed,
   folder = data.folder,
   topic = feed && feed === data.feed ? data.topic : null,
+  hidden = data.hidden,
 ) {
   const params = new URLSearchParams();
   if (feed) params.set("feed", feed);
   if (folder) params.set("folder", folder);
   if (topic) params.set("topic", topic);
+  if (hidden) params.set("hidden", "1");
   setFeedFilters(params, selection.status, selection.date);
   if (selection.date !== "any") {
     const zone = data.timeZone ?? browserTimeZone;
@@ -184,8 +186,9 @@ function filtersUrl(
   feed = data.feed,
   folder = data.folder,
   topic = feed && feed === data.feed ? data.topic : null,
+  hidden = data.hidden,
 ) {
-  const query = parameters(selection, page, feed, folder, topic);
+  const query = parameters(selection, page, feed, folder, topic, hidden);
   return query ? `/feeds?${query}` : "/feeds";
 }
 
@@ -274,13 +277,16 @@ function rememberPosition(
 </script>
 
 <svelte:head>
-  <title>Feeds · Bookmarkable</title>
+  <title>{data.hidden ? "Hidden feed items" : "Feeds"} · Bookmarkable</title>
 </svelte:head>
 
 <main class="library feed-page">
   <header class="library-title">
-    <h1>Feeds</h1>
+    <h1>{data.hidden ? "Hidden feed items" : "Feeds"}</h1>
     <div class="utility-nav feed-title-actions">
+      {#if data.hidden}
+        <a class="button quiet" href={filtersUrl({ ...filters, status: "unread" }, 1, data.feed, data.folder, data.topic, false)}>Back to Feeds</a>
+      {/if}
       <ShortcutHelp actions={shortcuts} feedList />
       <details class="feed-menu" bind:this={feedMenu} use:dismissiblePopup>
         <summary class="button quiet"><Icon name="more" size={16} /> Feed options</summary>
@@ -288,6 +294,10 @@ function rememberPosition(
           <button type="button" class="button quiet" aria-expanded={panel === "add"} aria-controls="feed-subscribe"
             onclick={() => toggleSetup("add")}><Icon name="plus" size={16} /> Add feed</button>
           <a class="button quiet" href="/feeds/manage">Manage feeds</a>
+          <a class="button quiet" href="/feeds/rules">Manage hide rules</a>
+          {#if !data.hidden}
+            <a class="button quiet" href={filtersUrl({ ...filters, status: "all" }, 1, data.feed, data.folder, data.topic, true)}>Hidden items</a>
+          {/if}
           <button type="button" class="button quiet" aria-expanded={panel === "opml"} aria-controls="feed-opml"
             onclick={() => toggleSetup("opml")}><Icon name="upload" size={16} /> Import OPML</button>
           <form method="POST" action={action("unreadBadge")} use:enhance>
@@ -471,6 +481,9 @@ function rememberPosition(
               <h2><a class="feed-open" data-item-id={item.id} href={feedReaderUrl(item.id)}
                 data-sveltekit-reload onclick={rememberPosition}>{item.title}</a></h2>
               {#if item.summary}<p>{item.summary}</p>{/if}
+              {#if data.hidden && item.hidden_by?.length}
+                <small class="feed-hide-reason">Hidden by {item.hidden_by.join(", ")}</small>
+              {/if}
               <div class="utility-nav feed-actions">
                 <a class="button quiet feed-external-link" href={item.url} target="_blank" rel="noreferrer"
                   aria-label={`Open original: ${item.title}`} title="Open original">
@@ -512,6 +525,28 @@ function rememberPosition(
                     <Icon name={item.read_at ? "select" : "check"} size={17} /><span>{item.read_at ? "Mark unread" : "Mark read"}</span>
                   </button>
                 </form>
+                {#if data.hidden}
+                  <form method="POST" action={action("visibility")} use:enhance={itemAction.submit}>
+                    <input type="hidden" name="item" value={item.id}>
+                    <button class="button quiet" name="visible" value="yes"
+                      aria-label={`Show this item: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Show this item</button>
+                  </form>
+                {:else}
+                  <details class="feed-item-menu" use:dismissiblePopup>
+                    <summary class="button quiet icon-only" aria-label={`More actions for ${item.title}`}>
+                      <Icon name="more" size={16} />
+                    </summary>
+                    <div class="feed-item-menu-panel">
+                      <a class="button quiet" href={`/feeds/rules?new=1&feed=${item.feed_id}&item=${item.id}`}>Create hide rule</a>
+                      {#if item.keep_visible}
+                        <form method="POST" action={action("visibility")} use:enhance={itemAction.submit}>
+                          <input type="hidden" name="item" value={item.id}>
+                          <button class="button quiet" name="visible" value="rules">Apply hide rules again</button>
+                        </form>
+                      {/if}
+                    </div>
+                  </details>
+                {/if}
               </div>
             </div>
           </li>
@@ -519,7 +554,7 @@ function rememberPosition(
       </ul>
     {:else}
       <p class="feed-empty">
-        No {data.status === "all" ? "" : `${data.status} `}items{data.date === "today" ? " today" : data.date === "earlier" ? " from before today" : ""}.
+        No {data.hidden ? "hidden " : ""}{data.status === "all" ? "" : `${data.status} `}items{data.date === "today" ? " today" : data.date === "earlier" ? " from before today" : ""}.
       </p>
     {/if}
     {#if data.page > 1 || data.hasNext}
@@ -709,6 +744,35 @@ function rememberPosition(
   .feed-refresh .button {
     min-height: 44px;
   }
+}
+.feed-hide-reason {
+  color: var(--muted);
+}
+.feed-item-menu {
+  position: relative;
+}
+@media (max-width: 700px) {
+  .feed-item-menu > summary {
+    min-width: 44px;
+  }
+}
+.feed-item-menu-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 5px);
+  display: grid;
+  min-width: max-content;
+  gap: 4px;
+  padding: 6px;
+  z-index: 2;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px var(--shadow);
+}
+.feed-item-menu-panel .button {
+  width: 100%;
+  justify-content: start;
 }
 .feed-items {
   margin: 0 0 18px;

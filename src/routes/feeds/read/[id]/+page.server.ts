@@ -26,6 +26,7 @@ export const load: PageServerLoad = async (
   const feed = bookmarkId.safeParse(url.searchParams.get("feed")).data ?? null;
   const folder = feedFolder(url.searchParams.get("folder"));
   const { status, date } = readFeedFilters(url.searchParams);
+  const hidden = url.searchParams.get("hidden") === "1";
   const topic = feed ? readFeedTopic(url.searchParams.get("topic")) : null;
   const timestamp = Number(url.searchParams.get("listAt"));
   const now = Date.now();
@@ -52,6 +53,7 @@ export const load: PageServerLoad = async (
     topic,
     listedAt,
     anchor,
+    hidden,
   );
   if (!item) error(404, "Feed item not found.");
 
@@ -60,6 +62,7 @@ export const load: PageServerLoad = async (
   if (folder) context.set("folder", folder);
   if (topic) context.set("topic", topic);
   setFeedFilters(context, status, date);
+  if (hidden) context.set("hidden", "1");
   if (day && day.zone !== "UTC") context.set("tz", day.zone);
   const page = Number(url.searchParams.get("page"));
   if (Number.isSafeInteger(page) && page > 1 && page <= 1000) {
