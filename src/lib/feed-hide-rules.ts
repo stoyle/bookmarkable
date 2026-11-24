@@ -3,7 +3,7 @@ import { bookmarkId } from "./bookmark-input.ts";
 export interface FeedHideDraft {
   name: string;
   terms: string;
-  scope: string;
+  scopes: string[];
   titleOnly: boolean;
   expiresOn: string;
   boolean?: boolean;
@@ -17,7 +17,9 @@ export function readFeedHideDraft(fields: FormData): FeedHideDraft {
   return {
     name: value("name", 101).trim(),
     terms: value("terms", 1801),
-    scope: value("scope", 64),
+    scopes: fields.getAll("scope").slice(0, 101).map((entry) =>
+      typeof entry === "string" ? entry.slice(0, 64) : ""
+    ),
     titleOnly: fields.get("titleOnly") === "1",
     expiresOn: value("expiresOn", 11),
     boolean: fields.get("boolean") === "1",
@@ -55,13 +57,24 @@ export function parseFeedHideDraft(draft: FeedHideDraft) {
       error: "Enter 1 to 12 words or phrases, up to 120 characters each.",
     } as const;
   }
-  const [scope, rawId, extra] = draft.scope.split(":");
-  const scopeId = bookmarkId.safeParse(rawId).data;
+  const invalidScope = {
+    error: "Choose all feeds or at least one feed or folder.",
+  } as const;
+  const scopes = [...new Set(draft.scopes)];
   if (
-    extra !== undefined || (draft.scope !== "all" &&
-      (!scopeId || (scope !== "feed" && scope !== "folder")))
-  ) {
-    return { error: "Choose where this rule applies." } as const;
+    !scopes.length || scopes.length > 100 ||
+    (scopes.includes("all") && scopes.length > 1)
+  ) return invalidScope;
+  const feedIds: string[] = [];
+  const folderIds: string[] = [];
+  for (const selection of scopes) {
+    if (selection === "all") continue;
+    const [kind, rawId, extra] = selection.split(":");
+    const id = bookmarkId.safeParse(rawId).data;
+    if (extra !== undefined || !id || (kind !== "feed" && kind !== "folder")) {
+      return invalidScope;
+    }
+    (kind === "feed" ? feedIds : folderIds).push(id);
   }
   if (draft.expiresOn) {
     try {
@@ -77,8 +90,8 @@ export function parseFeedHideDraft(draft: FeedHideDraft) {
   return {
     terms,
     logic: expression?.logic ?? null,
-    feed: scope === "feed" ? scopeId ?? null : null,
-    folder: scope === "folder" ? scopeId ?? null : null,
+    feedIds: scopes.includes("all") ? null : feedIds,
+    folderIds: scopes.includes("all") ? null : folderIds,
   } as const;
 }
 

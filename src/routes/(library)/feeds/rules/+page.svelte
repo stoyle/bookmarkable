@@ -2,7 +2,7 @@
 import { enhance, type SubmitFunction } from "$app/forms";
 import { page } from "$app/state";
 import { onMount } from "svelte";
-import ChoicePicker from "#lib/ChoicePicker.svelte";
+import MultiChoicePicker from "#lib/MultiChoicePicker.svelte";
 import Icon from "#lib/Icon.svelte";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import type { PageProps } from "./$types";
@@ -15,13 +15,29 @@ let feedNames = $derived(new Map(data.feeds.map(({ id, name }) => [id, name])));
 let folderNames = $derived(
   new Map(data.folders.map(({ id, name }) => [id, name])),
 );
-let scopes = $derived([
-  { value: "all", label: "All feeds" },
-  ...data.feeds.map(({ id, name }) => ({ value: `feed:${id}`, label: name })),
+let selectedScopes = $derived(draft.scopes);
+let choices = $derived([
+  ...data.feeds.map(({ id, name, url }) => ({
+    value: `feed:${id}`,
+    label: name,
+    searchText: url,
+  })),
   ...data.folders.map(({ id, name }) => ({
     value: `folder:${id}`,
     label: `Folder: ${name}`,
   })),
+]);
+let scopes = $derived([
+  ...choices,
+  ...draft.scopes.filter((value) =>
+    value !== "all" && !choices.some((choice) => choice.value === value)
+  )
+    .map((value) => ({
+      value,
+      label: value.startsWith("folder:")
+        ? "Unavailable folder"
+        : "Unavailable feed",
+    })),
 ]);
 let previewing = $state(false);
 let previewStale = $state(false);
@@ -94,9 +110,8 @@ const saveForm: SubmitFunction = ({ cancel }) => {
           <label>Rule name
             <input name="name" value={draft.name} maxlength="100" required>
           </label>
-          <ChoicePicker name="scope" label="Applies to" options={scopes} value={draft.scope}
-            searchPlaceholder={scopes.length > 8 ? "Find a feed or folder" : undefined}
-            inline onchange={() => previewStale = true} />
+          <MultiChoicePicker name="scope" label="Applies to" options={scopes} bind:value={selectedScopes}
+            onchange={() => previewStale = true} />
           <div class="rule-options">
             <label class="rule-checkbox">
               <input type="checkbox" name="boolean" value="1" bind:checked={booleanEnabled}> Use Boolean expressions
@@ -113,11 +128,14 @@ const saveForm: SubmitFunction = ({ cancel }) => {
             <p>Matches in {titleOnly ? "titles" : "titles and summaries"} are case-insensitive.</p>
             {#if booleanEnabled}
               <p>Use uppercase <code>AND</code> and <code>OR</code>. Parentheses group terms, and <code>AND</code> takes precedence over <code>OR</code>.</p>
-              <ul>
-                <li><code>("Black Friday" OR "Cyber Monday")</code> matches either phrase.</li>
-                <li><code>sponsored AND ("Black Friday" OR "Cyber Monday")</code> requires <code>sponsored</code> and either phrase.</li>
-                <li><code>"Buy AND Save"</code> matches the phrase with the word <code>AND</code> in it.</li>
-              </ul>
+              <p><code>("Black Friday" OR "Cyber Monday")</code> matches either phrase.</p>
+              <details>
+                <summary>More examples</summary>
+                <ul>
+                  <li><code>sponsored AND ("Black Friday" OR "Cyber Monday")</code> requires <code>sponsored</code> and either phrase.</li>
+                  <li><code>"Buy AND Save"</code> matches the phrase with the word <code>AND</code> in it.</li>
+                </ul>
+              </details>
             {:else}
               <p>Enter one phrase per line. An item matches if it contains any of those phrases.</p>
             {/if}
@@ -151,7 +169,9 @@ const saveForm: SubmitFunction = ({ cancel }) => {
           <form method="POST" action={action("save")} use:enhance={saveForm}>
             <input type="hidden" name="name" value={reviewed.name}>
             <input type="hidden" name="terms" value={reviewed.terms}>
-            <input type="hidden" name="scope" value={reviewed.scope}>
+            {#each reviewed.scopes as scope (scope)}
+              <input type="hidden" name="scope" value={scope}>
+            {/each}
             <input type="hidden" name="boolean" value={reviewed.boolean ? "1" : "0"}>
             <input type="hidden" name="titleOnly" value={reviewed.titleOnly ? "1" : "0"}>
             <input type="hidden" name="expiresOn" value={reviewed.expiresOn}>
@@ -166,7 +186,10 @@ const saveForm: SubmitFunction = ({ cancel }) => {
   {#if !data.creating && !form?.draft && data.rules.length}
     <ul class="rule-list" aria-label="Saved hide rules">
       {#each data.rules as rule (rule.id)}
-        {@const scope = rule.feed_id ? feedNames.get(rule.feed_id) : rule.folder_id ? folderNames.get(rule.folder_id) : "All feeds"}
+        {@const scope = rule.feed_ids === null ? "All feeds" : [
+          ...rule.feed_ids.map((id) => feedNames.get(id) ?? "Unavailable feed"),
+          ...(rule.folder_ids ?? []).map((id) => folderNames.get(id) ? `Folder: ${folderNames.get(id)}` : "Unavailable folder"),
+        ].join(", ")}
         <li>
           <div>
             <strong>{rule.name}</strong>
@@ -238,20 +261,24 @@ const saveForm: SubmitFunction = ({ cancel }) => {
 .rule-pattern-help ul {
   padding-inline-start: 20px;
 }
+.rule-pattern-help summary {
+  cursor: pointer;
+}
 .rule-options {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
 }
 .rule-checkbox {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 12px;
+  gap: 7px;
+  min-height: 36px;
 }
-.rule-checkbox + .rule-checkbox {
-  border-block-start: 1px solid var(--line);
+.rule-checkbox input {
+  inline-size: 19px;
+  block-size: 19px;
+  border-radius: 4px;
 }
 .rule-fields:enabled .rule-checkbox {
   cursor: pointer;

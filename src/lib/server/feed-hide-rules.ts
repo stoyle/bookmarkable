@@ -13,20 +13,21 @@ export function listFeedHideRules() {
     expression: string | null;
     title_only: boolean;
     enabled: boolean;
-    feed_id: string | null;
-    folder_id: string | null;
+    feed_ids: string[] | null;
+    folder_ids: string[] | null;
     expires_on: string | null;
     expired: boolean;
   }>(
-    `SELECT id, name, terms, expression, title_only, enabled, feed_id, folder_id, expires_on::text,
+    `SELECT id, name, terms, expression, title_only, enabled, feed_ids, folder_ids, expires_on::text,
        coalesce(expires_at <= now(), false) AS expired
      FROM feed_hide_rules ORDER BY lower(name), id`,
   ).then(({ rows }) => rows);
 }
 
-const validScope =
-  `($1::uuid IS NULL OR EXISTS (SELECT FROM feed_subscriptions WHERE id = $1))
-  AND ($2::uuid IS NULL OR EXISTS (SELECT FROM feed_folders WHERE id = $2))`;
+const validScope = `NOT EXISTS (SELECT FROM unnest($1::uuid[]) AS chosen(id)
+     WHERE NOT EXISTS (SELECT FROM feed_subscriptions WHERE id = chosen.id))
+   AND NOT EXISTS (SELECT FROM unnest($2::uuid[]) AS chosen(id)
+     WHERE NOT EXISTS (SELECT FROM feed_folders WHERE id = chosen.id))`;
 
 type ValidRule = Exclude<
   ReturnType<typeof parseFeedHideDraft>,
@@ -52,8 +53,7 @@ export async function previewFeedHideRule(rule: ValidRule, titleOnly: boolean) {
          coalesce(i.published_at, i.discovered_at) AS displayed_at
        FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
        CROSS JOIN (SELECT coalesce(feed_hide_boolean_query($3::text[], $5::smallint[]), feed_hide_query($3::text[])) AS query) AS config
-       WHERE NOT i.keep_visible AND ($1::uuid IS NULL OR i.feed_id = $1)
-         AND ($2::uuid IS NULL OR f.folder_id = $2)
+       WHERE NOT i.keep_visible AND ($1::uuid[] IS NULL OR i.feed_id = ANY($1) OR f.folder_id = ANY($2::uuid[]))
          AND (CASE WHEN $4::boolean THEN i.hide_title @@ config.query
                    WHEN $5::smallint[] IS NOT NULL THEN i.hide_text @@ config.query
                    ELSE i.hide_title @@ config.query OR i.hide_summary @@ config.query END)
@@ -72,7 +72,7 @@ export async function previewFeedHideRule(rule: ValidRule, titleOnly: boolean) {
            WHERE s.hide_title @@ pattern.query OR (NOT $4::boolean AND s.hide_summary @@ pattern.query)
            ORDER BY sequence LIMIT 1
          ) END) ORDER BY s.displayed_at DESC, s.id DESC) FROM samples s), '[]'::json) AS examples`,
-    [rule.feed, rule.folder, rule.terms, titleOnly, rule.logic],
+    [rule.feedIds, rule.folderIds, rule.terms, titleOnly, rule.logic],
   );
   return result;
 }
@@ -88,8 +88,8 @@ export function saveFeedHideRule(
       .toZonedDateTime(feedDay(timeZone).zone).toInstant().toString()
     : null;
   const values = [
-    rule.feed,
-    rule.folder,
+    rule.feedIds,
+    rule.folderIds,
     draft.name,
     rule.terms,
     draft.titleOnly,
@@ -104,19 +104,19 @@ export function saveFeedHideRule(
     );
     const { rows: [scope] } = await client.query<{ valid: boolean }>(
       `SELECT ${validScope} AS valid`,
-      [rule.feed, rule.folder],
+      [rule.feedIds, rule.folderIds],
     );
     if (!scope.valid) return "scope";
     if (id) {
       const { rowCount } = await client.query(
-        `UPDATE feed_hide_rules SET feed_id = $1, folder_id = $2, name = $3, terms = $4,
+        `UPDATE feed_hide_rules SET feed_ids = $1, folder_ids = $2, name = $3, terms = $4,
            title_only = $5, expires_on = $6, expires_at = $7, expression = $8, logic = $9 WHERE id = $10`,
         [...values, id],
       );
       return rowCount ? "saved" : "missing";
     }
     const { rowCount } = await client.query(
-      `INSERT INTO feed_hide_rules (feed_id, folder_id, name, terms, title_only, expires_on, expires_at, expression, logic)
+      `INSERT INTO feed_hide_rules (feed_ids, folder_ids, name, terms, title_only, expires_on, expires_at, expression, logic)
        SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
        WHERE (SELECT count(*) FROM feed_hide_rules) < $10`,
       [...values, feedHideRuleLimit],

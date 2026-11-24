@@ -3,7 +3,7 @@ import { parseFeedHideDraft } from "../src/lib/feed-hide-rules.ts";
 
 const draft = {
   name: "Promotions",
-  scope: "all",
+  scopes: ["all"],
   titleOnly: false,
   expiresOn: "",
 };
@@ -14,16 +14,16 @@ Deno.test("feed expressions give AND higher precedence and honor grouping", () =
   assert.deepEqual(parse("sponsored OR shopping AND Black Friday"), {
     terms: ["sponsored", "shopping", "Black Friday"],
     logic: [1, 2, 3, -1, -2],
-    feed: null,
-    folder: null,
+    feedIds: null,
+    folderIds: null,
   });
   assert.deepEqual(
     parse('(sponsored OR "Buy AND Save") AND shopping\nBlack Friday'),
     {
       terms: ["sponsored", "Buy AND Save", "shopping", "Black Friday"],
       logic: [1, 2, -2, 3, -1, 4, -2],
-      feed: null,
-      folder: null,
+      feedIds: null,
+      folderIds: null,
     },
   );
   for (
@@ -43,7 +43,7 @@ Deno.test("existing rules keep operator words and parentheses as literal text", 
   assert.deepEqual(parseFeedHideDraft({ ...draft, terms: terms.join("\n") }), {
     terms,
     logic: null,
-    feed: null,
-    folder: null,
+    feedIds: null,
+    folderIds: null,
   });
 });

@@ -2,6 +2,7 @@ export interface Choice<Value extends string> {
   value: Value;
   label: string;
   iconSrc?: string;
+  searchText?: string;
 }
 
 export function searchChoices<Value extends string>(
@@ -13,7 +14,10 @@ export function searchChoices<Value extends string>(
     options[0];
   const needle = query.trim().toLowerCase();
   const matches = needle
-    ? options.filter(({ label }) => label.toLowerCase().includes(needle))
+    ? options.filter(({ label, searchText }) =>
+      label.toLowerCase().includes(needle) ||
+      searchText?.toLowerCase().includes(needle)
+    )
     : options;
   const hiddenSelection = selected && !matches.includes(selected)
     ? selected

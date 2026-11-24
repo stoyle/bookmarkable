@@ -35,7 +35,8 @@ export const load: PageServerLoad = ({ depends, url }) => {
       rules,
       feeds: feeds.map(({ id, title, url }) => ({
         id,
-        name: title || new URL(url).hostname,
+        name: title || url,
+        url,
       })),
       folders,
       editing: editing?.id ?? null,
@@ -43,13 +44,14 @@ export const load: PageServerLoad = ({ depends, url }) => {
         name: editing?.name ?? "",
         terms: editing?.expression ?? editing?.terms.join("\n") ?? "",
         boolean: editing ? editing.expression !== null : true,
-        scope: editing?.feed_id
-          ? `feed:${editing.feed_id}`
-          : editing?.folder_id
-          ? `folder:${editing.folder_id}`
+        scopes: editing
+          ? editing.feed_ids === null ? ["all"] : [
+            ...editing.feed_ids.map((id) => `feed:${id}`),
+            ...(editing.folder_ids ?? []).map((id) => `folder:${id}`),
+          ]
           : currentFeed
-          ? `feed:${currentFeed.id}`
-          : "all",
+          ? [`feed:${currentFeed.id}`]
+          : ["all"],
         titleOnly: editing?.title_only ?? false,
         expiresOn: editing?.expires_on ?? "",
       },

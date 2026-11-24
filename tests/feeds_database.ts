@@ -685,7 +685,7 @@ try {
     const draft = {
       name: "Shopping promos",
       terms: "Black Friday\nsponsored",
-      scope: `feed:${target}`,
+      scopes: [`feed:${target}`],
       titleOnly: false,
       expiresOn: "",
     };
@@ -746,7 +746,8 @@ try {
           request: new Request(ruleUrl, {
             method: "POST",
             body: new URLSearchParams({
-              ...draft,
+              name: draft.name,
+              scope: draft.scopes[0],
               terms,
               titleOnly: "0",
               boolean: "1",
@@ -831,7 +832,7 @@ try {
     const folder = (await listFeedFolders()).find(({ name }) =>
       name === "Promotions"
     )!.id;
-    const folderDraft = { ...draft, scope: `folder:${folder}` };
+    const folderDraft = { ...draft, scopes: [`folder:${folder}`] };
     const folderRule = parseFeedHideDraft(folderDraft);
     assert.ok(!("error" in folderRule));
     assert.equal(
@@ -843,6 +844,22 @@ try {
     assert.equal((await previewFeedHideRule(folderRule, false)).count, 1);
     assert.equal(await feedUnreadCount(outside), 0);
     assert.equal(await feedUnreadCount(target), 2);
+    const multiDraft = {
+      ...draft,
+      scopes: [`feed:${target}`, `folder:${folder}`],
+    };
+    const multiRule = parseFeedHideDraft(multiDraft);
+    assert.ok(!("error" in multiRule));
+    assert.equal((await previewFeedHideRule(multiRule, false)).count, 4);
+    assert.equal(
+      await saveFeedHideRule(rule.id, multiDraft, multiRule, null),
+      "saved",
+    );
+    const [multiSaved] = await listFeedHideRules();
+    assert.deepEqual(multiSaved.feed_ids, [target]);
+    assert.deepEqual(multiSaved.folder_ids, [folder]);
+    assert.equal(await feedUnreadCount(target), 0);
+    assert.equal(await feedUnreadCount(outside), 0);
     return { rule: rule.id, item: shopping };
   });
 
