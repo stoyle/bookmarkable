@@ -5,6 +5,29 @@ import { libraryQuery, withLibraryWrite } from "./library-db.ts";
 
 export const feedHideRuleLimit = 24;
 
+// Load the account's active rules once. Match against the candidate item's
+// vectors so checking a reader neighbor never searches the rest of the inbox.
+export const activeFeedHideRules = `active_hide_rules AS MATERIALIZED (
+  SELECT name, feed_ids, folder_ids, title_only, query, boolean_query
+  FROM feed_hide_rules
+  WHERE owner_id = library_user_id() AND enabled
+    AND (expires_at IS NULL OR expires_at > now())
+)`;
+
+export function matchingFeedHideRules(item: string, feed: string) {
+  return `SELECT r.name FROM active_hide_rules r
+    WHERE NOT ${item}.keep_visible
+      AND (r.feed_ids IS NULL OR ${item}.feed_id = ANY(r.feed_ids)
+        OR ${feed}.folder_id = ANY(r.folder_ids))
+      AND CASE WHEN r.title_only THEN ${item}.hide_title @@ coalesce(r.boolean_query, r.query)
+               WHEN r.boolean_query IS NOT NULL THEN ${item}.hide_text @@ r.boolean_query
+               ELSE ${item}.hide_title @@ r.query OR ${item}.hide_summary @@ r.query END`;
+}
+
+export function feedItemHidden(item: string, feed: string) {
+  return `EXISTS (${matchingFeedHideRules(item, feed)})`;
+}
+
 export function listFeedHideRules() {
   return libraryQuery<{
     id: string;
@@ -47,8 +70,9 @@ export async function previewFeedHideRule(rule: ValidRule, titleOnly: boolean) {
       term: string | null;
     }[];
   }>(
-    `WITH matches AS MATERIALIZED (
-       SELECT i.id, i.title, i.hide_title, i.hide_summary, i.read_at,
+    `WITH ${activeFeedHideRules}, matches AS MATERIALIZED (
+       SELECT i.id, i.title, i.hide_title, i.hide_summary, i.hide_text, i.read_at,
+         i.keep_visible, i.feed_id, f.folder_id,
          coalesce(nullif(f.title, ''), f.url) AS feed,
          coalesce(i.published_at, i.discovered_at) AS displayed_at
        FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
@@ -64,7 +88,7 @@ export async function previewFeedHideRule(rule: ValidRule, titleOnly: boolean) {
        (SELECT count(*)::int FROM matches) AS count,
        (SELECT count(*)::int FROM matches WHERE read_at IS NULL) AS unread,
        (SELECT count(*)::int FROM matches m
-        WHERE EXISTS (SELECT FROM feed_item_hides WHERE item_id = m.id)) AS "alreadyHidden",
+        WHERE ${feedItemHidden("m", "m")}) AS "alreadyHidden",
        coalesce((SELECT json_agg(json_build_object(
          'id', s.id, 'title', s.title, 'feed', s.feed, 'term', CASE WHEN $5 IS NULL THEN (
            SELECT term FROM unnest($3::text[]) WITH ORDINALITY AS terms(term, sequence)

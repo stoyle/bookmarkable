@@ -733,6 +733,35 @@ try {
       shopping,
       sponsored,
     ]);
+    const snapshotAt = new Date(Date.now() + 1000);
+    const readSnapshot = () =>
+      feedReadingItem(
+        science,
+        target,
+        undefined,
+        null,
+        "all",
+        null,
+        snapshotAt,
+      );
+    assert.equal((await readSnapshot())?.next_id, books);
+    const titleDraft = {
+      ...booleanDraft,
+      titleOnly: true,
+      terms: "(Unsponsored AND books) OR (Weekend AND sponsored)",
+    };
+    const titleRule = parseFeedHideDraft(titleDraft);
+    assert.ok(!("error" in titleRule));
+    assert.equal(
+      await saveFeedHideRule(booleanSaved.id, titleDraft, titleRule, null),
+      "saved",
+    );
+    assert.equal((await readSnapshot())?.next_id, split);
+    assert.deepEqual(
+      (await feedInbox(target, "all", 1, undefined, null, null, true)).items
+        .map(({ id }) => id),
+      [books],
+    );
     assert.equal(await removeFeedHideRule(booleanSaved.id), true);
 
     assert.equal(await saveFeedHideRule(null, draft, parsed, null), "saved");

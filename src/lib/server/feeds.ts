@@ -1,3 +1,8 @@
+import {
+  activeFeedHideRules,
+  feedItemHidden,
+  matchingFeedHideRules,
+} from "./feed-hide-rules.ts";
 import { listFeedFolders } from "./feed-folders.ts";
 import type { FeedStatus } from "../feed-view.ts";
 import type { FeedDateRange } from "./feed-day.ts";
@@ -50,10 +55,6 @@ const pageSize = 30;
 const refreshBatch = 4;
 export const feedRefreshSlot = requestSlots(2);
 
-function itemHidden(id: string) {
-  return `EXISTS (SELECT FROM feed_item_hides WHERE item_id = ${id})`;
-}
-
 const feedItemScope = `($1::uuid IS NULL OR i.feed_id = $1)
   AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $2)
   AND ($3::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $3)
@@ -77,12 +78,13 @@ function feedItemScopeParams(
 
 export async function listFeedSubscriptions() {
   const { rows } = await libraryQuery<Subscription>(
-    `SELECT f.id, f.title, f.url, f.folder_id, f.description, f.website_url, md5(f.icon_url) AS icon_key,
+    `WITH ${activeFeedHideRules}
+       SELECT f.id, f.title, f.url, f.folder_id, f.description, f.website_url, md5(f.icon_url) AS icon_key,
          f.refreshed_at, f.last_checked_at, f.refresh_error,
          count(i.id)::int AS items,
          count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread
        FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id AND NOT ${
-      itemHidden("i.id")
+      feedItemHidden("i", "f")
     }
        GROUP BY f.id ORDER BY lower(f.title), f.id`,
   );
@@ -104,9 +106,12 @@ export function feedInbox(
     const { rows } = await libraryQuery<
       Item & { thumbnail_key: string | null }
     >(
-      `SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count, i.byline,
+      `WITH ${activeFeedHideRules}
+       SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count, i.byline,
          i.summary, i.read_at, md5(i.thumbnail_url) AS thumbnail_key, i.keep_visible,
-         CASE WHEN $9::boolean THEN ARRAY(SELECT DISTINCT name FROM feed_item_hides WHERE item_id = i.id ORDER BY name)
+         CASE WHEN $9::boolean THEN ARRAY(SELECT DISTINCT name FROM (${
+        matchingFeedHideRules("i", "f")
+      }) matches ORDER BY name)
            ELSE ARRAY[]::text[] END AS hidden_by,
          coalesce(i.published_at, i.discovered_at) AS displayed_at,
          b.id AS bookmark_id, b.read_at AS bookmark_read_at,
@@ -114,16 +119,17 @@ export function feedInbox(
        FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
        LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
          AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
-       WHERE ${feedItemScope} AND ${itemHidden("i.id")} = $9::boolean
+       WHERE ${feedItemScope} AND ${feedItemHidden("i", "f")} = $9::boolean
          AND ($6::text = 'all' OR (i.read_at IS NULL) = ($6 = 'unread'))
        ORDER BY displayed_at DESC, i.id DESC LIMIT $7 OFFSET $8`,
       [...scope, status, pageSize + 1, (page - 1) * pageSize, hidden],
     );
     const counts = hidden || day || (feed && topic)
       ? (await libraryQuery<{ all: number; unread: number }>(
-        `SELECT count(*)::int AS "all", count(*) FILTER (WHERE i.read_at IS NULL)::int AS unread
+        `WITH ${activeFeedHideRules}
+         SELECT count(*)::int AS "all", count(*) FILTER (WHERE i.read_at IS NULL)::int AS unread
          FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
-         WHERE ${feedItemScope} AND ${itemHidden("i.id")} = $6::boolean`,
+         WHERE ${feedItemScope} AND ${feedItemHidden("i", "f")} = $6::boolean`,
         [...scope, hidden],
       )).rows[0]
       : subscriptions.reduce((totals, subscription) => {
@@ -160,7 +166,7 @@ async function listFeedTopics(
   hidden: boolean,
 ) {
   const { rows } = await libraryQuery<{ topic: string; count: number }>(
-    `WITH topic_counts AS (
+    `WITH ${activeFeedHideRules}, topic_counts AS (
        SELECT topic, count(*) FILTER (
          WHERE ($2::text = 'all' OR (i.read_at IS NULL) = ($2 = 'unread'))
            AND ($3::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $3)
@@ -170,7 +176,7 @@ async function listFeedTopics(
        FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
        CROSS JOIN unnest(i.topics) AS topic
        WHERE i.feed_id = $1 AND ${
-      itemHidden("i.id")
+      feedItemHidden("i", "f")
     } = $7::boolean GROUP BY topic
      )
      SELECT topic, count FROM topic_counts WHERE count > 0 OR topic = $6
@@ -296,9 +302,10 @@ export async function feedUnreadCount(
   topic: string | null = null,
 ) {
   const { rows } = await libraryQuery<{ count: number }>(
-    `SELECT count(*)::int AS count FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
+    `WITH ${activeFeedHideRules}
+     SELECT count(*)::int AS count FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
      WHERE i.read_at IS NULL AND ${feedItemScope} AND NOT ${
-      itemHidden("i.id")
+      feedItemHidden("i", "f")
     }`,
     feedItemScopeParams(feed, day, folder, topic),
   );
@@ -312,10 +319,11 @@ export async function markAllFeedItemsRead(
   topic: string | null = null,
 ) {
   const { rowCount } = await libraryQuery(
-    `UPDATE feed_items i SET read_at = now()
+    `WITH ${activeFeedHideRules}
+     UPDATE feed_items i SET read_at = now()
      FROM feed_subscriptions f
      WHERE i.feed_id = f.id AND i.read_at IS NULL AND ${feedItemScope} AND NOT ${
-      itemHidden("i.id")
+      feedItemHidden("i", "f")
     }`,
     feedItemScopeParams(feed, day, folder, topic),
   );
@@ -549,10 +557,13 @@ async function ensureFeedReadingSession(
          WHERE owner_id = library_user_id() ORDER BY created_at DESC OFFSET 7)`,
     );
     await client.query(
-      `INSERT INTO feed_reading_sessions (scope, items)
+      `WITH ${activeFeedHideRules}
+       INSERT INTO feed_reading_sessions (scope, items)
        SELECT $1, ARRAY(
          SELECT j.id FROM feed_items j JOIN feed_subscriptions s ON j.feed_id = s.id
-         WHERE j.discovered_at <= $8 AND ${itemHidden("j.id")} = $10::boolean
+         WHERE j.discovered_at <= $8 AND ${
+        feedItemHidden("j", "s")
+      } = $10::boolean
            AND ($2::uuid IS NULL OR j.feed_id = $2)
            AND ($6::text = 'all' OR j.id = $9::uuid OR (j.read_at IS NULL OR j.read_at >= $8) = ($6 = 'unread'))
            AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
@@ -588,71 +599,96 @@ export async function feedReadingItem(
   const scope = listedAt
     ? bookmarkDigest(JSON.stringify([...filters, listedAt, listAnchor, hidden]))
     : null;
-  // The fast path needs just the item and its two adjacent IDs. If pruning or
-  // unsubscribing removed a neighbor, look farther in the same snapshot.
+  // Resolve the adjacent ID before searching feed_items. Evaluating an array
+  // subscript inside the item scan can decompress the snapshot for every row.
   const snapshotNeighbor = (step: -1 | 1) =>
     `coalesce(
-    (SELECT id FROM feed_items j WHERE id = items[position + ${step}]
-      AND ${itemHidden("j.id")} = $9::boolean),
-    (SELECT items[n] FROM generate_series(position + ${step}, ${
-      step < 0 ? "1" : "cardinality(items)"
-    }, ${step}) AS n
-      WHERE EXISTS (SELECT 1 FROM feed_items j WHERE id = items[n] AND ${
-      itemHidden("j.id")
-    } = $9::boolean)
-      ORDER BY n ${step < 0 ? "DESC" : "ASC"} LIMIT 1)
+      (SELECT j.id FROM feed_items j JOIN feed_subscriptions s ON s.id = j.feed_id
+       WHERE j.id = (SELECT items[position + ${step}])
+         AND ${feedItemHidden("j", "s")} = $4::boolean),
+      (SELECT j.id FROM unnest(${
+      step < 0 ? "items[1:position - 2]" : "items[position + 2:list_total]"
+    }) WITH ORDINALITY AS neighbor(id, ordinal)
+       JOIN feed_items j ON j.id = neighbor.id JOIN feed_subscriptions s ON s.id = j.feed_id
+       WHERE ${feedItemHidden("j", "s")} = $4::boolean
+       ORDER BY neighbor.ordinal ${step < 0 ? "DESC" : "ASC"} LIMIT 1)
+    )`;
+  const liveNeighbor = (step: -1 | 1) =>
+    `(
+    SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
+    WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
+      AND ${feedItemHidden("j", "s")} = $8::boolean
+      AND ${
+      step < 0
+        ? "($6::text <> 'read' OR j.read_at IS NOT NULL)"
+        : "($6::text = 'all' OR (j.read_at IS NULL) = ($6 = 'unread'))"
+    }
+      AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
+      AND ($7::text IS NULL OR $7 = ANY(j.topics))
+      AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3)
+      AND ($4::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) < $4)
+      AND (coalesce(j.published_at, j.discovered_at), j.id)
+        ${
+      step < 0 ? ">" : "<"
+    } (coalesce(i.published_at, i.discovered_at), i.id)
+    ORDER BY ${
+      step < 0
+        ? "coalesce(j.published_at, j.discovered_at), j.id"
+        : "coalesce(j.published_at, j.discovered_at) DESC, j.id DESC"
+    } LIMIT 1
   )`;
-  const loadItem = () =>
-    libraryQuery<ReadingItem>(
-      `WITH snapshot AS (
-       SELECT items, array_position(items, $1::uuid) AS position ${readingSessionsForOwner} AND scope = $8
-     )
-     SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count,
-       i.byline, i.summary, i.reader_text, i.read_at,
-       coalesce(i.published_at, i.discovered_at) AS displayed_at,
-       f.title AS feed_title, f.url AS feed_url,
-       b.id AS bookmark_id, b.read_at AS bookmark_read_at,
-       b.trashed_at AS bookmark_trashed_at,
-       snapshot.position AS list_position, cardinality(snapshot.items) AS list_total,
-       CASE WHEN snapshot.position > 1 THEN ${snapshotNeighbor(-1)}
-       WHEN snapshot.position IS NOT NULL OR ($8 IS NOT NULL AND snapshot.items IS NULL) THEN NULL ELSE
-       (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
-         WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
-           AND ${itemHidden("j.id")} = $9::boolean
-           AND ($6::text <> 'read' OR j.read_at IS NOT NULL)
-           AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
-           AND ($7::text IS NULL OR $7 = ANY(j.topics))
-           AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3)
-           AND ($4::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) < $4)
-           AND (coalesce(j.published_at, j.discovered_at), j.id)
-             > (coalesce(i.published_at, i.discovered_at), i.id)
-         ORDER BY coalesce(j.published_at, j.discovered_at), j.id
-         LIMIT 1) END AS previous_id,
-       CASE WHEN snapshot.position < cardinality(snapshot.items) THEN ${
-        snapshotNeighbor(1)
+  const loadItem = async (fromSnapshot: boolean) =>
+    (await libraryQuery<ReadingItem>(
+      `WITH ${activeFeedHideRules}${
+        fromSnapshot
+          ? `, snapshot AS MATERIALIZED (
+               SELECT items, array_position(items, $1::uuid) AS position, cardinality(items) AS list_total
+               ${readingSessionsForOwner} AND scope = $3
+             )`
+          : ""
       }
-       WHEN snapshot.position IS NOT NULL OR ($8 IS NOT NULL AND snapshot.items IS NULL) THEN NULL ELSE
-       (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
-         WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
-           AND ${itemHidden("j.id")} = $9::boolean
-           AND ($6::text = 'all' OR (j.read_at IS NULL) = ($6 = 'unread'))
-           AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
-           AND ($7::text IS NULL OR $7 = ANY(j.topics))
-           AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3)
-           AND ($4::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) < $4)
-           AND (coalesce(j.published_at, j.discovered_at), j.id)
-             < (coalesce(i.published_at, i.discovered_at), i.id)
-         ORDER BY coalesce(j.published_at, j.discovered_at) DESC, j.id DESC
-         LIMIT 1) END AS next_id
-     FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
-     LEFT JOIN snapshot ON true
-     LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
-       AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
-     WHERE i.id = $1 AND ($2::uuid IS NULL OR i.feed_id = $2)`,
-      [id, ...filters, scope, hidden],
+      SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count,
+        i.byline, i.summary, i.reader_text, i.read_at,
+        coalesce(i.published_at, i.discovered_at) AS displayed_at,
+        f.title AS feed_title, f.url AS feed_url,
+        b.id AS bookmark_id, b.read_at AS bookmark_read_at,
+        b.trashed_at AS bookmark_trashed_at,
+        ${
+        fromSnapshot
+          ? `snapshot.position AS list_position, snapshot.list_total,
+             CASE WHEN snapshot.position > 1 THEN ${
+            snapshotNeighbor(-1)
+          } END AS previous_id,
+             CASE WHEN snapshot.position < snapshot.list_total THEN ${
+            snapshotNeighbor(1)
+          } END AS next_id`
+          : `NULL AS list_position, NULL AS list_total,
+             ${liveNeighbor(-1)} AS previous_id, ${liveNeighbor(1)} AS next_id`
+      }
+      FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
+      ${fromSnapshot ? "LEFT JOIN snapshot ON true" : ""}
+      LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
+        AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
+      WHERE i.id = $1 AND ($2::uuid IS NULL OR i.feed_id = $2)`,
+      fromSnapshot ? [id, feed, scope, hidden] : [id, ...filters, hidden],
+    )).rows[0];
+
+  if (!scope || !listedAt) return loadItem(false);
+  let item = await loadItem(true);
+  if (item?.list_total === null) {
+    await ensureFeedReadingSession(
+      scope,
+      filters,
+      listedAt,
+      listAnchor,
+      hidden,
     );
-  const { rows: [item] } = await loadItem();
-  if (!item || !scope || !listedAt || item.list_total !== null) return item;
-  await ensureFeedReadingSession(scope, filters, listedAt, listAnchor, hidden);
-  return (await loadItem()).rows[0];
+    item = await loadItem(true);
+  }
+  // A deep link can refer to an item outside the stored snapshot.
+  if (item?.list_position === null && item.list_total !== null) {
+    const live = await loadItem(false);
+    if (live) return { ...live, list_total: item.list_total };
+  }
+  return item;
 }
