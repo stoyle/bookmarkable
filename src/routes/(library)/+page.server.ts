@@ -148,6 +148,13 @@ export const actions: Actions = {
     if (!await changeBookmarkLifecycle(id.data, action.data)) {
       return fail(409, { error: "This bookmark has already changed." });
     }
+    if (request.headers.get("x-sveltekit-action") === "true") {
+      return {
+        message: action.data === "trash"
+          ? "Moved to Trash."
+          : "Restored from Trash.",
+      };
+    }
     redirect(303, libraryReturn(form.get("from")));
   },
 
@@ -193,6 +200,9 @@ export const actions: Actions = {
     }
     if (!await setRead(id.data, state === "read")) {
       return fail(404, { error: "Bookmark not found." });
+    }
+    if (request.headers.get("x-sveltekit-action") === "true") {
+      return { message: state === "read" ? "Marked read." : "Marked unread." };
     }
     redirect(303, libraryReturn(form.get("from")));
   },

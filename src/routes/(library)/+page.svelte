@@ -23,9 +23,15 @@ import {
   bookmarkTrashKey,
   moveBookmarkToTrash,
 } from "#lib/shortcuts.ts";
-import { returnBookmark } from "#lib/library-return.ts";
+import {
+  listRowTop,
+  restoreListRow,
+  returnBookmark,
+} from "#lib/library-return.ts";
 import Icon from "#lib/Icon.svelte";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
+import ListActionFeedback from "#lib/ListActionFeedback.svelte";
+import { listAction } from "#lib/list-action.ts";
 import { dismissibleDialog, dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
   type LibraryFilters,
@@ -48,6 +54,7 @@ let tagTarget = $state<{ id: string; label: string }>();
 let tagDraft = $state("");
 let tagError = $state("");
 let savingTags = $state(false);
+const readingAction = listAction("id");
 let tagTrigger: HTMLElement | undefined;
 const returnKey = "bookmarkable-library-return";
 interface ReadingReturn {
@@ -55,7 +62,8 @@ interface ReadingReturn {
   opened: string;
   order: string[];
   offset: number;
-  keyboardTop: number | null;
+  rowTop: number | null;
+  keyboard: boolean;
 }
 
 function bookmarkLinks() {
@@ -66,17 +74,16 @@ function bookmarkLinks() {
 
 function rememberReadingReturn(opened: string) {
   const links = bookmarkLinks();
-  const selected = links.find((link) => link.dataset.bookmarkId === opened);
-  const keyboardTop =
-    keyboardInput && document.activeElement?.closest(".bookmark-row")
-      ? selected?.getBoundingClientRect().top ?? null
-      : null;
+  const selected = links.find((link) => link.dataset.itemId === opened);
   const snapshot: ReadingReturn = {
     path: activeUrl,
     opened,
-    order: links.map((link) => link.dataset.bookmarkId ?? ""),
+    order: links.map((link) => link.dataset.itemId ?? ""),
     offset: window.scrollY,
-    keyboardTop,
+    rowTop: listRowTop(selected),
+    keyboard: Boolean(
+      keyboardInput && document.activeElement?.closest(".bookmark-row"),
+    ),
   };
   try {
     sessionStorage.setItem(returnKey, JSON.stringify(snapshot));
@@ -104,24 +111,10 @@ function takeReadingReturn() {
 async function restoreReadingReturn(saved: ReadingReturn) {
   await tick();
   if (activeUrl !== saved.path) return;
-  window.scrollTo({ top: saved.offset, behavior: "instant" });
-  if (saved.keyboardTop === null || !Number.isFinite(saved.keyboardTop)) return;
-  const links = bookmarkLinks();
-  const target = returnBookmark(
-    saved.opened,
-    saved.order,
-    links.map((link) => link.dataset.bookmarkId ?? ""),
-  );
-  const link = links.find((item) => item.dataset.bookmarkId === target);
-  if (!link) return;
-  const row = link.getBoundingClientRect();
-  if (
-    target !== saved.opened || row.top < 0 || row.bottom > window.innerHeight
-  ) {
-    window.scrollBy({ top: row.top - saved.keyboardTop, behavior: "instant" });
-  }
+  const link = restoreListRow(saved, bookmarkLinks());
+  if (!link || !saved.keyboard) return;
   link.focus({ preventScroll: true });
-  restoredFocus = target ?? "";
+  restoredFocus = link.dataset.itemId ?? "";
   keyboardInput = true;
 }
 
@@ -151,8 +144,8 @@ async function editBookmarkTags(id: string, trigger: HTMLElement) {
 
 function editFocusedTags() {
   const link = bookmarkLinks().find((item) => item === document.activeElement);
-  if (!link?.dataset.bookmarkId || filters.view === "trash") return false;
-  void editBookmarkTags(link.dataset.bookmarkId, link);
+  if (!link?.dataset.itemId || filters.view === "trash") return false;
+  void editBookmarkTags(link.dataset.itemId, link);
   return true;
 }
 
@@ -167,11 +160,11 @@ function starFocusedBookmark() {
 function restoreFocusAfterUnstar(id: string) {
   if (filters.view !== "starred") return;
   const links = bookmarkLinks();
-  const opened = links.find((link) => link.dataset.bookmarkId === id);
+  const opened = links.find((link) => link.dataset.itemId === id);
   if (!opened?.closest(".bookmark-row")?.contains(document.activeElement)) {
     return;
   }
-  const order = links.map((link) => link.dataset.bookmarkId ?? "");
+  const order = links.map((link) => link.dataset.itemId ?? "");
   const path = activeUrl;
   return () => {
     if (activeUrl !== path || document.activeElement !== document.body) return;
@@ -179,9 +172,9 @@ function restoreFocusAfterUnstar(id: string) {
     const target = returnBookmark(
       id,
       order,
-      remaining.map((link) => link.dataset.bookmarkId ?? ""),
+      remaining.map((link) => link.dataset.itemId ?? ""),
     );
-    (remaining.find((link) => link.dataset.bookmarkId === target) ??
+    (remaining.find((link) => link.dataset.itemId === target) ??
       searchInput)
       ?.focus({ preventScroll: true });
   };
@@ -481,14 +474,7 @@ function actionUrl(name: string) {
         <button class="button primary">Save link</button>
       </form>
     </noscript>
-    {#if form?.error}
-      <p class="status failure" role="alert">{form.error}</p>
-    {:else if form?.message}
-      <p class="status" role="status">
-        {form.message}
-        {#if form.savedId}<a href={readUrl(form.savedId)}>View bookmark</a>{/if}
-      </p>
-    {/if}
+    <ListActionFeedback result={form} href={form?.savedId ? readUrl(form.savedId) : undefined} />
 
     <form method="GET" action="/" class="search-form" role="search"
       onsubmit={(event) => {
@@ -715,7 +701,7 @@ function actionUrl(name: string) {
                   <span aria-hidden="true">·</span><span>Link only</span>
                 {/if}
               </div>
-              <h2><a class="bookmark-title" data-bookmark-id={bookmark.id} href={readUrl(bookmark.id)} title={label}
+              <h2><a class="bookmark-title" data-item-id={bookmark.id} href={readUrl(bookmark.id)} title={label}
                 onblur={() => { if (restoredFocus === bookmark.id) restoredFocus = ""; }}>{label}</a></h2>
               {#if bookmark.snippet}
                 <p class="excerpt search-match">
@@ -744,12 +730,14 @@ function actionUrl(name: string) {
             {#if !bookmark.trashed_at}
             <BookmarkStar id={bookmark.id} {label} starred={bookmark.starred}
               action={actionUrl("star")} beforeSave={() => restoreFocusAfterUnstar(bookmark.id)} />
-            <form method="POST" action={actionUrl("state")} use:enhance>
+            <form method="POST" action={actionUrl("state")} aria-busy={readingAction.pending.has(bookmark.id)}
+              use:enhance={readingAction.submit}>
               <input type="hidden" name="id" value={bookmark.id}>
               <input type="hidden" name="state" value={bookmark.read_at ? "unread" : "read"}>
               <input type="hidden" name="from" value={activeUrl}>
               <button
                 class="button icon-only"
+                disabled={readingAction.pending.has(bookmark.id)}
                 title={bookmark.read_at ? "Mark unread" : "Mark read"}
                 aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${label}`}
               ><Icon name={bookmark.read_at ? "clock" : "check"} size={18} /></button>

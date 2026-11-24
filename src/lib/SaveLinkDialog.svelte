@@ -21,6 +21,7 @@ let input: HTMLInputElement;
 let url = $state("");
 let tags = $state("");
 let saving = $state(false);
+let keyboard = $state(false);
 let loading = $state(false);
 let saveError = $state("");
 let previewError = $state("");
@@ -32,6 +33,26 @@ onDestroy(() => request?.abort());
 
 export function open() {
   dialog.showModal();
+}
+
+function fitKeyboard(node: HTMLDialogElement) {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  const sync = () => {
+    keyboard = Math.abs(viewport.scale - 1) < 0.01 &&
+      window.innerHeight - viewport.height > 100;
+    node.style.setProperty("--save-viewport-top", `${viewport.offsetTop}px`);
+    node.style.setProperty("--save-viewport-height", `${viewport.height}px`);
+  };
+  sync();
+  viewport.addEventListener("resize", sync);
+  viewport.addEventListener("scroll", sync);
+  return {
+    destroy() {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+    },
+  };
 }
 
 function resetPreview() {
@@ -83,7 +104,10 @@ async function loadPreview() {
 }
 </script>
 
-<dialog class="app-dialog" bind:this={dialog} aria-labelledby="save-heading"
+<dialog class="app-dialog save-link-dialog" bind:this={dialog}
+  data-keyboard={keyboard ? "" : undefined}
+  aria-labelledby="save-heading"
+  use:fitKeyboard
   use:dismissibleDialog={() => !saving}
   onclose={resetPreview}>
   <header class="dialog-heading">
@@ -171,3 +195,26 @@ async function loadPreview() {
     </footer>
   </form>
 </dialog>
+
+<style>
+@media (max-width: 700px) {
+  .save-link-dialog[data-keyboard] {
+    box-sizing: border-box;
+    position: fixed;
+    inset-block-start: calc(var(--save-viewport-top) + 8px);
+    inset-block-end: auto;
+    margin-block: 0;
+    max-height: calc(var(--save-viewport-height) - 16px);
+    overflow: auto;
+  }
+  .save-link-dialog .dialog-actions {
+    position: sticky;
+    inset-block-end: 0;
+    padding-block: 6px;
+    background: var(--paper);
+  }
+  .save-link-dialog .dialog-actions .button {
+    min-height: 44px;
+  }
+}
+</style>

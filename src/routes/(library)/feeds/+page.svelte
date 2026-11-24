@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onMount } from "svelte";
+import { onMount, tick } from "svelte";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { afterNavigate } from "$app/navigation";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
@@ -16,11 +16,14 @@ import {
 import Icon from "#lib/Icon.svelte";
 import { opmlFileAccept, opmlFileError } from "#lib/import-file.ts";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
+import ListActionFeedback from "#lib/ListActionFeedback.svelte";
+import { listAction } from "#lib/list-action.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { focusAdjacent } from "#lib/shortcuts.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import { readerUrl } from "#lib/library-url.ts";
+import { listRowTop, restoreListRow } from "#lib/library-return.ts";
 import type { PageProps } from "./$types";
 
 let opmlError = $state("");
@@ -32,6 +35,7 @@ function checkOpml(input: HTMLInputElement) {
 }
 
 let { data, form }: PageProps = $props();
+const itemAction = listAction("item");
 let source = $derived(data.subscriptions.find(({ id }) => id === data.feed));
 let sources = $derived(
   new Map(
@@ -196,6 +200,12 @@ function action(name: string) {
   return `?/${name}${params ? `&${params}` : ""}`;
 }
 
+function feedReaderUrl(id: string) {
+  const query = new URLSearchParams(parameters());
+  query.set("listAt", String(data.listedAt));
+  return `/feeds/read/${id}?${query}`;
+}
+
 function moveItem(step: 1 | -1) {
   const active = document.activeElement;
   const links = items?.querySelectorAll<HTMLAnchorElement>(".feed-open");
@@ -214,6 +224,12 @@ const shortcuts = {
 };
 
 const scrollKey = "bookmarkable.feed-return";
+function feedLinks() {
+  return Array.from(
+    items?.querySelectorAll<HTMLAnchorElement>(".feed-open") ?? [],
+  );
+}
+
 afterNavigate(({ from, to }) => {
   if (!to) return;
   const previous = from?.url ?? URL.parse(document.referrer);
@@ -223,23 +239,38 @@ afterNavigate(({ from, to }) => {
   ) return;
   try {
     const saved = JSON.parse(sessionStorage.getItem(scrollKey) ?? "null");
-    if (saved?.url === to.url.pathname + to.url.search) {
+    const path = filtersUrl(filters, data.page);
+    if (
+      saved?.path === path && Number.isFinite(saved.offset) &&
+      Array.isArray(saved.order)
+    ) {
       sessionStorage.removeItem(scrollKey);
-      requestAnimationFrame(() => window.scrollTo(0, saved.top));
+      void tick().then(() => {
+        requestAnimationFrame(() => {
+          if (filtersUrl(filters, data.page) === path) {
+            restoreListRow(saved, feedLinks());
+          }
+        });
+      });
     }
   } catch {
     // The feed remains navigable when session storage is unavailable.
   }
 });
 
-function rememberPosition(event: MouseEvent) {
+function rememberPosition(
+  event: MouseEvent & { currentTarget: HTMLAnchorElement },
+) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   try {
     sessionStorage.setItem(
       scrollKey,
       JSON.stringify({
-        url: filtersUrl(filters, data.page),
-        top: window.scrollY,
+        path: filtersUrl(filters, data.page),
+        opened: event.currentTarget.dataset.itemId,
+        order: feedLinks().map((link) => link.dataset.itemId ?? ""),
+        offset: window.scrollY,
+        rowTop: listRowTop(event.currentTarget),
       }),
     );
   } catch {
@@ -338,8 +369,7 @@ function rememberPosition(event: MouseEvent) {
     </form>
   {/if}
 
-  {#if form?.error}<p class="status failure" role="alert">{form.error}</p>
-  {:else if form?.message}<p class="status" role="status">{form.message}</p>{/if}
+  <ListActionFeedback result={form} />
 
   {#if form?.issues?.length}
     <ul class="feed-choices">
@@ -443,7 +473,7 @@ function rememberPosition(event: MouseEvent) {
                 {#if item.byline}<span aria-hidden="true">·</span><span>{item.byline}</span>{/if}
                 {#if !item.read_at}<span class="unread-indicator">Unread</span>{/if}
               </div>
-              <h2><a class="feed-open" href={`/feeds/read/${item.id}${parameters() ? `?${parameters()}` : ""}`}
+              <h2><a class="feed-open" data-item-id={item.id} href={feedReaderUrl(item.id)}
                 data-sveltekit-reload onclick={rememberPosition}>{item.title}</a></h2>
               {#if item.summary}<p>{item.summary}</p>{/if}
               <div class="utility-nav feed-actions">
@@ -467,19 +497,22 @@ function rememberPosition(event: MouseEvent) {
                     {savedLabel}
                   </a>
                 {:else}
-                  <form method="POST" action={action("save")} use:enhance>
+                  <form method="POST" action={action("save")} use:enhance={itemAction.submit}>
                     <input type="hidden" name="item" value={item.id}>
-                    <button class="button quiet" name="destination" value="queue" aria-label="Save to Read later" title="Save to Read later">
+                    <button class="button quiet" name="destination" value="queue" aria-label="Save to Read later" title="Save to Read later"
+                      disabled={itemAction.pending.has(item.id)}>
                       <Icon name="clock" size={17} /><span>Save to Read later</span>
                     </button>
-                    <button class="button quiet" name="destination" value="library" aria-label="Add to Library" title="Add to Library">
+                    <button class="button quiet" name="destination" value="library" aria-label="Add to Library" title="Add to Library"
+                      disabled={itemAction.pending.has(item.id)}>
                       <Icon name="bookmark-plus" size={17} /><span>Add to Library</span>
                     </button>
                   </form>
                 {/if}
-                <form method="POST" action={action("mark")} use:enhance>
+                <form method="POST" action={action("mark")} use:enhance={itemAction.submit}>
                   <input type="hidden" name="item" value={item.id}>
                   <button class="button quiet" name="state" value={item.read_at ? "unread" : "read"}
+                    disabled={itemAction.pending.has(item.id)}
                     aria-label={item.read_at ? "Mark unread" : "Mark read"} title={item.read_at ? "Mark unread" : "Mark read"}>
                     <Icon name={item.read_at ? "select" : "check"} size={17} /><span>{item.read_at ? "Mark unread" : "Mark read"}</span>
                   </button>

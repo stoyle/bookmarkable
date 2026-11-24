@@ -52,6 +52,7 @@ function feedSelection(url: URL) {
 }
 
 export const load: PageServerLoad = async ({ url, depends, cookies }) => {
+  const listedAt = Date.now();
   depends("app:feeds", "app:library");
   const { feed, status, date, day, folder, topic } = feedSelection(url);
   const requested = Number(url.searchParams.get("page"));
@@ -77,6 +78,7 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
   }
   return {
     ...inbox,
+    listedAt,
     feed,
     folder,
     status,

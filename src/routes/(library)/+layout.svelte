@@ -1,5 +1,5 @@
 <script lang="ts">
-import { afterNavigate, onNavigate } from "$app/navigation";
+import { afterNavigate, beforeNavigate, onNavigate } from "$app/navigation";
 import { page } from "$app/state";
 import { onMount, tick } from "svelte";
 import Icon from "#lib/Icon.svelte";
@@ -13,7 +13,10 @@ import {
 } from "#lib/library-url.ts";
 import { captureBookmarklet } from "#lib/capture-link.ts";
 import { formatDeploymentTime } from "#lib/deployment-time.ts";
-import { changesPrimaryTab } from "#lib/library-tab-transition.ts";
+import {
+  changesPrimaryTab,
+  primaryTabPositionKey,
+} from "#lib/library-tab-transition.ts";
 import {
   mobileNavigationMotion,
   transitionNavigation,
@@ -103,7 +106,44 @@ let newTabBookmarklet = $derived(
   captureBookmarklet(page.url.origin, "new-tab"),
 );
 
-afterNavigate(() => mobileMenuOpen = false);
+beforeNavigate(({ from, to }) => {
+  if (
+    !from || !changesPrimaryTab(from.url, to?.url) ||
+    !matchMedia("(max-width: 700px)").matches
+  ) return;
+  const key = primaryTabPositionKey(from.url);
+  if (!key) return;
+  try {
+    sessionStorage.setItem(
+      `bookmarkable.tab-position.${key.tab}`,
+      JSON.stringify({ path: key.path, top: window.scrollY }),
+    );
+  } catch {
+    // Navigation also works without session storage.
+  }
+});
+
+afterNavigate(({ from, to, type }) => {
+  mobileMenuOpen = false;
+  const previous = from?.url ??
+    (type === "enter" ? URL.parse(document.referrer) ?? undefined : undefined);
+  if (
+    type === "popstate" || !to || !changesPrimaryTab(previous, to.url) ||
+    !matchMedia("(max-width: 700px)").matches
+  ) return;
+  const key = primaryTabPositionKey(to.url);
+  if (!key) return;
+  try {
+    const saved = JSON.parse(
+      sessionStorage.getItem(`bookmarkable.tab-position.${key.tab}`) ?? "null",
+    );
+    if (saved?.path === key.path && Number.isFinite(saved.top)) {
+      window.scrollTo({ top: saved.top, behavior: "instant" });
+    }
+  } catch {
+    // Use the default scroll position when there is no stored position.
+  }
+});
 
 onNavigate(({ from, to, complete }) => {
   if (

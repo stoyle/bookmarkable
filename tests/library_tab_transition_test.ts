@@ -1,11 +1,30 @@
 import assert from "node:assert/strict";
-import { changesPrimaryTab } from "../src/lib/library-tab-transition.ts";
+import {
+  changesPrimaryTab,
+  primaryTabPositionKey,
+} from "../src/lib/library-tab-transition.ts";
 import {
   readerDirection,
   transitionNavigation,
 } from "../src/lib/navigation-transition.ts";
 
 const url = (path: string) => new URL(path, "https://bookmarkable.test");
+
+Deno.test("mobile tab positions match only the same list view", () => {
+  assert.deepEqual(
+    primaryTabPositionKey(url("/")),
+    primaryTabPositionKey(url("/?view=library")),
+  );
+  assert.deepEqual(
+    primaryTabPositionKey(url("/feeds?topic=Tech&feed=id")),
+    primaryTabPositionKey(url("/feeds?feed=id&topic=Tech")),
+  );
+  assert.notDeepEqual(
+    primaryTabPositionKey(url("/feeds")),
+    primaryTabPositionKey(url("/feeds?date=today")),
+  );
+  assert.equal(primaryTabPositionKey(url("/feeds/read/id")), undefined);
+});
 
 Deno.test("only transitions between distinct primary tabs animate", () => {
   assert.ok(changesPrimaryTab(url("/?view=queue"), url("/feeds")));

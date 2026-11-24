@@ -1,5 +1,26 @@
 import assert from "node:assert/strict";
-import { returnBookmark } from "../src/lib/library-return.ts";
+import { restoreListRow, returnBookmark } from "../src/lib/library-return.ts";
+
+Deno.test("returns to the row's previous position after the list changes", () => {
+  const calls: [string, number | undefined][] = [];
+  const viewport = {
+    scrollBy: (options: ScrollToOptions) => calls.push(["by", options.top]),
+    scrollTo: (options: ScrollToOptions) => calls.push(["to", options.top]),
+  } as Pick<Window, "scrollBy" | "scrollTo">;
+  const link = {
+    dataset: { itemId: "c" },
+    getBoundingClientRect: () => ({ top: 100 }),
+  } as unknown as HTMLAnchorElement;
+  const saved = {
+    opened: "b",
+    order: ["a", "b", "c"],
+    offset: 240,
+    rowTop: 55,
+  };
+  assert.equal(restoreListRow(saved, [link], viewport), link);
+  assert.equal(restoreListRow(saved, [], viewport), undefined);
+  assert.deepEqual(calls, [["by", 45], ["to", 240]]);
+});
 
 Deno.test("returning to the library focuses the original bookmark if present", () => {
   assert.equal(returnBookmark("b", ["a", "b", "c"], ["c", "b", "a"]), "b");

@@ -5,12 +5,14 @@ let {
   feed = false,
   nextUnread = true,
   mobile = false,
+  position = null,
 }: {
   previous: string | null;
   next: string | null;
   feed?: boolean;
   nextUnread?: boolean;
   mobile?: boolean;
+  position?: { index: number; total: number } | null;
 } = $props();
 
 const previousLabel = $derived(
@@ -23,8 +25,9 @@ const nextLabel = $derived(
 );
 </script>
 
-{#if previous || next}
+{#if previous || next || position}
   <nav class="reader-neighbors" class:reader-neighbors-mobile={mobile}
+  class:with-list-position={position}
   aria-label={feed ? "Browse feed items" : "Browse articles"}>
     {#if previous}
       <a class="button reader-neighbor-previous" class:icon-only={!mobile} class:quiet={mobile} href={previous}
@@ -33,6 +36,12 @@ const nextLabel = $derived(
         <span class="reader-chevron previous" aria-hidden="true"></span>
         {#if mobile}<span>Previous</span>{/if}
       </a>
+    {/if}
+    {#if position}
+      <span class="reader-list-position">
+        <span aria-hidden="true">{position.index} / {position.total}</span>
+        <span class="visually-hidden">Item {position.index} of {position.total}</span>
+      </span>
     {/if}
     {#if next}
       <a class="button reader-neighbor-next" class:icon-only={!mobile} class:quiet={mobile} href={next}

@@ -37,10 +37,10 @@ let summary = $state<HTMLElement>();
     if (submitting) return cancel();
     submitting = true;
     return async ({ update }) => {
-      open = false;
       try {
         await update();
       } finally {
+        open = false;
         submitting = false;
       }
     };
@@ -56,7 +56,7 @@ let summary = $state<HTMLElement>();
   <button name="action" value={trashed ? "restore" : "trash"} disabled={submitting}
     aria-keyshortcuts={trashed ? undefined : bookmarkTrashKey.toUpperCase()}
     class="button quiet">
-      {trashed ? "Restore from Trash" : "Move to Trash"}
+      {submitting ? (trashed ? "Restoring…" : "Moving to Trash…") : (trashed ? "Restore from Trash" : "Move to Trash")}
     </button>
 </form>
 {/snippet}

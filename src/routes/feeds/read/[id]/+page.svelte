@@ -245,7 +245,7 @@ $effect(() => {
   <div class="reader-actions">
     <ReaderAssetsPicker action={assetAction} {mode}
       filtering={data.trackerFiltering} toolbar bind:element={modePicker} />
-    <ReaderNeighbors previous={previousItem} next={nextItem} feed nextUnread={data.status === "unread"} />
+    <ReaderNeighbors previous={previousItem} next={nextItem} feed nextUnread={data.status === "unread" && !data.position} position={data.position} />
     <ShortcutHelp actions={shortcuts} feedReader mobilePalette {frame} />
   </div>
 </nav>
@@ -332,7 +332,7 @@ $effect(() => {
 </main>
 
 {/if}
-<ReaderNeighbors previous={previousItem} next={nextItem} feed nextUnread={data.status === "unread"} mobile />
+<ReaderNeighbors previous={previousItem} next={nextItem} feed nextUnread={data.status === "unread" && !data.position} position={data.position} mobile />
 </div>
 
 {#snippet feedExcerpt()}

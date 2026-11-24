@@ -469,6 +469,8 @@ interface ReadingItem extends Item {
   feed_url: string;
   previous_id: string | null;
   next_id: string | null;
+  list_position: number | null;
+  list_total: number | null;
 }
 
 export async function feedReadingItem(
@@ -478,14 +480,30 @@ export async function feedReadingItem(
   folder: string | null = null,
   status: FeedStatus = "unread",
   topic: string | null = null,
+  listedAt: Date | null = null,
 ) {
   const { rows } = await libraryQuery<ReadingItem>(
-    `SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count,
+    `WITH ordered AS (
+       SELECT j.id, row_number() OVER reading_order AS position, count(*) OVER () AS total,
+         lag(j.id) OVER reading_order AS previous_id, lead(j.id) OVER reading_order AS next_id
+       FROM feed_items j JOIN feed_subscriptions s ON j.feed_id = s.id
+       WHERE $8::timestamptz IS NOT NULL AND j.discovered_at <= $8
+         AND ($2::uuid IS NULL OR j.feed_id = $2)
+         AND ($6::text = 'all' OR (j.read_at IS NULL OR j.read_at >= $8) = ($6 = 'unread'))
+         AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
+         AND ($7::text IS NULL OR $7 = ANY(j.topics))
+         AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3)
+         AND ($4::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) < $4)
+       WINDOW reading_order AS (ORDER BY coalesce(j.published_at, j.discovered_at) DESC, j.id DESC)
+     )
+     SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count,
        i.byline, i.summary, i.reader_text, i.read_at,
        coalesce(i.published_at, i.discovered_at) AS displayed_at,
        f.title AS feed_title, f.url AS feed_url,
        b.id AS bookmark_id, b.read_at AS bookmark_read_at,
        b.trashed_at AS bookmark_trashed_at,
+       ordered.position::int AS list_position, ordered.total::int AS list_total,
+       CASE WHEN ordered.id IS NOT NULL THEN ordered.previous_id ELSE
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
          WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
            AND ($6::text <> 'read' OR j.read_at IS NOT NULL)
@@ -496,7 +514,8 @@ export async function feedReadingItem(
            AND (coalesce(j.published_at, j.discovered_at), j.id)
              > (coalesce(i.published_at, i.discovered_at), i.id)
          ORDER BY coalesce(j.published_at, j.discovered_at), j.id
-         LIMIT 1) AS previous_id,
+         LIMIT 1) END AS previous_id,
+       CASE WHEN ordered.id IS NOT NULL THEN ordered.next_id ELSE
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
          WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
            AND ($6::text = 'all' OR (j.read_at IS NULL) = ($6 = 'unread'))
@@ -507,8 +526,9 @@ export async function feedReadingItem(
            AND (coalesce(j.published_at, j.discovered_at), j.id)
              < (coalesce(i.published_at, i.discovered_at), i.id)
          ORDER BY coalesce(j.published_at, j.discovered_at) DESC, j.id DESC
-         LIMIT 1) AS next_id
+         LIMIT 1) END AS next_id
      FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
+     LEFT JOIN ordered ON ordered.id = i.id
      LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
        AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
      WHERE i.id = $1 AND ($2::uuid IS NULL OR i.feed_id = $2)`,
@@ -520,6 +540,7 @@ export async function feedReadingItem(
       folder,
       status,
       feed ? topic : null,
+      listedAt,
     ],
   );
   return rows[0];

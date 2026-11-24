@@ -557,6 +557,16 @@ textarea,
 .button.icon-only:hover {
   background: var(--accent);
 }
+.button:not(:disabled):active {
+  filter: brightness(.9);
+}
+.button:disabled {
+  cursor: wait;
+}
+.button.quiet:disabled,
+.button.icon-only:disabled {
+  opacity: .6;
+}
 .button.icon-only {
   min-height: 32px;
   width: 32px;
@@ -881,6 +891,12 @@ mark {
 .reader-neighbors-mobile {
   display: none;
 }
+.reader-list-position {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 @media (max-width: 700px) {
   :root {
@@ -922,8 +938,15 @@ mark {
     justify-self: start;
   }
   .reader-neighbor-next {
-    grid-column: 2;
+    grid-column: -2;
     justify-self: end;
+  }
+  .reader-neighbors-mobile.with-list-position {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .reader-neighbors-mobile .reader-list-position {
+    grid-column: 2;
+    grid-row: 1;
   }
   .reading-layout:has(> .reader-neighbors-mobile) .passage-feedback {
     inset-block-end: calc(var(--reader-neighbors-height) + .5rem);
@@ -2282,6 +2305,20 @@ mark {
   .app-shell {
     display: block;
     padding-block-end: var(--mobile-nav-height);
+  }
+  .list-action-feedback.recent {
+    position: fixed;
+    z-index: 8;
+    inset-inline: 14px;
+    inset-block-end: calc(var(--mobile-nav-height) + 8px);
+    width: fit-content;
+    max-width: calc(100% - 28px);
+    margin: 0 auto;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--paper);
+    box-shadow: 0 4px 16px var(--shadow);
   }
   .app-content {
     --page-heading-size: clamp(34px, 8.7vw, 46px);

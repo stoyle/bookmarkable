@@ -118,6 +118,36 @@ try {
     const [newer, older] = inbox.items;
     assert.equal((await feedReadingItem(newer.id, id))?.next_id, older.id);
     assert.equal((await feedReadingItem(older.id, id))?.previous_id, newer.id);
+    const listedAt = new Date(Date.now() + 1000);
+    const initialPosition = await feedReadingItem(
+      newer.id,
+      id,
+      undefined,
+      null,
+      "unread",
+      null,
+      listedAt,
+    );
+    assert.equal(initialPosition?.list_position, 1);
+    assert.equal(initialPosition?.list_total, 2);
+    assert.equal(initialPosition?.next_id, older.id);
+    await database().query(
+      "UPDATE feed_items SET read_at = $2 WHERE id = $1",
+      [newer.id, new Date(listedAt.getTime() + 1000)],
+    );
+    const nextPosition = await feedReadingItem(
+      older.id,
+      id,
+      undefined,
+      null,
+      "unread",
+      null,
+      listedAt,
+    );
+    assert.equal(nextPosition?.list_position, 2);
+    assert.equal(nextPosition?.list_total, 2);
+    assert.equal(nextPosition?.previous_id, newer.id);
+    await markFeedItem(newer.id, false);
     assert.equal((await feedReadingItem(newer.id, id))?.bookmark_id, null);
     const entry = inbox.items.find((item) => item.url === article)!;
     assert.equal(entry.byline, "Editor 1");

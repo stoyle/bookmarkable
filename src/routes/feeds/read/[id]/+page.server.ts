@@ -27,8 +27,25 @@ export const load: PageServerLoad = async (
   const folder = feedFolder(url.searchParams.get("folder"));
   const { status, date } = readFeedFilters(url.searchParams);
   const topic = feed ? readFeedTopic(url.searchParams.get("topic")) : null;
-  const day = feedDateRange(date, url.searchParams.get("tz"));
-  const item = await feedReadingItem(id.data, feed, day, folder, status, topic);
+  const timestamp = Number(url.searchParams.get("listAt"));
+  const listedAt =
+    Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= Date.now()
+      ? new Date(timestamp)
+      : null;
+  const day = feedDateRange(
+    date,
+    url.searchParams.get("tz"),
+    listedAt ? Temporal.Instant.fromEpochMilliseconds(timestamp) : undefined,
+  );
+  const item = await feedReadingItem(
+    id.data,
+    feed,
+    day,
+    folder,
+    status,
+    topic,
+    listedAt,
+  );
   if (!item) error(404, "Feed item not found.");
 
   const context = new URLSearchParams();
@@ -42,6 +59,10 @@ export const load: PageServerLoad = async (
     context.set("page", String(page));
   }
   const back = context.size ? `/feeds?${context}` : "/feeds";
+  const position = item.list_position && item.list_total
+    ? { index: item.list_position, total: item.list_total }
+    : null;
+  if (position) context.set("listAt", String(timestamp));
   const assetMode = feedReaderAssets(url, cookies);
   const style = layoutForReaderMode(assetMode);
   if (assetMode !== "private") {
@@ -50,6 +71,7 @@ export const load: PageServerLoad = async (
   return {
     item,
     status,
+    position,
     timeZone: day?.zone,
     back,
     context: context.size ? `?${context}` : "",
