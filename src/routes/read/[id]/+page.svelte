@@ -17,6 +17,7 @@ import {
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
+import { animateReaderNeighbors } from "#lib/reader-navigation-transition.ts";
 import { readerAssetShortcuts } from "#lib/reader-assets.ts";
 import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
@@ -124,6 +125,16 @@ let originalView = $derived(
   (article.has_original || data.liveOriginal) && data.style === "original" &&
     !data.comparison,
 );
+animateReaderNeighbors(() => {
+  if (
+    !data.privateReader || !data.privateNeighborLayout || data.comparison ||
+    !article.article_html
+  ) return;
+  return {
+    previous: data.previousLive ? null : data.previousArticle,
+    next: data.nextLive ? null : data.nextArticle,
+  };
+});
 let frameKey = $derived(
   `${bookmark.id}:${data.selected}:${data.assetMode}:${
     data.originalDirect ?? ""

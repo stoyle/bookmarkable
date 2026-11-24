@@ -2189,14 +2189,29 @@ mark {
   :root:has(.app-shell) {
     view-transition-name: none;
   }
+  :root[data-reader-turn] {
+    view-transition-name: none;
+    --reader-turn-offset: 10px;
+  }
+  :root[data-reader-turn="previous"] {
+    --reader-turn-offset: -10px;
+  }
   .app-content {
     view-transition-name: library-tab-content;
   }
-  ::view-transition {
+  :root:has(.app-shell)::view-transition {
     clip-path: inset(0 0 var(--mobile-nav-height) 0);
     pointer-events: none;
   }
-  ::view-transition-group(library-tab-content) {
+  :root[data-reader-turn] .reading-layout > main.reader {
+    view-transition-name: reader-content;
+  }
+  :root[data-reader-turn]::view-transition {
+    clip-path: inset(0 0 var(--reader-neighbors-height) 0);
+    pointer-events: none;
+  }
+  ::view-transition-group(library-tab-content),
+  ::view-transition-group(reader-content) {
     animation: none;
   }
   ::view-transition-old(library-tab-content) {
@@ -2204,6 +2219,12 @@ mark {
   }
   ::view-transition-new(library-tab-content) {
     animation: 150ms ease-out both library-tab-in;
+  }
+  ::view-transition-old(reader-content) {
+    animation: 140ms ease-out both reader-turn-out;
+  }
+  ::view-transition-new(reader-content) {
+    animation: 140ms ease-out both reader-turn-in;
   }
 }
 
@@ -2217,6 +2238,20 @@ mark {
   from {
     opacity: 0;
     transform: translateY(5px);
+  }
+}
+
+@keyframes reader-turn-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--reader-turn-offset) * -1));
+  }
+}
+
+@keyframes reader-turn-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--reader-turn-offset));
   }
 }
 

@@ -70,7 +70,8 @@ export const load: PageServerLoad = async (
   const privateView = url.searchParams.get("assets") === "private" ||
     (url.searchParams.get("resume") === "1" &&
       url.searchParams.get("style") === "reader");
-  const assetMode = privateView ? "private" : preferredReaderAssets(cookies);
+  const preferredMode = preferredReaderAssets(cookies);
+  const assetMode = privateView ? "private" : preferredMode;
   const trackerFiltering = preferredTrackerFiltering(cookies);
   const privateReader = assetMode === "private";
   const style = layoutForReaderMode(assetMode);
@@ -223,6 +224,7 @@ export const load: PageServerLoad = async (
     style,
     privateView,
     privateReader,
+    privateNeighborLayout: preferredMode === "private",
     assetMode,
     trackerFiltering,
     blockedAssets: reader?.blocked ?? [],

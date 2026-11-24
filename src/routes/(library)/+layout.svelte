@@ -13,11 +13,11 @@ import {
 } from "#lib/library-url.ts";
 import { captureBookmarklet } from "#lib/capture-link.ts";
 import { formatDeploymentTime } from "#lib/deployment-time.ts";
+import { changesPrimaryTab } from "#lib/library-tab-transition.ts";
 import {
-  changesPrimaryTab,
-  libraryTabMotion,
-  transitionLibraryTab,
-} from "#lib/library-tab-transition.ts";
+  mobileNavigationMotion,
+  transitionNavigation,
+} from "#lib/navigation-transition.ts";
 import type { LayoutProps } from "./$types";
 
 let { children, data }: LayoutProps = $props();
@@ -107,10 +107,11 @@ afterNavigate(() => mobileMenuOpen = false);
 
 onNavigate(({ from, to, complete }) => {
   if (
-    document.startViewTransition && matchMedia(libraryTabMotion).matches &&
+    document.startViewTransition &&
+    matchMedia(mobileNavigationMotion).matches &&
     changesPrimaryTab(from?.url, to?.url)
   ) {
-    return transitionLibraryTab(
+    return transitionNavigation(
       document.startViewTransition.bind(document),
       complete,
     );

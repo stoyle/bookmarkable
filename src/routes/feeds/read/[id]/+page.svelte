@@ -14,6 +14,7 @@ import {
 } from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
+import { animateReaderNeighbors } from "#lib/reader-navigation-transition.ts";
 import {
   feedFrameFailureEvent,
   feedFrameReadyEvent,
@@ -64,6 +65,9 @@ let previousItem = $derived(
   data.item.previous_id ? itemUrl(data.item.previous_id) : null,
 );
 let nextItem = $derived(data.item.next_id ? itemUrl(data.item.next_id) : null);
+animateReaderNeighbors(() =>
+  fullArticle ? undefined : { previous: previousItem, next: nextItem }
+);
 let originalLink: HTMLAnchorElement | undefined;
 let loadArticleLink = $state<HTMLAnchorElement>();
 let stateButton: HTMLButtonElement | undefined;
