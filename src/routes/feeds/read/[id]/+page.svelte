@@ -14,6 +14,7 @@ import {
 } from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
+import { readerSwipe } from "#lib/reader-swipe.ts";
 import { animateReaderNeighbors } from "#lib/reader-navigation-transition.ts";
 import {
   feedFrameFailureEvent,
@@ -128,6 +129,7 @@ function activate(element?: HTMLAnchorElement | HTMLButtonElement) {
 function browse(href: string | null) {
   if (!href) return false;
   void goto(href);
+  return true;
 }
 
 const shortcuts = {
@@ -285,7 +287,8 @@ $effect(() => {
     {/if}
   </main>
 {:else}
-<main class="reader">
+<main class="reader" use:readerSwipe={(direction) =>
+  !saving && browse(direction === "next" ? nextItem : previousItem)}>
   <header class="reader-heading">
     <p class="bookmark-meta">
       <span>{data.item.feed_title || new URL(data.item.feed_url).hostname}</span>

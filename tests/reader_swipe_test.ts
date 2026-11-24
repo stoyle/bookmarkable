@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { readerSwipe } from "../src/lib/reader-swipe.ts";
+
+function fixture() {
+  const { window } = new JSDOM(
+    '<main><p>Reader text</p><a href="/elsewhere">Link</a><div style="overflow-x:auto">Wide content</div></main>',
+  );
+  const document = window.document;
+  Object.defineProperty(document.documentElement, "clientWidth", {
+    value: 390,
+  });
+  const main = document.querySelector("main")!;
+  const paragraph = main.querySelector("p")!;
+  const wide = main.querySelector("div")!;
+  Object.defineProperty(wide, "scrollWidth", { value: 500 });
+  Object.defineProperty(wide, "clientWidth", { value: 250 });
+  const actions: string[] = [];
+  const action = readerSwipe(main, (direction) => {
+    actions.push(direction);
+    return direction === "next";
+  });
+
+  const finger = (clientX: number, clientY = 150, identifier = 1) => ({
+    clientX,
+    clientY,
+    identifier,
+  });
+  function fire(
+    target: Element,
+    type: string,
+    touches: ReturnType<typeof finger>[],
+    changedTouches = touches,
+    timeStamp = 100,
+  ) {
+    const event = new window.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(event, { touches, changedTouches });
+    Object.defineProperty(event, "timeStamp", { value: timeStamp });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  return { window, paragraph, main, actions, action, finger, fire };
+}
+
+Deno.test("a deliberate short horizontal swipe invokes Next or Previous once", () => {
+  const { window, paragraph, actions, action, finger, fire } = fixture();
+  try {
+    fire(paragraph, "touchstart", [finger(250)]);
+    fire(paragraph, "touchmove", [finger(180, 155)]);
+    const next = fire(paragraph, "touchend", [], [finger(110, 160)]);
+    fire(paragraph, "touchend", [], [finger(110, 160)]);
+    assert.ok(next.defaultPrevented);
+
+    fire(paragraph, "touchstart", [finger(110)]);
+    const previous = fire(paragraph, "touchend", [], [finger(250)]);
+    assert.equal(previous.defaultPrevented, false);
+    assert.deepEqual(actions, ["next", "previous"]);
+
+    action.destroy();
+    fire(paragraph, "touchstart", [finger(250)]);
+    fire(paragraph, "touchend", [], [finger(110)]);
+    assert.deepEqual(actions, ["next", "previous"]);
+  } finally {
+    window.close();
+  }
+});
+
+Deno.test("reader swipes yield to edges, scrolling, selection, links, and extra touches", () => {
+  const { window, paragraph, main, actions, finger, fire } = fixture();
+  try {
+    for (
+      const [target, x, end] of [
+        [paragraph, 10, 160],
+        [paragraph, 380, 220],
+        [main.querySelector("a")!, 250, 100],
+        [main.querySelector("div")!, 250, 100],
+      ] as const
+    ) {
+      fire(target, "touchstart", [finger(x)]);
+      fire(target, "touchend", [], [finger(end)]);
+    }
+    fire(paragraph, "touchstart", [finger(250)]);
+    fire(paragraph, "touchmove", [finger(245, 180)]);
+    fire(paragraph, "touchend", [], [finger(100)]);
+    fire(paragraph, "touchstart", [finger(250)]);
+    fire(paragraph, "touchmove", [finger(210), finger(280, 150, 2)]);
+    fire(paragraph, "touchend", [], [finger(100)]);
+    fire(paragraph, "touchstart", [finger(250)]);
+    fire(paragraph, "touchend", [], [finger(100)], 600);
+    fire(paragraph, "touchstart", [finger(250)]);
+    fire(paragraph, "touchcancel", []);
+    fire(paragraph, "touchend", [], [finger(100)]);
+    fire(paragraph, "touchstart", [finger(250)]);
+    window.getSelection()?.selectAllChildren(paragraph);
+    fire(paragraph, "touchend", [], [finger(100)]);
+    fire(paragraph, "touchstart", [finger(250)]);
+    window.getSelection()?.removeAllRanges();
+    fire(paragraph, "touchend", [], [finger(100)]);
+    assert.deepEqual(actions, []);
+  } finally {
+    window.close();
+  }
+});

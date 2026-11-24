@@ -17,6 +17,7 @@ import {
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
+import { readerSwipe } from "#lib/reader-swipe.ts";
 import { animateReaderNeighbors } from "#lib/reader-navigation-transition.ts";
 import { readerAssetShortcuts } from "#lib/reader-assets.ts";
 import TagInput from "#lib/TagInput.svelte";
@@ -997,6 +998,7 @@ function activate(button?: HTMLButtonElement) {
 function browseArticle(href: string | null) {
   if (!href || changingState) return false;
   void goto(href);
+  return true;
 }
 
 function toggleReaderPopover(menu?: HTMLDetailsElement) {
@@ -1341,7 +1343,8 @@ $effect(() => {
     {/key}
   </main>
 {:else}
-<main class="reader" id="article">
+<main class="reader" id="article" use:readerSwipe={(direction) =>
+  browseArticle(direction === "next" ? data.nextArticle : data.previousArticle)}>
   <header class="reader-heading">
     <p class="bookmark-meta">
       <span>{bookmark.domain}</span>
