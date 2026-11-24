@@ -48,14 +48,13 @@ const pageSize = 30;
 const refreshBatch = 4;
 export const feedRefreshSlot = requestSlots(2);
 
-const unreadFeedScope = `i.read_at IS NULL
-  AND ($1::uuid IS NULL OR i.feed_id = $1)
+const feedItemScope = `($1::uuid IS NULL OR i.feed_id = $1)
   AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $2)
   AND ($3::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $3)
   AND ($4::text IS NULL OR coalesce(f.folder_id::text, 'unfiled') = $4)
   AND ($5::text IS NULL OR $5 = ANY(i.topics))`;
 
-function unreadFeedScopeParams(
+function feedItemScopeParams(
   feed: string | null,
   day: FeedDateRange | undefined,
   folder: string | null,
@@ -92,6 +91,7 @@ export function feedInbox(
 ) {
   return withLibraryRead(async () => {
     const subscriptions = await listFeedSubscriptions();
+    const scope = feedItemScopeParams(feed, day, folder, topic);
     const { rows } = await libraryQuery<
       Item & { thumbnail_key: string | null }
     >(
@@ -103,28 +103,32 @@ export function feedInbox(
        FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
        LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
          AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
-       WHERE ($1::uuid IS NULL OR i.feed_id = $1) AND ($2::text = 'all' OR (i.read_at IS NULL) = ($2 = 'unread'))
-         AND ($5::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $5)
-         AND ($6::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $6)
-         AND ($7::text IS NULL OR coalesce(f.folder_id::text, 'unfiled') = $7)
-         AND ($8::text IS NULL OR $8 = ANY(i.topics))
-       ORDER BY displayed_at DESC, i.id DESC LIMIT $3 OFFSET $4`,
-      [
-        feed,
-        status,
-        pageSize + 1,
-        (page - 1) * pageSize,
-        day?.start ?? null,
-        day?.end ?? null,
-        folder,
-        feed ? topic : null,
-      ],
+       WHERE ${feedItemScope} AND ($6::text = 'all' OR (i.read_at IS NULL) = ($6 = 'unread'))
+       ORDER BY displayed_at DESC, i.id DESC LIMIT $7 OFFSET $8`,
+      [...scope, status, pageSize + 1, (page - 1) * pageSize],
     );
+    const counts = day || (feed && topic)
+      ? (await libraryQuery<{ all: number; unread: number }>(
+        `SELECT count(*)::int AS "all", count(*) FILTER (WHERE i.read_at IS NULL)::int AS unread
+         FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
+         WHERE ${feedItemScope}`,
+        scope,
+      )).rows[0]
+      : subscriptions.reduce((totals, subscription) => {
+        if (
+          (!feed || subscription.id === feed) &&
+          (!folder || (subscription.folder_id ?? "unfiled") === folder)
+        ) {
+          totals.all += subscription.items;
+          totals.unread += subscription.unread;
+        }
+        return totals;
+      }, { all: 0, unread: 0 });
+    const statusCounts = { ...counts, read: counts.all - counts.unread };
     return {
       subscriptions,
-      matchingUnread: status === "read"
-        ? 0
-        : await feedUnreadCount(feed, day, folder, topic),
+      matchingCount: statusCounts[status],
+      matchingUnread: status === "read" ? 0 : counts.unread,
       topics: feed
         ? await listFeedTopics(feed, status, day, folder, topic)
         : [],
@@ -270,8 +274,8 @@ export async function feedUnreadCount(
 ) {
   const { rows } = await libraryQuery<{ count: number }>(
     `SELECT count(*)::int AS count FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
-     WHERE ${unreadFeedScope}`,
-    unreadFeedScopeParams(feed, day, folder, topic),
+     WHERE i.read_at IS NULL AND ${feedItemScope}`,
+    feedItemScopeParams(feed, day, folder, topic),
   );
   return rows[0].count;
 }
@@ -285,8 +289,8 @@ export async function markAllFeedItemsRead(
   const { rowCount } = await libraryQuery(
     `UPDATE feed_items i SET read_at = now()
      FROM feed_subscriptions f
-     WHERE i.feed_id = f.id AND ${unreadFeedScope}`,
-    unreadFeedScopeParams(feed, day, folder, topic),
+     WHERE i.feed_id = f.id AND i.read_at IS NULL AND ${feedItemScope}`,
+    feedItemScopeParams(feed, day, folder, topic),
   );
   return rowCount ?? 0;
 }

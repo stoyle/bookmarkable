@@ -85,10 +85,6 @@ function feedIcon(feed: { id: string; icon_key: string | null }) {
     ? `/feeds/icon/${feed.id}?v=${feed.icon_key}`
     : undefined;
 }
-let unreadCount = $derived(
-  source?.unread ??
-    scopedFeeds.reduce((total, feed) => total + feed.unread, 0),
-);
 const statusLabels: Record<FeedStatus, string> = {
   unread: "Unread",
   read: "Read",
@@ -391,9 +387,9 @@ function rememberPosition(
       <nav aria-label="Feed filters" class="feed-filters">
         <a class="button quiet" class:active={data.status !== "all"}
           href={filtersUrl({ ...filters, status: nextStatus }, 1)}
-          aria-label={`Reading status: ${statusLabels[data.status]}, ${unreadCount} unread. Change to ${statusLabels[nextStatus]}`}
+          aria-label={`Reading status: ${statusLabels[data.status]}, ${data.matchingCount} ${data.matchingCount === 1 ? "item" : "items"}. Change to ${statusLabels[nextStatus]}`}
           title={`Change to ${statusLabels[nextStatus]}`}>
-          <span>{statusLabels[data.status]}</span><span class="unread-badge">{unreadCount}</span>
+          <span>{statusLabels[data.status]}</span><span class="unread-badge" aria-hidden="true">{data.matchingCount}</span>
           <Icon name="compare" size={14} />
         </a>
         <a class="button quiet" class:active={data.date !== "any"}

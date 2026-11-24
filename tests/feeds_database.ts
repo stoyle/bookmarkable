@@ -114,6 +114,8 @@ try {
       "https://feeds.example.org/icon-1.png",
     );
     assert.equal(inbox.subscriptions[0].unread, 2);
+    assert.equal(inbox.matchingCount, 2);
+    assert.equal((await feedInbox(id, "read", 1)).matchingCount, 0);
     assert.equal(await feedUnreadCount(), 2);
     const [newer, older] = inbox.items;
     assert.equal((await feedReadingItem(newer.id, id))?.next_id, older.id);
@@ -456,6 +458,7 @@ try {
     );
     assert.deepEqual(emptyTopic.topics, [{ topic: "Feature", count: 0 }]);
     assert.deepEqual(emptyTopic.items, []);
+    assert.equal(emptyTopic.matchingCount, 0);
     const earlier = { ...day, start: null, end: day.start };
     await database().query(
       "UPDATE feed_items SET discovered_at = $2 WHERE id = $1",
@@ -486,17 +489,39 @@ try {
         ?.next_id,
       other.id,
     );
-    await markFeedItem(updated.id, false);
+    for (
+      const [status, count] of [["unread", 1], ["read", 1], ["all", 2]] as const
+    ) {
+      const view = await feedInbox(feed.id, status, 1, undefined, feed.folder);
+      assert.equal(view.matchingCount, count);
+    }
     assert.equal(
-      (await feedInbox(feed.id, "all", 2, earlier, feed.folder, "News"))
-        .matchingUnread,
+      (await feedInbox(feed.id, "read", 1, day, feed.folder, "Feature"))
+        .matchingCount,
       1,
     );
-    assert.equal(
-      (await feedInbox(feed.id, "read", 1, earlier, feed.folder, "News"))
-        .matchingUnread,
-      0,
+    await markFeedItem(updated.id, false);
+    const laterPage = await feedInbox(
+      feed.id,
+      "all",
+      2,
+      earlier,
+      feed.folder,
+      "News",
     );
+    assert.deepEqual(laterPage.items, []);
+    assert.equal(laterPage.matchingCount, 1);
+    assert.equal(laterPage.matchingUnread, 1);
+    const readView = await feedInbox(
+      feed.id,
+      "read",
+      1,
+      earlier,
+      feed.folder,
+      "News",
+    );
+    assert.equal(readView.matchingCount, 0);
+    assert.equal(readView.matchingUnread, 0);
     const bulkScope = {
       feed: feed.id,
       folder: feed.folder,
