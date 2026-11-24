@@ -266,6 +266,14 @@ try {
   );
   assert.equal(await setHighlightNote(oldest.id, passages[1].id, ""), true);
   assert.equal((await listBookmarks(queue)).bookmarks[0].passage_count, 2);
+  const slowExports = [libraryExport(), libraryExport()];
+  try {
+    await Promise.all(slowExports.map((stream) => stream.next()));
+    assert.equal(db.totalCount - db.idleCount, 0);
+    assert.equal((await findBookmark(oldest.id))?.id, oldest.id);
+  } finally {
+    await Promise.all(slowExports.map((stream) => stream.return()));
+  }
   let exported = "";
   for await (const chunk of libraryExport()) exported += chunk;
   const actualBytes = new TextEncoder().encode(exported).byteLength;
@@ -306,7 +314,10 @@ try {
     "<p>Original</p>",
   );
   assert.equal(await findOriginalSnapshot(newer.id, null), undefined);
-  await saveReadingProgress(oldest.id, 1, 450);
+  const observedAt = Date.now() * 1000 - 1_000_000;
+  await saveReadingProgress(oldest.id, 1, 510, "reader", 700, observedAt);
+  await saveReadingProgress(oldest.id, 1, 450, "reader", null, observedAt + 2);
+  await saveReadingProgress(oldest.id, 1, 550, "reader", 900, observedAt + 1);
   assert.equal((await findReadingProgress())?.offset_px, 450);
   await saveReadingProgress(oldest.id, 2, 600);
   assert.equal((await findReadingProgress(oldest.id))?.offset_px, 450);
@@ -459,10 +470,10 @@ https://example.dev/parallel`,
   await db.query(
     `WITH targets AS (
        UPDATE bookmarks SET capture_state = 'pending', import_capture = true
-       WHERE url = ANY($1::text[]) RETURNING id, url, saved_at
+       WHERE url = ANY($1::text[]) RETURNING id, owner_id, url, saved_at
      )
-     INSERT INTO jobs (type, bookmark_id, source, batch_id, created_at)
-       SELECT 'article_capture', id, 'import',
+     INSERT INTO jobs (type, bookmark_id, owner_id, source, batch_id, created_at)
+       SELECT 'article_capture', id, owner_id, 'import',
          CASE WHEN url = ANY($2::text[]) THEN '00000000-0000-4000-8000-000000000001'::uuid
            ELSE '00000000-0000-4000-8000-000000000002'::uuid END, saved_at
        FROM targets`,
@@ -850,10 +861,10 @@ https://example.net/still-paused`,
     `WITH targets AS (
        UPDATE bookmarks SET capture_state = 'pending', import_capture = true
        WHERE url IN ('https://example.org/priority', 'https://example.net/still-paused')
-       RETURNING id
+       RETURNING id, owner_id
      )
-     INSERT INTO jobs (type, bookmark_id, source, batch_id)
-       SELECT 'article_capture', id, 'import', gen_random_uuid() FROM targets`,
+     INSERT INTO jobs (type, bookmark_id, owner_id, source, batch_id)
+       SELECT 'article_capture', id, owner_id, 'import', gen_random_uuid() FROM targets`,
   );
   assert.equal(await prioritizeCapture(target.id), true);
   assert.equal(await prioritizeCapture(target.id), false);

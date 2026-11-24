@@ -18,9 +18,9 @@ function requireLibrary() {
   return context;
 }
 
-export async function libraryTransaction(readOnly = false) {
+export async function libraryTransaction(readOnly = false, pool = database()) {
   const { userId } = requireLibrary();
-  const client = await database().connect();
+  const client = await pool.connect();
   try {
     await client.query(
       readOnly

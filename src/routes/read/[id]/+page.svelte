@@ -628,7 +628,9 @@ let pendingPosition: {
   layout: ReaderStyle;
   offset: number;
   extent: number;
+  observedAt: number;
 } | undefined;
+let lastObservation = 0;
 let positionTimer: ReturnType<typeof setTimeout> | undefined;
 let lastPosition = -1;
 let percentage = $state(0);
@@ -653,6 +655,7 @@ function flushPosition(refresh = false) {
       layout: position.layout,
       offset: String(position.offset),
       extent: String(position.extent),
+      observedAt: String(position.observedAt),
     }),
     keepalive: true,
   }).then((response) => {
@@ -668,6 +671,10 @@ function measurePosition(offset: number, extent: number, save = false) {
     lastPosition === offset
   ) return;
   lastPosition = offset;
+  lastObservation = Math.max(
+    lastObservation + 1,
+    Math.round((performance.timeOrigin + performance.now()) * 1000),
+  );
   pendingPosition = {
     id: bookmark.id,
     from: data.back,
@@ -675,6 +682,7 @@ function measurePosition(offset: number, extent: number, save = false) {
     layout,
     offset,
     extent,
+    observedAt: lastObservation,
   };
   clearTimeout(positionTimer);
   positionTimer = setTimeout(() => flushPosition(), 400);

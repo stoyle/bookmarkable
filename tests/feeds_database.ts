@@ -160,7 +160,51 @@ try {
     );
     assert.equal(anchoredOlderItem?.previous_id, newer.id);
     assert.equal(anchoredOlderItem?.list_total, 2);
+    const withoutReadItem = await feedReadingItem(
+      older.id,
+      id,
+      undefined,
+      null,
+      "unread",
+      null,
+      openedAfterRead,
+    );
+    assert.equal(withoutReadItem?.list_total, 1);
     await markFeedItem(newer.id, false);
+    const afterMarkedUnread = await feedReadingItem(
+      older.id,
+      id,
+      undefined,
+      null,
+      "unread",
+      null,
+      openedAfterRead,
+    );
+    assert.equal(afterMarkedUnread?.list_position, 1);
+    assert.equal(afterMarkedUnread?.list_total, 1);
+    assert.equal(afterMarkedUnread?.previous_id, null);
+    await database().query(
+      "UPDATE feed_items SET published_at = $2 WHERE id = $1",
+      [older.id, new Date(listedAt.getTime() + 1000)],
+    );
+    const afterPublisherEdit = await feedReadingItem(
+      older.id,
+      id,
+      undefined,
+      null,
+      "unread",
+      null,
+      listedAt,
+    );
+    assert.equal(afterPublisherEdit?.list_position, 2);
+    assert.equal(afterPublisherEdit?.previous_id, newer.id);
+    await database().query(
+      "UPDATE feed_items SET published_at = $2 WHERE id = $1",
+      [
+        older.id,
+        older.displayed_at,
+      ],
+    );
     assert.equal((await feedReadingItem(newer.id, id))?.bookmark_id, null);
     const entry = inbox.items.find((item) => item.url === article)!;
     assert.equal(entry.byline, "Editor 1");
@@ -342,6 +386,16 @@ try {
       [feed.id],
     );
     assert.equal((await refreshDueFeeds(signal, failDownload)).checked, 0);
+    const controller = new AbortController();
+    const canceled = await refreshDueFeeds(controller.signal, () => {
+      controller.abort();
+      return Promise.reject(controller.signal.reason);
+    }, { feed: feed.id });
+    assert.equal(canceled.checked, 0);
+    assert.equal(
+      (await feedInbox(feed.id, "all", 1)).subscriptions[0].refresh_error,
+      null,
+    );
     const retry = await refreshDueFeeds(signal, failDownload, {
       feed: feed.id,
     });

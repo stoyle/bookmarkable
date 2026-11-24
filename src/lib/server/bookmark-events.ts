@@ -1,18 +1,42 @@
 import { env } from "node:process";
 import pg from "pg";
 
-const subscribers = new Map<() => void, string>();
+type Subscriber = (revision: string) => void;
+
+const subscribers = new Map<Subscriber, string>();
+const revisions = new Map<string, string>();
+const eventSource = crypto.randomUUID();
+let nextRevision = 0;
 let listener: pg.Client | undefined;
+let ready = false;
 let retry: ReturnType<typeof setTimeout> | undefined;
+let idle: ReturnType<typeof setTimeout> | undefined;
+
+function revisionFor(owner: string) {
+  const existing = revisions.get(owner);
+  if (existing) return existing;
+
+  const revision = `${eventSource}:${++nextRevision}`;
+  if (revisions.size >= 512) revisions.delete(revisions.keys().next().value!);
+  revisions.set(owner, revision);
+  return revision;
+}
 
 function broadcast(owner?: string) {
+  if (owner !== undefined) revisions.delete(owner);
   for (const [subscriber, userId] of subscribers) {
-    if (owner === undefined || owner === userId) subscriber();
+    if (owner === undefined || owner === userId) {
+      subscriber(revisionFor(userId));
+    }
   }
 }
 
-function close(client: pg.Client) {
-  void client.end().catch(() => {});
+function closeListener() {
+  const client = listener;
+  listener = undefined;
+  ready = false;
+  revisions.clear();
+  void client?.end().catch(() => {});
 }
 
 function listen() {
@@ -26,33 +50,38 @@ function listen() {
 
   function disconnected() {
     if (listener !== client) return;
-    listener = undefined;
-    close(client);
-    retry = setTimeout(listen, 1000);
+    closeListener();
+    if (subscribers.size) retry = setTimeout(listen, 1000);
   }
 
   client.on("notification", (notice) => {
-    if (notice.payload) broadcast(notice.payload);
+    if (ready && listener === client && notice.payload) {
+      broadcast(notice.payload);
+    }
   });
   client.on("error", disconnected);
   client.on("end", disconnected);
   void client.connect()
     .then(() => client.query("LISTEN bookmark_changes"))
-    .then(() => broadcast(), disconnected);
+    .then(() => {
+      if (listener !== client) return;
+      ready = true;
+      broadcast();
+    }, disconnected);
 }
 
-export function subscribeToBookmarks(userId: string, subscriber: () => void) {
+export function subscribeToBookmarks(userId: string, subscriber: Subscriber) {
+  clearTimeout(idle);
   subscribers.set(subscriber, userId);
-  listen();
+  if (ready) subscriber(revisionFor(userId));
+  else listen();
 
   return () => {
     subscribers.delete(subscriber);
     if (subscribers.size !== 0) return;
     clearTimeout(retry);
-    if (listener) {
-      const client = listener;
-      listener = undefined;
-      close(client);
-    }
+    // Keep LISTEN active while the browser renews its authenticated stream.
+    idle = setTimeout(closeListener, 15_000);
+    idle.unref();
   };
 }

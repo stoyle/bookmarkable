@@ -356,7 +356,9 @@ try {
   );
   const notifications: string[] = [];
   let signal = () => {};
-  const ownerStop = subscribeToBookmarks(ownerId, () => {
+  let ownerRevision = "";
+  let ownerStop = subscribeToBookmarks(ownerId, (revision) => {
+    ownerRevision = revision;
     notifications.push("owner");
     signal();
   });
@@ -389,6 +391,17 @@ try {
     );
     await received(2);
     assert.deepEqual(notifications, ["owner", "member"]);
+    const revisionBeforeReconnect = ownerRevision;
+    ownerStop();
+    ownerStop = subscribeToBookmarks(ownerId, (revision) => {
+      ownerRevision = revision;
+      notifications.push("owner");
+      signal();
+    });
+    assert.equal(ownerRevision, revisionBeforeReconnect);
+    await withLibrary(ownerId, () => setRead(one.id, false));
+    await received(4);
+    assert.notEqual(ownerRevision, revisionBeforeReconnect);
   } finally {
     ownerStop();
     memberStop();

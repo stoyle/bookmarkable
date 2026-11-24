@@ -9,6 +9,7 @@ import {
   libraryQuery,
   libraryTransaction,
   withLibraryRead,
+  withLibraryWrite,
 } from "./library-db.ts";
 import { fetchPublicFeed, PublicDownloadError } from "./public-url.ts";
 
@@ -297,6 +298,8 @@ interface FeedRefresh {
   etag: string | null;
   last_modified: string | null;
   lease: string;
+  previous_refresh_at: string;
+  previous_attempted_at: string | null;
 }
 
 type RefreshScope = { feed?: string | null; folder?: string | null };
@@ -304,7 +307,7 @@ type RefreshScope = { feed?: string | null; folder?: string | null };
 async function claimDueFeed({ feed = null, folder = null }: RefreshScope) {
   const { rows } = await libraryQuery<FeedRefresh>(
     `WITH due AS (
-       SELECT id FROM feed_subscriptions
+       SELECT id, next_refresh_at, last_attempted_at FROM feed_subscriptions
        WHERE ($1::uuid IS NULL OR id = $1)
          AND ($2::text IS NULL OR coalesce(folder_id::text, 'unfiled') = $2)
          AND (next_refresh_at <= now() OR (
@@ -316,7 +319,9 @@ async function claimDueFeed({ feed = null, folder = null }: RefreshScope) {
      UPDATE feed_subscriptions f
      SET next_refresh_at = now() + interval '15 minutes', last_attempted_at = now()
      FROM due WHERE f.id = due.id
-     RETURNING f.id, url, effective_url, etag, last_modified, next_refresh_at::text AS lease`,
+     RETURNING f.id, url, effective_url, etag, last_modified, f.next_refresh_at::text AS lease,
+       due.next_refresh_at::text AS previous_refresh_at,
+       due.last_attempted_at::text AS previous_attempted_at`,
     [feed, folder],
   );
   return rows[0];
@@ -342,11 +347,24 @@ async function refreshFeed(
         : undefined,
       signal,
     );
+    signal.throwIfAborted();
     if (!response.notModified) {
       parsed = parseFeed(response.source, response.url);
     }
   } catch (error) {
-    if (signal.aborted) return false;
+    if (signal.aborted) {
+      await libraryQuery(
+        `UPDATE feed_subscriptions SET next_refresh_at = $3, last_attempted_at = $4
+         WHERE id = $1 AND next_refresh_at = $2::timestamptz`,
+        [
+          feed.id,
+          feed.lease,
+          feed.previous_refresh_at,
+          feed.previous_attempted_at,
+        ],
+      );
+      return false;
+    }
     const message = response
       ? "The source did not return a readable RSS or Atom feed."
       : error instanceof PublicDownloadError &&
@@ -473,6 +491,48 @@ interface ReadingItem extends Item {
   list_total: number | null;
 }
 
+const readingSessionsForOwner =
+  "FROM feed_reading_sessions WHERE owner_id = library_user_id()";
+
+async function ensureFeedReadingSession(
+  scope: Buffer,
+  filters: unknown[],
+  listedAt: Date,
+  listAnchor: string | null,
+) {
+  await withLibraryWrite(async (client) => {
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtextextended('feed-reading:' || library_user_id()::text, 0))`,
+    );
+    const { rowCount } = await client.query(
+      `SELECT 1 ${readingSessionsForOwner} AND scope = $1`,
+      [scope],
+    );
+    if (rowCount) return;
+    // Bound retained snapshots per account, including across devices and processes.
+    await client.query(
+      `DELETE FROM feed_reading_sessions WHERE owner_id = library_user_id()
+       AND scope IN (SELECT scope FROM feed_reading_sessions
+         WHERE owner_id = library_user_id() ORDER BY created_at DESC OFFSET 7)`,
+    );
+    await client.query(
+      `INSERT INTO feed_reading_sessions (scope, items)
+       SELECT $1, ARRAY(
+         SELECT j.id FROM feed_items j JOIN feed_subscriptions s ON j.feed_id = s.id
+         WHERE j.discovered_at <= $8
+           AND ($2::uuid IS NULL OR j.feed_id = $2)
+           AND ($6::text = 'all' OR j.id = $9::uuid OR (j.read_at IS NULL OR j.read_at >= $8) = ($6 = 'unread'))
+           AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
+           AND ($7::text IS NULL OR $7 = ANY(j.topics))
+           AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3)
+           AND ($4::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) < $4)
+         ORDER BY coalesce(j.published_at, j.discovered_at) DESC, j.id DESC
+       )`,
+      [scope, ...filters, listedAt, listAnchor],
+    );
+  });
+}
+
 export async function feedReadingItem(
   id: string,
   feed: string | null,
@@ -483,19 +543,32 @@ export async function feedReadingItem(
   listedAt: Date | null = null,
   listAnchor: string | null = null,
 ) {
-  const { rows } = await libraryQuery<ReadingItem>(
-    `WITH ordered AS (
-       SELECT j.id, row_number() OVER reading_order AS position, count(*) OVER () AS total,
-         lag(j.id) OVER reading_order AS previous_id, lead(j.id) OVER reading_order AS next_id
-       FROM feed_items j JOIN feed_subscriptions s ON j.feed_id = s.id
-       WHERE $8::timestamptz IS NOT NULL AND j.discovered_at <= $8
-         AND ($2::uuid IS NULL OR j.feed_id = $2)
-         AND ($6::text = 'all' OR j.id = $9::uuid OR (j.read_at IS NULL OR j.read_at >= $8) = ($6 = 'unread'))
-         AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
-         AND ($7::text IS NULL OR $7 = ANY(j.topics))
-         AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3)
-         AND ($4::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) < $4)
-       WINDOW reading_order AS (ORDER BY coalesce(j.published_at, j.discovered_at) DESC, j.id DESC)
+  const filters = [
+    feed,
+    day?.start ?? null,
+    day?.end ?? null,
+    folder,
+    status,
+    feed ? topic : null,
+  ];
+  const scope = listedAt
+    ? bookmarkDigest(JSON.stringify([...filters, listedAt, listAnchor]))
+    : null;
+  // The fast path needs just the item and its two adjacent IDs. If pruning or
+  // unsubscribing removed a neighbor, look farther in the same snapshot.
+  const snapshotNeighbor = (step: -1 | 1) =>
+    `coalesce(
+    (SELECT id FROM feed_items WHERE id = items[position + ${step}]),
+    (SELECT items[n] FROM generate_series(position + ${step}, ${
+      step < 0 ? "1" : "cardinality(items)"
+    }, ${step}) AS n
+      WHERE EXISTS (SELECT 1 FROM feed_items WHERE id = items[n])
+      ORDER BY n ${step < 0 ? "DESC" : "ASC"} LIMIT 1)
+  )`;
+  const loadItem = () =>
+    libraryQuery<ReadingItem>(
+      `WITH snapshot AS (
+       SELECT items, array_position(items, $1::uuid) AS position ${readingSessionsForOwner} AND scope = $8
      )
      SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count,
        i.byline, i.summary, i.reader_text, i.read_at,
@@ -503,8 +576,9 @@ export async function feedReadingItem(
        f.title AS feed_title, f.url AS feed_url,
        b.id AS bookmark_id, b.read_at AS bookmark_read_at,
        b.trashed_at AS bookmark_trashed_at,
-       ordered.position::int AS list_position, ordered.total::int AS list_total,
-       CASE WHEN ordered.id IS NOT NULL THEN ordered.previous_id ELSE
+       snapshot.position AS list_position, cardinality(snapshot.items) AS list_total,
+       CASE WHEN snapshot.position > 1 THEN ${snapshotNeighbor(-1)}
+       WHEN snapshot.position IS NOT NULL OR ($8 IS NOT NULL AND snapshot.items IS NULL) THEN NULL ELSE
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
          WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
            AND ($6::text <> 'read' OR j.read_at IS NOT NULL)
@@ -516,7 +590,10 @@ export async function feedReadingItem(
              > (coalesce(i.published_at, i.discovered_at), i.id)
          ORDER BY coalesce(j.published_at, j.discovered_at), j.id
          LIMIT 1) END AS previous_id,
-       CASE WHEN ordered.id IS NOT NULL THEN ordered.next_id ELSE
+       CASE WHEN snapshot.position < cardinality(snapshot.items) THEN ${
+        snapshotNeighbor(1)
+      }
+       WHEN snapshot.position IS NOT NULL OR ($8 IS NOT NULL AND snapshot.items IS NULL) THEN NULL ELSE
        (SELECT j.id FROM feed_subscriptions s JOIN feed_items j ON j.feed_id = s.id
          WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
            AND ($6::text = 'all' OR (j.read_at IS NULL) = ($6 = 'unread'))
@@ -529,21 +606,14 @@ export async function feedReadingItem(
          ORDER BY coalesce(j.published_at, j.discovered_at) DESC, j.id DESC
          LIMIT 1) END AS next_id
      FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
-     LEFT JOIN ordered ON ordered.id = i.id
+     LEFT JOIN snapshot ON true
      LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
        AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
      WHERE i.id = $1 AND ($2::uuid IS NULL OR i.feed_id = $2)`,
-    [
-      id,
-      feed,
-      day?.start ?? null,
-      day?.end ?? null,
-      folder,
-      status,
-      feed ? topic : null,
-      listedAt,
-      listAnchor,
-    ],
-  );
-  return rows[0];
+      [id, ...filters, scope],
+    );
+  const { rows: [item] } = await loadItem();
+  if (!item || !scope || !listedAt || item.list_total !== null) return item;
+  await ensureFeedReadingSession(scope, filters, listedAt, listAnchor);
+  return (await loadItem()).rows[0];
 }

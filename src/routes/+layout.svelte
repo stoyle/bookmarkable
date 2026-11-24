@@ -60,6 +60,7 @@ onMount(() => {
 $effect(() => {
   if (!signedIn) return;
   let stream: EventSource | undefined;
+  let revision = "";
   let timer: number | undefined;
   function refresh() {
     if (timer !== undefined || document.hidden) return;
@@ -83,15 +84,20 @@ $effect(() => {
       window.clearTimeout(timer);
       timer = undefined;
     } else if (!stream) {
-      stream = new EventSource("/updates");
-      stream.onopen = refresh;
-      stream.onmessage = refresh;
+      stream = new EventSource(
+        revision
+          ? `/updates?since=${encodeURIComponent(revision)}`
+          : "/updates",
+      );
+      stream.onmessage = (event) => {
+        revision = event.lastEventId;
+        refresh();
+      };
     }
   }
   function resume() {
     syncStream();
     if (!document.hidden) background.flush();
-    refresh();
   }
   syncStream();
   window.addEventListener("pageshow", resume);

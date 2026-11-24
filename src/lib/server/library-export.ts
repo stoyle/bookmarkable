@@ -1,3 +1,4 @@
+import { exportDatabase } from "./db.ts";
 import {
   libraryQuery,
   libraryTransaction,
@@ -80,7 +81,7 @@ export function libraryExportSize() {
 }
 
 export async function* libraryExport() {
-  const client = await libraryTransaction(true);
+  const client = await libraryTransaction(true, exportDatabase());
   let finished = false;
   try {
     await client.query("SET LOCAL statement_timeout = '15s'");
