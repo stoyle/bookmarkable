@@ -9,7 +9,6 @@ type Capture = z.output<typeof captureInput>;
 let input = $state<Capture>();
 let status = $state("Preparing link…");
 let link = $state("");
-let shared = $state(false);
 let sameTab = $state(false);
 let saving = $state(false);
 let failed = $state(false);
@@ -23,7 +22,6 @@ function leaveCapture() {
 async function prepare() {
   originalFragment = location.hash;
   const capture = captureFragment(location.hash);
-  shared = capture.shared;
   sameTab = capture.sameTab;
   if (location.hash) {
     await goto(location.pathname, { shallow: true, replace: true });
@@ -34,8 +32,7 @@ async function prepare() {
     return;
   }
   input = capture.input.data;
-  if (shared) status = "Save to Read later?";
-  else await save();
+  await save();
 }
 
 async function save() {
@@ -86,18 +83,16 @@ onMount(() => {
   <div class="capture-card">
     <p class="wordmark">Bookmarkable</p>
     <h1 aria-live="polite">{status}</h1>
-    {#if shared && input && !link}
-      <p class="capture-url">{input.url}</p>
-    {/if}
+    {#if input && failed}<p class="capture-url">{input.url}</p>{/if}
     <div class="capture-links">
-      {#if shared && input && !link}
-        <button type="button" class="button primary" disabled={saving} onclick={save}>Save link</button>
+      {#if input && failed}
+        <button type="button" class="button primary" onclick={save}>Try again</button>
       {/if}
       {#if link}<a href={link}>View bookmark</a>{/if}
-      {#if !shared && (link || failed)}
+      {#if link || failed}
         <button type="button" class="button quiet" onclick={leaveCapture}>{sameTab ? "Back to page" : "Close"}</button>
       {/if}
-      {#if (shared && input) || failed}<a href="/library">{shared && input && !link && !failed ? "Cancel" : "Open library"}</a>{/if}
+      {#if failed}<a href="/library">Open library</a>{/if}
     </div>
     <noscript>Enable JavaScript to save this link, or paste it into the library.</noscript>
   </div>

@@ -7,7 +7,7 @@ import {
   shareCapturePrefix,
 } from "../src/lib/capture-link.ts";
 
-Deno.test("iPhone capture keeps the full URL and requires confirmation", () => {
+Deno.test("iPhone capture keeps the full URL", () => {
   const url = "https://example.org/story?q=a%26b&lang=nb#two+two";
   const handoff = new URL(
     shareCapturePrefix("https://bookmarks.example.org") +
@@ -16,7 +16,6 @@ Deno.test("iPhone capture keeps the full URL and requires confirmation", () => {
   assert.equal(handoff.pathname, "/capture");
   assert.equal(handoff.search, "");
   const capture = captureFragment(handoff.hash);
-  assert.equal(capture.shared, true);
   assert.equal(capture.sameTab, false);
   assert.equal(capture.input.data?.url, url);
   assert.equal(captureFragment("#share=%").input.success, false);
@@ -71,7 +70,6 @@ Deno.test("the bookmarklet follows a new-tab capture link with the selected pass
     assert.equal(destination.pathname, "/capture");
     assert.equal(destination.search, "");
     assert.deepEqual(captureFragment(destination.hash), {
-      shared: false,
       sameTab: false,
       input: { success: true, data: input },
     });
@@ -109,7 +107,6 @@ Deno.test("the default bookmarklet opens the capture popup and retains the origi
   assert.equal(destination.pathname, "/capture");
   assert.equal(destination.search, "");
   assert.deepEqual(captureFragment(destination.hash), {
-    shared: false,
     sameTab: false,
     input: { success: true, data: input },
   });

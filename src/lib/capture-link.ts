@@ -34,14 +34,12 @@ export function captureFragment(fragment: string) {
       // A malformed shared URL is handled by the standard input validation.
     }
     return {
-      shared: true,
       sameTab: false,
       input: captureInput.safeParse({ url }),
     };
   }
   const params = new URLSearchParams(value);
   return {
-    shared: false,
     sameTab: params.get("sameTab") === "1",
     input: captureInput.safeParse({
       url: params.get("url") ?? "",

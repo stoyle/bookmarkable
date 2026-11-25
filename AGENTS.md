@@ -26,9 +26,9 @@ hosting it on the web.
   dialog with a preview that lets the user decide whether to save. A failed
   preview or extraction should still leave a way to save and revisit the link.
   The bookmarklet can also carry selected text. iPhone capture uses the share
-  sheet through a manually configured Apple Shortcut. Its fragment is cleared
-  before any write, and its capture page asks before saving. It requires a
-  reachable private instance.
+  sheet through a manually configured Apple Shortcut and uses the same automatic
+  save as the bookmarklet. Clear the capture fragment before writing. The
+  shortcut requires a reachable private instance.
 - Keep the library sidebar collapsible and remember its state. Provide keyboard
   navigation and a desktop shortcuts guide with a setting for single-key
   shortcuts. Use **D** to move the focused bookmark or open article to Trash.

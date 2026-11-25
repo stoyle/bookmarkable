@@ -48,9 +48,9 @@ bookmarks bar. It saves the page from a regular tab.
 
 Use **Save from iPhone** in the sidebar for instructions to install Bookmarkable
 on your Home Screen and set up an Apple Shortcut to save links from the share
-sheet. The shortcut opens a confirmation page before saving. Both workflows
-require a Bookmarkable address your iPhone can reach. The default localhost
-address only works on the development Mac.
+sheet. The shortcut saves straight to Read later. Both workflows require a
+Bookmarkable address your iPhone can reach. The default localhost address only
+works on the development Mac.
 
 The library updates search results as you type. Use **Filters** to narrow
 results by website, tags, and reading status. Select several tags to match

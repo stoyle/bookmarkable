@@ -3,7 +3,7 @@ import { JSDOM } from "jsdom";
 import { compile } from "svelte/compiler";
 import { shareCapturePrefix } from "../src/lib/capture-link.ts";
 
-Deno.test("iPhone capture confirms before saving and closes after success", async () => {
+Deno.test("iPhone capture saves automatically and closes after success", async () => {
   const source = await Deno.readTextFile(
     new URL("../src/routes/capture/+page.svelte", import.meta.url),
   );
@@ -71,22 +71,16 @@ Deno.test("iPhone capture confirms before saving and closes after success", asyn
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     try {
       await settle();
-      assert.equal(
-        target.querySelector("h1")?.textContent,
-        "Save to Read later?",
-      );
-      assert.deepEqual(requests, []);
-      assert.equal(closes, 0);
-
-      target.querySelector("button")!.click();
-      await settle();
+      assert.deepEqual(requests, [{ url }]);
       assert.equal(
         target.querySelector("h1")?.textContent,
         "Could not save this page.",
       );
       assert.equal(closes, 0);
 
-      target.querySelector("button")!.click();
+      const retry = target.querySelector("button")!;
+      assert.equal(retry.textContent, "Try again");
+      retry.click();
       await settle();
       assert.deepEqual(requests, [{ url }, { url }]);
       assert.equal(closes, 1);
