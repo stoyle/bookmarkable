@@ -109,6 +109,8 @@ hosting it on the web.
 - Prefer code that explains itself. Keep comments for constraints or reasons the
   code cannot convey and for required tooling directives. Remove comments when
   their explanation no longer applies.
+- Follow project rules in the implementation. A comment or tooling suppression
+  never creates an exception to a project rule.
 - Avoid `any` and type assertions. Narrow values with runtime checks, especially
   when reading JSON or browser storage. Use an assertion only when TypeScript
   cannot express an established invariant, and explain why it is safe.
