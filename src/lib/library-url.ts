@@ -14,30 +14,46 @@ export interface LibraryFilters {
   page: number;
 }
 
-export function libraryView(value: string | null): LibraryView {
-  return value === "queue" || value === "starred" || value === "trash"
-    ? value
+const libraryPaths = {
+  library: "/library",
+  queue: "/read-later",
+  starred: "/starred",
+  trash: "/trash",
+} as const satisfies Record<LibraryView, string>;
+
+export function libraryViewForPath(pathname: string) {
+  return (Object.keys(libraryPaths) as LibraryView[]).find((view) =>
+    libraryPaths[view] === pathname
+  );
+}
+
+type LibraryLocation = {
+  pathname: string;
+  searchParams: Pick<URLSearchParams, "get" | "getAll" | "has">;
+};
+
+function libraryView({ pathname, searchParams }: LibraryLocation) {
+  if (pathname !== "/") return libraryViewForPath(pathname);
+  const legacy = searchParams.get("view");
+  return legacy === "queue" || legacy === "starred" || legacy === "trash"
+    ? legacy
     : "library";
 }
 
-export function libraryDestination({ pathname, searchParams }: {
-  pathname: string;
-  searchParams: Pick<URLSearchParams, "get">;
-}) {
-  if (pathname === "/") return libraryView(searchParams.get("view"));
-  return pathname === "/feeds" || pathname.startsWith("/feeds/")
-    ? "feeds"
-    : "more";
+export function libraryDestination(url: LibraryLocation) {
+  return libraryView(url) ??
+    (url.pathname === "/feeds" || url.pathname.startsWith("/feeds/")
+      ? "feeds"
+      : "more");
 }
 
 export function libraryQuery(value: string) {
   return value.replaceAll("\0", "").trim().slice(0, 300);
 }
 
-export function readLibraryFilters(
-  params: Pick<URLSearchParams, "get" | "getAll">,
-): LibraryFilters {
-  const view = libraryView(params.get("view"));
+export function readLibraryFilters(url: LibraryLocation): LibraryFilters {
+  const view = libraryView(url) ?? "library";
+  const params = url.searchParams;
   const status = params.get("status");
   const page = Number(params.get("page"));
   return {
@@ -70,21 +86,39 @@ export function libraryUrl({
   page = 1,
 }: Partial<LibraryFilters> = {}) {
   const params = new URLSearchParams();
-  if (view !== "library") params.set("view", view);
   if (query) params.set("q", query);
   for (const tag of tags) params.append("tag", tag);
   if (host) params.set("host", host);
   if (status && view !== "queue") params.set("status", status);
   if (sort && view === "queue") params.set("sort", sort);
   if (page > 1) params.set("page", String(page));
-  return params.size ? `/?${params}` : "/?view=library";
+  return libraryPaths[view] + (params.size ? `?${params}` : "");
+}
+
+export function legacyLibraryRedirect(
+  url: LibraryLocation & { search: string },
+) {
+  if (url.pathname === "/" && !url.search) return libraryUrl({ view: "queue" });
+  if (url.pathname === "/" || url.searchParams.has("view")) {
+    return libraryUrl(readLibraryFilters(url));
+  }
+}
+
+export function libraryReturnFilters(input: unknown) {
+  if (
+    typeof input !== "string" || input.length > 8000 ||
+    !input.startsWith("/") ||
+    input.startsWith("//") || input.startsWith("/\\")
+  ) return;
+  const origin = "https://bookmarkable.invalid";
+  const url = URL.parse(input, origin);
+  if (url?.origin === origin && libraryView(url)) {
+    return readLibraryFilters(url);
+  }
 }
 
 export function libraryReturn(input: unknown) {
-  if (
-    typeof input !== "string" || input.length > 8000 || !input.startsWith("/?")
-  ) return libraryUrl();
-  return libraryUrl(readLibraryFilters(new URLSearchParams(input.slice(2))));
+  return libraryUrl(libraryReturnFilters(input));
 }
 
 export function readerUrl(
@@ -93,7 +127,7 @@ export function readerUrl(
   resume?: ReaderStyle,
 ) {
   const params = new URLSearchParams();
-  if (from !== "/") params.set("from", from);
+  if (from !== "/" && from !== libraryPaths.library) params.set("from", from);
   if (resume) {
     if (resume === "reader") params.set("assets", "private");
     params.set("resume", "1");

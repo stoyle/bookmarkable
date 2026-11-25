@@ -51,6 +51,6 @@ async function copyPrefix() {
     {#if !data.loopback}
       <p><a href={data.testCapture} data-sveltekit-reload>Test the capture page</a> with an example link. The page asks before saving.</p>
     {/if}
-    <p>If the shortcut fails, copy the link from the share sheet and paste it into <strong>Save link</strong> in <a href="/?view=queue">Read later</a>.</p>
+    <p>If the shortcut fails, copy the link from the share sheet and paste it into <strong>Save link</strong> in <a href="/read-later">Read later</a>.</p>
   </div>
 </main>

@@ -1,7 +1,7 @@
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { versionNumber } from "#lib/article-version.ts";
 import { readerStyle } from "#lib/reader-style.ts";
-import { libraryReturn, libraryView } from "#lib/library-url.ts";
+import { libraryReturnFilters } from "#lib/library-url.ts";
 import { liveProgressVersion, readingOffset } from "#lib/reading-progress.ts";
 import { saveReadingProgress } from "#lib/server/reading-progress.ts";
 import type { RequestHandler } from "./$types";
@@ -31,8 +31,7 @@ export const POST: RequestHandler = async ({ request, params, url }) => {
   ) {
     return new Response(null, { status: 400 });
   }
-  const from = new URL(libraryReturn(form?.get("from")), url);
-  if (libraryView(from.searchParams.get("view")) !== "queue") {
+  if (libraryReturnFilters(form?.get("from"))?.view !== "queue") {
     return new Response(null, { status: 204 });
   }
   // Limit the effect of a device clock that is ahead of the server.

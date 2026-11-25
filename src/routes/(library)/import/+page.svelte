@@ -146,7 +146,7 @@ async function run(operation: "preview" | "import") {
         <h2 id="import-result" role="status">Imported {imported.added} {imported.added === 1 ? "bookmark" : "bookmarks"}</h2>
         {@render skipped(imported)}
         <div class="capture-links">
-          <a href="/?view=library">Open library</a>
+          <a href="/library">Open library</a>
         </div>
       </section>
     {/if}

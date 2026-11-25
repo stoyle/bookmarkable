@@ -1,9 +1,5 @@
 import { z } from "zod";
-import {
-  libraryReturn,
-  libraryUrl,
-  readLibraryFilters,
-} from "./library-url.ts";
+import { libraryReturnFilters, libraryUrl } from "./library-url.ts";
 
 export const savedSearchName = z.string().transform((name) =>
   name.replaceAll("\0", "").trim().toWellFormed()
@@ -15,9 +11,8 @@ export const savedSearchName = z.string().transform((name) =>
 );
 
 export function savedSearchPath(input: unknown) {
-  const path = libraryReturn(input);
-  const filters = readLibraryFilters(new URLSearchParams(path.slice(2)));
-  if (filters.view === "trash") return null;
+  const filters = libraryReturnFilters(input);
+  if (!filters || filters.view === "trash") return null;
   const result = libraryUrl({ ...filters, page: 1 });
-  return result === libraryUrl() ? null : result;
+  return result === libraryUrl() || result.length > 8000 ? null : result;
 }

@@ -24,9 +24,11 @@ import {
 import type { LayoutProps } from "./$types";
 
 let { children, data }: LayoutProps = $props();
-let libraryPage = $derived(page.url.pathname === "/");
-let filters = $derived(readLibraryFilters(page.url.searchParams));
+let filters = $derived(readLibraryFilters(page.url));
 let activeDestination = $derived(libraryDestination(page.url));
+let libraryPage = $derived(
+  activeDestination !== "feeds" && activeDestination !== "more",
+);
 let sidebarCollapsed = $state(false);
 let mobileMenuOpen = $state(false);
 let mobileMenu: HTMLDivElement;

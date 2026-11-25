@@ -12,7 +12,7 @@ const url = (path: string) => new URL(path, "https://bookmarkable.test");
 
 Deno.test("mobile tab positions match only the same list view", () => {
   assert.deepEqual(
-    primaryTabPositionKey(url("/")),
+    primaryTabPositionKey(url("/library")),
     primaryTabPositionKey(url("/?view=library")),
   );
   assert.deepEqual(
@@ -27,17 +27,20 @@ Deno.test("mobile tab positions match only the same list view", () => {
 });
 
 Deno.test("only transitions between distinct primary tabs animate", () => {
-  assert.ok(changesPrimaryTab(url("/?view=queue"), url("/feeds")));
-  assert.ok(changesPrimaryTab(url("/feeds?date=today"), url("/?view=library")));
-  assert.ok(changesPrimaryTab(url("/"), url("/?view=queue")));
-  assert.equal(changesPrimaryTab(url("/"), url("/?q=search")), false);
+  assert.ok(changesPrimaryTab(url("/read-later"), url("/feeds")));
+  assert.ok(changesPrimaryTab(url("/feeds?date=today"), url("/library")));
+  assert.ok(changesPrimaryTab(url("/library"), url("/read-later")));
+  assert.equal(
+    changesPrimaryTab(url("/library"), url("/library?q=search")),
+    false,
+  );
   assert.equal(
     changesPrimaryTab(url("/feeds"), url("/feeds?date=today")),
     false,
   );
   assert.equal(changesPrimaryTab(url("/feeds"), url("/feeds/manage")), false);
-  assert.equal(changesPrimaryTab(url("/"), url("/?view=starred")), false);
-  assert.equal(changesPrimaryTab(url("/"), url("/read/item")), false);
+  assert.equal(changesPrimaryTab(url("/library"), url("/starred")), false);
+  assert.equal(changesPrimaryTab(url("/library"), url("/read/item")), false);
   assert.equal(changesPrimaryTab(undefined, url("/feeds")), false);
   assert.equal(
     changesPrimaryTab(url("/feeds"), new URL("https://elsewhere.test/")),

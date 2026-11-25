@@ -103,7 +103,7 @@ onMount(() => {
       {#if !shared && (link || failed)}
         <button type="button" class="button quiet" onclick={leaveCapture}>{sameTab ? "Back to page" : "Close"}</button>
       {/if}
-      {#if (shared && input) || failed}<a href="/?view=library">{shared && input && !link && !failed ? "Cancel" : "Open library"}</a>{/if}
+      {#if (shared && input) || failed}<a href="/library">{shared && input && !link && !failed ? "Cancel" : "Open library"}</a>{/if}
     </div>
     <noscript>Enable JavaScript to save this link, or paste it into the library.</noscript>
   </div>

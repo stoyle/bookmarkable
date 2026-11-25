@@ -18,6 +18,7 @@ import {
   saveInput,
 } from "#lib/bookmark-input.ts";
 import {
+  legacyLibraryRedirect,
   libraryReturn,
   libraryUrl,
   readLibraryFilters,
@@ -48,16 +49,14 @@ export const load: PageServerLoad = async (
 ) => {
   if (
     locals.account?.onboardingPending && !locals.account.development &&
-    !url.search
+    url.pathname === "/" && !url.search
   ) {
     redirect(303, "/onboarding");
   }
-  if (!url.search) redirect(303, libraryUrl({ view: "queue" }));
+  const destination = legacyLibraryRedirect(url);
+  if (destination) redirect(303, destination);
+  const filters = readLibraryFilters(url);
   depends("app:library");
-  const filters = readLibraryFilters(url.searchParams);
-  if (url.searchParams.get("view") === "archive") {
-    redirect(303, libraryUrl(filters));
-  }
   const { library, ...libraryDetails } = await withLibraryRead(async () => ({
     library: await listBookmarks(filters),
     tags: await listTags(),
@@ -81,7 +80,7 @@ export const actions: Actions = {
     if (!saveReaderPreferences(cookies, await request.formData())) {
       return fail(400, { error: "Choose a reader privacy setting." });
     }
-    redirect(303, libraryUrl(readLibraryFilters(url.searchParams)));
+    redirect(303, libraryUrl(readLibraryFilters(url)));
   },
 
   saveSearch: async ({ request }) => {

@@ -60,7 +60,7 @@ import {
   updateDetails,
 } from "../src/lib/server/bookmarks.ts";
 import { actions as readerActions } from "../src/routes/read/[id]/+page.server.ts";
-import { actions as libraryActions } from "../src/routes/(library)/+page.server.ts";
+import { actions as libraryActions } from "../src/routes/(library)/[[section=library]]/+page.server.ts";
 import { liveProgressVersion } from "../src/lib/reading-progress.ts";
 import {
   findReadingProgress,
@@ -69,7 +69,7 @@ import {
 } from "../src/lib/server/reading-progress.ts";
 
 function filters(params: string) {
-  return readLibraryFilters(new URLSearchParams(params));
+  return readLibraryFilters(new URL(`/?${params}`, "http://localhost"));
 }
 
 const db = database();
@@ -207,7 +207,7 @@ try {
   const editTags = (id: string, tags: string) =>
     libraryActions.tags(
       {
-        request: new Request("http://localhost/?/tags&view=queue", {
+        request: new Request("http://localhost/read-later?/tags", {
           method: "POST",
           body: new URLSearchParams({ id, tags }),
         }),
@@ -345,7 +345,7 @@ try {
       extent: 700,
     },
   );
-  const from = "/?view=queue&tag=norsk&sort=oldest&page=2";
+  const from = "/read-later?tag=norsk&sort=oldest&page=2";
   const trashUrl = new URL(readerUrl(oldest.id, from), "http://localhost");
   const trashRequest = new Request(trashUrl, {
     method: "POST",
@@ -819,7 +819,7 @@ https://example.dev/parallel`,
   );
   assert.equal(
     path,
-    "/?view=queue&q=typescript&tag=norsk&tag=books&sort=oldest",
+    "/read-later?q=typescript&tag=norsk&tag=books&sort=oldest",
   );
   assert.equal(savedSearchPath("/?view=trash&q=typescript"), null);
   assert.equal(savedSearchPath("//example.org/?q=x"), null);
@@ -830,6 +830,13 @@ https://example.dev/parallel`,
   assert.equal(await renameSavedSearch(saved.id, "Unread TypeScript"), true);
   assert.equal((await listSavedSearches())[0].name, "Unread TypeScript");
   assert.equal(await removeSavedSearch(saved.id), true);
+  assert.equal(
+    await addSavedSearch("Legacy saved search", "/?view=starred&tag=norsk"),
+    true,
+  );
+  const [legacySearch] = await listSavedSearches();
+  assert.equal(legacySearch.path, "/starred?tag=norsk");
+  assert.equal(await removeSavedSearch(legacySearch.id), true);
   assert.equal((await listSavedSearches()).length, 0);
   const tagged = await saveBookmark({
     url: "https://example.org/tag-removal",

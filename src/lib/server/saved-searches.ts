@@ -1,3 +1,4 @@
+import { libraryReturn } from "../library-url.ts";
 import { libraryQuery } from "./library-db.ts";
 
 export async function listSavedSearches(limit?: number) {
@@ -7,7 +8,10 @@ export async function listSavedSearches(limit?: number) {
     "SELECT id, name, path FROM saved_searches ORDER BY lower(name), id LIMIT $1",
     [limit ?? null],
   );
-  return rows;
+  return rows.map((search) => ({
+    ...search,
+    path: libraryReturn(search.path),
+  }));
 }
 
 export async function addSavedSearch(name: string, path: string) {

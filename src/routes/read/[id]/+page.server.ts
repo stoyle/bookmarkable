@@ -76,7 +76,7 @@ export const load: PageServerLoad = async (
   const privateReader = assetMode === "private";
   const style = layoutForReaderMode(assetMode);
   const back = libraryReturn(url.searchParams.get("from"));
-  const filters = readLibraryFilters(new URL(back, url).searchParams);
+  const filters = readLibraryFilters(new URL(back, url));
   const requested = url.searchParams.get("version") || null;
   const compared = versionNumber(url.searchParams.get("compare"));
   const {
@@ -371,7 +371,7 @@ export const actions: Actions = {
     }
     const id = validId(params.id);
     const back = libraryReturn(url.searchParams.get("from"));
-    const filters = readLibraryFilters(new URL(back, url).searchParams);
+    const filters = readLibraryFilters(new URL(back, url));
     const queue = state === "next" && filters.view === "queue"
       ? await bookmarkNeighbors(filters, id)
       : null;

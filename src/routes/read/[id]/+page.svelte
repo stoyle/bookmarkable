@@ -61,7 +61,7 @@ import {
 } from "#lib/reading-progress.ts";
 import { readerProgressCookie, type ReaderStyle } from "#lib/reader-style.ts";
 import { originalDirectParam } from "#lib/reader-assets.ts";
-import { libraryUrl } from "#lib/library-url.ts";
+import { libraryReturnFilters, libraryUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
@@ -966,7 +966,7 @@ const backLabels: Record<string, string> = {
   trash: "Trash",
 };
 let backLabel = $derived(
-  backLabels[new URLSearchParams(data.back.slice(2)).get("view") || ""] ||
+  backLabels[libraryReturnFilters(data.back)?.view ?? "library"] ||
     "Library",
 );
 let action = $derived(bookmark.read_at ? "Mark unread" : "Mark read");

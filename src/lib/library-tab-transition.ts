@@ -6,7 +6,6 @@ import {
 
 function primaryTab(url: URL) {
   if (url.pathname === "/feeds") return "feeds";
-  if (url.pathname !== "/") return;
   const view = libraryDestination(url);
   if (view === "queue" || view === "library") return view;
 }
@@ -22,7 +21,7 @@ export function primaryTabPositionKey(url: URL) {
   const tab = primaryTab(url);
   if (!tab) return;
   if (tab !== "feeds") {
-    return { tab, path: libraryUrl(readLibraryFilters(url.searchParams)) };
+    return { tab, path: libraryUrl(readLibraryFilters(url)) };
   }
   const query = new URLSearchParams(url.search);
   query.sort();

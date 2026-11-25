@@ -36,7 +36,7 @@ try {
       "UPDATE bookmarks SET saved_at = saved_at - interval '1 hour' WHERE id = $1",
       [first.id],
     );
-    const starred = readLibraryFilters(new URLSearchParams("view=starred"));
+    const starred = readLibraryFilters(new URL("http://localhost/starred"));
     assert.equal((await findBookmark(first.id))?.starred, false);
     assert.equal((await listBookmarks(starred)).bookmarks.length, 0);
 

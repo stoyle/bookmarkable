@@ -7,7 +7,11 @@ export function openCommandPalette() {
 }
 
 const destinations = [
-  { label: "Read later", href: "/?view=queue", terms: "queue home" },
+  {
+    label: "Read later",
+    href: libraryUrl({ view: "queue" }),
+    terms: "queue home",
+  },
   { label: "Feeds", href: "/feeds", terms: "rss atom" },
   { label: "Library", href: libraryUrl(), terms: "bookmarks" },
   {
@@ -20,7 +24,7 @@ const destinations = [
     href: `${libraryUrl()}#search`,
     terms: "find",
   },
-  { label: "Trash", href: "/?view=trash", terms: "deleted" },
+  { label: "Trash", href: libraryUrl({ view: "trash" }), terms: "deleted" },
   {
     label: "Manage feeds",
     href: "/feeds/manage",

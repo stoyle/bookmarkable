@@ -388,9 +388,8 @@ let filterLabel = $derived(
 );
 
 function actionUrl(name: string) {
-  return `?/${name}${
-    activeUrl.startsWith("/?") ? `&${activeUrl.slice(2)}` : ""
-  }`;
+  const query = activeUrl.split("?")[1];
+  return `?/${name}${query ? `&${query}` : ""}`;
 }
 </script>
 
@@ -478,13 +477,12 @@ function actionUrl(name: string) {
     </noscript>
     <ListActionFeedback result={form} href={form?.savedId ? readUrl(form.savedId) : undefined} />
 
-    <form method="GET" action="/" class="search-form" role="search"
+    <form method="GET" action={libraryUrl({ view: filters.view })} class="search-form" role="search"
       onsubmit={(event) => {
         event.preventDefault();
         void updateSearch();
       }}
     >
-      <input type="hidden" name="view" value={filters.view}>
       <label class="visually-hidden" for="search">Search bookmarks</label>
       <div class="input-group">
         <Icon name="search" size={18} />
@@ -771,11 +769,11 @@ function actionUrl(name: string) {
         {#if hasFilters}
           <p>Try a different search or clear your filters.</p>
         {:else if filters.view === "queue"}
-          <a href="/?view=library">Browse the library <Icon name="arrow-right" size={15} /></a>
+          <a href="/library">Browse the library <Icon name="arrow-right" size={15} /></a>
         {:else if filters.view === "library"}
           <p>Save a link to add your first article.</p>
         {:else if filters.view === "starred"}
-          <a href="/?view=library">Browse the library <Icon name="arrow-right" size={15} /></a>
+          <a href="/library">Browse the library <Icon name="arrow-right" size={15} /></a>
         {/if}
       </section>
     {/if}
