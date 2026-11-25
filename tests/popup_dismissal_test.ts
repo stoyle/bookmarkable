@@ -65,6 +65,27 @@ Deno.test("application dialogs use the shared Escape and backdrop dismissal acti
   );
 });
 
+Deno.test("the reader mounts keyboard help outside the article disclosure", async () => {
+  const source = await Deno.readTextFile(
+    new URL("../src/routes/read/[id]/+page.svelte", import.meta.url),
+  );
+  let found = false;
+  function visit(node: unknown, insideDetails = false) {
+    if (!node || typeof node !== "object") return;
+    if ("type" in node && "name" in node) {
+      if (node.type === "Component" && node.name === "ShortcutHelp") {
+        assert.equal(insideDetails, false);
+        found = true;
+      }
+      insideDetails ||= node.type === "RegularElement" &&
+        node.name === "details";
+    }
+    Object.values(node).forEach((child) => visit(child, insideDetails));
+  }
+  visit(parse(source, { modern: true }).fragment);
+  assert.equal(found, true);
+});
+
 Deno.test("popup dismissal closes the focused submenu first and restores focus on Escape", () => {
   const { window } = new JSDOM(`
     <details id="parent" open><summary>Filters</summary>
@@ -89,8 +110,14 @@ Deno.test("popup dismissal closes the focused submenu first and restores focus o
     );
   try {
     dialog.setAttribute("open", "");
+    dialog.dispatchEvent(
+      new window.PointerEvent("pointerdown", {
+        bubbles: true,
+      }),
+    );
     assert.equal(escape(dialog), true);
     assert.equal(child.open, true);
+    assert.equal(parent.open, true);
     dialog.removeAttribute("open");
     input.focus();
     assert.equal(escape(input), false);

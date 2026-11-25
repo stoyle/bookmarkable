@@ -3,7 +3,9 @@ import { on } from "svelte/events";
 const popups = new WeakMap<Document, Set<HTMLDetailsElement>>();
 
 function closeOnOutsidePointer(event: PointerEvent) {
-  const open = popups.get(event.currentTarget as Document);
+  const document = event.currentTarget as Document;
+  if (document.querySelector("dialog[open]")) return;
+  const open = popups.get(document);
   const path = event.composedPath();
   for (const popup of open ?? []) {
     if (popup.open && !path.includes(popup)) popup.open = false;

@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import Icon from "./Icon.svelte";
+import ShortcutHelpControls from "./ShortcutHelpControls.svelte";
 import { dismissibleDialog } from "./popup-dismissal.ts";
 import {
   commandPaletteEvent,
@@ -31,6 +32,7 @@ let {
   feedReader = false,
   feedList = false,
   mobilePalette = false,
+  showControls = true,
   frame,
   onSwipe,
 }: {
@@ -38,12 +40,17 @@ let {
   feedReader?: boolean;
   feedList?: boolean;
   mobilePalette?: boolean;
+  showControls?: boolean;
   frame?: HTMLIFrameElement;
   onSwipe?: (direction: ReaderSwipeDirection) => boolean;
 } = $props();
 let dialog: HTMLDialogElement;
 let singleKeys = $state(true);
 const storageKey = "bookmarkable-single-key-shortcuts";
+
+export function show() {
+  dialog.showModal();
+}
 
 const groups = [
   {
@@ -177,7 +184,7 @@ function handle(event: KeyboardEvent) {
 function runShortcut(key: string) {
   if (!singleKeys && key.length === 1) return false;
   if (key === "?") {
-    dialog.showModal();
+    show();
     return true;
   }
   return Object.hasOwn(actions, key) && actions[key]() !== false;
@@ -212,17 +219,8 @@ function handleFrame(event: MessageEvent) {
 
 <svelte:window onkeydown={handle} onmessage={handleFrame} />
 
-<button class="button icon-only shortcuts-trigger" type="button"
-  aria-label="Keyboard shortcuts"
-  title="Keyboard shortcuts" onclick={() => dialog.showModal()}>
-  <Icon name="keyboard" size={17} />
-</button>
-{#if mobilePalette}
-  <button class="button icon-only palette-trigger" type="button"
-  aria-label="Open command palette"
-  title="Go to" onclick={openCommandPalette}>
-  <Icon name="search" size={17} />
-</button>
+{#if showControls}
+  <ShortcutHelpControls {show} {mobilePalette} />
 {/if}
 
 <dialog class="app-dialog" aria-labelledby="shortcuts-heading"
@@ -267,21 +265,3 @@ function handleFrame(event: MessageEvent) {
     Enable single-key shortcuts
   </label>
 </dialog>
-
-<style>
-.palette-trigger {
-  display: none;
-}
-@media (max-width: 700px), (hover: none) and (pointer: coarse) {
-  .shortcuts-trigger {
-    display: none;
-  }
-}
-@media (max-width: 700px) {
-  .palette-trigger {
-    display: inline-flex;
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-</style>

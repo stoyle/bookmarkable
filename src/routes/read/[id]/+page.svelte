@@ -24,6 +24,7 @@ import { readerAssetShortcuts } from "#lib/reader-assets.ts";
 import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
+import ShortcutHelpControls from "#lib/ShortcutHelpControls.svelte";
 import Icon from "#lib/Icon.svelte";
 import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
@@ -1069,6 +1070,7 @@ const shortcuts = {
   o: () => originalLink.click(),
   Escape: () => backLink.click(),
 };
+let shortcutHelp: ReturnType<typeof ShortcutHelp>;
 
 $effect(() => {
   if (form?.error && "tags" in form) {
@@ -1247,7 +1249,7 @@ $effect(() => {
           </a>
           <div class="reader-preferences">
             <ThemePicker compact />
-            <ShortcutHelp actions={shortcuts} mobilePalette {frame} onSwipe={swipeArticle} />
+            <ShortcutHelpControls show={() => shortcutHelp.show()} mobilePalette />
           </div>
         </div>
         {#if data.selected && !bookmark.trashed_at && (article.has_reader || article.has_original)}
@@ -1319,6 +1321,7 @@ $effect(() => {
   <PublisherCaptureNotice notice={originalLiveNotice} originalUrl={bookmark.url} />
 {/if}
 </div>
+<ShortcutHelp actions={shortcuts} showControls={false} {frame} onSwipe={swipeArticle} bind:this={shortcutHelp} />
 {#if form && "copyError" in form}
   <p class="reader-notice failure" role="alert">{form.copyError}</p>
 {:else if bookmark.capture_state === "unavailable" && data.liveArticle && liveArticle?.html && !liveNotice}
