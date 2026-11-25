@@ -41,6 +41,12 @@ export function issueLabel(code: string | null) {
       return "No readable article found";
     case "unsupported_content":
       return "Unsupported content";
+    case "pdf_no_text":
+      return "No selectable PDF text";
+    case "pdf_too_long":
+      return "PDF exceeds the reading limit";
+    case "pdf_unreadable":
+      return "Unreadable PDF";
     case "nonpublic_address":
       return "Non-public address";
     case "unsupported_address":
@@ -87,7 +93,13 @@ const explanations: Record<string, string> = {
   extraction_failed:
     "The page downloaded, but Bookmarkable could not find readable article text. This can happen with JavaScript-only pages or sign-in screens.",
   unsupported_content:
-    "The publisher returned a response Bookmarkable could not read as a web page. This can include PDFs, media files, or older captures that exceeded the size limit.",
+    "The publisher returned a format Bookmarkable could not read.",
+  pdf_no_text:
+    "The PDF has no selectable text. Open the original to view scanned pages.",
+  pdf_too_long:
+    "Bookmarkable can extract up to 100 pages and 180,000 characters from a PDF. Open the original to read the full document.",
+  pdf_unreadable:
+    "Bookmarkable could not read the PDF. It may be damaged or password-protected.",
   nonpublic_address:
     "The link or a redirect points to a private network address. Bookmarkable captures publicly reachable pages.",
   unsupported_address:

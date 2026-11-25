@@ -7,6 +7,7 @@ export interface LiveArticle {
   title?: string;
   byline?: string | null;
   language?: string;
+  pdf?: boolean;
   blocked?: BlockedReaderAsset[];
   restriction?: string;
   publisherRestriction?: string;

@@ -17,6 +17,7 @@
     "jsdom": "^31.0.1",
     "marked": "^18.2.1",
     "pg": "^8.16.0",
+    "unpdf": "2.2.2",
     "zod": "^4.0.0"
   },
   "devDependencies": {

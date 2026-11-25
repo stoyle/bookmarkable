@@ -22,6 +22,7 @@
     "npm:svelte-check@^4.4.0": "4.7.8_svelte@5.59.1_typescript@6.0.3",
     "npm:svelte@^5.59.1": "5.59.1",
     "npm:typescript@6": "6.0.3",
+    "npm:unpdf@2.2.2": "2.2.2",
     "npm:vite@*": "8.3.8_@types+node@26.6.6",
     "npm:vite@^8.0.12": "8.3.8_@types+node@26.6.6",
     "npm:zod@4": "4.6.7"
@@ -960,6 +961,9 @@
     "undici@8.13.1": {
       "integrity": "sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg=="
     },
+    "unpdf@2.2.2": {
+      "integrity": "sha512-oYnk0gwtIFVtkDbrll9SOEpXT4yCpCVkqQ/pxgxm9oNZ0GwpkEtRsrJZdyAvXHjaerrQTDFMaGWKWG+CKnb4cw=="
+    },
     "vite@8.3.8_@types+node@26.6.6": {
       "integrity": "sha512-LzOn3h9rG/0vhLdXrV4yJ4QFA9eEoqCl+Yx+kGJd7aB9w6nfNgVHKSYwLPZUHrz4ZGa+t+kXjV9itvcHDLQouA==",
       "dependencies": [
@@ -1045,6 +1049,7 @@
         "npm:svelte-check@^4.4.0",
         "npm:svelte@^5.59.1",
         "npm:typescript@6",
+        "npm:unpdf@2.2.2",
         "npm:vite@^8.0.12",
         "npm:zod@4"
       ]

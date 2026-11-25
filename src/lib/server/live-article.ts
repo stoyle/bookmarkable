@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { json, type RequestEvent } from "@sveltejs/kit";
 import { bookmarkId } from "../bookmark-input.ts";
 import { extractLiveArticle, privateReaderHtml } from "./article.ts";
+import { extractPdfArticle, PdfArticleError } from "./pdf-article.ts";
 import type { ReaderAssets } from "../reader-assets.ts";
 import type { BlockedReaderAsset } from "../reader-asset-notice.ts";
 import { filterDirectReader } from "./direct-assets.ts";
@@ -10,7 +11,7 @@ import { publisherDomainPolicy } from "./publisher-domains.ts";
 import { renderProxiedReader } from "./reader-document.ts";
 import { preferredTrackerFiltering } from "./reader-assets.ts";
 import { feedArticleFailure } from "./feed-article.ts";
-import { fetchLivePublicPage } from "./public-url.ts";
+import { fetchPublicReadingCopy, isPdfContentType } from "./public-url.ts";
 import { publisherCache } from "./publisher-cache.ts";
 import { liveArticleCacheMs } from "../live-reader-cache.ts";
 import { requestSlots } from "./request-slots.ts";
@@ -24,10 +25,17 @@ export async function readLiveArticle(
   signal: AbortSignal,
   includeImages = false,
 ) {
-  const page = await fetchLivePublicPage(source, signal);
+  const page = await fetchPublicReadingCopy(source, "live", signal);
   signal.throwIfAborted();
-  const article = extractLiveArticle(page, includeImages);
-  const restriction = page.archiveRestriction ?? article.archiveRestriction;
+  const isPdf = isPdfContentType(page.contentType);
+  const article = isPdf
+    ? await extractPdfArticle(
+      page,
+      AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    )
+    : extractLiveArticle(page, includeImages);
+  const restriction = page.archiveRestriction ??
+    ("archiveRestriction" in article ? article.archiveRestriction : undefined);
   const now = Date.now();
   const cache = publisherCache(page.headers, now, "private");
   const cacheUntil = restriction || cache.noStore
@@ -37,7 +45,8 @@ export async function readLiveArticle(
   return {
     title: article.title,
     byline: article.byline,
-    language: article.language,
+    language: "language" in article ? article.language : undefined,
+    pdf: isPdf || undefined,
     html: article.html,
     restriction,
     cacheUntil,
@@ -116,6 +125,12 @@ export function liveArticleHandler(
       }
       return json({ ...article, ...rendered }, { headers });
     } catch (error) {
+      if (error instanceof PdfArticleError) {
+        return json({ error: error.message, pdf: true }, {
+          status: 422,
+          headers,
+        });
+      }
       return json(
         feedArticleFailure(error, "The live article couldn’t be loaded."),
         {

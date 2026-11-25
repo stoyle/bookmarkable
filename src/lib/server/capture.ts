@@ -1,8 +1,14 @@
 import { env } from "node:process";
 import { captureConcurrency, claimCapture } from "./capture-queue.ts";
 import { database } from "./db.ts";
-import { fetchPublicPage, PublicDownloadError } from "./public-url.ts";
+import {
+  fetchPublicPage,
+  fetchPublicReadingCopy,
+  isPdfContentType,
+  PublicDownloadError,
+} from "./public-url.ts";
 import { extractArticle } from "./article.ts";
+import { extractPdfArticle } from "./pdf-article.ts";
 import { readBookmarkMetadata, readLinkPreview } from "./link-preview.ts";
 import { publisherDomainPolicy } from "./publisher-domains.ts";
 
@@ -81,15 +87,18 @@ export async function runBookmarkMetadata(
 
 export async function runArticleCapture(
   job: Capture,
-  download: (url: string) => Promise<Parameters<typeof extractArticle>[0]> =
-    fetchPublicPage,
+  download: (url: string) => Promise<Parameters<typeof extractArticle>[0]> = (
+    url,
+  ) => fetchPublicReadingCopy(url, "capture"),
 ) {
   const db = database();
   let article;
   let page: Awaited<ReturnType<typeof download>> | undefined;
   try {
     page = await download(job.url);
-    article = extractArticle(page);
+    article = isPdfContentType(page.contentType)
+      ? await extractPdfArticle(page, AbortSignal.timeout(8000))
+      : extractArticle(page);
   } catch (error) {
     const reason = error instanceof Error ? error.cause ?? error : error;
     const code = error instanceof PublicDownloadError
@@ -101,7 +110,9 @@ export async function runArticleCapture(
       : "download_failed";
     let preview;
     try {
-      if (page) preview = readLinkPreview(page);
+      if (page && !isPdfContentType(page.contentType)) {
+        preview = readLinkPreview(page);
+      }
     } catch {
       // Keep the usable link even if metadata extraction fails too.
     }

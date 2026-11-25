@@ -426,19 +426,30 @@ export function fetchLivePublicPage(
   return fetchArticlePage(input, "live", signal);
 }
 
+export function fetchPublicReadingCopy(
+  input: string,
+  article: "capture" | "live",
+  signal?: AbortSignal,
+) {
+  return fetchArticlePage(input, article, signal, undefined, true);
+}
+
 function fetchArticlePage(
   input: string,
   article: "capture" | "live",
   signal?: AbortSignal,
   policy?: PublisherDomainPolicy,
+  includePdf = false,
 ) {
   return downloadPublicUrl(
     input,
     {
-      accept: "text/html,application/xhtml+xml",
+      accept: "text/html,application/xhtml+xml" +
+        (includePdf ? ",application/pdf" : ""),
       acceptEncoding: "br, gzip",
       acceptsType: (type) =>
-        /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type),
+        /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type) ||
+        (includePdf && isPdfContentType(type)),
       maxBytes: 3 * 1024 * 1024,
       timeoutMs: 12_000,
       article,
@@ -480,6 +491,10 @@ const rasterTypes = [
 
 function mimeType(header: string) {
   return header.split(";")[0].trim().toLowerCase();
+}
+
+export function isPdfContentType(header: string) {
+  return mimeType(header) === "application/pdf";
 }
 
 export function matchesRasterType(source: Uint8Array, type: string) {

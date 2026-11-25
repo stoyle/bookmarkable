@@ -46,6 +46,9 @@ update an older copy. The app prepares the reader after saving.
 If **Save to Bookmarkable** doesn't work, drag **Save in a new tab** to the
 bookmarks bar. It saves the page from a regular tab.
 
+Public PDF links with selectable text open in Reader and can be saved as private
+text copies. Use **Open original** for the PDF layout or scanned pages.
+
 Use **Save from iPhone** in the sidebar for instructions to install Bookmarkable
 on your Home Screen and set up an Apple Shortcut to save links from the share
 sheet. The shortcut saves straight to Read later. Both workflows require a

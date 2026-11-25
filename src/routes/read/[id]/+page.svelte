@@ -128,7 +128,8 @@ $effect(() => {
   }
 });
 let originalView = $derived(
-  (article.has_original || data.liveOriginal) && data.style === "original" &&
+  (article.has_original || (data.liveOriginal && !liveArticle?.pdf)) &&
+    data.style === "original" &&
     !data.comparison,
 );
 animateReaderNeighbors(() => {
