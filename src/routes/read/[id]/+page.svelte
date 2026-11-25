@@ -846,6 +846,7 @@ async function markFinished(id: string, version: number) {
 
 beforeNavigate(({ complete, to, willUnload }) => {
   userScrollUntil = 0;
+  if (to?.route.id !== "/read/[id]") liveCache.retain([liveEndpoint]);
   flushPosition(
     !willUnload && to?.url.pathname === "/read-later" ? complete : undefined,
   );

@@ -62,3 +62,36 @@ Deno.test("opening a neighbor retries a busy prefetch in the foreground", async 
     globalThis.fetch = realFetch;
   }
 });
+
+Deno.test("leaving the reader aborts neighbor downloads and keeps the open article", async () => {
+  const cache = liveReaderCache();
+  const originalFetch = globalThis.fetch;
+  const current = Promise.withResolvers<Response>();
+  const requests = new Map<string, AbortSignal>();
+  globalThis.fetch = (url, init) => {
+    const signal = init?.signal;
+    assert.ok(signal);
+    requests.set(String(url), signal);
+    if (url === "/current") return current.promise;
+    return new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), {
+        once: true,
+      });
+    });
+  };
+  try {
+    const visible = cache.load("/current");
+    const previous = assert.rejects(cache.warm("/previous"), {
+      name: "AbortError",
+    });
+    const next = assert.rejects(cache.warm("/next"), { name: "AbortError" });
+    cache.retain(["/current"]);
+    await Promise.all([previous, next]);
+    assert.equal(requests.get("/current")?.aborted, false);
+    current.resolve(Response.json({ html: "<p>Article</p>" }));
+    assert.equal((await visible).html, "<p>Article</p>");
+  } finally {
+    cache.retain([]);
+    globalThis.fetch = originalFetch;
+  }
+});
