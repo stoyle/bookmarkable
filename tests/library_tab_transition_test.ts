@@ -13,7 +13,7 @@ const url = (path: string) => new URL(path, "https://bookmarkable.test");
 Deno.test("mobile tab positions match only the same list view", () => {
   assert.deepEqual(
     primaryTabPositionKey(url("/library")),
-    primaryTabPositionKey(url("/?view=library")),
+    { tab: "library", path: "/library" },
   );
   assert.deepEqual(
     primaryTabPositionKey(url("/feeds?topic=Tech&feed=id")),

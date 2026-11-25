@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import {
-  legacyLibraryRedirect,
   libraryDestination,
   libraryQuery,
   libraryReturn,
@@ -64,7 +63,7 @@ Deno.test("filters survive return links and only apply where meaningful", () => 
 });
 
 Deno.test("repeat tag query parameters keep combinations and remove duplicates", () => {
-  const from = "/?tag=wood&tag=Norwegian&tag=wood";
+  const from = "/library?tag=wood&tag=Norwegian&tag=wood";
   const filters = readLibraryFilters(url(from));
   assert.deepEqual(filters.tags, ["wood", "norwegian"]);
   assert.equal(libraryReturn(from), "/library?tag=wood&tag=norwegian");
@@ -80,23 +79,12 @@ Deno.test("the library has an explicit unfiltered URL and existing filtered link
   );
 });
 
-Deno.test("legacy library URLs redirect to their matching section with filters", () => {
-  for (
-    const [oldPath, destination] of [
-      ["/", "/read-later"],
-      [
-        "/?view=queue&tag=web&sort=oldest&page=2",
-        "/read-later?tag=web&sort=oldest&page=2",
-      ],
-      ["/?view=starred&status=read", "/starred?status=read"],
-      ["/?view=trash", "/trash"],
-      ["/?q=web", "/library?q=web"],
-      ["/starred?view=trash&tag=web", "/starred?tag=web"],
-    ]
-  ) {
-    assert.equal(legacyLibraryRedirect(url(oldPath)), destination);
-  }
-  assert.equal(legacyLibraryRedirect(url("/read-later?tag=web")), undefined);
+Deno.test("the path determines the section regardless of obsolete view parameters", () => {
+  const location = url("/starred?view=trash&tag=web");
+  assert.equal(libraryDestination(location), "starred");
+  assert.equal(readLibraryFilters(location).view, "starred");
+  assert.deepEqual(readLibraryFilters(location).tags, ["web"]);
+  assert.equal(readLibraryFilters(url("/?view=starred")).view, "library");
 });
 
 Deno.test("saved searches resolve old and new paths and reject unrelated destinations", () => {

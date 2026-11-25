@@ -1,5 +1,35 @@
 import assert from "node:assert/strict";
-import { restoreListRow, returnBookmark } from "../src/lib/library-return.ts";
+import {
+  readListReturn,
+  restoreListRow,
+  returnBookmark,
+} from "../src/lib/library-return.ts";
+
+Deno.test("reader list return validates data read from browser storage", () => {
+  const path = "/read-later?tag=web";
+  const saved = { path, opened: "a", order: ["a", "b"], offset: 240 };
+  assert.deepEqual(
+    readListReturn({ getItem: () => JSON.stringify(saved) }, path),
+    {
+      ...saved,
+      rowTop: null,
+      keyboard: false,
+    },
+  );
+  for (
+    const value of [
+      { ...saved, path: "/library" },
+      { ...saved, opened: 42 },
+      { ...saved, order: ["a", null] },
+      { ...saved, keyboard: "yes" },
+    ]
+  ) {
+    assert.equal(
+      readListReturn({ getItem: () => JSON.stringify(value) }, path),
+      null,
+    );
+  }
+});
 
 Deno.test("returns to the row's previous position after the list changes", () => {
   const calls: [string, number | undefined][] = [];

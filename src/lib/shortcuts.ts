@@ -77,13 +77,15 @@ export function focusListItem(list: HTMLUListElement) {
       list.ownerDocument.getSelection()?.isCollapsed === false
     ) return;
 
-    const target = event.target as Element | null;
+    const { target } = event;
+    const view = list.ownerDocument.defaultView;
+    if (!view || !(target instanceof view.Element)) return;
     if (
-      target?.closest?.("a, button, input, label, summary, [contenteditable]")
+      target.closest("a, button, input, label, summary, [contenteditable]")
     ) {
       return;
     }
-    const row = target?.closest?.("li");
+    const row = target.closest("li");
     if (row?.parentElement === list) {
       row.querySelector<HTMLAnchorElement>("a[data-item-id]")?.focus({
         preventScroll: true,

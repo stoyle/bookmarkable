@@ -18,7 +18,6 @@ import {
   saveInput,
 } from "#lib/bookmark-input.ts";
 import {
-  legacyLibraryRedirect,
   libraryReturn,
   libraryUrl,
   readLibraryFilters,
@@ -53,8 +52,7 @@ export const load: PageServerLoad = async (
   ) {
     redirect(303, "/onboarding");
   }
-  const destination = legacyLibraryRedirect(url);
-  if (destination) redirect(303, destination);
+  if (url.pathname === "/") redirect(303, libraryUrl({ view: "queue" }));
   const filters = readLibraryFilters(url);
   depends("app:library");
   const { library, ...libraryDetails } = await withLibraryRead(async () => ({

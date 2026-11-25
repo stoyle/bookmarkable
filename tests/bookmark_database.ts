@@ -68,8 +68,8 @@ import {
   saveReadingProgress,
 } from "../src/lib/server/reading-progress.ts";
 
-function filters(params: string) {
-  return readLibraryFilters(new URL(`/?${params}`, "http://localhost"));
+function filters(params: string, path = "/library") {
+  return readLibraryFilters(new URL(`${path}?${params}`, "http://localhost"));
 }
 
 const db = database();
@@ -142,7 +142,7 @@ try {
     [oldest.id],
   );
 
-  const queue = filters("view=queue&sort=oldest");
+  const queue = filters("sort=oldest", "/read-later");
   assert.deepEqual(
     await withLibraryRead(async () => ({
       first: (await listBookmarks(queue)).bookmarks[0]?.id,
@@ -180,7 +180,7 @@ try {
     previous: newer.id,
     next: null,
   });
-  const norwegianQueue = filters("view=queue&host=example.org&tag=norsk");
+  const norwegianQueue = filters("host=example.org&tag=norsk", "/read-later");
   assert.deepEqual(await bookmarkNeighbors(norwegianQueue, latest.id), {
     previous: null,
     next: oldest.id,
@@ -441,7 +441,7 @@ try {
   assert.equal((await findImportDuplicates(imported)).size, 3);
   assert.equal((await findBookmark(oldest.id))?.title, "Norske skogsbær");
   const results = await listBookmarks(
-    filters("view=queue&q=important&tag=research"),
+    filters("q=important&tag=research", "/read-later"),
   );
   assert.equal(results.bookmarks.length, 1);
   assert.equal(

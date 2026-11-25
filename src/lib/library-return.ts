@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export function returnBookmark(
   opened: string,
   previous: readonly string[],
@@ -47,27 +49,27 @@ export function listRowTop(link: HTMLAnchorElement | undefined) {
 }
 export const libraryReturnKey = "bookmarkable-library-return";
 
-export interface ListReturn {
-  path: string;
-  opened: string;
-  order: string[];
-  offset: number;
-  rowTop: number | null;
-  keyboard: boolean;
-}
+const listReturn = z.object({
+  path: z.string(),
+  opened: z.string(),
+  order: z.array(z.string()),
+  offset: z.number(),
+  rowTop: z.number().nullable().default(null),
+  keyboard: z.boolean().default(false),
+});
+
+export type ListReturn = z.infer<typeof listReturn>;
 
 export function readListReturn(
-  storage: Storage,
+  storage: Pick<Storage, "getItem">,
   path: string,
 ): ListReturn | null {
   try {
-    const saved = JSON.parse(storage.getItem(libraryReturnKey) ?? "null") as
-      | ListReturn
-      | null;
-    return saved?.path === path && Number.isFinite(saved.offset) &&
-        Array.isArray(saved.order)
-      ? saved
-      : null;
+    const value: unknown = JSON.parse(
+      storage.getItem(libraryReturnKey) ?? "null",
+    );
+    const saved = listReturn.safeParse(value);
+    return saved.success && saved.data.path === path ? saved.data : null;
   } catch {
     return null;
   }

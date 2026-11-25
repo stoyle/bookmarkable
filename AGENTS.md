@@ -106,6 +106,9 @@ hosting it on the web.
   data on the server before writing it.
 - Commit coherent, working increments as you build features.
 - Add repeatable regression tests for behavior changed by a feature or fix.
+- Avoid `any` and type assertions. Narrow values with runtime checks, especially
+  when reading JSON or browser storage. Use an assertion only when TypeScript
+  cannot express an established invariant, and explain why it is safe.
 - Use `ChoicePicker` for dropdown choices in Bookmarkable. The standard test
   suite rejects native `<select>` elements in application templates.
 - Prefer platform APIs and add dependencies only when they solve a clear
