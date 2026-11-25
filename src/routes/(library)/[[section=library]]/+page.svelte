@@ -335,6 +335,7 @@ const bulkActions = [
   { value: "unread", label: "Mark unread" },
   { value: "add-tags", label: "Add tags" },
   { value: "remove-tags", label: "Remove tags" },
+  { value: "trash", label: "Move to Trash" },
 ] as const;
 let bulkCommand = $state<(typeof bulkActions)[number]["value"]>("read");
 let bulkTags = $state("");
@@ -363,6 +364,7 @@ const date = new Intl.DateTimeFormat("en", {
   year: "numeric",
   timeZone: "UTC",
 });
+const number = new Intl.NumberFormat("en");
 
 function readUrl(id: string, passages = false) {
   const href = readerUrl(id, activeUrl);
@@ -606,20 +608,14 @@ function actionUrl(name: string) {
       </a>
     {/if}
 
-    <p class="visually-hidden" role="status">
+    <div class="filter-summary">
+      <span role="status">
+        {number.format(data.matchingCount)} {data.matchingCount === 1 ? "bookmark" : "bookmarks"}{hasFilters ? ` · ${filterLabel}` : ""}
+      </span>
       {#if hasFilters}
-        {data.bookmarks.length
-          ? `Showing ${data.bookmarks.length} ${data.bookmarks.length === 1 ? "bookmark" : "bookmarks"}`
-          : "No matching bookmarks"}
-        for {filterLabel}.
-      {/if}
-    </p>
-    {#if hasFilters}
-      <div class="filter-summary">
-        <span>Results for {filterLabel}</span>
         <a href={libraryUrl({ view: filters.view, sort: filters.sort })}>Clear filters</a>
-      </div>
-    {/if}
+      {/if}
+    </div>
 
     {#if data.bookmarks.length}
       {#if selecting && filters.view !== "trash"}
@@ -656,7 +652,7 @@ function actionUrl(name: string) {
             </div>
           {/if}
           <button class="button primary" disabled={!selectedIds.length || applyingBulk}>
-            {applyingBulk ? "Applying…" : "Apply"}
+            {applyingBulk ? "Applying…" : bulkCommand === "trash" ? "Move to Trash" : "Apply"}
           </button>
         </form>
       {/if}
@@ -756,7 +752,9 @@ function actionUrl(name: string) {
           <Icon name={hasFilters ? "search" : filters.view === "queue" ? "clock" : filters.view === "starred" ? "star" : "bookmark"} size={24} />
         </span>
         <h2>
-          {hasFilters
+          {data.matchingCount
+            ? "No bookmarks on this page"
+            : hasFilters
             ? "No matching bookmarks"
             : filters.view === "queue"
             ? "You’re all caught up"
@@ -766,7 +764,9 @@ function actionUrl(name: string) {
             ? "No starred bookmarks yet"
             : "No bookmarks yet"}
         </h2>
-        {#if hasFilters}
+        {#if data.matchingCount}
+          <a href={libraryUrl({ ...filters, page: 1 })}>Back to the first page <Icon name="arrow-right" size={15} /></a>
+        {:else if hasFilters}
           <p>Try a different search or clear your filters.</p>
         {:else if filters.view === "queue"}
           <a href="/library">Browse the library <Icon name="arrow-right" size={15} /></a>

@@ -169,6 +169,8 @@ const bookmarkReadingMinutes = `coalesce(
 )`;
 
 export async function listBookmarks(filters: LibraryFilters) {
+  const offset = (filters.page - 1) * pageSize;
+  const params = bookmarkMatchParams(filters, null);
   const results = await libraryQuery<BookmarkSummary>(
     `${bookmarkMatches}
      SELECT m.id, url, domain, ${bookmarkDisplayTitle} AS title, ${bookmarkExcerpt} AS excerpt,
@@ -191,16 +193,21 @@ export async function listBookmarks(filters: LibraryFilters) {
      ORDER BY ${bookmarkOrder(filters.sort)}
      LIMIT $10 OFFSET $11`,
     [
-      ...bookmarkMatchParams(filters, null),
+      ...params,
       `StartSel=${snippetStart}, StopSel=${snippetEnd}, MaxFragments=1, MinWords=12, MaxWords=28`,
       pageSize + 1,
-      (filters.page - 1) * pageSize,
+      offset,
     ],
   );
-  return {
-    bookmarks: results.rows.slice(0, pageSize),
-    hasNext: results.rows.length > pageSize,
-  };
+  const bookmarks = results.rows.slice(0, pageSize);
+  const hasNext = results.rows.length > pageSize;
+  const matchingCount = hasNext || (offset > 0 && !bookmarks.length)
+    ? (await libraryQuery<{ count: number }>(
+      `${bookmarkMatches} SELECT count(*)::int AS count FROM matches`,
+      params,
+    )).rows[0].count
+    : offset + bookmarks.length;
+  return { bookmarks, hasNext, matchingCount };
 }
 
 export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
@@ -317,6 +324,7 @@ export async function bulkUpdateBookmarks(
   action: BulkAction,
   tags: string[],
 ) {
+  if (action === "trash") return trashBookmarks(ids, []);
   const statements = {
     read:
       "SET read_at = now() WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND read_at IS NULL",
@@ -494,21 +502,21 @@ export async function deletePrivateCopy(
 // The bookmark and its failed job record the same completion time. Match that
 // timestamp so a bulk action skips bookmarks rechecked by a concurrent worker.
 const captureSelection = `(
-  b.id = $1 OR ($1::uuid IS NULL AND b.capture_state = 'unavailable' AND EXISTS (
+  b.id = ANY($1::uuid[]) OR ($1::uuid[] IS NULL AND b.capture_state = 'unavailable' AND EXISTS (
     SELECT FROM jobs AS j WHERE j.owner_id = b.owner_id AND j.bookmark_id = b.id AND j.type = 'article_capture'
       AND j.state = 'failed' AND j.finished_at = b.last_checked_at AND j.error_code = ANY($2::text[])
   ))
 )`;
 
 export async function queueCapture(id: string) {
-  return await queueCaptures(id, []) === 1;
+  return await queueCaptures([id], []) === 1;
 }
 
 export function retryTimedOutCaptures() {
   return queueCaptures(null, timeoutCaptureCodes);
 }
 
-async function queueCaptures(id: string | null, failureCodes: string[]) {
+async function queueCaptures(ids: string[] | null, failureCodes: string[]) {
   const result = await libraryQuery(
     `WITH queued AS (
        UPDATE bookmarks AS b SET capture_state = 'pending', import_capture = false
@@ -517,7 +525,7 @@ async function queueCaptures(id: string | null, failureCodes: string[]) {
      )
      INSERT INTO jobs (type, bookmark_id, source)
      SELECT 'article_capture', id, 'refresh' FROM queued`,
-    [id, failureCodes],
+    [ids, failureCodes],
   );
   return result.rowCount ?? 0;
 }
@@ -526,7 +534,7 @@ export function trashGoneBookmarks() {
   return trashBookmarks(null, goneCaptureCodes);
 }
 
-async function trashBookmarks(id: string | null, failureCodes: string[]) {
+async function trashBookmarks(ids: string[] | null, failureCodes: string[]) {
   const result = await libraryQuery(
     `WITH changed AS (
        UPDATE bookmarks AS b SET trashed_at = now(), claim_id = NULL, claimed_at = NULL,
@@ -545,7 +553,7 @@ async function trashBookmarks(id: string | null, failureCodes: string[]) {
          claim_id = NULL
        FROM changed WHERE j.bookmark_id = changed.id AND j.type = 'article_capture' AND j.state = 'running'
      ) SELECT id FROM changed`,
-    [id, failureCodes],
+    [ids, failureCodes],
   );
   return result.rowCount ?? 0;
 }
@@ -554,7 +562,7 @@ export async function changeBookmarkLifecycle(
   id: string,
   action: LifecycleAction,
 ) {
-  if (action === "trash") return await trashBookmarks(id, []) === 1;
+  if (action === "trash") return await trashBookmarks([id], []) === 1;
   const result = await libraryQuery(
     "UPDATE bookmarks SET trashed_at = NULL WHERE id = $1 AND trashed_at > now() - interval '24 hours'",
     [id],

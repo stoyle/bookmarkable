@@ -219,29 +219,41 @@ input[type="checkbox"] {
   flex: none;
   margin: 0;
   vertical-align: middle;
-  border: 1px solid var(--control-border);
-  border-radius: 6px;
-  background: var(--surface);
+  border: 0;
+  border-radius: 4px;
+  background: none;
   cursor: pointer;
 }
-input[type="checkbox"]:enabled:hover {
+input[type="checkbox"]::before {
+  content: "";
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  inline-size: 17px;
+  block-size: 17px;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+input[type="checkbox"]:enabled:hover::before {
   border-color: var(--green);
 }
-input[type="checkbox"]:is(:checked, :indeterminate) {
+input[type="checkbox"]:is(:checked, :indeterminate)::before {
   border-color: var(--green);
   background: var(--green);
 }
-input[type="checkbox"]:checked::before {
+input[type="checkbox"]:checked::after {
   content: "";
-  inline-size: 7px;
-  block-size: 12px;
+  grid-area: 1 / 1;
+  inline-size: 4px;
+  block-size: 8px;
   border: solid var(--primary-ink);
   border-width: 0 2px 2px 0;
   transform: translateY(-1px) rotate(45deg);
 }
-input[type="checkbox"]:indeterminate::before {
+input[type="checkbox"]:indeterminate::after {
   content: "";
-  inline-size: 11px;
+  grid-area: 1 / 1;
+  inline-size: 9px;
   block-size: 2px;
   border: 0;
   border-radius: 1px;
@@ -257,7 +269,8 @@ input[type="checkbox"]:disabled {
     appearance: auto;
     display: inline-block;
   }
-  input[type="checkbox"]::before {
+  input[type="checkbox"]::before,
+  input[type="checkbox"]::after {
     display: none;
   }
 }
@@ -651,10 +664,14 @@ textarea,
 .filter-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin: 18px 0 0;
+  gap: 2px 12px;
+  margin: 14px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.filter-summary + .bookmark-list {
+  margin-block-start: 6px;
 }
 
 .bookmark-list {

@@ -38,7 +38,11 @@ import {
   libraryExport,
   libraryExportSize,
 } from "../src/lib/server/library-export.ts";
-import { withLibrary, withLibraryRead } from "../src/lib/server/library-db.ts";
+import {
+  ownerId,
+  withLibrary,
+  withLibraryRead,
+} from "../src/lib/server/library-db.ts";
 import { database } from "../src/lib/server/db.ts";
 import {
   bookmarkNeighbors,
@@ -879,6 +883,47 @@ https://example.net/still-paused`,
   assert.equal(priority?.id, target.id);
   assert.equal(await claimCapture(), undefined);
   assert.equal((await importCaptureStatus()).paused, true);
+
+  await db.query(
+    `INSERT INTO bookmarks (owner_id, url, url_digest, domain, title, tags, capture_state)
+     SELECT $1, 'https://list.example.test/' || n, decode(md5(n::text), 'hex'),
+       'list.example.test', 'Pagination sample ' || n, ARRAY['count-fixture'], 'live'
+     FROM generate_series(1, 26) n`,
+    [ownerId],
+  );
+  const firstPage = await listBookmarks(
+    filters("q=pagination&tag=count-fixture"),
+  );
+  assert.equal(firstPage.bookmarks.length, 24);
+  assert.equal(firstPage.hasNext, true);
+  assert.equal(firstPage.matchingCount, 26);
+  const secondPage = await listBookmarks(filters("tag=count-fixture&page=2"));
+  assert.equal(secondPage.bookmarks.length, 2);
+  assert.equal(secondPage.hasNext, false);
+  assert.equal(secondPage.matchingCount, 26);
+  const outsidePage = await listBookmarks(filters("tag=count-fixture&page=5"));
+  assert.equal(outsidePage.bookmarks.length, 0);
+  assert.equal(outsidePage.matchingCount, 26);
+
+  const ids = secondPage.bookmarks.map(({ id }) => id);
+  assert.equal(await bulkUpdateBookmarks(ids, "trash", []), 2);
+  assert.equal(await bulkUpdateBookmarks(ids, "trash", []), 0);
+  assert.equal(
+    (await listBookmarks(filters("tag=count-fixture"))).matchingCount,
+    24,
+  );
+  assert.deepEqual(
+    (await listBookmarks(filters("tag=count-fixture", "/trash"))).bookmarks
+      .map(({ id }) => id).sort(),
+    ids.toSorted(),
+  );
+  for (const id of ids) {
+    assert.equal(await changeBookmarkLifecycle(id, "restore"), true);
+  }
+  assert.equal(
+    (await listBookmarks(filters("tag=count-fixture"))).matchingCount,
+    26,
+  );
 } finally {
   await db.end();
 }

@@ -112,6 +112,18 @@ export const actions: Actions = {
     }
     const count = await bulkUpdateBookmarks(ids, action, tags);
     const skipped = count < ids.length;
+    if (action === "trash") {
+      return {
+        message: count === 0
+          ? "No bookmarks moved to Trash."
+          : (count === 1
+            ? "1 bookmark moved to Trash."
+            : `${count} bookmarks moved to Trash.`) +
+            (skipped
+              ? " Unavailable or already trashed bookmarks were skipped."
+              : ""),
+      };
+    }
     return {
       message:
         (count === 1 ? "1 bookmark updated." : `${count} bookmarks updated.`) +

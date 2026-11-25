@@ -75,6 +75,7 @@ export const bulkAction = z.enum([
   "unread",
   "add-tags",
   "remove-tags",
+  "trash",
 ]);
 export type BulkAction = z.infer<typeof bulkAction>;
 export const bulkInput = z.object({
