@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { compile } from "svelte/compiler";
+import { shareCapturePrefix } from "../src/lib/capture-link.ts";
+
+Deno.test("iPhone capture confirms before saving and closes after success", async () => {
+  const source = await Deno.readTextFile(
+    new URL("../src/routes/capture/+page.svelte", import.meta.url),
+  );
+  const { js } = compile(source, {
+    filename: "+page.svelte",
+    generate: "client",
+  });
+  const client = new URL(
+    "../../index-client.js",
+    import.meta.resolve("svelte/internal/client"),
+  );
+  const code = js.code.replace(
+    /^(import .*?)(["'])([^"']+)\2;/gm,
+    (_, prefix: string, _quote: string, specifier: string) => {
+      const resolved = specifier === "$app/navigation"
+        ? "data:text/javascript,export const goto = (path) => history.replaceState(null, '', path)"
+        : specifier === "svelte"
+        ? client.href
+        : import.meta.resolve(specifier);
+      return `${prefix}${JSON.stringify(resolved)};`;
+    },
+  );
+
+  const url = "https://example.org/story";
+  const { window } = new JSDOM("<main></main>", {
+    url: shareCapturePrefix("https://bookmarks.example.org") +
+      encodeURIComponent(url),
+  });
+  const requests: unknown[] = [];
+  const responses = [
+    Response.json({ error: "Could not save this page." }, { status: 409 }),
+    Response.json({ id: "saved", trashed: false, message: "Saved." }),
+  ];
+  const originalClose = window.close.bind(window);
+  let closes = 0;
+  window.close = () => {
+    closes++;
+  };
+  const globals = {
+    window,
+    document: window.document,
+    location: window.location,
+    history: window.history,
+    Node: window.Node,
+    Element: window.Element,
+    Text: window.Text,
+    HTMLElement: window.HTMLElement,
+    fetch: (_path: string, init: RequestInit) => {
+      assert.equal(window.location.hash, "");
+      requests.push(JSON.parse(String(init.body)));
+      return Promise.resolve(responses.shift());
+    },
+  };
+  const saved = Object.getOwnPropertyDescriptors(globalThis);
+  for (const [key, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+  }
+  try {
+    const { default: Capture } = await import(
+      "data:text/javascript," + encodeURIComponent(code)
+    );
+    const { mount, unmount } = await import(client.href);
+    const target = window.document.querySelector("main")!;
+    const instance = mount(Capture, { target });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    try {
+      await settle();
+      assert.equal(
+        target.querySelector("h1")?.textContent,
+        "Save to Read later?",
+      );
+      assert.deepEqual(requests, []);
+      assert.equal(closes, 0);
+
+      target.querySelector("button")!.click();
+      await settle();
+      assert.equal(
+        target.querySelector("h1")?.textContent,
+        "Could not save this page.",
+      );
+      assert.equal(closes, 0);
+
+      target.querySelector("button")!.click();
+      await settle();
+      assert.deepEqual(requests, [{ url }, { url }]);
+      assert.equal(closes, 1);
+    } finally {
+      await unmount(instance);
+    }
+  } finally {
+    originalClose();
+    for (const key of Object.keys(globals)) {
+      if (saved[key]) Object.defineProperty(globalThis, key, saved[key]);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+});

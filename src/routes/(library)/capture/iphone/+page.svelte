@@ -49,7 +49,7 @@ async function copyPrefix() {
     <span class="share-copy-status" role="status">{copyStatus}</span>
     <p>In Safari or another app that shares links, choose <strong>Share</strong> → <strong>Save to Bookmarkable</strong>. Check the link and tap <strong>Save link</strong>.</p>
     {#if !data.loopback}
-      <p><a href={data.testCapture} data-sveltekit-reload>Test the capture page</a> with an example link. The page asks before saving.</p>
+      <p><a href={data.testCapture} target="_blank" rel="noopener">Test the capture page</a> with an example link. The page asks before saving.</p>
     {/if}
     <p>If the shortcut fails, copy the link from the share sheet and paste it into <strong>Save link</strong> in <a href="/read-later">Read later</a>.</p>
   </div>

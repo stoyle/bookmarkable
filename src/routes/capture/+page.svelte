@@ -62,7 +62,7 @@ async function save() {
     }
     status = result.message;
     link = `/read/${result.id}`;
-    if (!shared && !result.trashed) leaveCapture();
+    if (!result.trashed) leaveCapture();
   } catch (error) {
     status = error instanceof Error
       ? error.message
