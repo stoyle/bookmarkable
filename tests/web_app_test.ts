@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { bookPages, bookRibbon, brandFavicon } from "../src/lib/brand-mark.ts";
 
+Deno.test("robots.txt disallows crawling all paths for every crawler", async () => {
+  const robots = await Deno.readTextFile(
+    new URL("../static/robots.txt", import.meta.url),
+  );
+  assert.equal(robots.trim(), "User-agent: *\nDisallow: /");
+});
+
 Deno.test("mobile tabs reserve the same bottom clearance as the scrolling page", async () => {
   const css = await Deno.readTextFile(
     new URL("../src/routes/app.css", import.meta.url),
