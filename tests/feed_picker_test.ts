@@ -43,30 +43,7 @@ Deno.test("feed picker keeps a pre-hydration tap and exposes native filter links
   };
   const ServerPicker = await compilePicker("server");
   const { body } = render(ServerPicker, { props });
-  const dom = new JSDOM(`<main>${body}</main>`, {
-    url: "http://localhost/feeds?view=all",
-  });
-  const { window } = dom;
-  const saved = new Map<string, PropertyDescriptor | undefined>();
-  for (
-    const key of [
-      "window",
-      "document",
-      "Node",
-      "Element",
-      "Text",
-      "HTMLElement",
-      "HTMLInputElement",
-      "HTMLMediaElement",
-    ] as const
-  ) {
-    saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      value: key === "window" ? window : window[key],
-    });
-  }
-  try {
+  await withPickerDom(`<main>${body}</main>`, async (window) => {
     const target = window.document.querySelector("main")!;
     const picker = target.querySelector("details")!;
     const summary = picker.querySelector("summary")!;
@@ -74,10 +51,6 @@ Deno.test("feed picker keeps a pre-hydration tap and exposes native filter links
     assert.equal(picker.open, true);
 
     const ClientPicker = await compilePicker("client");
-    const client = new URL(
-      "../../index-client.js",
-      import.meta.resolve("svelte/internal/client"),
-    );
     const { flushSync, hydrate, unmount } = await import(client.href);
     const instance = hydrate(ClientPicker, { target, props, recover: false });
     try {
@@ -121,6 +94,46 @@ Deno.test("feed picker keeps a pre-hydration tap and exposes native filter links
     } finally {
       await unmount(instance);
     }
+  });
+});
+
+const client = new URL(
+  "../../index-client.js",
+  import.meta.resolve("svelte/internal/client"),
+);
+
+async function withPickerDom(
+  body: string,
+  run: (window: JSDOM["window"]) => Promise<void>,
+) {
+  const dom = new JSDOM(body, {
+    url: "http://localhost/feeds?view=all",
+    pretendToBeVisual: true,
+  });
+  const { window } = dom;
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  for (
+    const key of [
+      "window",
+      "document",
+      "Node",
+      "Comment",
+      "Element",
+      "Text",
+      "HTMLElement",
+      "HTMLInputElement",
+      "HTMLMediaElement",
+      "requestAnimationFrame",
+    ] as const
+  ) {
+    saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, {
+      configurable: true,
+      value: key === "window" ? window : window[key],
+    });
+  }
+  try {
+    await run(window);
   } finally {
     window.close();
     for (const [key, descriptor] of saved) {
@@ -128,4 +141,59 @@ Deno.test("feed picker keeps a pre-hydration tap and exposes native filter links
       else Reflect.deleteProperty(globalThis, key);
     }
   }
+}
+
+Deno.test("bulk picker commits a label click even if focus leaves before activation", async () => {
+  await withPickerDom(
+    "<form></form><button>Outside</button>",
+    async (window) => {
+      const { document } = window;
+      const form = document.querySelector("form")!;
+      const outside = document.querySelector("button")!;
+      const Picker = await compilePicker("client");
+      const { mount, flushSync, unmount } = await import(client.href);
+      const choices: string[] = [];
+      const instance = mount(Picker, {
+        target: form,
+        props: {
+          name: "action",
+          label: "Bulk action",
+          options: [
+            { value: "read", label: "Mark read" },
+            { value: "trash", label: "Move to Trash" },
+          ],
+          value: "read",
+          onchange: (value: string) => choices.push(value),
+        },
+      });
+      try {
+        flushSync();
+        const picker = form.querySelector("details")!;
+        const summary = picker.querySelector("summary")!;
+        summary.click();
+        summary.focus();
+        outside.focus();
+        assert.equal(picker.open, true);
+        const trash = form.querySelector<HTMLInputElement>('[value="trash"]')!;
+        trash.labels![0].click();
+        await new Promise(window.requestAnimationFrame);
+        assert.equal(new window.FormData(form).get("action"), "trash");
+        assert.deepEqual(choices, ["trash"]);
+        assert.equal(summary.textContent.trim(), "Move to Trash");
+        assert.equal(picker.open, false);
+        assert.equal(document.activeElement, summary);
+
+        summary.click();
+        summary.dispatchEvent(
+          new window.KeyboardEvent("keydown", { key: "Tab", bubbles: true }),
+        );
+        outside.focus();
+        await new Promise(window.requestAnimationFrame);
+        assert.equal(picker.open, false);
+        assert.equal(document.activeElement, outside);
+      } finally {
+        await unmount(instance);
+      }
+    },
+  );
 });

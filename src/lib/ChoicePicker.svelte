@@ -59,6 +59,14 @@ function choose(next: Value) {
 }
 
 function handleKey(event: KeyboardEvent) {
+  if (event.key === "Tab" && picker.open && !hrefFor) {
+    requestAnimationFrame(() => {
+      if (picker && !picker.contains(picker.ownerDocument.activeElement)) {
+        picker.open = false;
+      }
+    });
+    return;
+  }
   if (
     !picker.open || disabled || event.isComposing || event.altKey ||
     event.ctrlKey ||
@@ -101,9 +109,6 @@ function handleKey(event: KeyboardEvent) {
 
 <details class="choice-picker" class:inline bind:this={picker}
   use:dismissiblePopup
-  onfocusout={(event) => {
-    if (!hrefFor && event.relatedTarget && !picker.contains(event.relatedTarget as Node)) picker.open = false;
-  }}
   ontoggle={() => {
     if (!picker.open) query = "";
     else if (!hrefFor) searchField?.focus();
@@ -129,26 +134,26 @@ function handleKey(event: KeyboardEvent) {
     {/if}
     <div class="choice-options">
       {#each matches as option (option.value)}
-        <div class="choice-option">
-          {#if hrefFor}
+        {#if hrefFor}
+          <div class="choice-option">
             <a href={hrefFor(option.value)} aria-current={option.value === current?.value ? "true" : undefined}
               data-sveltekit-reload>
               {#if option.iconSrc}{@render choiceIcon(option.iconSrc)}{/if}
               <span>{option.label}</span><Icon name="check" size={15} />
             </a>
-          {:else}
-            <input type="radio" {name} value={option.value} aria-label={option.label}
+          </div>
+        {:else}
+          <label class="choice-option">
+            <input type="radio" {name} value={option.value}
               checked={option.value === selected?.value}
-              onchange={() => choose(option.value)} onclick={(event) => {
-                if (event.detail > 0) {
-                  requestAnimationFrame(() => {
-                    if (picker?.open) close();
-                  });
-                }
+              onchange={() => choose(option.value)} onclick={() => {
+                requestAnimationFrame(() => {
+                  if (picker?.open) close();
+                });
               }}>
-            <span aria-hidden="true">{option.label}<Icon name="check" size={15} /></span>
-          {/if}
-        </div>
+            <span>{option.label}<Icon name="check" size={15} /></span>
+          </label>
+        {/if}
       {:else}
         <p class="choice-empty" role="status">No matches</p>
       {/each}
@@ -240,11 +245,12 @@ function handleKey(event: KeyboardEvent) {
 }
 .choice-option > input {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 1px;
+  height: 1px;
   margin: 0;
   opacity: 0;
+}
+label.choice-option {
   cursor: pointer;
 }
 .choice-option > :is(span, a) {
