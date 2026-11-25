@@ -1,4 +1,5 @@
 <script lang="ts">
+import { onDestroy } from "svelte";
 import Icon from "./Icon.svelte";
 import { dismissibleDialog } from "./popup-dismissal.ts";
 import { readTheme, type Theme, themeGroups, themeKey } from "./theme.ts";
@@ -6,11 +7,19 @@ import { readTheme, type Theme, themeGroups, themeKey } from "./theme.ts";
 let { compact = false }: { compact?: boolean } = $props();
 let dialog: HTMLDialogElement;
 let draft = $state<Theme>("light");
+let previousTheme: Theme | undefined;
 
 function open() {
-  draft = readTheme(document.documentElement.dataset.theme);
+  previousTheme = readTheme(document.documentElement.dataset.theme);
+  draft = previousTheme;
   dialog.showModal();
   dialog.querySelector<HTMLInputElement>(`input[value="${draft}"]`)?.focus();
+}
+
+function restoreTheme() {
+  if (previousTheme === undefined) return;
+  document.documentElement.dataset.theme = previousTheme;
+  previousTheme = undefined;
 }
 
 function apply(event: SubmitEvent) {
@@ -21,8 +30,11 @@ function apply(event: SubmitEvent) {
   } catch {
     // The selected theme still applies to the current page.
   }
+  previousTheme = undefined;
   dialog.close();
 }
+
+onDestroy(restoreTheme);
 </script>
 
 <button
@@ -38,7 +50,7 @@ function apply(event: SubmitEvent) {
 </button>
 
 <dialog class="app-dialog theme-dialog" aria-labelledby="theme-heading"
-  bind:this={dialog} use:dismissibleDialog>
+  bind:this={dialog} use:dismissibleDialog onclose={restoreTheme}>
   <header class="dialog-heading">
     <h2 id="theme-heading">Choose a theme</h2>
     <button class="button icon-only" type="button"
@@ -57,7 +69,8 @@ function apply(event: SubmitEvent) {
           <div class="theme-grid">
             {#each group.themes as theme (theme.id)}
               <label class="theme-option">
-                <input class="visually-hidden" type="radio" name="theme" value={theme.id} bind:group={draft}>
+                <input class="visually-hidden" type="radio" name="theme" value={theme.id}
+                  bind:group={draft} onchange={() => document.documentElement.dataset.theme = theme.id}>
                 <span class="theme-card">
                   <span class="theme-preview" data-theme={theme.id} aria-hidden="true">
                     <span class="theme-preview-sidebar"><i></i><i></i><i></i></span>
