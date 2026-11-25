@@ -533,7 +533,7 @@ function actionUrl(name: string) {
           <div class="filter-choice">
             <span>Website</span>
             <ChoicePicker name="host" label="Website" options={websites} value={searchOptions.host}
-              onchange={(host) => changeFilter({ host })} searchPlaceholder="Find a website" inline />
+              onchange={(host) => changeFilter({ host })} searchPlaceholder="Find a website" pageSize={40} inline />
           </div>
           {#if filters.view !== "trash"}
             <fieldset class="tag-filter">

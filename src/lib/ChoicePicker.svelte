@@ -12,6 +12,7 @@ let {
   onchange,
   hrefFor,
   searchPlaceholder,
+  pageSize,
   emptySelectionLabel,
   inline = false,
   disabled = false,
@@ -23,6 +24,7 @@ let {
   onchange?: (value: Value) => void;
   hrefFor?: (value: Value) => string;
   searchPlaceholder?: string;
+  pageSize?: number;
   emptySelectionLabel?: string;
   inline?: boolean;
   disabled?: boolean;
@@ -30,10 +32,20 @@ let {
 
 let picker: HTMLDetailsElement;
 let trigger: HTMLElement;
+let optionList: HTMLDivElement;
 let searchField: HTMLInputElement | undefined = $state();
 let query = $state("");
-let { selected, matches, hiddenSelection } = $derived(
-  searchChoices(options, value, query),
+let page = $state(0);
+let {
+  selected,
+  matches,
+  hiddenSelection,
+  currentPage,
+  pageCount,
+  offset,
+  total,
+} = $derived(
+  searchChoices(options, value, query, page, pageSize),
 );
 let current: Choice<Value> | undefined = $derived(
   emptySelectionLabel && selected?.value !== value
@@ -56,6 +68,16 @@ function close() {
 function choose(next: Value) {
   value = next;
   onchange?.(next);
+}
+
+function search(next: string) {
+  query = next;
+  page = 0;
+}
+
+function showPage(next: number) {
+  page = next;
+  optionList.scrollTop = 0;
 }
 
 function handleKey(event: KeyboardEvent) {
@@ -110,7 +132,7 @@ function handleKey(event: KeyboardEvent) {
 <details class="choice-picker" class:inline bind:this={picker}
   use:dismissiblePopup
   ontoggle={() => {
-    if (!picker.open) query = "";
+    if (!picker.open) search("");
     else if (!hrefFor) searchField?.focus();
   }}>
   <summary class="button quiet choice-trigger" bind:this={trigger}
@@ -127,12 +149,12 @@ function handleKey(event: KeyboardEvent) {
     <legend class="visually-hidden">{label}</legend>
     {#if searchPlaceholder}
       <input class="choice-search" type="search" bind:this={searchField} value={query}
-        oninput={(event) => query = event.currentTarget.value} aria-label={searchPlaceholder} placeholder={searchPlaceholder} autocomplete="off">
+        oninput={(event) => search(event.currentTarget.value)} aria-label={searchPlaceholder} placeholder={searchPlaceholder} autocomplete="off">
     {/if}
     {#if hiddenSelection && !hrefFor}
       <input type="radio" {name} value={hiddenSelection.value} checked hidden>
     {/if}
-    <div class="choice-options">
+    <div class="choice-options" bind:this={optionList}>
       {#each matches as option (option.value)}
         {#if hrefFor}
           <div class="choice-option">
@@ -158,6 +180,15 @@ function handleKey(event: KeyboardEvent) {
         <p class="choice-empty" role="status">No matches</p>
       {/each}
     </div>
+    {#if pageCount > 1}
+      <div class="choice-pagination">
+        <button class="button quiet" type="button" disabled={currentPage === 0}
+          onclick={() => showPage(currentPage - 1)}>Previous</button>
+        <span aria-live="polite">{offset + 1}–{offset + matches.length} of {total}</span>
+        <button class="button quiet" type="button" disabled={currentPage + 1 === pageCount}
+          onclick={() => showPage(currentPage + 1)}>Next</button>
+      </div>
+    {/if}
   </fieldset>
 </details>
 
@@ -238,6 +269,14 @@ function handleKey(event: KeyboardEvent) {
   max-height: min(12rem, 32dvh);
   overflow: auto;
   overscroll-behavior: contain;
+}
+.choice-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--muted);
 }
 .choice-option {
   display: block;
