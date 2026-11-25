@@ -34,7 +34,6 @@ export const POST: RequestHandler = async ({ request, params, url }) => {
   if (libraryReturnFilters(form?.get("from"))?.view !== "queue") {
     return new Response(null, { status: 204 });
   }
-  // Limit the effect of a device clock that is ahead of the server.
   const serverTime = Date.now() * 1000;
   await saveReadingProgress(
     id.data,

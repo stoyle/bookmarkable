@@ -42,7 +42,6 @@ export function captureFragment(fragment: string) {
   const params = new URLSearchParams(value);
   return {
     shared: false,
-    // Existing same-tab bookmarklets still return to the source page.
     sameTab: params.get("sameTab") === "1",
     input: captureInput.safeParse({
       url: params.get("url") ?? "",

@@ -550,7 +550,6 @@ async function ensureFeedReadingSession(
       [scope],
     );
     if (rowCount) return;
-    // Bound retained snapshots per account, including across devices and processes.
     await client.query(
       `DELETE FROM feed_reading_sessions WHERE owner_id = library_user_id()
        AND scope IN (SELECT scope FROM feed_reading_sessions
@@ -685,7 +684,6 @@ export async function feedReadingItem(
     );
     item = await loadItem(true);
   }
-  // A deep link can refer to an item outside the stored snapshot.
   if (item?.list_position === null && item.list_total !== null) {
     const live = await loadItem(false);
     if (live) return { ...live, list_total: item.list_total };

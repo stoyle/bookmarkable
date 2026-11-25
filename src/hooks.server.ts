@@ -41,7 +41,6 @@ const permissionsPolicy = [
   "microphone=()",
   "payment=()",
   "usb=()",
-  // Passkey enrollment and sign-in run on Bookmarkable's own origin.
   "publickey-credentials-create=(self)",
   "publickey-credentials-get=(self)",
 ].join(", ");

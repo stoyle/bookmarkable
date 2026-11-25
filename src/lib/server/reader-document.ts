@@ -15,8 +15,7 @@ interface DocumentOptions {
   filterTrackers: boolean;
 }
 
-// Bound retained HTML even when someone opens an unusually large capture.
-const cacheLimit = 2 * 1024 * 1024; // UTF-16 code units, at most 4 MiB of HTML.
+const maxCachedCodeUnits = 2 * 1024 * 1024;
 const documents = new Map<string, {
   original: string;
   result: { html: string; blocked: BlockedReaderAsset[] };
@@ -50,9 +49,9 @@ export function renderSavedReader(
     )
     : filterDirectReader(html, source, policy);
   const size = html.length + result.html.length;
-  if (account && size <= cacheLimit) {
+  if (account && size <= maxCachedCodeUnits) {
     for (const [oldest, entry] of documents) {
-      if (documents.size < 8 && cachedSize + size <= cacheLimit) break;
+      if (documents.size < 8 && cachedSize + size <= maxCachedCodeUnits) break;
       documents.delete(oldest);
       cachedSize -= entry.size;
     }

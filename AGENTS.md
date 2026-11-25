@@ -106,6 +106,9 @@ hosting it on the web.
   data on the server before writing it.
 - Commit coherent, working increments as you build features.
 - Add repeatable regression tests for behavior changed by a feature or fix.
+- Prefer code that explains itself. Keep comments for constraints or reasons the
+  code cannot convey and for required tooling directives. Remove comments when
+  their explanation no longer applies.
 - Avoid `any` and type assertions. Narrow values with runtime checks, especially
   when reading JSON or browser storage. Use an assertion only when TypeScript
   cannot express an established invariant, and explain why it is safe.
@@ -133,8 +136,8 @@ hosting it on the web.
   `bookmarks` for full-text search.
 - Keep public-page preview and capture on the shared `fetchPublicPage` path in
   `src/lib/server/public-url.ts`. Sanitize stored article HTML and keep original
-  layouts in the script-free sandbox. The `/updates` event stream uses Postgres
-  `LISTEN`/`NOTIFY` and needs a session connection.
+  layouts in the sandbox with only the app’s nonced bridge. The `/updates` event
+  stream uses Postgres `LISTEN`/`NOTIFY` and needs a session connection.
 - Use mise to pin project tools and provide the development tasks. On this Mac,
   run local Postgres with Apple's `container` runtime. Treat installation of the
   full container runtime as machine setup.

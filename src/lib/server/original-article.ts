@@ -66,7 +66,6 @@ ${nrkIntro} > [data-show-background] :is([class*="dhis__text-container--"], [cla
   animation: none !important;
   transition: none !important;
 }
-/* Keep the stills in normal flow when reduced motion is preferred. */
 @media (prefers-reduced-motion: no-preference) {
   ${nrkIntro} {
     isolation: isolate;
@@ -97,8 +96,6 @@ ${nrkIntro} > [data-show-background] :is([class*="dhis__text-container--"], [cla
     background: rgb(20 22 23 / 86%);
   }
 }
-/* In browsers with view timelines, overlap the scenes and fade each image
-   in as its caption approaches the center of the viewport. */
 @supports (animation-timeline: view()) and (timeline-scope: --bookmarkable-nrk-1) {
   @media (prefers-reduced-motion: no-preference) {
     ${nrkFourSceneIntro} {

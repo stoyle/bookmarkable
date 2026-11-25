@@ -132,7 +132,6 @@ $effect(() => {
     window.clearTimeout(timer);
     if (document.hidden || pending) return;
     const controller = pending = new AbortController();
-    // Routine polls usually find nothing due. Show feedback only if it takes a moment.
     const indicator = window.setTimeout(() => {
       if (pending === controller) checkingFeeds = true;
     }, 200);
@@ -150,7 +149,7 @@ $effect(() => {
         if (result.more) delay = 1500;
       }
     } catch {
-      // A later visit or visibility change can retry the refresh.
+      // Retry on the next scheduled poll.
     } finally {
       window.clearTimeout(indicator);
       if (pending === controller) {
