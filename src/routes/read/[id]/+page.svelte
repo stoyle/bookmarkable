@@ -1141,7 +1141,8 @@ $effect(() => {
   bind:this={readerLayout}>
 <div class="reader-chrome" use:mobileReaderToolbar={originalView ? frame : undefined}>
 <div class="reader-bar article-reader-bar">
-  <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}>
+  <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}
+    data-sveltekit-reload={backLabel === "Read later" ? "" : undefined}>
     <Icon name="arrow-left" size={18} />
     <span>{backLabel}</span>
   </a>
