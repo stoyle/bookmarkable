@@ -15,10 +15,7 @@ let saving = $state(false);
 let failed = $state(false);
 let originalFragment = "";
 
-let timeout: number | undefined;
-
 function leaveCapture() {
-  window.clearTimeout(timeout);
   if (sameTab) history.back();
   else window.close();
 }
@@ -65,9 +62,7 @@ async function save() {
     }
     status = result.message;
     link = `/read/${result.id}`;
-    if (!shared && result.created) {
-      timeout = window.setTimeout(leaveCapture, 2200);
-    }
+    if (!shared && !result.trashed) leaveCapture();
   } catch (error) {
     status = error instanceof Error
       ? error.message
@@ -80,7 +75,6 @@ async function save() {
 
 onMount(() => {
   void prepare();
-  return () => window.clearTimeout(timeout);
 });
 </script>
 
@@ -99,7 +93,7 @@ onMount(() => {
       {#if shared && input && !link}
         <button type="button" class="button primary" disabled={saving} onclick={save}>Save link</button>
       {/if}
-      {#if link}<a href={link} onclick={() => window.clearTimeout(timeout)}>View bookmark</a>{/if}
+      {#if link}<a href={link}>View bookmark</a>{/if}
       {#if !shared && (link || failed)}
         <button type="button" class="button quiet" onclick={leaveCapture}>{sameTab ? "Back to page" : "Close"}</button>
       {/if}

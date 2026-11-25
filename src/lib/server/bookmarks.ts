@@ -88,6 +88,7 @@ export async function saveBookmark(
       return {
         ...saved.rows[0],
         created: true,
+        trashed: false,
         message: readLater ? "Saved to Read later." : "Added to your library.",
       };
     }
@@ -102,6 +103,7 @@ export async function saveBookmark(
     return {
       id: bookmark.id,
       created: false,
+      trashed: bookmark.trashed_at !== null,
       message: bookmark.trashed_at
         ? "Already in Trash."
         : "Already in your library.",

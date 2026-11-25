@@ -22,12 +22,13 @@ hosting it on the web.
   bookmark read removes it from the queue and keeps it in the library. Make it
   easy to mark it unread and put it back in the queue.
 - Desktop capture starts with a bookmarklet that saves the current page and
-  shows a brief confirmation. Keep a paste-URL dialog with a preview that lets
-  the user decide whether to save. A failed preview or extraction should still
-  leave a way to save and revisit the link. The bookmarklet can also carry
-  selected text. iPhone capture uses the share sheet through a manually
-  configured Apple Shortcut. Its fragment is cleared before any write, and its
-  capture page asks before saving. It requires a reachable private instance.
+  closes the capture window as soon as the save succeeds. Keep a paste-URL
+  dialog with a preview that lets the user decide whether to save. A failed
+  preview or extraction should still leave a way to save and revisit the link.
+  The bookmarklet can also carry selected text. iPhone capture uses the share
+  sheet through a manually configured Apple Shortcut. Its fragment is cleared
+  before any write, and its capture page asks before saving. It requires a
+  reachable private instance.
 - Keep the library sidebar collapsible and remember its state. Provide keyboard
   navigation and a desktop shortcuts guide with a setting for single-key
   shortcuts. Use **D** to move the focused bookmark or open article to Trash.

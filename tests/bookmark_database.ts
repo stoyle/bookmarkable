@@ -704,6 +704,15 @@ https://example.dev/parallel`,
   const duplicate = await saveBookmark({
     url: "https://example.org/first?utm_source=duplicate",
   });
+  const captureAgain = () =>
+    saveBookmark({ url: "https://example.org/first?utm_source=duplicate" });
+  assert.equal(duplicate.trashed, false);
+  assert.deepEqual(await captureAgain(), {
+    id: duplicate.id,
+    created: false,
+    trashed: false,
+    message: "Already in your library.",
+  });
   const health = await libraryHealth();
   assert.ok(
     health.blocked.some(({ id, error_code }) =>
@@ -716,6 +725,12 @@ https://example.dev/parallel`,
     ),
   );
   await changeBookmarkLifecycle(duplicate.id, "trash");
+  assert.deepEqual(await captureAgain(), {
+    id: duplicate.id,
+    created: false,
+    trashed: true,
+    message: "Already in Trash.",
+  });
   assert.equal(
     (await libraryHealth()).duplicates.some(({ entries }) =>
       entries.some(({ id }) => id === duplicate.id)
