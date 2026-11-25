@@ -1,10 +1,5 @@
 import { z } from "zod";
 
-export function isReaderReferrer(referrer: string, origin: string) {
-  const url = URL.parse(referrer);
-  return url?.origin === origin && /^\/read\/[^/]+\/?$/.test(url.pathname);
-}
-
 export function returnBookmark(
   opened: string,
   previous: readonly string[],

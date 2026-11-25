@@ -55,7 +55,9 @@ import {
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import {
   liveProgressVersion,
+  postReadingPosition,
   progressPercent,
+  type ReadingObservation,
   readingOffset,
   restoredOffset,
   scrolledToEnd,
@@ -626,15 +628,7 @@ $effect(() => {
 });
 let frameReady = false;
 let positionReady = false;
-let pendingPosition: {
-  id: string;
-  from: string;
-  version: number;
-  layout: ReaderStyle;
-  offset: number;
-  extent: number;
-  observedAt: number;
-} | undefined;
+let pendingPosition: ReadingObservation | undefined;
 let lastObservation = 0;
 let positionTimer: ReturnType<typeof setTimeout> | undefined;
 let lastPosition = -1;
@@ -647,24 +641,13 @@ let minutesLeft = $derived(
     : Math.ceil(data.estimatedMinutes * (100 - percentage) / 100),
 );
 
-function flushPosition(refresh = false) {
+function flushPosition(queueReturn?: Promise<void>) {
   clearTimeout(positionTimer);
   const position = pendingPosition;
   pendingPosition = undefined;
   if (!position) return;
-  void fetch(`/read/${position.id}/progress`, {
-    method: "POST",
-    body: new URLSearchParams({
-      from: position.from,
-      version: String(position.version),
-      layout: position.layout,
-      offset: String(position.offset),
-      extent: String(position.extent),
-      observedAt: String(position.observedAt),
-    }),
-    keepalive: true,
-  }).then((response) => {
-    if (response.ok && refresh) return invalidate("app:library");
+  void postReadingPosition(position, queueReturn).then((saved) => {
+    if (saved && queueReturn) return invalidate("app:library");
   }).catch(() => {});
 }
 
@@ -861,9 +844,11 @@ async function markFinished(id: string, version: number) {
   }
 }
 
-beforeNavigate(() => {
+beforeNavigate(({ complete, to, willUnload }) => {
   userScrollUntil = 0;
-  flushPosition(true);
+  flushPosition(
+    !willUnload && to?.url.pathname === "/read-later" ? complete : undefined,
+  );
   positionReady = false;
   frameReady = false;
 });
@@ -1141,8 +1126,7 @@ $effect(() => {
   bind:this={readerLayout}>
 <div class="reader-chrome" use:mobileReaderToolbar={originalView ? frame : undefined}>
 <div class="reader-bar article-reader-bar">
-  <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}
-    data-sveltekit-reload={backLabel === "Read later" ? "" : undefined}>
+  <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}>
     <Icon name="arrow-left" size={18} />
     <span>{backLabel}</span>
   </a>

@@ -1,6 +1,8 @@
+/// <reference lib="dom" />
 import assert from "node:assert/strict";
 import {
   estimatedReadingMinutes,
+  postReadingPosition,
   progressPercent,
   readingOffset,
   restoredOffset,
@@ -21,6 +23,43 @@ Deno.test("a reading position must be a bounded whole pixel offset", () => {
   assert.equal(readingOffset("0"), 0);
   assert.equal(readingOffset("120"), 120);
   assert.equal(readingOffset(4200), 4200);
+});
+
+Deno.test("progress is sent immediately and allows refreshing the queue after navigation", async () => {
+  const navigation = Promise.withResolvers<void>();
+  const posted = Promise.withResolvers<Response>();
+  const events: string[] = [];
+  const saved = postReadingPosition(
+    {
+      id: "article",
+      from: "/read-later?sort=oldest",
+      version: 1,
+      layout: "reader",
+      offset: 300,
+      extent: 800,
+      observedAt: 123,
+    },
+    navigation.promise,
+    (url, options) => {
+      events.push("post");
+      assert.equal(url, "/read/article/progress");
+      assert.equal(options?.keepalive, true);
+      assert.equal(
+        String(options?.body),
+        "from=%2Fread-later%3Fsort%3Doldest&version=1&layout=reader&offset=300&extent=800&observedAt=123",
+      );
+      return posted.promise;
+    },
+  ).then((ok) => {
+    if (ok) events.push("refresh");
+  });
+  posted.resolve(new Response(null, { status: 204 }));
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(events, ["post"]);
+  navigation.resolve();
+  await saved;
+  assert.deepEqual(events, ["post", "refresh"]);
 });
 
 Deno.test("completion requires moving downward to the end of a scrollable page", () => {

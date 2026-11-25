@@ -25,7 +25,6 @@ import {
   moveBookmarkToTrash,
 } from "#lib/shortcuts.ts";
 import {
-  isReaderReferrer,
   libraryReturnKey,
   type ListReturn,
   listRowTop,
@@ -283,12 +282,11 @@ afterNavigate(({ from, type }) => {
     filterDraft = {};
   }
   const fromArticle = from?.route.id === "/read/[id]";
-  const readerReturn = type === "enter" &&
-    (isReaderReferrer(document.referrer, location.origin) ||
-      (performance.getEntriesByType("navigation")[0] as
-          | PerformanceNavigationTiming
-          | undefined)?.type === "back_forward");
-  if (!fromArticle && !readerReturn) return;
+  const browserBack = type === "enter" &&
+    (performance.getEntriesByType("navigation")[0] as
+        | PerformanceNavigationTiming
+        | undefined)?.type === "back_forward";
+  if (!fromArticle && !browserBack) return;
   const saved = takeReadingReturn();
   if (!saved) return;
   if (fromArticle) disableScrollHandling();

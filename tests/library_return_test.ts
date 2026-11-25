@@ -1,28 +1,9 @@
 import assert from "node:assert/strict";
 import {
-  isReaderReferrer,
   readListReturn,
   restoreListRow,
   returnBookmark,
 } from "../src/lib/library-return.ts";
-
-Deno.test("a full navigation can restore the list position from a same-origin reader", () => {
-  const origin = "https://bookmarks.example";
-  assert.equal(
-    isReaderReferrer(`${origin}/read/bookmark?from=%2Fread-later`, origin),
-    true,
-  );
-  for (
-    const referrer of [
-      "",
-      `${origin}/read-later`,
-      `${origin}/read/bookmark/original`,
-      "https://elsewhere.example/read/bookmark",
-    ]
-  ) {
-    assert.equal(isReaderReferrer(referrer, origin), false);
-  }
-});
 
 Deno.test("reader list return validates data read from browser storage", () => {
   const path = "/read-later?tag=web";

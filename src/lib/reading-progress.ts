@@ -1,3 +1,5 @@
+import type { ReaderStyle } from "./reader-style.ts";
+
 // The live view has a position of its own without storing an article version.
 export const liveProgressVersion = 0;
 export const maximumReadingOffset = 10_000_000;
@@ -5,6 +7,39 @@ export const maximumReadingOffset = 10_000_000;
 export interface ReadingPosition {
   offset: number;
   extent: number | null;
+}
+
+export type ReadingObservation = {
+  id: string;
+  from: string;
+  version: number;
+  layout: ReaderStyle;
+  offset: number;
+  extent: number;
+  observedAt: number;
+};
+
+export async function postReadingPosition(
+  position: ReadingObservation,
+  navigation?: Promise<void>,
+  send = fetch,
+) {
+  const [response] = await Promise.all([
+    send(`/read/${position.id}/progress`, {
+      method: "POST",
+      body: new URLSearchParams({
+        from: position.from,
+        version: String(position.version),
+        layout: position.layout,
+        offset: String(position.offset),
+        extent: String(position.extent),
+        observedAt: String(position.observedAt),
+      }),
+      keepalive: true,
+    }),
+    navigation,
+  ]);
+  return response.ok;
 }
 
 export function readingOffset(value: unknown) {
