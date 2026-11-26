@@ -5,6 +5,7 @@ import {
 } from "#lib/reader-style.ts";
 import { originalDirectParam, readerAssets } from "#lib/reader-assets.ts";
 import { versionNumber } from "#lib/article-version.ts";
+import { youtubeVideoId } from "#lib/youtube.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { starBookmark } from "#lib/server/bookmark-star.ts";
 import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
@@ -186,10 +187,14 @@ export const load: PageServerLoad = async (
       filterTrackers: trackerFiltering,
     })
     : null;
-  const liveArticle = !bookmark.trashed_at && selected === null;
+  const youtubeVideo = selected === null &&
+    youtubeVideoId(bookmark.url) !== null;
+  const liveArticle = !bookmark.trashed_at && selected === null &&
+    !youtubeVideo;
   const liveOriginal = liveArticle && style === "original";
   return {
     bookmark,
+    youtubeVideo,
     captureRestriction: publisherCaptureNotice(captureRestriction),
     liveArticle,
     liveOriginal,

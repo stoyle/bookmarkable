@@ -419,6 +419,37 @@ export function fetchPublicPage(
   return fetchArticlePage(input, "capture", signal, policy);
 }
 
+export function fetchYouTubeOEmbed(
+  videoId: string,
+  hostname: string,
+  signal?: AbortSignal,
+) {
+  const policy = publisherDomainPolicy();
+  const block = policy.block(hostname, false);
+  if (block) {
+    throw new PublicDownloadError(block, "Publisher domain blocked.", hostname);
+  }
+
+  const video = new URL("https://www.youtube.com/watch");
+  video.searchParams.set("v", videoId);
+  const endpoint = new URL("https://www.youtube.com/oembed");
+  endpoint.searchParams.set("url", video.href);
+  endpoint.searchParams.set("format", "json");
+  return downloadPublicUrl(
+    endpoint.href,
+    {
+      accept: "application/json",
+      acceptEncoding: "br, gzip",
+      acceptsType: (type) => /^application\/json(?:\s*;|$)/i.test(type),
+      maxBytes: 32 * 1024,
+      timeoutMs: 6_000,
+      article: "capture",
+    },
+    signal,
+    policy,
+  );
+}
+
 export function fetchLivePublicPage(
   input: string,
   signal?: AbortSignal,

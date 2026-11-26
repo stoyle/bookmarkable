@@ -939,14 +939,10 @@ mark {
 .reader-neighbors,
 .reading-state,
 .reader-preferences,
-.reader-tool-links,
 .lifecycle-actions {
   display: flex;
   align-items: center;
   gap: 5px;
-}
-.reader-tool-links {
-  justify-content: space-between;
 }
 .reader-chevron {
   display: block;

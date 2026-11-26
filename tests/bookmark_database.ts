@@ -12,6 +12,10 @@ import {
   runArticleCapture,
   runBookmarkMetadata,
 } from "../src/lib/server/capture.ts";
+import {
+  readBookmarkMetadata,
+  readYouTubeMetadata,
+} from "../src/lib/server/link-preview.ts";
 import { PublicDownloadError } from "../src/lib/server/public-url.ts";
 import {
   claimCapture,
@@ -99,16 +103,19 @@ try {
   const metadataJob = (await claimCapture(true))!;
   assert.equal(metadataJob.type, "bookmark_metadata");
   const sampleWords = "article text ".repeat(230);
-  await runBookmarkMetadata(metadataJob, (url) =>
-    Promise.resolve({
-      url,
-      contentType: "text/html",
-      source: Buffer.from(
-        `<head><title>Test preview</title><meta property="og:description" content="Publisher teaser">
+  await runBookmarkMetadata(
+    metadataJob,
+    (url) =>
+      Promise.resolve(readBookmarkMetadata({
+        url,
+        contentType: "text/html",
+        source: Buffer.from(
+          `<head><title>Test preview</title><meta property="og:description" content="Publisher teaser">
       <meta property="og:site_name" content="The Example"><meta property="og:image" content="/photo.jpg"></head>
       <article><p>${sampleWords}</p></article>`,
-      ),
-    }));
+        ),
+      })),
+  );
   assert.equal((await findBookmark(metadataJob.id))?.latest_version, null);
   const metadataBookmark = (await listBookmarks(filters(""))).bookmarks.find((
     { id },
@@ -125,6 +132,28 @@ try {
     [metadataJob.id],
   );
   assert.equal(stored.rows[0].article_text, null);
+  const video = await saveBookmark({
+    url: "https://youtu.be/dQw4w9WgXcQ?t=30",
+    title: "YouTube",
+    tags: [],
+  });
+  const videoJob = (await claimCapture(true))!;
+  assert.equal(videoJob.id, video.id);
+  await runBookmarkMetadata(
+    videoJob,
+    () =>
+      Promise.resolve(readYouTubeMetadata({
+        type: "video",
+        title: "The video title",
+        author_name: "The channel",
+      })),
+  );
+  const videoBookmark = await findBookmark(video.id);
+  assert.equal(videoBookmark?.title, "The video title");
+  assert.equal(videoBookmark?.byline, "The channel");
+  assert.equal(videoBookmark?.latest_version, null);
+  assert.equal(videoBookmark?.url, "https://youtu.be/dQw4w9WgXcQ?t=30");
+  await db.query("DELETE FROM bookmarks WHERE id = $1", [video.id]);
   await db.query(
     "DELETE FROM jobs WHERE type = 'bookmark_metadata' AND state = 'succeeded'",
   );

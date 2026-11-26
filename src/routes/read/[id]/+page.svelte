@@ -1139,9 +1139,16 @@ $effect(() => {
     </span>
   {/if}
   <div class="reader-actions">
+    <a class="button quiet icon-only" bind:this={originalLink}
+      href={bookmark.url} target="_blank" rel="noreferrer"
+      title="Open original" aria-label="Open original" aria-keyshortcuts="O">
+      <Icon name="external" size={17} />
+    </a>
+    {#if !data.youtubeVideo}
     <ReaderAssetsPicker action={`?/readerAssets&${viewParams}`} mode={originalView && !data.liveOriginal && data.originalDirect ? "direct" : data.assetMode}
       filtering={data.trackerFiltering} toolbar bind:element={layoutMenu} bind:open={layoutMenuOpen}
       onToggle={() => { copyMenuOpen = false; toolsOpen = false; passagesOpen = false; }} />
+    {/if}
     {#if !bookmark.trashed_at && bookmark.latest_version}
       <details class="reader-popover" bind:open={copyMenuOpen} use:dismissiblePopup>
         <summary class="button quiet" title="Private copy saved" aria-label="Private copy saved"
@@ -1230,15 +1237,9 @@ $effect(() => {
           <Icon name="clock" size={16} /> Read later
           <span class="unread-badge">{data.unread}<span class="visually-hidden"> unread</span></span>
         </a>
-        <div class="reader-tool-links">
-          <a class="button quiet original" bind:this={originalLink} href={bookmark.url}
-            target="_blank" rel="noreferrer">
-            <Icon name="external" size={16} /> Open original
-          </a>
-          <div class="reader-preferences">
-            <ThemePicker compact />
-            <ShortcutHelpControls show={() => shortcutHelp.show()} mobilePalette />
-          </div>
+        <div class="reader-preferences">
+          <ThemePicker compact />
+          <ShortcutHelpControls show={() => shortcutHelp.show()} mobilePalette />
         </div>
         {#if data.selected && !bookmark.trashed_at && (article.has_reader || article.has_original)}
           <div class="reader-downloads">
@@ -1374,7 +1375,7 @@ $effect(() => {
 <main class="reader" id="article" use:readerSwipe={swipeArticle}>
   <header class="reader-heading">
     <p class="bookmark-meta">
-      <span>{bookmark.domain}</span>
+      <span>{data.youtubeVideo ? "YouTube" : bookmark.domain}</span>
       {#if displayByline}<span aria-hidden="true">·</span><span>{displayByline}</span>{/if}
     </p>
     <h1 lang={data.historical || !bookmark.title_override ? articleLanguage : undefined}>{displayTitle}</h1>
@@ -1432,6 +1433,10 @@ $effect(() => {
         </div>
       {/if}
     </article>
+  {:else if data.youtubeVideo}
+    <a class="button primary" href={bookmark.url} target="_blank" rel="noreferrer">
+      <Icon name="external" size={16} /> Watch on YouTube
+    </a>
   {:else if data.liveArticle}
     {#if liveArticle}
       <PublisherCaptureNotice notice={liveNotice ?? {

@@ -2,7 +2,6 @@ import { env } from "node:process";
 import { captureConcurrency, claimCapture } from "./capture-queue.ts";
 import { database } from "./db.ts";
 import {
-  fetchPublicPage,
   fetchPublicReadingCopy,
   isPdfContentType,
   PublicDownloadError,
@@ -10,7 +9,8 @@ import {
 } from "./public-url.ts";
 import { extractArticle } from "./article.ts";
 import { extractPdfArticle } from "./pdf-article.ts";
-import { readBookmarkMetadata, readLinkPreview } from "./link-preview.ts";
+import { fetchBookmarkMetadata, readLinkPreview } from "./link-preview.ts";
+import { youtubeVideoId } from "../youtube.ts";
 import { publisherDomainPolicy } from "./publisher-domains.ts";
 
 type Capture = NonNullable<Awaited<ReturnType<typeof claimCapture>>>;
@@ -54,14 +54,12 @@ function logQueueError() {
 
 export async function runBookmarkMetadata(
   job: Capture,
-  download: (
-    url: string,
-  ) => Promise<Parameters<typeof readBookmarkMetadata>[0]> = fetchPublicPage,
+  fetchMetadata = fetchBookmarkMetadata,
 ) {
   let metadata;
   let failure: string | null = null;
   try {
-    metadata = readBookmarkMetadata(await download(job.url));
+    metadata = await fetchMetadata(job.url);
   } catch (error) {
     failure = error instanceof PublicDownloadError
       ? error.code
@@ -78,11 +76,19 @@ export async function runBookmarkMetadata(
          AND bookmark_id = bookmark.id RETURNING bookmark_id
      )
      UPDATE bookmarks AS b SET link_metadata = $3::jsonb,
-       title = CASE WHEN b.title = b.url THEN coalesce(nullif($3::jsonb->>'title', ''), b.title)
+       title = CASE WHEN b.title = b.url OR ($5 AND lower(btrim(b.title)) IN
+         ('youtube', 'youtube video', 'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'))
+         THEN coalesce(nullif($3::jsonb->>'title', ''), b.title)
          ELSE b.title END
      FROM finished WHERE b.id = finished.bookmark_id AND b.trashed_at IS NULL
        AND $3::jsonb IS NOT NULL`,
-    [job.job_id, job.claim_id, metadata ?? null, failure],
+    [
+      job.job_id,
+      job.claim_id,
+      metadata ?? null,
+      failure,
+      youtubeVideoId(job.url) !== null,
+    ],
   );
 }
 
@@ -92,6 +98,10 @@ export async function runArticleCapture(
     url,
   ) => fetchPublicReadingCopy(url, "capture"),
 ) {
+  if (youtubeVideoId(job.url)) {
+    await failCapture(job, "unsupported_content");
+    return;
+  }
   const db = database();
   let article;
   let page: Awaited<ReturnType<typeof download>> | undefined;

@@ -7,9 +7,8 @@ import {
   preferredTrackerFiltering,
 } from "#lib/server/reader-assets.ts";
 import { publisherDomainPolicy } from "#lib/server/publisher-domains.ts";
-import { readLinkPreview } from "#lib/server/link-preview.ts";
+import { fetchLinkPreview } from "#lib/server/link-preview.ts";
 import {
-  fetchPublicPage,
   fetchPublicRaster,
   PublicDownloadError,
 } from "#lib/server/public-url.ts";
@@ -47,9 +46,7 @@ export const POST: RequestHandler = async (
       request.signal,
       AbortSignal.timeout(15_000),
     ]);
-    const preview = readLinkPreview(
-      await fetchPublicPage(result.data.url, signal),
-    );
+    const preview = await fetchLinkPreview(result.data.url, signal);
     const raster =
       preview.thumbnailUrl && preferredReaderAssets(cookies) !== "private"
         ? await fetchPublicRaster(

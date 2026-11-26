@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { liveProgressVersion } from "../reading-progress.ts";
 import type { BulkAction, LifecycleAction } from "../bookmark-input.ts";
 import { goneCaptureCodes, timeoutCaptureCodes } from "../library-health.ts";
+import { youtubeVideoId } from "../youtube.ts";
 import {
   type LibraryFilters,
   snippetEnd,
@@ -282,11 +283,13 @@ export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
 }
 
 export async function liveBookmarkIds(ids: (string | null)[]) {
-  const { rows } = await libraryQuery<{ id: string }>(
-    "SELECT id FROM bookmarks WHERE id = ANY($1::uuid[]) AND latest_version IS NULL AND trashed_at IS NULL",
+  const { rows } = await libraryQuery<{ id: string; url: string }>(
+    "SELECT id, url FROM bookmarks WHERE id = ANY($1::uuid[]) AND latest_version IS NULL AND trashed_at IS NULL",
     [ids.filter(Boolean)],
   );
-  return new Set(rows.map(({ id }) => id));
+  return new Set(
+    rows.filter(({ url }) => !youtubeVideoId(url)).map(({ id }) => id),
+  );
 }
 
 export async function listHosts(view: LibraryFilters["view"]) {
