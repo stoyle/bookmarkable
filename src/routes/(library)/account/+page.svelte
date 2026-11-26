@@ -1,6 +1,7 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
+import AccountUsageSummary from "#lib/AccountUsageSummary.svelte";
 import { tourPath } from "#lib/onboarding.ts";
 import { usePasskey } from "#lib/passkey-client.ts";
 import type { PageProps } from "./$types";
@@ -41,6 +42,11 @@ async function addPasskey() {
     <h1>Account</h1>
   </header>
   <p>Signed in as {data.account.name}.</p>
+  <section class="account-section">
+    <h2>Library and feed usage</h2>
+    <p><AccountUsageSummary usage={data.usage} /></p>
+    <p>Bookmark storage includes recoverable Trash. Feed storage estimates cover subscriptions and their stored items.</p>
+  </section>
   {#if data.account.role === "member"}
     <section class="account-section">
       <h2>Saved article storage</h2>

@@ -1,13 +1,10 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
+import AccountUsageSummary from "#lib/AccountUsageSummary.svelte";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let copied = $state("");
-const countFormat = new Intl.NumberFormat();
-const sizeFormat = new Intl.NumberFormat(undefined, {
-  maximumFractionDigits: 1,
-});
 const deletionDateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeZone: "UTC",
@@ -16,14 +13,6 @@ const earliestDeletion = $derived(
   new Date(data.now.getTime() + 86_400_000).toISOString().slice(0, 10),
 );
 
-function formatStorage(bytes: number) {
-  if (bytes < 1000) return `${bytes} B`;
-  if (bytes < 1_000_000) return `${sizeFormat.format(bytes / 1000)} kB`;
-  if (bytes < 1_000_000_000) {
-    return `${sizeFormat.format(bytes / 1_000_000)} MB`;
-  }
-  return `${sizeFormat.format(bytes / 1_000_000_000)} GB`;
-}
 async function copyInvitation(link: string) {
   try {
     await navigator.clipboard.writeText(link);
@@ -103,9 +92,7 @@ async function copyInvitation(link: string) {
           <div>
             <strong>{account.name}</strong>{account.role === "admin" ? " · Admin" : ""}{account.disabled_at ? " · Suspended" : ""}
             <br>
-            <span>{countFormat.format(account.bookmarks)} {account.bookmarks === 1 ? "bookmark" : "bookmarks"} · {formatStorage(account.bytes)}</span>
-            <br>
-            <span>{countFormat.format(account.feeds)} {account.feeds === 1 ? "feed" : "feeds"} · {formatStorage(account.feed_bytes)}</span>
+            <AccountUsageSummary usage={account} />
             {#if account.deletion_scheduled_at}
               <br>
               <span>Deletion scheduled for {deletionDateFormat.format(account.deletion_scheduled_at)} (UTC)</span>

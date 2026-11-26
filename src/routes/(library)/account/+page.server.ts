@@ -2,6 +2,7 @@ import { dev } from "$app/env";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { deleteMemberAccount } from "#lib/server/account-deletion.ts";
+import { ownStorageUsage } from "#lib/server/account-usage.ts";
 import {
   accountCookieOptions,
   ceremonyCookie,
@@ -14,10 +15,12 @@ import { listPasskeys, removePasskey } from "#lib/server/passkey-management.ts";
 import { securityEvent } from "#lib/server/security-events.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, depends }) => {
+  depends("app:library", "app:feeds");
   const account = locals.account;
   if (!account) error(401, "Sign in to Bookmarkable.");
-  const [{ rows }, sessions, passkeys] = await Promise.all([
+  const [usage, { rows }, sessions, passkeys] = await Promise.all([
+    ownStorageUsage(),
     database().query<{ bytes: number }>(
       `SELECT coalesce((SELECT bytes FROM capture_storage WHERE owner_id = $1), 0)::float8 AS bytes`,
       [account.id],
@@ -29,6 +32,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     account,
     developmentRole: locals.developmentRole,
     passkeys,
+    usage,
     captureBytes: rows[0].bytes,
     sessions,
   };

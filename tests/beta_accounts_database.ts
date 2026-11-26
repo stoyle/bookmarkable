@@ -4,7 +4,10 @@ import {
   deleteMemberAccount,
   updateDeletionSchedule,
 } from "../src/lib/server/account-deletion.ts";
-import { accountUsage } from "../src/lib/server/account-usage.ts";
+import {
+  accountUsage,
+  ownStorageUsage,
+} from "../src/lib/server/account-usage.ts";
 import {
   isBookmarkCapError,
   remainingBookmarkCapacity,
@@ -23,6 +26,12 @@ try {
   const { rows: [{ id: memberId }] } = await db.query<{ id: string }>(
     "INSERT INTO app_users (name) VALUES ('Beta test member') RETURNING id",
   );
+  assert.deepEqual(await withLibrary(memberId, ownStorageUsage), {
+    bookmarks: 0,
+    feeds: 0,
+    feed_bytes: 0,
+    bytes: 0,
+  });
   // Seed under the migration login so setup exercises the database trigger too.
   for (const account of [memberId, ownerId]) {
     await db.query(
@@ -116,6 +125,28 @@ try {
   await db.query("UPDATE bookmarks SET latest_version = 2 WHERE id = $1", [
     versionBookmark,
   ]);
+  const { rows: [{ id: feedId }] } = await db.query<{ id: string }>(
+    "INSERT INTO feed_subscriptions (owner_id, url) VALUES ($1, 'https://cap.example/feed') RETURNING id",
+    [memberId],
+  );
+  await db.query(
+    `INSERT INTO feed_items (feed_id, item_key, url, url_digest, title, summary)
+     VALUES ($1, decode('01', 'hex'), 'https://cap.example/story', decode('02', 'hex'), 'Story', 'Excerpt')`,
+    [feedId],
+  );
+  const allUsage = await accountUsage();
+  for (const id of [memberId, ownerId]) {
+    const expected = allUsage.find((account) => account.id === id);
+    assert.ok(expected);
+    assert.deepEqual(await withLibrary(id, ownStorageUsage), {
+      bookmarks: expected.bookmarks,
+      feeds: expected.feeds,
+      feed_bytes: expected.feed_bytes,
+      bytes: expected.bytes,
+    });
+  }
+  assert.equal((await withLibrary(memberId, ownStorageUsage)).feeds, 1);
+  assert.equal((await withLibrary(ownerId, ownStorageUsage)).feeds, 0);
   const savedBytes = async () =>
     (await db.query<{ bytes: number }>(
       "SELECT bytes::int AS bytes FROM capture_storage WHERE owner_id = $1",

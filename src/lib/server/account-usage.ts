@@ -1,18 +1,14 @@
 import { database } from "./db.ts";
+import { libraryQuery } from "./library-db.ts";
 
-export async function accountUsage() {
-  const { rows } = await database().query<{
-    id: string;
-    name: string;
-    role: "admin" | "member";
-    disabled_at: Date | null;
-    deletion_scheduled_at: Date | null;
-    bookmarks: number;
-    feeds: number;
-    feed_bytes: number;
-    bytes: number;
-  }>(
-    `WITH live_bookmarks AS (
+export interface StorageUsage {
+  bookmarks: number;
+  feeds: number;
+  feed_bytes: number;
+  bytes: number;
+}
+
+const storageTotals = `WITH live_bookmarks AS (
        SELECT * FROM bookmarks
        WHERE trashed_at IS NULL OR trashed_at > now() - interval '24 hours'
      ), bookmark_usage AS (
@@ -40,19 +36,44 @@ export async function accountUsage() {
        SELECT f.owner_id, sum(pg_column_size(i)) AS bytes
        FROM feed_items AS i JOIN feed_subscriptions AS f ON f.id = i.feed_id
        GROUP BY f.owner_id
-     )
-     SELECT u.id, u.name, u.role, u.disabled_at, u.deletion_scheduled_at,
+     )`;
+
+const storageColumns = `
        coalesce(b.bookmarks, 0)::int AS bookmarks,
        coalesce(f.feeds, 0)::int AS feeds,
        (coalesce(f.bytes, 0) + coalesce(i.bytes, 0))::float8 AS feed_bytes,
-       (coalesce(b.bytes, 0) + coalesce(v.bytes, 0) + coalesce(p.bytes, 0))::float8 AS bytes
-     FROM app_users AS u
+       (coalesce(b.bytes, 0) + coalesce(v.bytes, 0) + coalesce(p.bytes, 0))::float8 AS bytes`;
+
+const storageJoins = `
      LEFT JOIN bookmark_usage AS b ON b.owner_id = u.id
      LEFT JOIN version_usage AS v ON v.owner_id = u.id
      LEFT JOIN passage_usage AS p ON p.owner_id = u.id
      LEFT JOIN feed_usage AS f ON f.owner_id = u.id
-     LEFT JOIN feed_item_usage AS i ON i.owner_id = u.id
+     LEFT JOIN feed_item_usage AS i ON i.owner_id = u.id`;
+
+export async function accountUsage() {
+  const { rows } = await database().query<
+    StorageUsage & {
+      id: string;
+      name: string;
+      role: "admin" | "member";
+      disabled_at: Date | null;
+      deletion_scheduled_at: Date | null;
+    }
+  >(
+    `${storageTotals}
+     SELECT u.id, u.name, u.role, u.disabled_at, u.deletion_scheduled_at, ${storageColumns}
+     FROM app_users AS u ${storageJoins}
      ORDER BY u.role, u.name, u.id`,
   );
   return rows;
+}
+
+export async function ownStorageUsage() {
+  const { rows: [usage] } = await libraryQuery<StorageUsage>(
+    `${storageTotals}
+     SELECT ${storageColumns}
+     FROM (SELECT library_user_id() AS id) AS u ${storageJoins}`,
+  );
+  return usage;
 }
