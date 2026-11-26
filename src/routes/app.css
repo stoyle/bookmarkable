@@ -298,8 +298,6 @@ input[type="checkbox"]:disabled {
 .app-shell {
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
-  max-width: 1480px;
-  margin: auto;
   min-height: 100svh;
 }
 
@@ -335,8 +333,7 @@ input[type="checkbox"]:disabled {
   align-self: start;
   position: sticky;
   top: 0;
-  min-height: 100svh;
-  max-height: 100svh;
+  height: 100dvh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -2395,8 +2392,7 @@ mark {
   }
   .sidebar {
     position: static;
-    min-height: auto;
-    max-height: none;
+    height: auto;
     padding: 6px 14px;
     overflow: visible;
     border-inline-end: 0;
