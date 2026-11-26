@@ -72,11 +72,24 @@ export function renderLegalMarkdown(encoded?: string) {
   return html.trim() || null;
 }
 
+const renderedDocuments = new Map<
+  typeof legalDocuments[number]["slug"],
+  {
+    encoded: string | undefined;
+    document: { title: string; html: string | null };
+  }
+>();
+
 export function loadLegalDocument(slug: string) {
   const document = legalDocuments.find((entry) => entry.slug === slug);
   if (!document) return null;
-  return {
+  const encoded = env[document.variable];
+  const cached = renderedDocuments.get(document.slug);
+  if (cached && cached.encoded === encoded) return cached.document;
+  const rendered = {
     title: document.title,
-    html: renderLegalMarkdown(env[document.variable]),
+    html: renderLegalMarkdown(encoded),
   };
+  renderedDocuments.set(document.slug, { encoded, document: rendered });
+  return rendered;
 }

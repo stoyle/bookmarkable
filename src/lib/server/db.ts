@@ -3,8 +3,12 @@ import pg from "pg";
 
 let pool: pg.Pool | undefined;
 let exportsPool: pg.Pool | undefined;
+let sessionsPool: pg.Pool | undefined;
 
-function connectPool(max: number, allowExitOnIdle = false) {
+function connectPool(
+  max: number,
+  options: Pick<pg.PoolConfig, "allowExitOnIdle" | "statement_timeout"> = {},
+) {
   if (!env.DATABASE_URL) {
     throw new Error("Set DATABASE_URL before starting Bookmarkable.");
   }
@@ -12,7 +16,7 @@ function connectPool(max: number, allowExitOnIdle = false) {
     connectionString: env.DATABASE_URL,
     max,
     connectionTimeoutMillis: 5000,
-    allowExitOnIdle,
+    ...options,
   });
   pool.on(
     "error",
@@ -27,5 +31,12 @@ export function database() {
 
 // Exports hold a cursor across response chunks, including client backpressure.
 export function exportDatabase() {
-  return exportsPool ??= connectPool(2, true);
+  return exportsPool ??= connectPool(2, { allowExitOnIdle: true });
+}
+
+export function sessionDatabase() {
+  return sessionsPool ??= connectPool(2, {
+    allowExitOnIdle: true,
+    statement_timeout: 2000,
+  });
 }

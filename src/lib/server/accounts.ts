@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { env } from "node:process";
-import { database } from "./db.ts";
+import { database, sessionDatabase } from "./db.ts";
 import { ownerId } from "./library-db.ts";
 
 export function sessionCookie(https: boolean) {
@@ -94,16 +94,29 @@ export function developmentRolePreview(
   return requested === "member" ? "member" : "admin";
 }
 
+export class SessionLookupBusy extends Error {}
+
+const sessionLookups = new Map<string, Promise<Account | undefined>>();
+
 export async function accountFromSession(token?: string) {
   if (!token || !tokenPattern.test(token)) return undefined;
-  const { rows } = await database().query<Account>(
+  const hash = tokenHash(token);
+  const pending = sessionLookups.get(hash);
+  if (pending) return pending;
+  if (sessionLookups.size >= 8) throw new SessionLookupBusy();
+  const lookup = sessionDatabase().query<Account>(
     `SELECT u.id, u.name, u.role, u.onboarding_pending AS "onboardingPending", s.id AS "sessionId",
        s.authenticated_at > now() - interval '5 minutes' AS recent
      FROM app_users AS u JOIN app_sessions AS s ON s.user_id = u.id
      WHERE s.token_hash = $1 AND s.expires_at > now() AND u.disabled_at IS NULL`,
-    [tokenHash(token)],
-  );
-  return rows[0];
+    [hash],
+  ).then(({ rows }) => rows[0]);
+  sessionLookups.set(hash, lookup);
+  try {
+    return await lookup;
+  } finally {
+    sessionLookups.delete(hash);
+  }
 }
 
 export async function developmentAccount(selection: string) {

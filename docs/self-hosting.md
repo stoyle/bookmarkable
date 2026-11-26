@@ -83,6 +83,11 @@ the selected address. See the
 [instance policy settings](../README.md#instance-policies) for publishing your
 own service policies.
 
+Keep the origin private and use ingress rate limits for `POST /auth` and
+`POST /contact`. The application has per-process rate and concurrency limits for
+these routes, and PostgreSQL enforces a per-address limit across replicas.
+Ingress limits can also bound traffic before the app receives request bodies.
+
 ## Backups and upgrades
 
 Keep regular PostgreSQL backups in protected storage outside the app host and

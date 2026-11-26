@@ -17,6 +17,11 @@ import {
 import { database } from "#lib/server/db.ts";
 import { securityEvent } from "#lib/server/security-events.ts";
 import {
+  publicWriteSlot,
+  readPublicRequestText,
+  requestRateLimit,
+} from "#lib/server/public-requests.ts";
+import {
   allowAuthAttempt,
   availableInvitation,
   beginCeremony,
@@ -51,27 +56,49 @@ function failure(status: number, error: string) {
   return Response.json({ error }, { status });
 }
 
-export const POST: RequestHandler = async (
-  { cookies, getClientAddress, locals, request, url },
-) => {
-  const origin = passkeyOrigin(dev, url);
-  if (url.origin !== origin || request.headers.get("origin") !== origin) {
+const isAuthLimited = requestRateLimit(120, 30, 60_000);
+
+export const POST: RequestHandler = async (event) => {
+  const origin = passkeyOrigin(dev, event.url);
+  if (
+    event.url.origin !== origin ||
+    event.request.headers.get("origin") !== origin
+  ) {
     return failure(403, "Open Bookmarkable to sign in.");
   }
+  const address = event.getClientAddress();
+  const release = publicWriteSlot(address);
+  if (!release) return failure(503, "Sign-in is busy. Try again shortly.");
+  try {
+    return await authenticate(event, origin, address);
+  } finally {
+    release();
+  }
+};
 
-  const body = await request.text();
-  if (body.length > 32000) {
-    return failure(413, "The passkey response is too large.");
+async function authenticate(
+  { cookies, locals, request, url }: Parameters<RequestHandler>[0],
+  origin: string,
+  address: string,
+) {
+  const body = await readPublicRequestText(request, 32_000);
+  if ("status" in body) {
+    return failure(
+      body.status,
+      body.status === 413
+        ? "The passkey response is too large."
+        : "The sign-in request timed out. Try again.",
+    );
   }
   let payload: unknown;
   try {
-    payload = JSON.parse(body);
+    payload = JSON.parse(body.text);
   } catch {
     return failure(400, "Invalid sign-in request.");
   }
   const input = requestInput.safeParse(payload);
   if (!input.success) return failure(400, "Invalid sign-in request.");
-  if (!await allowAuthAttempt(getClientAddress())) {
+  if (isAuthLimited(address) || !await allowAuthAttempt(address)) {
     return failure(429, "Try again in a minute.");
   }
 
@@ -149,4 +176,4 @@ export const POST: RequestHandler = async (
     maxAge: ceremonySeconds,
   });
   return Response.json(result.options);
-};
+}

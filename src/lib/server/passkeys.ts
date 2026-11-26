@@ -28,16 +28,16 @@ interface Challenge {
 }
 
 export async function allowAuthAttempt(address: string) {
-  const { rows } = await database().query<{ requests: number }>(
+  const { rowCount } = await database().query(
     `INSERT INTO app_auth_limits (key, requests, resets_at)
      VALUES ($1, 1, now() + interval '1 minute')
      ON CONFLICT (key) DO UPDATE SET
        requests = CASE WHEN app_auth_limits.resets_at <= now() THEN 1 ELSE app_auth_limits.requests + 1 END,
        resets_at = CASE WHEN app_auth_limits.resets_at <= now() THEN excluded.resets_at ELSE app_auth_limits.resets_at END
-     RETURNING requests`,
+     WHERE app_auth_limits.resets_at <= now() OR app_auth_limits.requests < 30`,
     [tokenHash(address)],
   );
-  return rows[0].requests <= 30;
+  return rowCount === 1;
 }
 
 export async function availableInvitation(inviteHash: string) {

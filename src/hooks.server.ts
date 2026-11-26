@@ -20,6 +20,7 @@ import {
   expireAuthData,
   registerSetupInvite,
   sessionCookie,
+  SessionLookupBusy,
 } from "#lib/server/accounts.ts";
 import { withLibrary } from "#lib/server/library-db.ts";
 import {
@@ -119,11 +120,20 @@ export const handle: Handle = async ({ event, resolve }) => {
       event.route.id === "/share/[token]"));
   let account;
   if (!standalonePage) {
-    const session = await accountFromSession(
-      event.cookies.get(
-        sessionCookie(accountCookieOptions(dev, event.url).secure),
-      ),
-    );
+    let session;
+    try {
+      session = await accountFromSession(
+        event.cookies.get(
+          sessionCookie(accountCookieOptions(dev, event.url).secure),
+        ),
+      );
+    } catch (error) {
+      if (!(error instanceof SessionLookupBusy)) throw error;
+      return new Response("Bookmarkable is busy. Try again shortly.", {
+        status: 503,
+        headers: { "Cache-Control": "private, no-store", "Retry-After": "1" },
+      });
+    }
     const selection = developmentUserForRequest(
       dev,
       event.url,

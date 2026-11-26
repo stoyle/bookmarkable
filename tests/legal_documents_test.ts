@@ -50,7 +50,14 @@ Deno.test("known missing policies have a placeholder and unknown slugs do not", 
       html: null,
     });
     Deno.env.set("LEGAL_COOKIES", encoded("Cookie text."));
-    assert.equal(loadLegalDocument("cookies")?.html, "<p>Cookie text.</p>");
+    const rendered = loadLegalDocument("cookies");
+    assert.equal(rendered?.html, "<p>Cookie text.</p>");
+    assert.equal(loadLegalDocument("cookies"), rendered);
+    Deno.env.set("LEGAL_COOKIES", encoded("Updated cookie text."));
+    assert.equal(
+      loadLegalDocument("cookies")?.html,
+      "<p>Updated cookie text.</p>",
+    );
   } finally {
     if (original === undefined) Deno.env.delete("LEGAL_COOKIES");
     else Deno.env.set("LEGAL_COOKIES", original);

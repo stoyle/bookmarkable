@@ -25,7 +25,7 @@ import {
   importCaptureStatus,
   setImportCapturePaused,
 } from "../src/lib/server/capture-queue.ts";
-import { database } from "../src/lib/server/db.ts";
+import { database, sessionDatabase } from "../src/lib/server/db.ts";
 import {
   libraryQuery,
   ownerId,
@@ -33,6 +33,7 @@ import {
 } from "../src/lib/server/library-db.ts";
 import { libraryExport } from "../src/lib/server/library-export.ts";
 import {
+  allowAuthAttempt,
   availableInvitation,
   beginCeremony,
   finishCeremony,
@@ -138,6 +139,23 @@ async function fixtureSession(userId: string, lifetime = "30 days") {
 }
 
 try {
+  const address = "192.0.2.31";
+  const attempts = await Promise.all(
+    Array.from({ length: 32 }, () => allowAuthAttempt(address)),
+  );
+  assert.equal(attempts.filter(Boolean).length, 30);
+  const limitKey = tokenHash(address);
+  const { rows: [limit] } = await db.query<{ requests: number }>(
+    "SELECT requests FROM app_auth_limits WHERE key = $1",
+    [limitKey],
+  );
+  assert.equal(limit.requests, 30);
+  await db.query(
+    "UPDATE app_auth_limits SET resets_at = now() WHERE key = $1",
+    [limitKey],
+  );
+  assert.equal(await allowAuthAttempt(address), true);
+
   const setup = secretToken();
   Deno.env.set("BOOKMARKABLE_SETUP_TOKEN", setup);
   await registerSetupInvite();
@@ -480,5 +498,5 @@ try {
     undefined,
   );
 } finally {
-  await db.end();
+  await Promise.all([db.end(), sessionDatabase().end()]);
 }
