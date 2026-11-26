@@ -7,8 +7,9 @@ Deno.test("palette keeps matching destinations ahead of the library search", () 
   assert.ok(initial.some(({ href }) => href === "/library#search"));
   assert.deepEqual(
     paletteCommands("  OPML  ", false).map(({ href }) => href),
-    ["/export", "/library?q=OPML"],
+    ["/import", "/export", "/library?q=OPML"],
   );
+  assert.equal(paletteCommands("import bookmarks", false)[0].label, "Import");
   assert.equal(paletteCommands("rss folders", false)[0].href, "/feeds/manage");
   assert.equal(paletteCommands("starred", false)[0].href, "/starred");
 });

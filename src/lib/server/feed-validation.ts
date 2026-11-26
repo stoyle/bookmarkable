@@ -1,6 +1,9 @@
 import { discoverFeedLinks, parseFeed } from "./feed-format.ts";
 import type { NewFeedSubscription } from "./feed-subscriptions.ts";
 import { fetchPublicFeed, PublicDownloadError } from "./public-url.ts";
+import { requestSlots } from "./request-slots.ts";
+
+export const feedValidationSlot = requestSlots(2);
 
 const invalidFeed = "The source did not return a readable RSS or Atom feed.";
 

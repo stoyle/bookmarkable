@@ -157,24 +157,24 @@ progress, saved searches, saved article HTML and metadata, and passages. Items
 still in Trash are included. Publisher assets are referenced by URL.
 
 **Feeds** follows RSS and Atom in a separate inbox with its own read state. Add
-a feed URL or import an OPML subscription list from **Feed options**. The inbox
-opens on **Unread**. While Bookmarkable is open in a visible tab, due feeds
-refresh roughly every 15 minutes. The inbox shows the latest check and lists
-individual check times and failures. Check due feeds from the inbox, or open one
-feed to refresh it manually. Failed feeds have a Retry button. Individual checks
-are at least two minutes apart. Opening an item shows the feed text and marks it
-read. Choose **Load full article**, press **F**, or pick a reader mode to fetch
-the publisher’s article. **Save to Read later** and **Add to Library** both save
-the linked article as a bookmark. The first also adds it to your reading queue.
-Each feed keeps up to 500 of its most recent items. Feed checks remove items
-that have been marked read for at least 30 days. Saved bookmarks stay in your
-library independently of feed history.
+a feed URL from **Feed options** or import an OPML subscription list from
+**Import**. The inbox opens on **Unread**. While Bookmarkable is open in a
+visible tab, due feeds refresh roughly every 15 minutes. The inbox shows the
+latest check and lists individual check times and failures. Check due feeds from
+the inbox, or open one feed to refresh it manually. Failed feeds have a Retry
+button. Individual checks are at least two minutes apart. Opening an item shows
+the feed text and marks it read. Choose **Load full article**, press **F**, or
+pick a reader mode to fetch the publisher’s article. **Save to Read later** and
+**Add to Library** both save the linked article as a bookmark. The first also
+adds it to your reading queue. Each feed keeps up to 500 of its most recent
+items. Feed checks remove items that have been marked read for at least 30 days.
+Saved bookmarks stay in your library independently of feed history.
 
-**Import bookmarks** previews Pinboard JSON or XML, browser bookmark HTML, and
-plain URL lists. In Pinboard, choose **Settings → Backup → JSON** to preserve
-titles, notes, tags, saved dates, and the Read later flag. For browser
-bookmarks, export an HTML file from your browser's bookmark manager. Each
-containing folder adds a tag, and the import preview shows the tags on its
+The **Bookmarks** section of **Import** previews Pinboard JSON or XML, browser
+bookmark HTML, and plain URL lists. In Pinboard, choose **Settings → Backup →
+JSON** to preserve titles, notes, tags, saved dates, and the Read later flag.
+For browser bookmarks, export an HTML file from your browser's bookmark manager.
+Each containing folder adds a tag, and the import preview shows the tags on its
 sample bookmarks. Links without a reading status go straight to the library by
 default. An import adds new links and leaves existing bookmarks alone.
 

@@ -40,6 +40,7 @@ import { POST as openFeedDocument } from "../src/routes/feeds/read/[id]/document
 
 import { actions as manageFeeds } from "../src/routes/(library)/feeds/manage/+page.server.ts";
 import { actions as feedActions } from "../src/routes/(library)/feeds/+page.server.ts";
+import { actions as importActions } from "../src/routes/(library)/import/+page.server.ts";
 
 import { actions as hideRuleActions } from "../src/routes/(library)/feeds/rules/+page.server.ts";
 
@@ -638,6 +639,26 @@ try {
     assert.ok(await findBookmark(direct.id));
     assert.equal((await findBookmark(queued.id))?.added_feed_title, "Example");
     assert.ok(await subscribeToFeed(feedUrl));
+    const importForm = new FormData();
+    importForm.set(
+      "file",
+      new File([
+        `<opml version="2.0"><body><outline type="rss" xmlUrl="${feedUrl}" /></body></opml>`,
+      ], "subscriptions.opml"),
+    );
+    const result = await importActions.importOpml(
+      {
+        request: new Request("http://localhost/import?/importOpml", {
+          method: "POST",
+          body: importForm,
+        }),
+        locals: { account: { id: subscriber } },
+      } as Parameters<typeof importActions.importOpml>[0],
+    );
+    assert.deepEqual(result, {
+      message: "Imported 0 feeds. Skipped 1 already followed or repeated.",
+      issues: [],
+    });
     const imported = await subscribeToFeeds([
       { url: feedUrl, title: "Do not overwrite", folder: "Skipped folder" },
       ...Array.from({ length: 50 }, (_, index) => ({

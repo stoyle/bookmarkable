@@ -85,7 +85,7 @@ const sidebarGroups = [
       { href: "/saved-searches", label: "Saved searches", icon: "search" },
       { href: "/tags", label: "Tags", icon: "tag" },
       { href: "/health", label: "Library health", icon: "health" },
-      { href: "/import", label: "Import bookmarks", icon: "upload" },
+      { href: "/import", label: "Import", icon: "upload" },
       { href: "/export", label: "Export library", icon: "download" },
       { href: "/capture/iphone", label: "Save from iPhone", icon: "phone" },
     ],

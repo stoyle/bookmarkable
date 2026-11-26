@@ -15,7 +15,6 @@ import {
 } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
 import { getFeedRefresh } from "#lib/feed-refresh-context.ts";
-import { opmlFileAccept, opmlFileError } from "#lib/import-file.ts";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
 import ListActionFeedback from "#lib/ListActionFeedback.svelte";
 import { listAction } from "#lib/list-action.ts";
@@ -26,14 +25,6 @@ import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import { readerUrl } from "#lib/library-url.ts";
 import { listRowTop, restoreListRow } from "#lib/library-return.ts";
 import type { PageProps } from "./$types";
-
-let opmlError = $state("");
-
-function checkOpml(input: HTMLInputElement) {
-  const file = input.files?.[0];
-  opmlError = file ? opmlFileError(file)?.message ?? "" : "";
-  input.setCustomValidity(opmlError);
-}
 
 let { data, form }: PageProps = $props();
 const itemAction = listAction("item");
@@ -126,24 +117,16 @@ let validating = $state(false);
 let items: HTMLUListElement | undefined = $state();
 let feedMenu = $state<HTMLDetailsElement>();
 let bulkMenu = $state<HTMLDetailsElement>();
-let setup = $state<"add" | "opml" | "closed">();
-let panel = $derived(
-  setup ??
-    (form?.opml
-      ? "opml"
-      : form?.add || !data.subscriptions.length
-      ? "add"
-      : "closed"),
-);
+let setup = $state<boolean>();
+let adding = $derived(setup ?? (form?.add || !data.subscriptions.length));
 function closeFeedOptions() {
   if (!feedMenu) return;
   feedMenu.open = false;
   feedMenu.querySelector("summary")?.focus();
 }
 
-function toggleSetup(next: "add" | "opml") {
-  if (next === "opml") opmlError = "";
-  setup = panel === next ? "closed" : next;
+function toggleSetup() {
+  setup = !adding;
   closeFeedOptions();
 }
 
@@ -291,16 +274,14 @@ function rememberPosition(
       <details class="feed-menu" bind:this={feedMenu} use:dismissiblePopup>
         <summary class="button quiet"><Icon name="more" size={16} /> Feed options</summary>
         <div class="feed-menu-panel">
-          <button type="button" class="button quiet" aria-expanded={panel === "add"} aria-controls="feed-subscribe"
-            onclick={() => toggleSetup("add")}><Icon name="plus" size={16} /> Add feed</button>
+          <button type="button" class="button quiet" aria-expanded={adding} aria-controls="feed-subscribe"
+            onclick={toggleSetup}><Icon name="plus" size={16} /> Add feed</button>
           <a class="button quiet" href="/feeds/manage">Manage feeds</a>
           <a class="button quiet" href="/feeds/rules?new=1">Create hide rule</a>
           <a class="button quiet" href="/feeds/rules">Manage hide rules</a>
           {#if !data.hidden}
             <a class="button quiet" href={filtersUrl({ ...filters, status: "all" }, 1, data.feed, data.folder, data.topic, true)}>Hidden items</a>
           {/if}
-          <button type="button" class="button quiet" aria-expanded={panel === "opml"} aria-controls="feed-opml"
-            onclick={() => toggleSetup("opml")}><Icon name="upload" size={16} /> Import OPML</button>
           <form method="POST" action={action("unreadBadge")} use:enhance>
             <button class="button quiet" name="badge" value={data.showUnreadBadge ? "off" : "on"}
               aria-pressed={data.showUnreadBadge}>
@@ -336,7 +317,7 @@ function rememberPosition(
     </div>
   </header>
 
-  {#if panel === "add"}
+  {#if adding}
     <form id="feed-subscribe" class="feed-subscribe" method="POST" action={action("subscribe")} onsubmit={() => validating = true}>
       <label for="feed-url">Feed or website URL</label>
       <div class="utility-nav">
@@ -359,30 +340,7 @@ function rememberPosition(
       </ul>
     {/if}
   {/if}
-  {#if panel === "opml"}
-    <form id="feed-opml" class="feed-subscribe" method="POST" enctype="multipart/form-data" action={action("importOpml")} onsubmit={() => validating = true}>
-      <label for="opml-file">OPML file from another feed reader</label>
-      <div class="utility-nav">
-        <input id="opml-file" name="file" type="file" accept={opmlFileAccept} required
-          aria-invalid={opmlError ? "true" : undefined}
-          aria-describedby={opmlError ? "opml-file-hint opml-file-error" : "opml-file-hint"}
-          onchange={(event) => checkOpml(event.currentTarget)}>
-        <button class="button primary">{validating ? "Checking feeds…" : "Import feeds"}</button>
-      </div>
-      <small id="opml-file-hint">.opml or .xml, up to 512 KiB</small>
-      {#if opmlError}<p class="status failure" id="opml-file-error" role="alert">{opmlError}</p>{/if}
-    </form>
-  {/if}
-
   <ListActionFeedback result={form} />
-
-  {#if form?.issues?.length}
-    <ul class="feed-choices">
-      {#each form.issues as issue (issue.url)}
-        <li><strong>{issue.title || issue.url}</strong><br>{issue.error}</li>
-      {/each}
-    </ul>
-  {/if}
 
   {#if data.subscriptions.length || data.folders.length}
     <div class="feed-controls utility-nav">

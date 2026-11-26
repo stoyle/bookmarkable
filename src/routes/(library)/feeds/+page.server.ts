@@ -1,9 +1,7 @@
 import { keepFeedItemVisible } from "#lib/server/feed-hide-rules.ts";
-import { Buffer } from "node:buffer";
 import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
-import { opmlFileError } from "#lib/import-file.ts";
 import {
   readFeedFilters,
   readFeedTopic,
@@ -15,23 +13,20 @@ import {
   showFeedUnreadBadge,
 } from "#lib/server/feed-preferences.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
-import { parseOpml } from "#lib/server/feed-format.ts";
 import {
+  feedValidationSlot,
   validateFeed,
-  validateOpmlFeeds,
 } from "#lib/server/feed-validation.ts";
 import {
   preferredReaderAssets,
   preferredTrackerFiltering,
   saveReaderPreferences,
 } from "#lib/server/reader-assets.ts";
-import { requestSlots } from "#lib/server/request-slots.ts";
 import { subscriptionUrl } from "#lib/server/feed-subscriptions.ts";
 import {
   feedInbox,
   feedRefreshSlot,
   feedSubscriptionLimit,
-  followedFeedUrls,
   markAllFeedItemsRead,
   refreshDueFeeds,
   subscribeToFeeds,
@@ -95,8 +90,6 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     trackerFiltering: preferredTrackerFiltering(cookies),
   };
 };
-
-const validationSlot = requestSlots(2);
 
 export const actions: Actions = {
   visibility: async ({ request }) => {
@@ -244,7 +237,7 @@ export const actions: Actions = {
     if (!locals.account) {
       return fail(401, { error: "Sign in to follow feeds.", add: true });
     }
-    const release = validationSlot(locals.account.id);
+    const release = feedValidationSlot(locals.account.id);
     if (!release) {
       return fail(429, {
         error: "Feed verification is busy. Try again shortly.",
@@ -279,74 +272,6 @@ export const actions: Actions = {
       });
     }
     redirect(303, `/feeds?feed=${id}`);
-  },
-  importOpml: async ({ request, locals }) => {
-    const files = (await request.formData().catch(() => null))?.getAll("file");
-    const file = files?.[0];
-    if (files?.length !== 1 || !(file instanceof File)) {
-      return fail(400, { error: "Choose one OPML file.", opml: true });
-    }
-    const invalid = opmlFileError(file);
-    if (invalid) {
-      return fail(invalid.status, { error: invalid.message, opml: true });
-    }
-    let list;
-    try {
-      list = parseOpml(Buffer.from(await file.arrayBuffer()));
-    } catch {
-      return fail(400, { error: "Could not read this OPML file.", opml: true });
-    }
-    if (!list.feeds.length) {
-      return fail(400, {
-        error: "The OPML file contains no valid feed URLs.",
-        opml: true,
-      });
-    }
-    if (!locals.account) {
-      return fail(401, { error: "Sign in to follow feeds.", opml: true });
-    }
-    const known = await followedFeedUrls();
-    const fresh = list.feeds.filter(({ url }) => !known.has(url));
-    const slots = Math.max(0, feedSubscriptionLimit - known.size);
-    const release = validationSlot(locals.account.id);
-    if (!release) {
-      return fail(429, {
-        error: "Feed verification is busy. Try again shortly.",
-        opml: true,
-      });
-    }
-    let validation;
-    try {
-      validation = await validateOpmlFeeds(
-        fresh,
-        AbortSignal.any([request.signal, AbortSignal.timeout(40_000)]),
-        slots,
-      );
-    } finally {
-      release();
-    }
-    const { verified, issues, unchecked } = validation;
-    const { inserted, existing, overLimit } = await subscribeToFeeds(verified);
-    const duplicates = existing + list.repeated + list.feeds.length -
-      fresh.length;
-    const timeLimit = verified.length < slots ? unchecked : 0;
-    const full = overLimit + unchecked - timeLimit;
-    const skipped = [
-      duplicates ? `${duplicates} already followed or repeated` : "",
-      list.invalid ? `${list.invalid} with invalid URLs` : "",
-      issues.length ? `${issues.length} could not be verified` : "",
-      timeLimit ? `${timeLimit} not checked before verification timed out` : "",
-      full ? `${full} over the ${feedSubscriptionLimit}-feed limit` : "",
-    ].filter(Boolean);
-    return {
-      message:
-        `Imported ${inserted.length} ${
-          inserted.length === 1 ? "feed" : "feeds"
-        }.` +
-        (skipped.length ? ` Skipped ${skipped.join(", ")}.` : ""),
-      issues,
-      opml: true,
-    };
   },
   unsubscribe: async ({ request }) => {
     const id = bookmarkId.safeParse((await request.formData()).get("feed"));

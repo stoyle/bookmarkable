@@ -34,7 +34,7 @@ const destinations = [
   { label: "Capture queue", href: "/capture/queue", terms: "downloads jobs" },
   { label: "Tags", href: "/tags", terms: "labels" },
   { label: "Library health", href: "/health", terms: "links problems" },
-  { label: "Import bookmarks", href: "/import", terms: "upload" },
+  { label: "Import", href: "/import", terms: "upload bookmarks feeds opml" },
   { label: "Export library", href: "/export", terms: "download opml backup" },
   { label: "Account", href: "/account", terms: "settings sessions passkeys" },
 ];
