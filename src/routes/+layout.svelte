@@ -1,7 +1,7 @@
 <script lang="ts">
-import { navigating, page } from "$app/state";
+import { navigating, page, updated } from "$app/state";
 import CommandPalette from "#lib/CommandPalette.svelte";
-import { invalidate } from "$app/navigation";
+import { afterNavigate, invalidate } from "$app/navigation";
 import { onMount } from "svelte";
 import { brandFavicon } from "#lib/brand-mark.ts";
 import { backgroundInvalidation } from "#lib/background-invalidation.ts";
@@ -28,6 +28,11 @@ const background = backgroundInvalidation(
   () => Boolean(navigating.to) || document.hidden,
   (resources) => void invalidate((url) => resources.has(url.href), true),
 );
+
+afterNavigate(({ type }) => {
+  // Reload the destination after SvelteKit has committed its history entry.
+  if (type !== "enter" && updated.current) location.reload();
+});
 
 $effect(() => {
   if (!signedIn) background.clear();
