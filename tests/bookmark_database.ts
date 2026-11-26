@@ -208,6 +208,7 @@ try {
     notes: "Nedenfor finner du blåbær og multer.",
   });
   assert.equal((await findBookmark(oldest.id))?.title, "Norske skogsbær");
+  assert.equal((await findBookmark(oldest.id))?.added_via, "link");
   const editTags = (id: string, tags: string) =>
     libraryActions.tags(
       {
@@ -453,6 +454,10 @@ try {
     "2012-04-01T20:10:00.000Z",
   );
   assert.equal(results.bookmarks[0].capture_state, "live");
+  const importedBookmark = await findBookmark(results.bookmarks[0].id);
+  assert.equal(importedBookmark?.added_via, "import");
+  assert.ok(importedBookmark?.imported_at instanceof Date);
+  assert.ok(importedBookmark.imported_at > importedBookmark.saved_at);
   assert.equal(results.bookmarks[0].import_capture, false);
   assert.equal(await hasImportCaptureWork(), false);
   assert.equal(await claimCapture(), undefined);

@@ -1602,7 +1602,26 @@ $effect(() => {
     {#if bookmark.trashed_at}
       <span>In Trash</span>
     {/if}
-    <span>Added <time datetime={bookmark.saved_at.toISOString()}>{date.format(bookmark.saved_at)}</time></span>
+    {#if bookmark.imported_at}
+      <span>Imported <time datetime={bookmark.imported_at.toISOString()}>{dateTime.format(bookmark.imported_at)} UTC</time></span>
+      {#if bookmark.saved_at.getTime() !== bookmark.imported_at.getTime()}
+        <span>Originally saved <time datetime={bookmark.saved_at.toISOString()}>{dateTime.format(bookmark.saved_at)} UTC</time></span>
+      {/if}
+    {:else}
+      <span>Added <time datetime={bookmark.saved_at.toISOString()}>{dateTime.format(bookmark.saved_at)} UTC</time></span>
+      {#if bookmark.added_via === "feed"}
+        <span>From feed · {bookmark.added_feed_title}</span>
+      {:else if bookmark.added_via === "bookmarklet"}
+        <span>Saved with the browser bookmarklet</span>
+      {:else if bookmark.added_via === "iphone"}
+        <span>Saved with the iPhone Share shortcut</span>
+      {:else if bookmark.added_via === "link"}
+        <span>Saved from a pasted link</span>
+      {/if}
+      {#if bookmark.added_device}
+        <span>{bookmark.added_device === "mobile" ? "Mobile" : "Desktop"}</span>
+      {/if}
+    {/if}
     {#if bookmark.last_checked_at}
       <span title={bookmark.last_checked_at.toISOString()}>
         Checked <time datetime={bookmark.last_checked_at.toISOString()}>{dateTime.format(bookmark.last_checked_at)} UTC</time>

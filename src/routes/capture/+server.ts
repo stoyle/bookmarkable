@@ -3,7 +3,7 @@ import {
   isBookmarkCapError,
 } from "#lib/server/bookmark-cap.ts";
 import { captureInput } from "#lib/bookmark-input.ts";
-import { saveBookmark } from "#lib/server/bookmarks.ts";
+import { bookmarkDevice, saveBookmark } from "#lib/server/bookmarks.ts";
 import { saveHighlight } from "#lib/server/highlights.ts";
 import type { RequestHandler } from "./$types";
 
@@ -34,7 +34,13 @@ export const POST: RequestHandler = async ({ request, url }) => {
   }
 
   try {
-    const bookmark = await saveBookmark(result.data);
+    const bookmark = await saveBookmark({
+      ...result.data,
+      origin: { kind: result.data.via ?? "bookmarklet" },
+      device: result.data.via === "iphone"
+        ? "mobile"
+        : bookmarkDevice(request.headers),
+    });
     const passageSaved = result.data.quote &&
       await saveHighlight(bookmark.id, result.data.quote);
     return Response.json({

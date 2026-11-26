@@ -6,6 +6,23 @@ import {
   captureFragment,
   shareCapturePrefix,
 } from "../src/lib/capture-link.ts";
+import { bookmarkDevice } from "../src/lib/server/bookmarks.ts";
+
+Deno.test("bookmark device records only a recognized desktop or mobile category", () => {
+  assert.equal(
+    bookmarkDevice(new Headers({ "user-agent": "Mozilla/5.0 (Macintosh)" })),
+    "desktop",
+  );
+  assert.equal(
+    bookmarkDevice(new Headers({ "user-agent": "Mozilla/5.0 (iPhone)" })),
+    "mobile",
+  );
+  assert.equal(
+    bookmarkDevice(new Headers({ "sec-ch-ua-mobile": "?1" })),
+    "mobile",
+  );
+  assert.equal(bookmarkDevice(new Headers()), null);
+});
 
 Deno.test("iPhone capture keeps the full URL", () => {
   const url = "https://example.org/story?q=a%26b&lang=nb#two+two";
@@ -18,6 +35,7 @@ Deno.test("iPhone capture keeps the full URL", () => {
   const capture = captureFragment(handoff.hash);
   assert.equal(capture.sameTab, false);
   assert.equal(capture.input.data?.url, url);
+  assert.equal(capture.input.data?.via, "iphone");
   assert.equal(captureFragment("#share=%").input.success, false);
   assert.equal(
     captureFragment("#share=javascript%3Aalert%281%29").input.success,

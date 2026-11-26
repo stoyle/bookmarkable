@@ -88,7 +88,10 @@ export const bulkInput = z.object({
 const passageText = z.string().max(2000, "Select up to 2,000 characters.")
   .refine((text) => text.trim() && !text.includes("\0"), "Select a passage.");
 
-export const captureInput = saveInput.extend({ quote: passageText.optional() });
+export const captureInput = saveInput.extend({
+  quote: passageText.optional(),
+  via: z.enum(["bookmarklet", "iphone"]).optional(),
+});
 
 const passageAnchor = z.object({
   start: z.number().int().min(0).max(2_147_483_647),

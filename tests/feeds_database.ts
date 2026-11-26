@@ -602,8 +602,23 @@ try {
     );
     const direct = await saveBookmark({ url: article, readLater: false });
     assert.ok((await findBookmark(direct.id))?.read_at);
+    const saved = await feedActions.save(
+      {
+        request: new Request("http://localhost/feeds?/save", {
+          method: "POST",
+          headers: { "sec-ch-ua-mobile": "?1" },
+          body: new URLSearchParams({ item: other.id, destination: "queue" }),
+        }),
+      } as Parameters<typeof feedActions.save>[0],
+    );
+    assert.deepEqual(saved, { message: "Saved to Read later." });
     const queued = await saveBookmark({ url: secondArticle });
-    assert.equal((await findBookmark(queued.id))?.read_at, null);
+    assert.equal(queued.created, false);
+    const savedFromFeed = await findBookmark(queued.id);
+    assert.equal(savedFromFeed?.read_at, null);
+    assert.equal(savedFromFeed?.added_via, "feed");
+    assert.equal(savedFromFeed?.added_feed_title, "Example");
+    assert.equal(savedFromFeed?.added_device, "mobile");
     const { rows } = await database().query(
       "SELECT bookmark_id FROM jobs WHERE type = 'article_capture' AND bookmark_id IN ($1, $2)",
       [direct.id, queued.id],
@@ -621,6 +636,7 @@ try {
     assert.equal(afterRemoval?.feeds, 0);
     assert.equal(afterRemoval?.feed_bytes, 0);
     assert.ok(await findBookmark(direct.id));
+    assert.equal((await findBookmark(queued.id))?.added_feed_title, "Example");
     assert.ok(await subscribeToFeed(feedUrl));
     const imported = await subscribeToFeeds([
       { url: feedUrl, title: "Do not overwrite", folder: "Skipped folder" },

@@ -4,7 +4,7 @@ import {
   bookmarkCapMessage,
   isBookmarkCapError,
 } from "#lib/server/bookmark-cap.ts";
-import { saveBookmark } from "#lib/server/bookmarks.ts";
+import { bookmarkDevice, saveBookmark } from "#lib/server/bookmarks.ts";
 import { findFeedItem, markFeedItem } from "./feeds.ts";
 
 export const feedItemActions = {
@@ -34,6 +34,11 @@ export const feedItemActions = {
         url: item.url,
         title: item.title,
         readLater: destination === "queue",
+        device: bookmarkDevice(request.headers),
+        origin: {
+          kind: "feed",
+          title: item.feed_title || new URL(item.feed_url).hostname,
+        },
       });
       return { message: bookmark.message };
     } catch (error) {

@@ -43,6 +43,10 @@ interface Bookmark extends
   title_override: string | null;
   byline: string | null;
   notes: string;
+  added_via: BookmarkOrigin["kind"] | "import" | null;
+  added_device: BookmarkDevice | null;
+  added_feed_title: string | null;
+  imported_at: Date | null;
   latest_version: number | null;
   last_checked_at: Date | null;
   last_check_changed: boolean | null;
@@ -62,12 +66,36 @@ export function bookmarkDigest(url: string) {
   return createHash("sha256").update(url).digest();
 }
 
+type BookmarkOrigin =
+  | { kind: "link" | "bookmarklet" | "iphone" }
+  | { kind: "feed"; title: string };
+
+type BookmarkDevice = "desktop" | "mobile";
+
+export function bookmarkDevice(headers: Headers): BookmarkDevice | null {
+  const agent = headers.get("user-agent") ?? "";
+  if (
+    headers.get("sec-ch-ua-mobile") === "?1" ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(agent)
+  ) return "mobile";
+  return /Macintosh|Windows|X11|CrOS/i.test(agent) ? "desktop" : null;
+}
+
 export async function saveBookmark(
-  { url, title, tags = [], readLater = true }: {
+  {
+    url,
+    title,
+    tags = [],
+    readLater = true,
+    origin = { kind: "link" },
+    device,
+  }: {
     url: string;
     title?: string;
     tags?: string[];
     readLater?: boolean;
+    origin?: BookmarkOrigin;
+    device?: BookmarkDevice | null;
   },
 ) {
   const domain = new URL(url).hostname;
@@ -79,10 +107,20 @@ export async function saveBookmark(
   // Emptying Trash can remove a conflicting row between the insert and lookup.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const saved = await libraryQuery<{ id: string }>(
-      `INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at)
-       VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN NULL ELSE now() END)
+      `INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at, added_via, added_feed_title, added_device)
+       VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN NULL ELSE now() END, $7, $8, $9)
        ON CONFLICT (owner_id, url_digest) DO NOTHING RETURNING id`,
-      [url, digest, domain, title || url, tags, readLater],
+      [
+        url,
+        digest,
+        domain,
+        title || url,
+        tags,
+        readLater,
+        origin.kind,
+        origin.kind === "feed" ? origin.title : null,
+        device ?? null,
+      ],
     );
     if (saved.rows[0]) {
       return {
@@ -287,6 +325,7 @@ export async function findBookmark(id: string) {
       coalesce(byline, link_metadata->>'byline') AS byline, ${bookmarkExcerpt} AS excerpt,
       link_metadata->>'publisher' AS publisher, md5(${bookmarkThumbnail}) AS thumbnail_key, notes, tags,
       saved_at, read_at, starred, capture_state, import_capture, trashed_at,
+      added_via, added_feed_title, added_device, imported_at,
       latest_version, last_checked_at, last_check_changed
      FROM bookmarks WHERE id = $1
        AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`,

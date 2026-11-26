@@ -71,7 +71,7 @@ Deno.test("iPhone capture saves automatically and closes after success", async (
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
     try {
       await settle();
-      assert.deepEqual(requests, [{ url }]);
+      assert.deepEqual(requests, [{ url, via: "iphone" }]);
       assert.equal(
         target.querySelector("h1")?.textContent,
         "Could not save this page.",
@@ -82,7 +82,10 @@ Deno.test("iPhone capture saves automatically and closes after success", async (
       assert.equal(retry.textContent, "Try again");
       retry.click();
       await settle();
-      assert.deepEqual(requests, [{ url }, { url }]);
+      assert.deepEqual(requests, [{ url, via: "iphone" }, {
+        url,
+        via: "iphone",
+      }]);
       assert.equal(closes, 1);
     } finally {
       await unmount(instance);

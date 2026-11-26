@@ -26,7 +26,8 @@ const sections = {
     // Keep the retired field nullable in existing version 1 exports.
     rows: `SELECT id, url, domain, title, title_override, byline, excerpt,
       notes, tags, saved_at, read_at, starred, NULL::timestamptz AS archived_at, trashed_at, capture_state,
-      latest_version, last_checked_at, last_check_changed, thumbnail_url, link_metadata
+      latest_version, last_checked_at, last_check_changed, thumbnail_url, link_metadata,
+      added_via, added_feed_title, added_device, imported_at
     FROM bookmarks AS b WHERE ${inExport}`,
     order: "ORDER BY saved_at, id",
   },

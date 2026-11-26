@@ -56,6 +56,7 @@ SQL
 psql_in_container -d "$legacy" < scripts/adopt-dbmate.sql
 migrate_database "$legacy"
 test "$(psql_in_container -d "$legacy" -c "SELECT title FROM bookmarks")" = "Existing bookmark"
+test "$(psql_in_container -d "$legacy" -c "SELECT added_via IS NULL AND added_device IS NULL AND imported_at IS NULL FROM bookmarks")" = t
 test "$(psql_in_container -d "$legacy" -c "SELECT starred FROM bookmarks")" = f
 test "$(psql_in_container -d "$legacy" -c "SELECT latest_version FROM bookmarks")" = 2
 test "$(psql_in_container -d "$legacy" -c "SELECT article_html || original_html FROM bookmark_versions WHERE version = 1")" = "<p>Earlier reader</p><p>Earlier layout</p>"

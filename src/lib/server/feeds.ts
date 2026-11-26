@@ -265,8 +265,12 @@ export async function unsubscribeFromFeed(id: string) {
 }
 
 export async function findFeedItem(id: string) {
-  return (await libraryQuery<Pick<Item, "url" | "title">>(
-    "SELECT url, title FROM feed_items WHERE id = $1",
+  return (await libraryQuery<
+    Pick<Item, "url" | "title"> & { feed_title: string; feed_url: string }
+  >(
+    `SELECT i.url, i.title, f.title AS feed_title, f.url AS feed_url
+     FROM feed_items AS i JOIN feed_subscriptions AS f ON f.id = i.feed_id
+     WHERE i.id = $1`,
     [id],
   )).rows[0];
 }

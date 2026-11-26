@@ -23,6 +23,7 @@ import {
   readLibraryFilters,
 } from "#lib/library-url.ts";
 import {
+  bookmarkDevice,
   bulkUpdateBookmarks,
   changeBookmarkLifecycle,
   emptyTrash,
@@ -188,7 +189,10 @@ export const actions: Actions = {
     }
 
     try {
-      const bookmark = await saveBookmark(result.data);
+      const bookmark = await saveBookmark({
+        ...result.data,
+        device: bookmarkDevice(request.headers),
+      });
       return { message: bookmark.message, savedId: bookmark.id };
     } catch (error) {
       if (!isBookmarkCapError(error)) throw error;

@@ -35,7 +35,7 @@ export function captureFragment(fragment: string) {
     }
     return {
       sameTab: false,
-      input: captureInput.safeParse({ url }),
+      input: captureInput.safeParse({ url, via: "iphone" }),
     };
   }
   const params = new URLSearchParams(value);
