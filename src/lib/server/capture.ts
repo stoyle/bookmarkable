@@ -6,6 +6,7 @@ import {
   fetchPublicReadingCopy,
   isPdfContentType,
   PublicDownloadError,
+  textArticleFormat,
 } from "./public-url.ts";
 import { extractArticle } from "./article.ts";
 import { extractPdfArticle } from "./pdf-article.ts";
@@ -110,7 +111,10 @@ export async function runArticleCapture(
       : "download_failed";
     let preview;
     try {
-      if (page && !isPdfContentType(page.contentType)) {
+      if (
+        page && !isPdfContentType(page.contentType) &&
+        !textArticleFormat(page.contentType)
+      ) {
         preview = readLinkPreview(page);
       }
     } catch {

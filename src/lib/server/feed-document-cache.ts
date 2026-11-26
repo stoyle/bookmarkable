@@ -23,7 +23,11 @@ async function prepare(
   kind: FeedDocumentKind,
   signal?: AbortSignal,
 ): Promise<{ document: FeedDocument; expires: number }> {
-  const source = await fetchLivePublicPage(url, signal);
+  const source = await fetchLivePublicPage(
+    url,
+    signal,
+    kind === "original" ? "html" : "text",
+  );
   const expires = publisherExpiry(
     publisherCache(source.headers),
     Date.now() + lifetime,

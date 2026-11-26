@@ -4,6 +4,8 @@ import { JSDOM } from "jsdom";
 import type { LinkPreview } from "../link-preview.ts";
 import { articleThumbnail } from "./thumbnail.ts";
 import { requireArchivableDocument } from "./article-archive.ts";
+import { extractArticle } from "./article.ts";
+import { textArticleFormat } from "./public-url.ts";
 
 interface PageSource {
   source: Uint8Array;
@@ -37,6 +39,20 @@ function readMetadata(
   { source, url, contentType }: PageSource,
   estimateLength: boolean,
 ) {
+  if (textArticleFormat(contentType)) {
+    const article = extractArticle({ source, url, contentType });
+    return {
+      domain: new URL(url).hostname,
+      title: article.title.slice(0, 240).toWellFormed(),
+      description: article.excerpt,
+      thumbnailUrl: null,
+      publisher: null,
+      byline: null,
+      readingMinutes: estimateLength
+        ? estimatedReadingMinutes(article.text)
+        : null,
+    };
+  }
   const dom = new JSDOM(source, { url, contentType });
   try {
     const { document } = dom.window;

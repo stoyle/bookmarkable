@@ -422,8 +422,9 @@ export function fetchPublicPage(
 export function fetchLivePublicPage(
   input: string,
   signal?: AbortSignal,
+  formats: "html" | "text" = "text",
 ) {
-  return fetchArticlePage(input, "live", signal);
+  return fetchArticlePage(input, "live", signal, undefined, formats);
 }
 
 export function fetchPublicReadingCopy(
@@ -431,7 +432,7 @@ export function fetchPublicReadingCopy(
   article: "capture" | "live",
   signal?: AbortSignal,
 ) {
-  return fetchArticlePage(input, article, signal, undefined, true);
+  return fetchArticlePage(input, article, signal, undefined, "text-and-pdf");
 }
 
 function fetchArticlePage(
@@ -439,17 +440,19 @@ function fetchArticlePage(
   article: "capture" | "live",
   signal?: AbortSignal,
   policy?: PublisherDomainPolicy,
-  includePdf = false,
+  formats: "html" | "text" | "text-and-pdf" = "text",
 ) {
   return downloadPublicUrl(
     input,
     {
       accept: "text/html,application/xhtml+xml" +
-        (includePdf ? ",application/pdf" : ""),
+        (formats === "html" ? "" : ",text/plain,text/markdown") +
+        (formats === "text-and-pdf" ? ",application/pdf" : ""),
       acceptEncoding: "br, gzip",
       acceptsType: (type) =>
         /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type) ||
-        (includePdf && isPdfContentType(type)),
+        (formats !== "html" && textArticleFormat(type) !== null) ||
+        (formats === "text-and-pdf" && isPdfContentType(type)),
       maxBytes: 3 * 1024 * 1024,
       timeoutMs: 12_000,
       article,
@@ -495,6 +498,15 @@ function mimeType(header: string) {
 
 export function isPdfContentType(header: string) {
   return mimeType(header) === "application/pdf";
+}
+
+export function textArticleFormat(header: string, url?: string) {
+  const type = mimeType(header);
+  if (type === "text/markdown") return "markdown";
+  if (type !== "text/plain") return null;
+  return url && /\.(?:md|markdown)$/i.test(new URL(url).pathname)
+    ? "markdown"
+    : "plain";
 }
 
 export function matchesRasterType(source: Uint8Array, type: string) {

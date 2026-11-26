@@ -47,7 +47,10 @@ If **Save to Bookmarkable** doesn't work, drag **Save in a new tab** to the
 bookmarks bar. It saves the page from a regular tab.
 
 Public PDF links with selectable text open in Reader and can be saved as private
-text copies. Use **Open original** for the PDF layout or scanned pages.
+text copies. Use **Open original** for the PDF layout or scanned pages. Public
+plain-text and Markdown links also open in Reader and support private copies.
+Markdown renders headings, lists, links, and code blocks. Files ending in `.md`
+or `.markdown` also render as Markdown when served as plain text.
 
 Use **Save from iPhone** in the sidebar for instructions to install Bookmarkable
 on your Home Screen and set up an Apple Shortcut to save links from the share

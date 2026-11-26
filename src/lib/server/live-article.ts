@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { json, type RequestEvent } from "@sveltejs/kit";
 import { bookmarkId } from "../bookmark-input.ts";
-import { extractLiveArticle, privateReaderHtml } from "./article.ts";
+import {
+  extractLiveArticle,
+  privateReaderHtml,
+  TextArticleError,
+} from "./article.ts";
 import { extractPdfArticle, PdfArticleError } from "./pdf-article.ts";
 import type { ReaderAssets } from "../reader-assets.ts";
 import type { BlockedReaderAsset } from "../reader-asset-notice.ts";
@@ -11,7 +15,11 @@ import { publisherDomainPolicy } from "./publisher-domains.ts";
 import { renderProxiedReader } from "./reader-document.ts";
 import { preferredTrackerFiltering } from "./reader-assets.ts";
 import { feedArticleFailure } from "./feed-article.ts";
-import { fetchPublicReadingCopy, isPdfContentType } from "./public-url.ts";
+import {
+  fetchPublicReadingCopy,
+  isPdfContentType,
+  textArticleFormat,
+} from "./public-url.ts";
 import { publisherCache } from "./publisher-cache.ts";
 import { liveArticleCacheMs } from "../live-reader-cache.ts";
 import { requestSlots } from "./request-slots.ts";
@@ -47,6 +55,7 @@ export async function readLiveArticle(
     byline: article.byline,
     language: "language" in article ? article.language : undefined,
     pdf: isPdf || undefined,
+    hasOriginalLayout: textArticleFormat(page.contentType) ? false : undefined,
     html: article.html,
     restriction,
     cacheUntil,
@@ -125,6 +134,12 @@ export function liveArticleHandler(
       }
       return json({ ...article, ...rendered }, { headers });
     } catch (error) {
+      if (error instanceof TextArticleError) {
+        return json({ error: error.message, hasOriginalLayout: false }, {
+          status: 422,
+          headers,
+        });
+      }
       if (error instanceof PdfArticleError) {
         return json({ error: error.message, pdf: true }, {
           status: 422,

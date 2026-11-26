@@ -1,6 +1,7 @@
 import { Readability } from "@mozilla/readability";
 import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
+import { marked } from "marked";
 import { articleThumbnail } from "./thumbnail.ts";
 import { articleMetadata } from "./article-metadata.ts";
 import { originalArticle } from "./original-article.ts";
@@ -8,6 +9,9 @@ import { readerImageSources } from "./reader-images.ts";
 import { archiveBlockCode } from "../publisher-capture-notice.ts";
 import { archiveDirectiveInMeta } from "./archive-directives.ts";
 import { requireArchivableDocument } from "./article-archive.ts";
+import { PublicDownloadError, textArticleFormat } from "./public-url.ts";
+
+const maxArticleText = 180_000;
 
 const readerTags = [
   "a",
@@ -64,29 +68,116 @@ const readerAttributes = [
 export function privateReaderHtml(html: string) {
   const dom = new JSDOM();
   try {
-    const fragment = createDOMPurify(dom.window).sanitize(html, {
-      ALLOWED_TAGS: readerTags,
-      ALLOWED_ATTR: readerAttributes,
-      ALLOW_DATA_ATTR: false,
-      ALLOW_ARIA_ATTR: false,
-      RETURN_DOM_FRAGMENT: true,
-    });
-    for (const link of fragment.querySelectorAll("a[href]")) {
-      link.setAttribute("rel", "noreferrer noopener");
-      link.setAttribute("target", "_blank");
-    }
-    const body = dom.window.document.createElement("div");
-    body.append(fragment);
-    return body.innerHTML;
+    return privateReaderBody(dom, html).innerHTML;
   } finally {
     dom.window.close();
   }
+}
+
+function privateReaderBody(dom: JSDOM, html: string, sourceUrl?: string) {
+  const fragment = createDOMPurify(dom.window).sanitize(html, {
+    ALLOWED_TAGS: readerTags,
+    ALLOWED_ATTR: readerAttributes,
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+    RETURN_DOM_FRAGMENT: true,
+  });
+  for (const link of fragment.querySelectorAll("a[href]")) {
+    if (sourceUrl) {
+      const href = absoluteUrl(link.getAttribute("href"), sourceUrl);
+      if (!href) {
+        link.removeAttribute("href");
+        continue;
+      }
+      link.setAttribute("href", href);
+    }
+    link.setAttribute("rel", "noreferrer noopener");
+    link.setAttribute("target", "_blank");
+  }
+  const body = dom.window.document.createElement("div");
+  body.append(fragment);
+  return body;
 }
 
 interface ArticleSource {
   source: Uint8Array;
   url: string;
   contentType: string;
+}
+
+export class TextArticleError extends PublicDownloadError {}
+
+function extractTextArticle(
+  { source, url, contentType }: ArticleSource,
+  format: "plain" | "markdown",
+) {
+  const charset = /(?:^|;)\s*charset\s*=\s*(?:"([^"]+)"|([^;\s]+))/i.exec(
+    contentType,
+  );
+  let input;
+  try {
+    input = new TextDecoder(charset?.[1] ?? charset?.[2] ?? "utf-8", {
+      fatal: true,
+    }).decode(source);
+  } catch {
+    throw new TextArticleError(
+      "extraction_failed",
+      "Bookmarkable couldn’t decode the document’s text.",
+    );
+  }
+  input = input.replaceAll("\0", "").replace(/\r\n?/g, "\n");
+  if (input.length > maxArticleText) {
+    throw new TextArticleError(
+      "content_too_large",
+      "The document exceeds the 180,000-character reading limit.",
+    );
+  }
+  const dom = new JSDOM();
+  try {
+    const body = format === "markdown"
+      ? privateReaderBody(dom, marked.parse(input, { async: false }), url)
+      : dom.window.document.createElement("pre");
+    if (format === "plain") body.textContent = input;
+
+    const firstHeading = body.firstElementChild;
+    const heading = firstHeading?.matches("h1")
+      ? compactText(firstHeading.textContent ?? "")
+      : "";
+    if (heading && compactText(body.textContent ?? "") !== heading) {
+      firstHeading?.remove();
+    }
+    const html = format === "plain" ? body.outerHTML : body.innerHTML;
+    const text = searchableText(body);
+    if (!text) {
+      throw new TextArticleError(
+        "extraction_failed",
+        "No readable text was found.",
+      );
+    }
+    const sourceUrl = new URL(url);
+    let name = sourceUrl.pathname.split("/").filter(Boolean).at(-1) ??
+      sourceUrl.hostname;
+    try {
+      name = decodeURIComponent(name);
+    } catch {
+      // Keep the URL-encoded filename if it cannot be decoded.
+    }
+    return {
+      title: compactText(heading || name.replaceAll("\0", "")).slice(0, 500)
+        .toWellFormed(),
+      byline: null,
+      excerpt: text.slice(0, 300).toWellFormed(),
+      html,
+      archiveRestriction: undefined,
+      readerImages: [],
+      originalHtml: null,
+      thumbnailUrl: null,
+      text,
+      metadata: articleMetadata(undefined, url, {}),
+    };
+  } finally {
+    dom.window.close();
+  }
 }
 
 export function extractOriginalArticle(
@@ -164,6 +255,8 @@ function extract(
     {},
   live = false,
 ) {
+  const format = textArticleFormat(contentType, url);
+  if (format) return extractTextArticle({ source, url, contentType }, format);
   const dom = new JSDOM(source, { url, contentType });
   try {
     if (!live) requireArchivableDocument(dom.window.document, url);
@@ -247,10 +340,7 @@ function extract(
       }
     }
     const html = body.innerHTML;
-    body.querySelectorAll(
-      "p, div, br, li, tr, pre, blockquote, figcaption, h1, h2, h3, h4, h5, h6",
-    ).forEach((node) => node.after("\n"));
-    const text = compactText(body.textContent || "").slice(0, 180_000);
+    const text = searchableText(body);
     if (!text) throw new Error("No article text was found.");
     const excerpt = compactText(article.excerpt || "");
 
@@ -271,6 +361,13 @@ function extract(
   } finally {
     dom.window.close();
   }
+}
+
+function searchableText(body: HTMLElement) {
+  body.querySelectorAll(
+    "p, div, br, li, tr, pre, blockquote, figcaption, h1, h2, h3, h4, h5, h6",
+  ).forEach((node) => node.after("\n"));
+  return compactText(body.textContent || "").slice(0, maxArticleText);
 }
 
 function compactText(input: string) {

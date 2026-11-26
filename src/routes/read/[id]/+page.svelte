@@ -130,7 +130,8 @@ $effect(() => {
   }
 });
 let originalView = $derived(
-  (article.has_original || (data.liveOriginal && !liveArticle?.pdf)) &&
+  (article.has_original || (data.liveOriginal && !liveArticle?.pdf &&
+    liveArticle?.hasOriginalLayout !== false)) &&
     data.style === "original" &&
     !data.comparison,
 );

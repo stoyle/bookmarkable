@@ -238,7 +238,9 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
     assert.match(headers["user-agent"], /^Bookmarkable\//);
     requests.push(headers.host + path);
     const response = Readable.from([Buffer.from(
-      headers.host === "93.184.216.35"
+      path === "/notes.md"
+        ? "# Notes\n\nA **Markdown** document."
+        : headers.host === "93.184.216.35"
         ? "User-agent: Instapaper\nDisallow: /private"
         : ["93.184.216.37", "93.184.216.38"].includes(headers.host) &&
             path === "/article"
@@ -250,6 +252,8 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
         statusCode: 302,
         headers: { location: "https://93.184.216.35/private" },
       }
+      : path === "/notes.md"
+      ? { statusCode: 200, headers: { "content-type": "text/plain" } }
       : headers.host === "93.184.216.36"
       ? { statusCode: 503, headers: {} }
       : headers.host === "93.184.216.37"
@@ -325,9 +329,13 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
         headers: { origin: url.origin },
       }),
     };
-    const read = async (mode: ReaderAssets, host = "93.184.216.38") => {
+    const read = async (
+      mode: ReaderAssets,
+      host = "93.184.216.38",
+      path = "/article",
+    ) => {
       const handler = liveArticleHandler(
-        () => Promise.resolve(`https://${host}/article`),
+        () => Promise.resolve(`https://${host}${path}`),
         () => mode,
       );
       const response = await handler(event);
@@ -345,6 +353,15 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
     assert.ok(proxiedArticle.html.includes(`src="/read/${id}/image/0?token=`));
     assert.equal(directArticle.revision, privateArticle.revision);
     assert.equal(proxiedArticle.cacheUntil, 0);
+    const markdown = await read("proxied", undefined, "/notes.md");
+    assert.equal(markdown.title, "Notes");
+    assert.equal(markdown.hasOriginalLayout, false);
+    assert.match(markdown.html, /<strong>Markdown<\/strong>/);
+    assert.equal(
+      readLinkPreview(await fetchPublicPage("https://93.184.216.38/notes.md"))
+        .title,
+      "Notes",
+    );
     const restrictedArticle = await read("direct", "93.184.216.37");
     assert.equal(
       restrictedArticle.restriction,
