@@ -76,17 +76,28 @@ function feedItemScopeParams(
   ];
 }
 
-export async function listFeedSubscriptions() {
+export async function listFeedSubscriptions(
+  { day, hidden = false, feed = null, topic = null }: {
+    day?: FeedDateRange;
+    hidden?: boolean;
+    feed?: string | null;
+    topic?: string | null;
+  } = {},
+) {
   const { rows } = await libraryQuery<Subscription>(
     `WITH ${activeFeedHideRules}
        SELECT f.id, f.title, f.url, f.folder_id, f.description, f.website_url, md5(f.icon_url) AS icon_key,
          f.refreshed_at, f.last_checked_at, f.refresh_error,
          count(i.id)::int AS items,
          count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread
-       FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id AND NOT ${
+       FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id AND ${
       feedItemHidden("i", "f")
-    }
+    } = $3::boolean
+         AND ($1::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $1)
+         AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $2)
+         AND ($4::uuid IS NULL OR f.id <> $4 OR $5::text IS NULL OR $5 = ANY(i.topics))
        GROUP BY f.id ORDER BY lower(f.title), f.id`,
+    [day?.start ?? null, day?.end ?? null, hidden, feed, topic],
   );
   return rows;
 }
@@ -101,7 +112,12 @@ export function feedInbox(
   hidden = false,
 ) {
   return withLibraryRead(async () => {
-    const subscriptions = await listFeedSubscriptions();
+    const subscriptions = await listFeedSubscriptions({
+      day,
+      hidden,
+      feed,
+      topic,
+    });
     const scope = feedItemScopeParams(feed, day, folder, topic);
     const { rows } = await libraryQuery<
       Item & { thumbnail_key: string | null }
@@ -124,28 +140,24 @@ export function feedInbox(
        ORDER BY displayed_at DESC, i.id DESC LIMIT $7 OFFSET $8`,
       [...scope, status, pageSize + 1, (page - 1) * pageSize, hidden],
     );
-    const counts = hidden || day || (feed && topic)
-      ? (await libraryQuery<{ all: number; unread: number }>(
-        `WITH ${activeFeedHideRules}
-         SELECT count(*)::int AS "all", count(*) FILTER (WHERE i.read_at IS NULL)::int AS unread
-         FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
-         WHERE ${feedItemScope} AND ${feedItemHidden("i", "f")} = $6::boolean`,
-        [...scope, hidden],
-      )).rows[0]
-      : subscriptions.reduce((totals, subscription) => {
-        if (
-          (!feed || subscription.id === feed) &&
-          (!folder || (subscription.folder_id ?? "unfiled") === folder)
-        ) {
-          totals.all += subscription.items;
-          totals.unread += subscription.unread;
-        }
-        return totals;
-      }, { all: 0, unread: 0 });
-    const statusCounts = { ...counts, read: counts.all - counts.unread };
+    const counts = subscriptions.reduce((totals, subscription) => {
+      if (
+        (!feed || subscription.id === feed) &&
+        (!folder || (subscription.folder_id ?? "unfiled") === folder)
+      ) {
+        totals.all += subscription.items;
+        totals.unread += subscription.unread;
+      }
+      return totals;
+    }, { all: 0, unread: 0 });
+    const countForStatus = (all: number, unread: number) =>
+      ({ all, unread, read: all - unread })[status];
     return {
-      subscriptions,
-      matchingCount: statusCounts[status],
+      subscriptions: subscriptions.map((subscription) => ({
+        ...subscription,
+        matchingCount: countForStatus(subscription.items, subscription.unread),
+      })),
+      matchingCount: countForStatus(counts.all, counts.unread),
       matchingUnread: hidden || status === "read" ? 0 : counts.unread,
       topics: feed
         ? await listFeedTopics(feed, status, day, folder, topic, hidden)

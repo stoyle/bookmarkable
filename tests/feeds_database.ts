@@ -126,6 +126,7 @@ try {
       "https://feeds.example.org/icon-1.png",
     );
     assert.equal(inbox.subscriptions[0].unread, 2);
+    assert.equal(inbox.subscriptions[0].matchingCount, 2);
     assert.equal(inbox.matchingCount, 2);
     assert.equal((await feedInbox(id, "read", 1)).matchingCount, 0);
     assert.equal(await feedUnreadCount(), 2);
@@ -453,7 +454,12 @@ try {
       "UPDATE feed_items SET discovered_at = $2 WHERE id = $1",
       [other.id, day.end],
     );
-    today = (await feedInbox(feed.id, "all", 1, day)).items;
+    const todayView = await feedInbox(feed.id, "all", 1, day);
+    today = todayView.items;
+    assert.equal(
+      todayView.subscriptions.find(({ id }) => id === feed.id)?.matchingCount,
+      1,
+    );
     assert.deepEqual(today.map(({ id }) => id), [updated.id]);
     assert.deepEqual((await feedInbox(feed.id, "all", 1, day)).topics, [
       { topic: "Feature", count: 1 },
@@ -471,6 +477,10 @@ try {
     assert.deepEqual(emptyTopic.topics, [{ topic: "Feature", count: 0 }]);
     assert.deepEqual(emptyTopic.items, []);
     assert.equal(emptyTopic.matchingCount, 0);
+    assert.equal(
+      emptyTopic.subscriptions.find(({ id }) => id === feed.id)?.matchingCount,
+      0,
+    );
     const earlier = { ...day, start: null, end: day.start };
     await database().query(
       "UPDATE feed_items SET discovered_at = $2 WHERE id = $1",
@@ -506,6 +516,10 @@ try {
     ) {
       const view = await feedInbox(feed.id, status, 1, undefined, feed.folder);
       assert.equal(view.matchingCount, count);
+      assert.equal(
+        view.subscriptions.find(({ id }) => id === feed.id)?.matchingCount,
+        count,
+      );
     }
     assert.equal(
       (await feedInbox(feed.id, "read", 1, day, feed.folder, "Feature"))
@@ -840,6 +854,14 @@ try {
       true,
     );
     assert.equal(visible.matchingCount, 3);
+    assert.equal(
+      visible.subscriptions.find(({ id }) => id === target)?.matchingCount,
+      3,
+    );
+    assert.equal(
+      hidden.subscriptions.find(({ id }) => id === target)?.matchingCount,
+      2,
+    );
     assert.equal(await feedUnreadCount(target), 3);
     assert.deepEqual(visible.items.map(({ id }) => id), [
       science,

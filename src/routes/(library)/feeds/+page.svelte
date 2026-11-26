@@ -55,7 +55,7 @@ let feedOptions = $derived([
   })),
   ...data.subscriptions.map((feed) => ({
     value: `feed:${feed.id}`,
-    label: `${sources.get(feed.id)}${data.hidden ? "" : ` (${feed.unread})`}`,
+    label: `${sources.get(feed.id)} (${feed.matchingCount})`,
     iconSrc: feedIcon(feed),
   })),
 ]);
