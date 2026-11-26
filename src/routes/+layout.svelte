@@ -140,7 +140,7 @@ $effect(() => {
     const indicator = window.setTimeout(() => {
       if (pending === controller) checkingFeeds = true;
     }, 200);
-    let delay = 120_000;
+    let more = false;
     let subscribed = true;
     try {
       const response = await fetch("/feeds/refresh", {
@@ -151,7 +151,7 @@ $effect(() => {
         const result = await response.json();
         subscribed = result.subscribed;
         if (result.checked) background.request("app:feeds");
-        if (result.more) delay = 1500;
+        more = result.more;
       }
     } catch {
       // Retry on the next scheduled poll.
@@ -159,10 +159,12 @@ $effect(() => {
       window.clearTimeout(indicator);
       if (pending === controller) {
         pending = undefined;
-        checkingFeeds = false;
-      }
-      if (subscribed && !document.hidden && !controller.signal.aborted) {
-        timer = window.setTimeout(refreshFeeds, delay);
+        const schedule = subscribed && !document.hidden &&
+          !controller.signal.aborted;
+        if (!more || !schedule) checkingFeeds = false;
+        if (schedule) {
+          timer = window.setTimeout(refreshFeeds, more ? 1500 : 120_000);
+        }
       }
     }
   }
