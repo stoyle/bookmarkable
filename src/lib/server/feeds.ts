@@ -348,6 +348,7 @@ interface FeedRefresh {
 type RefreshScope = { feed?: string | null; folder?: string | null };
 
 async function claimDueFeed({ feed = null, folder = null }: RefreshScope) {
+  // Expire items and remember their keys before fetching, even for an unchanged feed.
   const { rows } = await libraryQuery<FeedRefresh>(
     `WITH due AS (
        SELECT id, next_refresh_at, last_attempted_at FROM feed_subscriptions
@@ -358,9 +359,14 @@ async function claimDueFeed({ feed = null, folder = null }: RefreshScope) {
            (last_attempted_at IS NULL OR last_attempted_at <= now() - interval '2 minutes')
          ))
        ORDER BY next_refresh_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+     ), expired AS (
+       DELETE FROM feed_items i USING due
+       WHERE i.feed_id = due.id AND i.read_at <= now() - interval '30 days'
+       RETURNING i.item_key
      )
      UPDATE feed_subscriptions f
-     SET next_refresh_at = now() + interval '15 minutes', last_attempted_at = now()
+     SET next_refresh_at = now() + interval '15 minutes', last_attempted_at = now(),
+       expired_item_keys = f.expired_item_keys || ARRAY(SELECT item_key FROM expired)
      FROM due WHERE f.id = due.id
      RETURNING f.id, url, effective_url, etag, last_modified, f.next_refresh_at::text AS lease,
        due.next_refresh_at::text AS previous_refresh_at,
@@ -437,26 +443,34 @@ async function refreshFeed(
     thumbnail_url: entry.thumbnailUrl,
     published_at: entry.publishedAt,
   })) ?? [];
+  // Keep expired keys while the latest parsed feed still contains them.
   await libraryQuery(
-    `WITH refreshed AS (
-       UPDATE feed_subscriptions SET title = coalesce(nullif($3, ''), title),
+    `WITH incoming AS (
+       SELECT i.*, decode(i.item_key, 'hex') AS key_digest
+       FROM jsonb_to_recordset($7::jsonb) AS i (
+         item_key text, url text, url_digest text, discussion_url text, discussion_count integer,
+         byline text, topics text[], title text, summary text,
+         reader_text text, thumbnail_url text, published_at timestamptz
+       )
+     ), refreshed AS (
+       UPDATE feed_subscriptions AS f SET title = coalesce(nullif($3, ''), title),
          description = CASE WHEN $8 THEN $9 ELSE description END,
          website_url = CASE WHEN $8 THEN $10 ELSE website_url END,
          icon_url = CASE WHEN $8 THEN $11 ELSE icon_url END,
+         expired_item_keys = CASE WHEN $8 AND cardinality(f.expired_item_keys) > 0 THEN
+           ARRAY(SELECT key_digest FROM incoming WHERE key_digest = ANY(f.expired_item_keys))
+           ELSE f.expired_item_keys END,
          effective_url = $4, etag = $5, last_modified = $6, refreshed_at = now(), last_checked_at = now(),
          next_refresh_at = now() + interval '15 minutes', refresh_error = NULL
-       WHERE id = $1 AND next_refresh_at = $2::timestamptz RETURNING id
+       WHERE id = $1 AND next_refresh_at = $2::timestamptz RETURNING id, expired_item_keys
      )
      INSERT INTO feed_items (feed_id, item_key, url, url_digest, discussion_url, discussion_count,
        byline, topics, title, summary, reader_text, thumbnail_url, published_at)
-     SELECT f.id, decode(i.item_key, 'hex'), i.url, decode(i.url_digest, 'hex'),
+     SELECT f.id, i.key_digest, i.url, decode(i.url_digest, 'hex'),
        i.discussion_url, i.discussion_count, i.byline, i.topics,
        i.title, i.summary, i.reader_text, i.thumbnail_url, i.published_at
-     FROM refreshed f CROSS JOIN jsonb_to_recordset($7::jsonb) AS i (
-       item_key text, url text, url_digest text, discussion_url text, discussion_count integer,
-       byline text, topics text[], title text, summary text,
-       reader_text text, thumbnail_url text, published_at timestamptz
-     )
+     FROM refreshed f CROSS JOIN incoming i
+     WHERE NOT (i.key_digest = ANY(f.expired_item_keys))
      ON CONFLICT (feed_id, item_key) DO UPDATE SET url = excluded.url, url_digest = excluded.url_digest,
        discussion_url = excluded.discussion_url, discussion_count = excluded.discussion_count,
        byline = excluded.byline, topics = excluded.topics,

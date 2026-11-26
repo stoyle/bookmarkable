@@ -917,6 +917,72 @@ try {
     await withLibrary(ownerId, () => removeFeedHideRule(hideFixtures.rule)),
     true,
   );
+
+  await withLibrary(ownerId, async () => {
+    const retentionUrl = "https://retention.example.org/feed";
+    const id = await subscribeToFeed(retentionUrl);
+    assert.ok(id);
+    const articleUrl = (key: string) => `https://retention.example.org/${key}`;
+    const check = async (keys: string[] | null) => {
+      await database().query(
+        "UPDATE feed_subscriptions SET next_refresh_at = now() WHERE id = $1",
+        [id],
+      );
+      const result = await refreshDueFeeds(signal, (url) => {
+        const items = keys?.map((key) =>
+          `<item><guid>${key}</guid><title>${key}</title><link>${
+            articleUrl(key)
+          }</link></item>`
+        ).join("") ?? "";
+        return Promise.resolve({
+          url,
+          source: Buffer.from(`<rss><channel>${items}</channel></rss>`),
+          contentType: "application/rss+xml",
+          encoding: "identity",
+          transferredBytes: 0,
+          notModified: keys === null,
+          headers: {},
+        });
+      }, { feed: id });
+      assert.equal(result.checked, 1);
+      assert.equal(result.failed, 0);
+    };
+    const keys = ["expired", "recently-read", "old-unread"];
+    await check(keys);
+    const bookmark = await saveBookmark({ url: articleUrl("expired") });
+    await database().query(
+      `UPDATE feed_items SET published_at = now() - interval '90 days',
+        read_at = CASE title
+          WHEN 'expired' THEN now() - interval '30 days'
+          WHEN 'recently-read' THEN now() - interval '29 days'
+        END
+       WHERE feed_id = $1`,
+      [id],
+    );
+    const titles = async (status: "all" | "read" | "unread") =>
+      (await feedInbox(id, status, 1)).items.map(({ title }) => title).sort();
+    await check(null);
+    assert.deepEqual(await titles("read"), ["recently-read"]);
+    assert.deepEqual(await titles("unread"), ["old-unread"]);
+    await check([...keys, "new"]);
+    assert.deepEqual(await titles("all"), [
+      "new",
+      "old-unread",
+      "recently-read",
+    ]);
+    assert.equal((await findBookmark(bookmark.id))?.read_at, null);
+
+    const rememberedKeys = async () =>
+      (await database().query<{ count: number }>(
+        "SELECT cardinality(expired_item_keys) AS count FROM feed_subscriptions WHERE id = $1",
+        [id],
+      )).rows[0].count;
+    assert.equal(await rememberedKeys(), 1);
+    await check(["old-unread", "recently-read", "new"]);
+    assert.equal(await rememberedKeys(), 0);
+    assert.ok(await unsubscribeFromFeed(id));
+  });
+
   console.log(
     "Feed refresh, saved reading state, account isolation, and capture destinations passed.",
   );
