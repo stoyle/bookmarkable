@@ -78,6 +78,10 @@ Deno.test("both Original reader frames forward horizontal swipes to the app", ()
 
       const swipe = (target: Element, x: number, endX: number, endY = 150) => {
         const start = new window.Event("touchstart", { bubbles: true });
+        const move = new window.Event("touchmove", {
+          bubbles: true,
+          cancelable: true,
+        });
         const end = new window.Event("touchend", {
           bubbles: true,
           cancelable: true,
@@ -85,21 +89,32 @@ Deno.test("both Original reader frames forward horizontal swipes to the app", ()
         Object.assign(start, {
           touches: [{ clientX: x, clientY: 150, identifier: 1 }],
         });
+        Object.assign(move, {
+          touches: [{
+            clientX: x + (endX - x) / 2,
+            clientY: 150 + (endY - 150) / 2,
+            identifier: 1,
+          }],
+        });
         Object.assign(end, {
           touches: [],
           changedTouches: [{ clientX: endX, clientY: endY, identifier: 1 }],
         });
         target.dispatchEvent(start);
+        target.dispatchEvent(move);
         target.dispatchEvent(end);
-        return end.defaultPrevented;
+        return [move.defaultPrevented, end.defaultPrevented];
       };
 
       const paragraph = doc.querySelector("p")!;
-      assert.ok(swipe(paragraph, 250, 110));
-      assert.ok(swipe(paragraph, 110, 250));
-      assert.equal(swipe(paragraph, 250, 240, 300), false);
-      assert.equal(swipe(paragraph, 5, 250), false);
-      assert.equal(swipe(doc.querySelector("a")!, 250, 110), false);
+      assert.deepEqual(swipe(paragraph, 250, 190), [true, true]);
+      assert.deepEqual(swipe(paragraph, 110, 170), [true, true]);
+      assert.deepEqual(swipe(paragraph, 250, 240, 300), [false, false]);
+      assert.deepEqual(swipe(paragraph, 5, 250), [false, false]);
+      assert.deepEqual(swipe(doc.querySelector("a")!, 250, 110), [
+        false,
+        false,
+      ]);
       assert.deepEqual(messages, ["next", "previous"]);
     } finally {
       window.close();

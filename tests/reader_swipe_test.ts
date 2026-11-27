@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { readerSwipe } from "../src/lib/reader-swipe.ts";
 
-function fixture() {
+function fixture(hasPrevious = true) {
   const { window } = new JSDOM(
     '<main><p>Reader text</p><a href="/elsewhere">Link</a><div style="overflow-x:auto">Wide content</div></main>',
   );
@@ -18,7 +18,7 @@ function fixture() {
   const actions: string[] = [];
   const action = readerSwipe(main, (direction) => {
     actions.push(direction);
-    return direction === "next";
+    return direction === "next" || hasPrevious;
   });
 
   const finger = (clientX: number, clientY = 150, identifier = 1) => ({
@@ -47,20 +47,36 @@ Deno.test("a deliberate short horizontal swipe invokes Next or Previous once", (
   const { window, paragraph, actions, action, finger, fire } = fixture();
   try {
     fire(paragraph, "touchstart", [finger(250)]);
-    fire(paragraph, "touchmove", [finger(180, 155)]);
-    const next = fire(paragraph, "touchend", [], [finger(110, 160)]);
-    fire(paragraph, "touchend", [], [finger(110, 160)]);
+    const left = fire(paragraph, "touchmove", [finger(230, 158)]);
+    assert.ok(left.defaultPrevented);
+    assert.deepEqual(actions, []);
+    const next = fire(paragraph, "touchend", [], [finger(190, 183)], 640);
+    fire(paragraph, "touchend", [], [finger(190, 183)]);
     assert.ok(next.defaultPrevented);
 
     fire(paragraph, "touchstart", [finger(110)]);
-    const previous = fire(paragraph, "touchend", [], [finger(250)]);
-    assert.equal(previous.defaultPrevented, false);
+    const right = fire(paragraph, "touchmove", [finger(130, 158)]);
+    assert.ok(right.defaultPrevented);
+    const previous = fire(paragraph, "touchend", [], [finger(170, 183)], 640);
+    assert.ok(previous.defaultPrevented);
     assert.deepEqual(actions, ["next", "previous"]);
 
     action.destroy();
     fire(paragraph, "touchstart", [finger(250)]);
     fire(paragraph, "touchend", [], [finger(110)]);
     assert.deepEqual(actions, ["next", "previous"]);
+  } finally {
+    window.close();
+  }
+});
+
+Deno.test("a swipe past the first article does not navigate", () => {
+  const { window, paragraph, actions, finger, fire } = fixture(false);
+  try {
+    fire(paragraph, "touchstart", [finger(110)]);
+    const previous = fire(paragraph, "touchend", [], [finger(210)]);
+    assert.equal(previous.defaultPrevented, false);
+    assert.deepEqual(actions, ["previous"]);
   } finally {
     window.close();
   }
@@ -81,13 +97,14 @@ Deno.test("reader swipes yield to edges, scrolling, selection, links, and extra 
       fire(target, "touchend", [], [finger(end)]);
     }
     fire(paragraph, "touchstart", [finger(250)]);
-    fire(paragraph, "touchmove", [finger(245, 180)]);
+    const scroll = fire(paragraph, "touchmove", [finger(245, 180)]);
+    assert.equal(scroll.defaultPrevented, false);
     fire(paragraph, "touchend", [], [finger(100)]);
     fire(paragraph, "touchstart", [finger(250)]);
     fire(paragraph, "touchmove", [finger(210), finger(280, 150, 2)]);
     fire(paragraph, "touchend", [], [finger(100)]);
     fire(paragraph, "touchstart", [finger(250)]);
-    fire(paragraph, "touchend", [], [finger(100)], 600);
+    fire(paragraph, "touchend", [], [finger(100)], 800);
     fire(paragraph, "touchstart", [finger(250)]);
     fire(paragraph, "touchcancel", []);
     fire(paragraph, "touchend", [], [finger(100)]);
@@ -96,6 +113,12 @@ Deno.test("reader swipes yield to edges, scrolling, selection, links, and extra 
     fire(paragraph, "touchend", [], [finger(100)]);
     fire(paragraph, "touchstart", [finger(250)]);
     window.getSelection()?.removeAllRanges();
+    fire(paragraph, "touchend", [], [finger(100)]);
+    fire(paragraph, "touchstart", [finger(250)]);
+    fire(paragraph, "touchmove", [finger(230)]);
+    fire(paragraph, "touchend", [], [finger(325)]);
+    fire(paragraph, "touchstart", [finger(250)]);
+    Object.defineProperty(window, "scrollY", { value: 24 });
     fire(paragraph, "touchend", [], [finger(100)]);
     assert.deepEqual(actions, []);
   } finally {
