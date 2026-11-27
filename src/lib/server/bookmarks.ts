@@ -3,6 +3,7 @@ import { liveProgressVersion } from "../reading-progress.ts";
 import type { BulkAction, LifecycleAction } from "../bookmark-input.ts";
 import { goneCaptureCodes, timeoutCaptureCodes } from "../library-health.ts";
 import { youtubeVideoId } from "../youtube.ts";
+import { githubItemTitle } from "../github-title.ts";
 import {
   type LibraryFilters,
   snippetEnd,
@@ -101,6 +102,10 @@ export async function saveBookmark(
 ) {
   const domain = new URL(url).hostname;
   const digest = bookmarkDigest(url);
+  const githubTitle = title && githubItemTitle(url, title);
+  const savedTitle = githubTitle
+    ? (githubTitle === githubItemTitle(url, "") ? url : githubTitle)
+    : title || url;
   await libraryQuery(
     "DELETE FROM bookmarks WHERE url_digest = $1 AND trashed_at <= now() - interval '24 hours'",
     [digest],
@@ -115,7 +120,7 @@ export async function saveBookmark(
         url,
         digest,
         domain,
-        title || url,
+        savedTitle,
         tags,
         readLater,
         origin.kind,

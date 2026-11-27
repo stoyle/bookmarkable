@@ -1,5 +1,9 @@
+import { githubItemTitle } from "./github-title.ts";
+
 export function bookmarkTitle(title: string, url: string) {
   if (title && title !== url) return title;
+  const github = githubItemTitle(url, "");
+  if (github) return github;
   const { hostname, pathname } = new URL(url);
   const segments = pathname.split("/").filter(Boolean);
   const last = segments.findLast((part) => !/^\d+$/.test(part)) ?? "";

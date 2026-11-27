@@ -7,6 +7,7 @@ import { articleMetadata } from "./article-metadata.ts";
 import { originalArticle } from "./original-article.ts";
 import { readerImageSources } from "./reader-images.ts";
 import { archiveBlockCode } from "../publisher-capture-notice.ts";
+import { githubItemTitle } from "../github-title.ts";
 import { archiveDirectiveInMeta } from "./archive-directives.ts";
 import { requireArchivableDocument } from "./article-archive.ts";
 import { PublicDownloadError, textArticleFormat } from "./public-url.ts";
@@ -260,6 +261,11 @@ function extract(
   const dom = new JSDOM(source, { url, contentType });
   try {
     if (!live) requireArchivableDocument(dom.window.document, url);
+    const githubTitle = githubItemTitle(
+      url,
+      dom.window.document.head?.querySelector('meta[property="og:title"]')
+        ?.getAttribute("content") || dom.window.document.title,
+    );
     const directive = live && archiveDirectiveInMeta(dom.window.document);
     const purifier = createDOMPurify(dom.window);
     const originalHtml = temporary
@@ -345,7 +351,9 @@ function extract(
     const excerpt = compactText(article.excerpt || "");
 
     return {
-      title,
+      title: githubTitle === null
+        ? title
+        : githubTitle.slice(0, 240).toWellFormed(),
       byline: article.byline?.trim().slice(0, 300) || null,
       excerpt: (excerpt && excerpt !== title ? excerpt : text).slice(0, 300),
       html,

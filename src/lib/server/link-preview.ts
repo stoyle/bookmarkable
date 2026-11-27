@@ -6,6 +6,7 @@ import { articleThumbnail } from "./thumbnail.ts";
 import { requireArchivableDocument } from "./article-archive.ts";
 import { extractArticle } from "./article.ts";
 import { youtubeVideoId } from "../youtube.ts";
+import { githubItemTitle } from "../github-title.ts";
 import {
   fetchPublicPage,
   fetchYouTubeOEmbed,
@@ -139,7 +140,8 @@ function readMetadata(
         `meta[property="${name}"], meta[name="${name}"]`,
       )
         ?.getAttribute("content") || "";
-    const title = compact(meta("og:title") || document.title, 240);
+    const pageTitle = meta("og:title") || document.title;
+    const title = compact(githubItemTitle(url, pageTitle) ?? pageTitle, 240);
     const description = compact(
       meta("og:description") || meta("description"),
       360,
