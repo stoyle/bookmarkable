@@ -31,6 +31,7 @@ import {
   markAllFeedItemsRead,
   markFeedItem,
   refreshDueFeeds,
+  refreshOverdueFeeds,
   subscribeToFeed,
   subscribeToFeeds,
   unsubscribeFromFeed,
@@ -1025,6 +1026,72 @@ try {
     assert.equal(await rememberedKeys(), 0);
     assert.ok(await unsubscribeFromFeed(id));
   });
+
+  const sharedUrl = "https://shared.example.net/feed.xml";
+  const otherSubscriber = "67062de3-9162-40ba-91b7-c63405af9895";
+  const recentSubscriber = "dac8e38b-4d67-4dd5-8102-00fa90553830";
+  const db = database();
+  await db.query(
+    "INSERT INTO app_users (id, name, role) VALUES ($1, 'Other subscriber', 'member'), ($2, 'Recent subscriber', 'member')",
+    [otherSubscriber, recentSubscriber],
+  );
+  const ownerFeed = await withLibrary(
+    otherSubscriber,
+    () => subscribeToFeed(sharedUrl),
+  );
+  const memberFeed = await withLibrary(
+    recentSubscriber,
+    () => subscribeToFeed(sharedUrl),
+  );
+  assert.ok(ownerFeed && memberFeed);
+  await db.query(
+    "UPDATE feed_subscriptions SET next_refresh_at = now() + interval '1 day' WHERE id <> ALL($1::uuid[])",
+    [[ownerFeed, memberFeed]],
+  );
+  await db.query(
+    "UPDATE feed_subscriptions SET refreshed_at = now() - interval '2 hours' WHERE id = $1",
+    [memberFeed],
+  );
+  let sharedDownloads = 0;
+  const publicFeed = (url: string) => {
+    assert.equal(url, sharedUrl);
+    sharedDownloads++;
+    return Promise.resolve({
+      url,
+      source: Buffer.from(
+        "<rss><channel><title>Shared feed</title><item><guid>one</guid><title>One</title><link>https://shared.example.net/one</link></item></channel></rss>",
+      ),
+      contentType: "application/rss+xml",
+      encoding: "identity",
+      transferredBytes: 0,
+      notModified: false,
+      headers: { "cache-control": "public, max-age=120" },
+    });
+  };
+  await refreshOverdueFeeds(signal, publicFeed);
+  const [ownerItem] = await withLibrary(
+    otherSubscriber,
+    async () => (await feedInbox(ownerFeed, "unread", 1)).items,
+  );
+  assert.ok(ownerItem);
+  await withLibrary(otherSubscriber, () => markFeedItem(ownerItem.id, true));
+  assert.equal(
+    (await withLibrary(recentSubscriber, () => feedInbox(memberFeed, "all", 1)))
+      .items
+      .length,
+    0,
+  );
+  await withLibrary(
+    recentSubscriber,
+    () => refreshDueFeeds(signal, publicFeed),
+  );
+  const [memberItem] = await withLibrary(
+    recentSubscriber,
+    async () => (await feedInbox(memberFeed, "unread", 1)).items,
+  );
+  assert.equal(memberItem.title, ownerItem.title);
+  assert.notEqual(memberItem.id, ownerItem.id);
+  assert.equal(sharedDownloads, 1);
 
   console.log(
     "Feed refresh, saved reading state, account isolation, and capture destinations passed.",

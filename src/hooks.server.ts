@@ -29,6 +29,7 @@ import {
 } from "#lib/server/publisher-domains.ts";
 import { expireContactMessages } from "#lib/server/contact-messages.ts";
 import { deleteDueMemberAccounts } from "#lib/server/account-deletion.ts";
+import { refreshOverdueFeeds } from "#lib/server/feeds.ts";
 import {
   appAssetPolicy,
   feedReaderAssets,
@@ -84,6 +85,22 @@ export async function init() {
   }
   if (captureWorkerLimit() > 0) void pollCapture();
   cleanupExpiredData();
+  const feedSweep = new AbortController();
+  let sweepingFeeds = false;
+  async function sweepFeeds() {
+    if (sweepingFeeds) return;
+    sweepingFeeds = true;
+    try {
+      await refreshOverdueFeeds(feedSweep.signal);
+    } catch {
+      console.error("Overdue feed sweep failed.");
+    } finally {
+      sweepingFeeds = false;
+    }
+  }
+  const feedTimer = dev ? undefined : setInterval(sweepFeeds, 60 * 60_000);
+  feedTimer?.unref();
+  if (!dev) void sweepFeeds();
   const cleanupTimer = setInterval(cleanupExpiredData, 60_000);
   const domainRefreshTimer = setInterval(
     refreshPublisherDomains,
@@ -97,6 +114,8 @@ export async function init() {
     clearTimeout(captureTimer);
     clearInterval(cleanupTimer);
     clearInterval(domainRefreshTimer);
+    clearInterval(feedTimer);
+    feedSweep.abort();
     if (runtime.bookmarkableStopWorkers === stop) {
       delete runtime.bookmarkableStopWorkers;
     }

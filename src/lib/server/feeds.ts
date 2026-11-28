@@ -8,15 +8,17 @@ import type { FeedStatus } from "../feed-view.ts";
 import type { FeedDateRange } from "./feed-day.ts";
 import { bookmarkDigest } from "./bookmarks.ts";
 import { requestSlots } from "./request-slots.ts";
-import { parseFeed } from "./feed-format.ts";
 import type { NewFeedSubscription } from "./feed-subscriptions.ts";
 import {
   libraryQuery,
   libraryTransaction,
+  withLibrary,
   withLibraryRead,
   withLibraryWrite,
 } from "./library-db.ts";
 import { fetchPublicFeed, PublicDownloadError } from "./public-url.ts";
+import { InvalidFeedDocument, readFeedRefresh } from "./feed-refresh-cache.ts";
+import { database } from "./db.ts";
 
 interface Subscription {
   id: string;
@@ -358,16 +360,22 @@ interface FeedRefresh {
 }
 
 type RefreshScope = { feed?: string | null; folder?: string | null };
+const overdueFeed =
+  "(refreshed_at IS NULL OR refreshed_at <= now() - interval '24 hours')";
 
-async function claimDueFeed({ feed = null, folder = null }: RefreshScope) {
+async function claimDueFeed(
+  { feed = null, folder = null }: RefreshScope,
+  background = false,
+) {
   // Expire items and remember their keys before fetching, even for an unchanged feed.
   const { rows } = await libraryQuery<FeedRefresh>(
     `WITH due AS (
        SELECT id, next_refresh_at, last_attempted_at FROM feed_subscriptions
        WHERE ($1::uuid IS NULL OR id = $1)
          AND ($2::text IS NULL OR coalesce(folder_id::text, 'unfiled') = $2)
+         AND (NOT $3::boolean OR ${overdueFeed})
          AND (next_refresh_at <= now() OR (
-           $1::uuid IS NOT NULL AND
+           NOT $3::boolean AND $1::uuid IS NOT NULL AND
            (last_attempted_at IS NULL OR last_attempted_at <= now() - interval '2 minutes')
          ))
        ORDER BY next_refresh_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
@@ -383,7 +391,7 @@ async function claimDueFeed({ feed = null, folder = null }: RefreshScope) {
      RETURNING f.id, url, effective_url, etag, last_modified, f.next_refresh_at::text AS lease,
        due.next_refresh_at::text AS previous_refresh_at,
        due.last_attempted_at::text AS previous_attempted_at`,
-    [feed, folder],
+    [feed, folder, background],
   );
   return rows[0];
 }
@@ -397,7 +405,7 @@ async function refreshFeed(
   let response;
   let parsed;
   try {
-    response = await download(
+    ({ response, parsed } = await readFeedRefresh(
       feed.url,
       feed.effective_url && !reparse
         ? {
@@ -407,11 +415,10 @@ async function refreshFeed(
         }
         : undefined,
       signal,
-    );
+      download,
+      reparse,
+    ));
     signal.throwIfAborted();
-    if (!response.notModified) {
-      parsed = parseFeed(response.source, response.url);
-    }
   } catch (error) {
     if (signal.aborted) {
       await libraryQuery(
@@ -426,12 +433,12 @@ async function refreshFeed(
       );
       return false;
     }
-    const message = response
-      ? "The source did not return a readable RSS or Atom feed."
+    const message = error instanceof InvalidFeedDocument
+      ? error.message
       : error instanceof PublicDownloadError &&
           error.code === "nonpublic_address"
       ? "The feed must be hosted at a public address."
-      : "The feed could not be reached. Bookmarkable will retry when a signed-in tab is visible.";
+      : "The feed could not be reached. Bookmarkable will retry automatically.";
     await libraryQuery(
       `UPDATE feed_subscriptions SET refresh_error = $3, last_checked_at = now(),
          next_refresh_at = now() + interval '15 minutes'
@@ -549,6 +556,34 @@ export async function refreshDueFeeds(
       "SELECT EXISTS (SELECT FROM feed_subscriptions) AS subscribed",
     )).rows[0].subscribed);
   return { checked, failed, more: checked === refreshBatch, subscribed };
+}
+
+export async function refreshOverdueFeeds(
+  signal: AbortSignal,
+  download = fetchPublicFeed,
+) {
+  const { rows } = await database().query<
+    { id: string; owner_id: string; url: string }
+  >(
+    `SELECT f.id, f.owner_id, f.url FROM feed_subscriptions f
+       JOIN app_users u ON u.id = f.owner_id AND u.disabled_at IS NULL
+       WHERE next_refresh_at <= now() AND ${overdueFeed}
+       ORDER BY next_refresh_at, f.id LIMIT 256`,
+  );
+  const due = rows.sort((a, b) => a.url.localeCompare(b.url)).values();
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    for (const { id, owner_id } of due) {
+      if (signal.aborted) return;
+      try {
+        await withLibrary(owner_id, async () => {
+          const feed = await claimDueFeed({ feed: id }, true);
+          if (feed) await refreshFeed(feed, signal, download, false);
+        });
+      } catch {
+        console.error("Overdue feed refresh failed.");
+      }
+    }
+  }));
 }
 
 interface ReadingItem extends Item {

@@ -88,8 +88,11 @@ hosting it on the web.
   article concurrency across backends, and preserve the automatic outcome when
   manually retrying.
 - Keep RSS and Atom subscriptions and item read state separate from bookmarks.
-  Refresh only while a signed-in browser is using the app, and fetch linked
-  articles for capture only when they are explicitly saved.
+  Refresh due feeds while a signed-in browser is using the app. In production,
+  check hourly for subscriptions without a successful refresh in 24 hours. Reuse
+  publisher-authorized public feed snapshots and keep subscription state
+  private. Fetch linked articles for capture only when they are explicitly
+  saved.
 
 - Require a session for private data and use a short-lived single-use invite to
   enroll a passkey. Keep invitation and member access management in the admin
