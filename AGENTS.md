@@ -14,10 +14,10 @@ hosting it on the web.
 
 ## Product decisions
 
-- Default to the Garden light theme. Offer three light and three dark palettes
-  in the theme picker and remember the choice across visits. Apply the palette
-  to the app and Reader view. Preserve the publisher's colors in Original
-  layout.
+- Default to the Garden light theme. Let users pick a light or dark palette, or
+  let Slate follow the device appearance. Remember the choice across visits.
+  Apply the palette to the app and Reader view. Preserve the publisher's colors
+  in Original layout.
 - Every saved URL becomes a bookmark and enters **Read later**. Marking a
   bookmark read removes it from the queue and keeps it in the library. Make it
   easy to mark it unread and put it back in the queue.

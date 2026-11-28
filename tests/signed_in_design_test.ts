@@ -56,7 +56,7 @@ Deno.test("input borders stand out against page and field backgrounds in every t
   const palettes = [
     ...css.matchAll(/([^{}]+)\{([^{}]*--control-border:[^{}]*)\}/g),
   ];
-  assert.equal(palettes.length, 6);
+  assert.equal(palettes.length, 8);
 
   function luminance(hex: string): number {
     const channels = hex.match(/[0-9a-f]{2}/gi)?.map((pair) => {

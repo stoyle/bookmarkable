@@ -179,6 +179,92 @@
   --code-surface: #392b26;
 }
 
+[data-theme="slate-light"] {
+  color-scheme: light;
+  --paper: #ffffff;
+  --surface: #f6f7f9;
+  --ink: #202124;
+  --muted: #565c66;
+  --line: #dadde3;
+  --control-border: #7b818c;
+  --green: #005dbb;
+  --primary-hover: #004d9b;
+  --primary-ink: #ffffff;
+  --brand-ribbon: #92bff5;
+  --accent: #e9f2ff;
+  --focus: #0066cc;
+  --sidebar: #f2f3f6;
+  --nav-active: #e2efff;
+  --error: #a02c29;
+  --highlight: #fff0b9;
+  --empty-line: #d4d9e2;
+  --article-ink: #24262b;
+  --article-link: #005dbb;
+  --quote-line: #9aa8bd;
+  --code-surface: #f0f2f6;
+  --shadow: #172b4726;
+}
+
+[data-theme="slate-dark"] {
+  color-scheme: dark;
+  --paper: #141519;
+  --surface: #24262c;
+  --ink: #f0f1f4;
+  --muted: #b1b6c0;
+  --line: #393d46;
+  --control-border: #7d8595;
+  --green: #81baff;
+  --primary-hover: #a2ccff;
+  --primary-ink: #121f31;
+  --brand-ribbon: #c6deff;
+  --accent: #1d3049;
+  --focus: #81baff;
+  --sidebar: #1e2026;
+  --nav-active: #243b58;
+  --error: #ffa6a2;
+  --highlight: #504326;
+  --empty-line: #444954;
+  --article-ink: #e8ebf2;
+  --article-link: #93c4ff;
+  --quote-line: #65758d;
+  --code-surface: #21242b;
+  --shadow: #0008;
+  --removed-bg: #492727;
+  --removed-ink: #ffc0b7;
+  --added-bg: #263f31;
+  --added-ink: #b6e3bf;
+}
+
+:root[data-theme^="slate-"] {
+  font-family: system-ui, sans-serif;
+}
+
+:root[data-theme^="slate-"] .reader-bar {
+  background: var(--surface);
+}
+
+:root[data-theme^="slate-"] .dialog-heading h2 {
+  font: 650 23px/1.2 system-ui, sans-serif;
+}
+
+:root[data-theme^="slate-"] .app-content > :is(.library, .utility-page, .account-page, .capture-shell) h1 {
+  font: 700 clamp(30px, 7vw, 44px)/1.1 system-ui, sans-serif;
+}
+
+:root[data-theme^="slate-"] .app-dialog::backdrop {
+  background: #11151e80;
+}
+
+:root[data-theme^="slate-"] .reader-tools-panel {
+  border-radius: 16px;
+}
+
+:root[data-theme^="slate-"] .auto-read-setting {
+  padding-inline: 10px;
+  border-radius: 9px;
+  background: var(--paper);
+}
+
 *,
 *::before,
 *::after {
@@ -1446,8 +1532,13 @@ mark {
 }
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(5px, 2vw, 10px);
+}
+@media (max-width: 370px) {
+  .theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .theme-option {
   cursor: pointer;
@@ -1530,6 +1621,16 @@ mark {
 }
 .theme-name svg {
   color: var(--green);
+}
+.theme-device {
+  min-height: 44px;
+  align-content: center;
+  padding: 9px;
+}
+.theme-device small {
+  padding-inline: 2px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .save-form {
@@ -2698,6 +2799,12 @@ mark {
     width: min(370px, calc(100% - 16px));
     max-height: calc(100dvh - 85px);
     overscroll-behavior: contain;
+  }
+  :root[data-theme^="slate-"] .reader-tools-panel :is(.button, label.auto-read-setting, summary) {
+    min-height: 44px;
+  }
+  :root[data-theme^="slate-"] #library-navigation :is(a, button).active {
+    border-radius: 12px;
   }
   .reader h1 {
     font-size: clamp(36px, 10vw, 53px);

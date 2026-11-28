@@ -8,7 +8,13 @@ import { backgroundInvalidation } from "#lib/background-invalidation.ts";
 import { setFeedRefresh } from "#lib/feed-refresh-context.ts";
 import sansFont from "../lib/fonts/instrument-sans-latin-wght-normal.woff2?url";
 import serifFont from "../lib/fonts/instrument-serif-latin-400-normal.woff2?url";
-import { readTheme, themeKey } from "#lib/theme.ts";
+import {
+  applyTheme,
+  deviceAppearance,
+  deviceTheme,
+  readTheme,
+  themeKey,
+} from "#lib/theme.ts";
 import "./app.css";
 
 let { children, data } = $props();
@@ -64,12 +70,21 @@ onMount(() => {
       event.storageArea === localStorage &&
       (event.key === themeKey || event.key === null)
     ) {
-      root.dataset.theme = readTheme(event.newValue);
+      applyTheme(root, readTheme(event.newValue));
     }
   }
+  const appearance = window.matchMedia(deviceAppearance);
+  function syncDeviceTheme() {
+    if (root.dataset.themePreference === deviceTheme) {
+      applyTheme(root, deviceTheme);
+    }
+  }
+  appearance.addEventListener("change", syncDeviceTheme);
+  syncDeviceTheme();
   window.addEventListener("storage", syncTheme);
   return () => {
     window.removeEventListener("storage", syncTheme);
+    appearance.removeEventListener("change", syncDeviceTheme);
     themeObserver.disconnect();
     favicon.remove();
   };

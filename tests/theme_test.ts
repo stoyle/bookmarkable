@@ -1,16 +1,59 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { compile } from "svelte/compiler";
-import { readTheme, themeGroups, themeKey } from "../src/lib/theme.ts";
+import {
+  applyTheme,
+  deviceAppearance,
+  deviceTheme,
+  readTheme,
+  themeGroups,
+  themeKey,
+} from "../src/lib/theme.ts";
 
 Deno.test("appearance keeps legacy choices and falls back to Garden", () => {
   assert.equal(readTheme("light"), "light");
   assert.equal(readTheme("dark"), "dark");
   assert.equal(readTheme(null), "light");
   assert.equal(readTheme("unknown"), "light");
-  assert.deepEqual(themeGroups.map(({ themes }) => themes.length), [3, 3]);
+  assert.equal(readTheme(deviceTheme), deviceTheme);
+  assert.deepEqual(themeGroups.map(({ themes }) => themes.length), [4, 4]);
   for (const { themes } of themeGroups) {
     for (const { id } of themes) assert.equal(readTheme(id), id);
+  }
+});
+
+Deno.test("Slate follows device appearance before the app loads", async () => {
+  const boot = await Deno.readTextFile(
+    new URL("../static/theme.js", import.meta.url),
+  );
+  const { window } = new JSDOM("<html></html>", {
+    url: "https://bookmarks.example.org",
+    runScripts: "outside-only",
+  });
+  let dark = false;
+  Object.defineProperty(window, "matchMedia", {
+    value: (query: string) => {
+      assert.equal(query, deviceAppearance);
+      return { matches: dark };
+    },
+  });
+  try {
+    const root = window.document.documentElement;
+    window.localStorage.setItem(themeKey, deviceTheme);
+    window.eval(boot);
+    assert.equal(root.dataset.theme, "slate-light");
+    assert.equal(root.dataset.themePreference, deviceTheme);
+    dark = true;
+    window.eval(boot);
+    assert.equal(root.dataset.theme, "slate-dark");
+    dark = false;
+    applyTheme(root, deviceTheme);
+    assert.equal(root.dataset.theme, "slate-light");
+    applyTheme(root, "slate-dark");
+    assert.equal(root.dataset.theme, "slate-dark");
+    assert.equal(root.dataset.themePreference, "slate-dark");
+  } finally {
+    window.close();
   }
 });
 
@@ -79,11 +122,11 @@ Deno.test("theme previews revert on dismissal and persist only on apply", async 
       };
       const root = document.documentElement;
       const open = document.querySelector<HTMLButtonElement>(".theme-toggle")!;
-      const preview = (theme: string) => {
+      const preview = (theme: string, displayed = theme) => {
         document.querySelector<HTMLInputElement>(`input[value="${theme}"]`)!
           .click();
         flushSync();
-        assert.equal(root.dataset.theme, theme);
+        assert.equal(root.dataset.theme, displayed);
       };
       localStorage.setItem(themeKey, "parchment");
 
@@ -114,11 +157,23 @@ Deno.test("theme previews revert on dismissal and persist only on apply", async 
       assert.equal(localStorage.getItem(themeKey), "porcelain");
 
       open.click();
-      preview("midnight");
+      preview(deviceTheme, "slate-light");
+      dialog.querySelector("form")!.dispatchEvent(
+        new window.SubmitEvent("submit", { bubbles: true, cancelable: true }),
+      );
+      assert.equal(localStorage.getItem(themeKey), deviceTheme);
+
+      open.click();
+      assert.equal(
+        dialog.querySelector("input:checked")?.getAttribute("value"),
+        deviceTheme,
+      );
+      preview("slate-dark");
     } finally {
       await unmount(instance);
     }
-    assert.equal(document.documentElement.dataset.theme, "porcelain");
+    assert.equal(document.documentElement.dataset.theme, "slate-light");
+    assert.equal(document.documentElement.dataset.themePreference, deviceTheme);
   } finally {
     window.close();
     for (const key of Object.keys(globals)) {
