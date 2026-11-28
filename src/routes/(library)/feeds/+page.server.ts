@@ -144,6 +144,7 @@ export const actions: Actions = {
         signal,
         undefined,
         { feed: target, folder },
+        "manual",
       );
       if (signal.aborted) {
         return fail(504, {

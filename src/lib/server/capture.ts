@@ -12,6 +12,7 @@ import { extractPdfArticle } from "./pdf-article.ts";
 import { fetchBookmarkMetadata, readLinkPreview } from "./link-preview.ts";
 import { youtubeVideoId } from "../youtube.ts";
 import { publisherDomainPolicy } from "./publisher-domains.ts";
+import { logServerError } from "./server-log.ts";
 
 type Capture = NonNullable<Awaited<ReturnType<typeof claimCapture>>>;
 
@@ -40,16 +41,16 @@ export async function captureNext() {
         : runArticleCapture(job);
       void work.catch(logQueueError).finally(() => active--);
     }
-  } catch {
-    logQueueError();
+  } catch (error) {
+    logQueueError(error);
   } finally {
     filling = false;
   }
   return active > 0;
 }
 
-function logQueueError() {
-  console.error("Article capture queue failed.");
+function logQueueError(error: unknown) {
+  logServerError("capture.queue_error", error);
 }
 
 export async function runBookmarkMetadata(

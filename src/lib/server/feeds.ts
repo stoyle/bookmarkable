@@ -19,6 +19,7 @@ import {
 import { fetchPublicFeed, PublicDownloadError } from "./public-url.ts";
 import { InvalidFeedDocument, readFeedRefresh } from "./feed-refresh-cache.ts";
 import { database } from "./db.ts";
+import { logServer, logServerError } from "./server-log.ts";
 
 interface Subscription {
   id: string;
@@ -396,14 +397,27 @@ async function claimDueFeed(
   return rows[0];
 }
 
+function feedRefreshCounts() {
+  return {
+    checked: 0,
+    failed: 0,
+    downloads: 0,
+    cacheHits: 0,
+    errors: 0,
+    failureReasons: new Map<string, number>(),
+  };
+}
+
 async function refreshFeed(
   feed: FeedRefresh,
   signal: AbortSignal,
   download: typeof fetchPublicFeed,
   reparse: boolean,
+  counts: ReturnType<typeof feedRefreshCounts>,
 ) {
   let response;
   let parsed;
+  let downloaded = false;
   try {
     ({ response, parsed } = await readFeedRefresh(
       feed.url,
@@ -415,9 +429,14 @@ async function refreshFeed(
         }
         : undefined,
       signal,
-      download,
+      (...args) => {
+        downloaded = true;
+        counts.downloads++;
+        return download(...args);
+      },
       reparse,
     ));
+    if (!downloaded) counts.cacheHits++;
     signal.throwIfAborted();
   } catch (error) {
     if (signal.aborted) {
@@ -439,6 +458,15 @@ async function refreshFeed(
           error.code === "nonpublic_address"
       ? "The feed must be hosted at a public address."
       : "The feed could not be reached. Bookmarkable will retry automatically.";
+    const reason = error instanceof InvalidFeedDocument
+      ? "invalid_document"
+      : error instanceof PublicDownloadError
+      ? error.code
+      : "download_failed";
+    counts.failureReasons.set(
+      reason,
+      (counts.failureReasons.get(reason) ?? 0) + 1,
+    );
     await libraryQuery(
       `UPDATE feed_subscriptions SET refresh_error = $3, last_checked_at = now(),
          next_refresh_at = now() + interval '15 minutes'
@@ -533,57 +561,104 @@ export async function refreshDueFeeds(
   signal: AbortSignal,
   download = fetchPublicFeed,
   scope: RefreshScope = {},
+  trigger: "browser" | "manual" = "browser",
 ) {
-  let checked = 0;
-  let failed = 0;
+  const counts = feedRefreshCounts();
+  const started = performance.now();
   const limit = scope.feed ? 1 : refreshBatch;
-  while (checked < limit && !signal.aborted) {
-    const feed = await claimDueFeed(scope);
-    if (!feed) break;
-    // A manual single-feed refresh reparses the current document even if the publisher's copy is unchanged.
-    const result = await refreshFeed(
-      feed,
-      signal,
-      download,
-      Boolean(scope.feed),
-    );
-    if (!result) break;
-    checked++;
-    if (result === "failed") failed++;
+  try {
+    while (counts.checked < limit && !signal.aborted) {
+      const feed = await claimDueFeed(scope);
+      if (!feed) break;
+      // A manual single-feed refresh reparses the current document even if the publisher's copy is unchanged.
+      const result = await refreshFeed(
+        feed,
+        signal,
+        download,
+        Boolean(scope.feed),
+        counts,
+      );
+      if (!result) break;
+      counts.checked++;
+      if (result === "failed") counts.failed++;
+    }
+    const { checked, failed } = counts;
+    const subscribed = checked > 0 || (!signal.aborted &&
+      (await libraryQuery<{ subscribed: boolean }>(
+        "SELECT EXISTS (SELECT FROM feed_subscriptions) AS subscribed",
+      )).rows[0].subscribed);
+    return { checked, failed, more: checked === refreshBatch, subscribed };
+  } catch (error) {
+    counts.errors++;
+    throw error;
+  } finally {
+    if (trigger === "manual" || counts.failed) {
+      logServer(
+        counts.failed || counts.errors || signal.aborted ? "warn" : "info",
+        "feeds.refresh",
+        {
+          trigger,
+          scope: scope.feed ? "feed" : scope.folder ? "folder" : "all",
+          ...counts,
+          failureReasons: Object.fromEntries(counts.failureReasons),
+          aborted: signal.aborted,
+          durationMs: Math.round(performance.now() - started),
+        },
+      );
+    }
   }
-  const subscribed = checked > 0 || (!signal.aborted &&
-    (await libraryQuery<{ subscribed: boolean }>(
-      "SELECT EXISTS (SELECT FROM feed_subscriptions) AS subscribed",
-    )).rows[0].subscribed);
-  return { checked, failed, more: checked === refreshBatch, subscribed };
 }
 
 export async function refreshOverdueFeeds(
   signal: AbortSignal,
   download = fetchPublicFeed,
 ) {
-  const { rows } = await database().query<
-    { id: string; owner_id: string; url: string }
-  >(
-    `SELECT f.id, f.owner_id, f.url FROM feed_subscriptions f
+  const counts = feedRefreshCounts();
+  const started = performance.now();
+  try {
+    const { rows } = await database().query<
+      { id: string; owner_id: string; url: string }
+    >(
+      `SELECT f.id, f.owner_id, f.url FROM feed_subscriptions f
        JOIN app_users u ON u.id = f.owner_id AND u.disabled_at IS NULL
        WHERE next_refresh_at <= now() AND ${overdueFeed}
        ORDER BY next_refresh_at, f.id LIMIT 256`,
-  );
-  const due = rows.sort((a, b) => a.url.localeCompare(b.url)).values();
-  await Promise.all(Array.from({ length: 3 }, async () => {
-    for (const { id, owner_id } of due) {
-      if (signal.aborted) return;
-      try {
-        await withLibrary(owner_id, async () => {
-          const feed = await claimDueFeed({ feed: id }, true);
-          if (feed) await refreshFeed(feed, signal, download, false);
-        });
-      } catch {
-        console.error("Overdue feed refresh failed.");
+    );
+    const due = rows.sort((a, b) => a.url.localeCompare(b.url)).values();
+    await Promise.all(Array.from({ length: 3 }, async () => {
+      for (const { id, owner_id } of due) {
+        if (signal.aborted) return;
+        try {
+          await withLibrary(owner_id, async () => {
+            const feed = await claimDueFeed({ feed: id }, true);
+            if (!feed) return;
+            const result = await refreshFeed(
+              feed,
+              signal,
+              download,
+              false,
+              counts,
+            );
+            if (result) counts.checked++;
+            if (result === "failed") counts.failed++;
+          });
+        } catch (error) {
+          counts.errors++;
+          logServerError("feeds.sweep_refresh_error", error);
+        }
       }
-    }
-  }));
+    }));
+  } catch (error) {
+    counts.errors++;
+    throw error;
+  } finally {
+    logServer(counts.failed || counts.errors ? "warn" : "info", "feeds.sweep", {
+      ...counts,
+      failureReasons: Object.fromEntries(counts.failureReasons),
+      aborted: signal.aborted,
+      durationMs: Math.round(performance.now() - started),
+    });
+  }
 }
 
 interface ReadingItem extends Item {

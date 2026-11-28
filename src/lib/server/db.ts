@@ -1,5 +1,6 @@
 import { env } from "node:process";
 import pg from "pg";
+import { logServerError } from "./server-log.ts";
 
 let pool: pg.Pool | undefined;
 let exportsPool: pg.Pool | undefined;
@@ -20,7 +21,7 @@ function connectPool(
   });
   pool.on(
     "error",
-    () => console.error("Idle Postgres connection failed."),
+    (error) => logServerError("database.idle_connection_error", error),
   );
   return pool;
 }

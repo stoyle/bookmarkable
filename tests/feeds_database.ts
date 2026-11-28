@@ -1086,7 +1086,7 @@ try {
   );
   await withLibrary(
     recentSubscriber,
-    () => refreshDueFeeds(signal, publicFeed),
+    () => refreshDueFeeds(signal, publicFeed, {}, "manual"),
   );
   const [memberItem] = await withLibrary(
     recentSubscriber,

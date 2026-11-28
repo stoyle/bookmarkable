@@ -52,6 +52,13 @@ mount at `/tmp` holds Deno's cache and the deployment timestamp. Apply these
 settings on managed hosts that expose them. Use container logs for startup
 diagnostics.
 
+The app writes JSON events to the container logs. Filter for `feeds.sweep` to
+see hourly refresh totals, including zero-work sweeps, and `feeds.refresh` to
+see manual checks and browser refresh failures. The `downloads` and `cacheHits`
+counters distinguish publisher requests from reused snapshots. Unexpected
+request failures appear as `request.error` with the route pattern, error type,
+and available code locations.
+
 ## Using your own runtime or database
 
 | Setting                    | Value                                                                                                                       |

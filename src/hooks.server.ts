@@ -30,6 +30,7 @@ import {
 import { expireContactMessages } from "#lib/server/contact-messages.ts";
 import { deleteDueMemberAccounts } from "#lib/server/account-deletion.ts";
 import { refreshOverdueFeeds } from "#lib/server/feeds.ts";
+import { logServerError } from "#lib/server/server-log.ts";
 import {
   appAssetPolicy,
   feedReaderAssets,
@@ -48,13 +49,15 @@ const permissionsPolicy = [
 ].join(", ");
 
 function cleanupExpiredData() {
-  void purgeExpiredTrash().catch(() => console.error("Trash cleanup failed."));
-  void expireAuthData().catch(() => console.error("Sign-in cleanup failed."));
-  void expireContactMessages().catch(() =>
-    console.error("Contact inbox cleanup failed.")
+  void purgeExpiredTrash().catch((error) =>
+    logServerError("cleanup.trash", error)
   );
-  void deleteDueMemberAccounts().catch(() =>
-    console.error("Scheduled account deletion failed.")
+  void expireAuthData().catch((error) => logServerError("cleanup.auth", error));
+  void expireContactMessages().catch((error) =>
+    logServerError("cleanup.contact", error)
+  );
+  void deleteDueMemberAccounts().catch((error) =>
+    logServerError("cleanup.accounts", error)
   );
 }
 
@@ -92,8 +95,8 @@ export async function init() {
     sweepingFeeds = true;
     try {
       await refreshOverdueFeeds(feedSweep.signal);
-    } catch {
-      console.error("Overdue feed sweep failed.");
+    } catch (error) {
+      logServerError("feeds.sweep_error", error);
     } finally {
       sweepingFeeds = false;
     }
@@ -126,8 +129,15 @@ export async function init() {
 }
 
 export const handleError: HandleServerError = ({ error, event, kind }) => {
-  if (dev) console.error(error);
-  else console.error("Request failed", { route: event.route.id, kind });
+  if (
+    kind === "validation" || kind === "app" ||
+    (kind === "framework" && error.status < 500)
+  ) return;
+  logServerError("request.error", error, {
+    route: event.route.id,
+    kind,
+    status: kind === "framework" ? error.status : undefined,
+  });
 };
 
 export const handle: Handle = async ({ event, resolve }) => {
