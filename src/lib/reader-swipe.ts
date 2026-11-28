@@ -73,10 +73,7 @@ export function readerSwipe(
   function move(event: TouchEvent) {
     if (!swipe) return;
     const touch = event.touches[0];
-    if (
-      event.touches.length !== 1 || touch.identifier !== swipe.identifier ||
-      scrolled(swipe)
-    ) {
+    if (event.touches.length !== 1 || touch.identifier !== swipe.identifier) {
       swipe = undefined;
       return;
     }
@@ -88,7 +85,9 @@ export function readerSwipe(
         swipe = undefined;
         return;
       }
-      if (horizontal < 14 || horizontal < 1.5 * vertical) return;
+      if (!event.cancelable || horizontal < 14 || horizontal < 1.5 * vertical) {
+        return;
+      }
       swipe.direction = dx < 0 ? "next" : "previous";
     }
     // Claim a horizontal gesture during the drag, before native scrolling can
@@ -99,9 +98,11 @@ export function readerSwipe(
   function end(event: TouchEvent) {
     const start = swipe;
     swipe = undefined;
+    // Residual scrolling from an earlier gesture can continue after a new
+    // horizontal drag has been claimed.
     if (
       !start || event.touches.length || event.timeStamp - start.started > 650 ||
-      scrolled(start) || textSelected()
+      (!start.direction && scrolled(start)) || textSelected()
     ) return;
     const touch = Array.from(event.changedTouches).find(({ identifier }) =>
       identifier === start.identifier

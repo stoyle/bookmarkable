@@ -82,6 +82,30 @@ Deno.test("a swipe past the first article does not navigate", () => {
   }
 });
 
+Deno.test("residual scrolling does not veto a new deliberate horizontal swipe", () => {
+  const { window, paragraph, actions, finger, fire } = fixture();
+  let offset = 10;
+  Object.defineProperty(window, "scrollY", { get: () => offset });
+  try {
+    fire(paragraph, "touchstart", [finger(200)]);
+    offset = 25;
+    const drag = fire(paragraph, "touchmove", [finger(177, 153)]);
+    assert.ok(drag.defaultPrevented);
+    offset = 33;
+    fire(paragraph, "touchend", [], [finger(155, 156)]);
+    assert.deepEqual(actions, ["next"]);
+
+    fire(paragraph, "touchstart", [finger(155)]);
+    offset = 45;
+    const scroll = fire(paragraph, "touchmove", [finger(161, 179)]);
+    assert.equal(scroll.defaultPrevented, false);
+    fire(paragraph, "touchend", [], [finger(205, 179)]);
+    assert.deepEqual(actions, ["next"]);
+  } finally {
+    window.close();
+  }
+});
+
 Deno.test("reader swipes yield to edges, scrolling, selection, links, and extra touches", () => {
   const { window, paragraph, main, actions, finger, fire } = fixture();
   try {
