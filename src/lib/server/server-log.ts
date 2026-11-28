@@ -22,7 +22,12 @@ const errorTypes = new Set([
   "TypeError",
 ]);
 
-export function errorDetails(error: unknown) {
+export function errorDetails(error: unknown): {
+  type: string;
+  code?: string;
+  frames?: string[];
+  column?: string;
+} {
   if (!(error instanceof Error)) return { type: "NonError" };
   const type = errorTypes.has(error.name) ? error.name : "Error";
   const code = "code" in error && typeof error.code === "string" &&
@@ -44,7 +49,11 @@ export function errorDetails(error: unknown) {
     if (/^node:[\w/.-]+$/.test(path)) return [`${path}:${row}:${column}`];
     return [];
   }).slice(0, 8);
-  return { type, code, frames };
+  const column = code === "42703"
+    ? /^column "([a-z_][a-z0-9_]{0,62})" does not exist$/.exec(error.message)
+      ?.[1]
+    : undefined;
+  return { type, code, frames, ...(column ? { column } : {}) };
 }
 
 export function logServerError(

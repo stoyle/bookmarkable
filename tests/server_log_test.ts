@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
 import { errorDetails, logServerError } from "../src/lib/server/server-log.ts";
 
+Deno.test("undefined-column errors expose only a database column identifier", () => {
+  const details = (message: string) =>
+    errorDetails(Object.assign(new Error(message), { code: "42703" }));
+  assert.equal(
+    details('column "added_via" does not exist').column,
+    "added_via",
+  );
+  assert.equal(
+    details('column "https://private.test" does not exist').column,
+    undefined,
+  );
+});
+
 Deno.test("server error logs keep actionable locations and omit exception data", () => {
   const error = Object.assign(
     new TypeError("https://example.test/?token=secret"),
