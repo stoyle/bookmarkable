@@ -1068,7 +1068,10 @@ try {
       headers: { "cache-control": "public, max-age=120" },
     });
   };
-  await refreshOverdueFeeds(signal, publicFeed);
+  await Promise.all([
+    refreshOverdueFeeds(signal, publicFeed),
+    refreshOverdueFeeds(signal, publicFeed),
+  ]);
   const [ownerItem] = await withLibrary(
     otherSubscriber,
     async () => (await feedInbox(ownerFeed, "unread", 1)).items,
@@ -1092,6 +1095,43 @@ try {
   assert.equal(memberItem.title, ownerItem.title);
   assert.notEqual(memberItem.id, ownerItem.id);
   assert.equal(sharedDownloads, 1);
+
+  const failingUrl = "https://unavailable.example.net/rss";
+  const failingFeed = await withLibrary(
+    otherSubscriber,
+    () => subscribeToFeed(failingUrl),
+  );
+  const disabledFeed = await withLibrary(
+    recentSubscriber,
+    () => subscribeToFeed("https://disabled.example.net/rss"),
+  );
+  assert.ok(failingFeed && disabledFeed);
+  await db.query("UPDATE app_users SET disabled_at = now() WHERE id = $1", [
+    recentSubscriber,
+  ]);
+  let attempts = 0;
+  const unreachable = (url: string) => {
+    assert.equal(url, failingUrl);
+    attempts++;
+    return Promise.reject(new Error("Publisher unavailable"));
+  };
+  await refreshOverdueFeeds(signal, unreachable);
+  await refreshOverdueFeeds(signal, unreachable);
+  assert.equal(attempts, 1);
+  const { rows } = await db.query(
+    `SELECT id, refreshed_at, refresh_error, last_attempted_at,
+       next_refresh_at > now() AS backed_off
+     FROM feed_subscriptions WHERE id = ANY($1::uuid[])`,
+    [[failingFeed, disabledFeed]],
+  );
+  const failed = rows.find(({ id }) => id === failingFeed);
+  assert.ok(failed?.refresh_error);
+  assert.equal(failed.refreshed_at, null);
+  assert.equal(failed.backed_off, true);
+  assert.equal(
+    rows.find(({ id }) => id === disabledFeed)?.last_attempted_at,
+    null,
+  );
 
   console.log(
     "Feed refresh, saved reading state, account isolation, and capture destinations passed.",

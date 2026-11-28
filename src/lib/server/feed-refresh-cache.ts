@@ -1,3 +1,4 @@
+import { addAbortListener } from "node:events";
 import { parseFeed } from "./feed-format.ts";
 import { publisherDomainPolicy } from "./publisher-domains.ts";
 import {
@@ -26,6 +27,7 @@ export async function readFeedRefresh(
   download: Download,
   manual: boolean,
 ): Promise<Result> {
+  signal.throwIfAborted();
   const address = new URL(url);
   const policy = publisherDomainPolicy();
   // Query parameters are commonly used for personalized subscription URLs.
@@ -56,7 +58,16 @@ export async function readFeedRefresh(
   // caching headers have been checked. Failures remain local to each request.
   const active = pending.get(url);
   if (active) {
-    await active.catch(() => undefined);
+    const aborted = Promise.withResolvers<never>();
+    const listener = addAbortListener(
+      signal,
+      () => aborted.reject(signal.reason),
+    );
+    try {
+      await Promise.race([active.catch(() => undefined), aborted.promise]);
+    } finally {
+      listener[Symbol.dispose]();
+    }
     signal.throwIfAborted();
   }
   const cached = snapshots.get(url);
