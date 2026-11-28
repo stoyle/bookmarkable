@@ -107,8 +107,8 @@ Deno.test("both Original reader frames forward horizontal swipes to the app", ()
       };
 
       const paragraph = doc.querySelector("p")!;
-      assert.deepEqual(swipe(paragraph, 250, 190), [true, true]);
-      assert.deepEqual(swipe(paragraph, 110, 170), [true, true]);
+      assert.deepEqual(swipe(paragraph, 250, 210), [true, true]);
+      assert.deepEqual(swipe(paragraph, 110, 150), [true, true]);
       assert.deepEqual(swipe(paragraph, 250, 240, 300), [false, false]);
       assert.deepEqual(swipe(paragraph, 5, 250), [false, false]);
       assert.deepEqual(swipe(doc.querySelector("a")!, 250, 110), [

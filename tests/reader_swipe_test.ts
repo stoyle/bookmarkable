@@ -50,14 +50,14 @@ Deno.test("a deliberate short horizontal swipe invokes Next or Previous once", (
     const left = fire(paragraph, "touchmove", [finger(230, 158)]);
     assert.ok(left.defaultPrevented);
     assert.deepEqual(actions, []);
-    const next = fire(paragraph, "touchend", [], [finger(190, 183)], 640);
-    fire(paragraph, "touchend", [], [finger(190, 183)]);
+    const next = fire(paragraph, "touchend", [], [finger(210, 172)], 640);
+    fire(paragraph, "touchend", [], [finger(210, 172)]);
     assert.ok(next.defaultPrevented);
 
     fire(paragraph, "touchstart", [finger(110)]);
     const right = fire(paragraph, "touchmove", [finger(130, 158)]);
     assert.ok(right.defaultPrevented);
-    const previous = fire(paragraph, "touchend", [], [finger(170, 183)], 640);
+    const previous = fire(paragraph, "touchend", [], [finger(150, 172)], 640);
     assert.ok(previous.defaultPrevented);
     assert.deepEqual(actions, ["next", "previous"]);
 
@@ -117,6 +117,10 @@ Deno.test("reader swipes yield to edges, scrolling, selection, links, and extra 
     fire(paragraph, "touchstart", [finger(250)]);
     fire(paragraph, "touchmove", [finger(230)]);
     fire(paragraph, "touchend", [], [finger(325)]);
+    fire(paragraph, "touchstart", [finger(250)]);
+    fire(paragraph, "touchend", [], [finger(211)]);
+    fire(paragraph, "touchstart", [finger(250)]);
+    fire(paragraph, "touchend", [], [finger(210, 182)]);
     fire(paragraph, "touchstart", [finger(250)]);
     Object.defineProperty(window, "scrollY", { value: 24 });
     fire(paragraph, "touchend", [], [finger(100)]);

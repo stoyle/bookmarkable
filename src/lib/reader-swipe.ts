@@ -111,7 +111,7 @@ export function readerSwipe(
     const dy = touch.clientY - start.y;
     const direction = dx < 0 ? "next" : "previous";
     if (
-      Math.abs(dx) < 56 || Math.abs(dy) > 44 ||
+      Math.abs(dx) < 40 || Math.abs(dy) > 44 ||
       Math.abs(dx) < 1.5 * Math.abs(dy) ||
       (start.direction && start.direction !== direction)
     ) return;
