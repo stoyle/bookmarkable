@@ -22,7 +22,7 @@ Deno.test("mobile tabs reserve the same bottom clearance as the scrolling page",
   );
   assert.match(
     css,
-    /\.sidebar-navigation\s*\{[^}]*padding-block-end:\s*var\(--mobile-nav-bottom\)/,
+    /\.sidebar-navigation\s*\{[^}]*inset-block-end:\s*var\(--mobile-nav-bottom\)[^}]*border-radius:\s*24px/,
   );
   assert.match(
     css,
