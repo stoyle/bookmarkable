@@ -146,27 +146,28 @@ export const actions: Actions = {
         { feed: target, folder },
         "manual",
       );
-      if (signal.aborted) {
+      if (signal.aborted && !result.checked) {
         return fail(504, {
           error: "The feed check timed out. Try again shortly.",
         });
       }
       if (!result.checked) {
         return {
-          refreshMessage: target
-            ? "Feed checks are at least two minutes apart. Try again shortly."
-            : "No feeds are due for a check.",
+          refreshMessage: result.subscribed
+            ? "No feeds checked. Feeds checked in the last two minutes are skipped."
+            : "Add a feed before checking.",
         };
       }
-      return {
-        refreshMessage: result.failed
-          ? `Checked ${result.checked} ${
-            result.checked === 1 ? "feed" : "feeds"
-          }. ${result.failed} could not refresh.`
-          : `Checked ${result.checked} ${
-            result.checked === 1 ? "feed" : "feeds"
-          }.`,
-      };
+      const checked = `Checked ${result.checked} ${
+        result.checked === 1 ? "feed" : "feeds"
+      }.`;
+      const failed = result.failed
+        ? ` ${result.failed} could not refresh.`
+        : "";
+      const timedOut = signal.aborted
+        ? " The check timed out before it finished."
+        : "";
+      return { refreshMessage: checked + failed + timedOut };
     } finally {
       release();
     }

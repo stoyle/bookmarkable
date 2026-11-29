@@ -367,6 +367,7 @@ const overdueFeed =
 async function claimDueFeed(
   { feed = null, folder = null }: RefreshScope,
   background = false,
+  manual = false,
 ) {
   // Expire items and remember their keys before fetching, even for an unchanged feed.
   const { rows } = await libraryQuery<FeedRefresh>(
@@ -376,7 +377,7 @@ async function claimDueFeed(
          AND ($2::text IS NULL OR coalesce(folder_id::text, 'unfiled') = $2)
          AND (NOT $3::boolean OR ${overdueFeed})
          AND (next_refresh_at <= now() OR (
-           NOT $3::boolean AND $1::uuid IS NOT NULL AND
+           NOT $3::boolean AND ($4::boolean OR $1::uuid IS NOT NULL) AND
            (last_attempted_at IS NULL OR last_attempted_at <= now() - interval '2 minutes')
          ))
        ORDER BY next_refresh_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
@@ -392,7 +393,7 @@ async function claimDueFeed(
      RETURNING f.id, url, effective_url, etag, last_modified, f.next_refresh_at::text AS lease,
        due.next_refresh_at::text AS previous_refresh_at,
        due.last_attempted_at::text AS previous_attempted_at`,
-    [feed, folder, background],
+    [feed, folder, background, manual],
   );
   return rows[0];
 }
@@ -414,6 +415,7 @@ async function refreshFeed(
   download: typeof fetchPublicFeed,
   reparse: boolean,
   counts: ReturnType<typeof feedRefreshCounts>,
+  manual = reparse,
 ) {
   let response;
   let parsed;
@@ -434,7 +436,7 @@ async function refreshFeed(
         counts.downloads++;
         return download(...args);
       },
-      reparse,
+      manual,
     ));
     if (!downloaded) counts.cacheHits++;
     signal.throwIfAborted();
@@ -565,23 +567,36 @@ export async function refreshDueFeeds(
 ) {
   const counts = feedRefreshCounts();
   const started = performance.now();
-  const limit = scope.feed ? 1 : refreshBatch;
+  const manual = trigger === "manual";
+  let remaining = scope.feed
+    ? 1
+    : manual
+    ? feedSubscriptionLimit
+    : refreshBatch;
   try {
-    while (counts.checked < limit && !signal.aborted) {
-      const feed = await claimDueFeed(scope);
-      if (!feed) break;
-      // A manual single-feed refresh reparses the current document even if the publisher's copy is unchanged.
-      const result = await refreshFeed(
-        feed,
-        signal,
-        download,
-        Boolean(scope.feed),
-        counts,
-      );
-      if (!result) break;
-      counts.checked++;
-      if (result === "failed") counts.failed++;
-    }
+    const run = async () => {
+      while (!signal.aborted && remaining-- > 0) {
+        const feed = await claimDueFeed(scope, false, manual);
+        if (!feed) break;
+        // A manual single-feed refresh reparses the current document even if the publisher's copy is unchanged.
+        const result = await refreshFeed(
+          feed,
+          signal,
+          download,
+          Boolean(scope.feed),
+          counts,
+          manual || Boolean(scope.feed),
+        );
+        if (!result) break;
+        counts.checked++;
+        if (result === "failed") counts.failed++;
+      }
+    };
+    const results = await Promise.allSettled(
+      Array.from({ length: manual && !scope.feed ? refreshBatch : 1 }, run),
+    );
+    const error = results.find((result) => result.status === "rejected");
+    if (error) throw error.reason;
     const { checked, failed } = counts;
     const subscribed = checked > 0 || (!signal.aborted &&
       (await libraryQuery<{ subscribed: boolean }>(

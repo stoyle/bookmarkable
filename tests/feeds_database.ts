@@ -1086,7 +1086,7 @@ try {
   );
   await withLibrary(
     recentSubscriber,
-    () => refreshDueFeeds(signal, publicFeed, {}, "manual"),
+    () => refreshDueFeeds(signal, publicFeed),
   );
   const [memberItem] = await withLibrary(
     recentSubscriber,
@@ -1095,6 +1095,23 @@ try {
   assert.equal(memberItem.title, ownerItem.title);
   assert.notEqual(memberItem.id, ownerItem.id);
   assert.equal(sharedDownloads, 1);
+  await db.query(
+    "UPDATE feed_subscriptions SET last_attempted_at = now() - interval '3 minutes' WHERE id = $1",
+    [memberFeed],
+  );
+  const onDemand = await withLibrary(recentSubscriber, async () => {
+    assert.equal((await refreshDueFeeds(signal, publicFeed)).checked, 0);
+    return await refreshDueFeeds(signal, publicFeed, {}, "manual");
+  });
+  assert.equal(onDemand.checked, 1);
+  assert.equal(sharedDownloads, 2);
+  assert.equal(
+    (await withLibrary(
+      recentSubscriber,
+      () => refreshDueFeeds(signal, publicFeed, {}, "manual"),
+    )).checked,
+    0,
+  );
 
   const failingUrl = "https://unavailable.example.net/rss";
   const failingFeed = await withLibrary(
