@@ -257,7 +257,7 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
       : headers.host === "93.184.216.36"
       ? { statusCode: 503, headers: {} }
       : headers.host === "93.184.216.37"
-      ? (path === "/robots.txt" ? { statusCode: 404, headers: {} } : {
+      ? (path === "/robots.txt" ? { statusCode: 410, headers: {} } : {
         statusCode: 200,
         headers: {
           "content-type": "text/html",

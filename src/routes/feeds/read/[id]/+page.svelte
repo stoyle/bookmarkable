@@ -242,7 +242,8 @@ $effect(() => {
 </svelte:head>
 <svelte:window onmessage={receiveOriginalStatus} />
 
-<div class="reading-layout" class:original-feed-reader={originalLayout}>
+<div class="reading-layout feed-reading-layout"
+  class:original-feed-reader={originalLayout}>
 <div class="reader-chrome" use:mobileReaderToolbar={originalLayout ? frame : undefined}>
 <nav class="reader-bar" aria-label="Feed reader navigation">
   <a class="reader-back" href={data.back} bind:this={backLink}
@@ -416,10 +417,16 @@ $effect(() => {
 {/snippet}
 
 <style>
-.original-feed-reader {
+.feed-reading-layout {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+}
+.feed-reading-layout > .reader {
+  flex: 1;
+  margin-block: 0;
+}
+.original-feed-reader {
   height: 100dvh;
 }
 .feed-original-actions {
