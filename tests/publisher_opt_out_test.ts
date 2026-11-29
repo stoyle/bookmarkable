@@ -240,9 +240,17 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
     const htmlFallback = ["93.184.216.41", "93.184.216.42"].includes(
       headers.host,
     );
+    const jsonRobots = path === "/robots.txt" &&
+      ["93.184.216.43", "93.184.216.44"].includes(headers.host);
     const response = Readable.from([Buffer.from(
       htmlFallback
         ? "<!doctype html><html><head><title>Publisher homepage</title></head><body>Hello</body></html>"
+        : jsonRobots
+        ? headers.host === "93.184.216.43"
+          ? '{"error":"not found"}'
+          : "User-agent: Bookmarkable\nDisallow: /"
+        : headers.host === "93.184.216.43"
+        ? "<!doctype html><title>Publisher homepage</title>"
         : path === "/notes.md"
         ? "# Notes\n\nA **Markdown** document."
         : headers.host === "93.184.216.35"
@@ -262,6 +270,10 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
             : {}),
         },
       }
+      : jsonRobots
+      ? { statusCode: 200, headers: { "content-type": "application/json" } }
+      : headers.host === "93.184.216.43"
+      ? { statusCode: 200, headers: { "content-type": "text/html" } }
       : path === "/source"
       ? {
         statusCode: 302,
@@ -434,6 +446,14 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
       "93.184.216.41/",
       "93.184.216.42/robots.txt",
     ]);
+    assert.equal(
+      readLinkPreview(await fetchPublicPage("https://93.184.216.43/")).title,
+      "Publisher homepage",
+    );
+    await assert.rejects(
+      () => fetchPublicPage("https://93.184.216.44/"),
+      { code: "robots_disallowed" },
+    );
   } finally {
     https.request = original;
   }

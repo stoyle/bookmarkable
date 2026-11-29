@@ -297,12 +297,7 @@ async function requireRobotsPermission(
       {
         accept: "text/plain,*/*;q=0.1",
         acceptEncoding: "br, gzip",
-        acceptsType: (type) =>
-          !mimeType(type) || [
-            "text/plain",
-            "application/octet-stream",
-            "text/html",
-          ].includes(mimeType(type)),
+        acceptsType: () => true,
         maxBytes: 512 * 1024,
         timeoutMs: 4_000,
         robotsFile: true,
@@ -310,17 +305,15 @@ async function requireRobotsPermission(
       undefined,
       policy,
     )
-      .then(({ source, headers, contentType }) => {
+      .then(({ source, headers }) => {
         cached.expiresAt = publisherExpiry(
           publisherCache(headers),
           cached.expiresAt,
         );
         const text = source.toString("utf8");
-        if (mimeType(contentType) === "text/html") {
-          // Some sites serve their homepage for unrecognized paths.
-          return /^\s*(?:<!doctype\s+html[\s>]|<html[\s>])/i.test(text)
-            ? () => true
-            : "unavailable" as const;
+        // A homepage fallback can contain text that looks like directives.
+        if (/^\s*(?:<!doctype\s+html[\s>]|<html[\s>])/i.test(text)) {
+          return () => true;
         }
         return parseRobots(text);
       })
