@@ -237,8 +237,13 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
     const { path, headers } = options;
     assert.match(headers["user-agent"], /^Bookmarkable\//);
     requests.push(headers.host + path);
+    const htmlFallback = ["93.184.216.41", "93.184.216.42"].includes(
+      headers.host,
+    );
     const response = Readable.from([Buffer.from(
-      path === "/notes.md"
+      htmlFallback
+        ? "<!doctype html><html><head><title>Publisher homepage</title></head><body>Hello</body></html>"
+        : path === "/notes.md"
         ? "# Notes\n\nA **Markdown** document."
         : headers.host === "93.184.216.35"
         ? "User-agent: Instapaper\nDisallow: /private"
@@ -247,7 +252,17 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
         ? '<article><h1>Article</h1><p>A publicly available article can be saved to the library even when the server asks HTTP caches to avoid retaining its response.</p><img src="/photo.jpg"></article>'
         : "",
     )]);
-    const fields = path === "/source"
+    const fields = htmlFallback
+      ? {
+        statusCode: 200,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          ...(headers.host === "93.184.216.42"
+            ? { "cf-mitigated": "challenge" }
+            : {}),
+        },
+      }
+      : path === "/source"
       ? {
         statusCode: 302,
         headers: { location: "https://93.184.216.35/private" },
@@ -408,6 +423,17 @@ Deno.test("publisher downloads check redirect destinations and handle missing or
       () => fetchLivePublicPage("https://93.184.216.36/article"),
       { code: "robots_unavailable" },
     );
+    const fallback = await fetchPublicPage("https://93.184.216.41/");
+    assert.equal(readLinkPreview(fallback).title, "Publisher homepage");
+    await assert.rejects(
+      () => fetchPublicPage("https://93.184.216.42/"),
+      { code: "robots_unavailable" },
+    );
+    assert.deepEqual(requests.slice(-3), [
+      "93.184.216.41/robots.txt",
+      "93.184.216.41/",
+      "93.184.216.42/robots.txt",
+    ]);
   } finally {
     https.request = original;
   }

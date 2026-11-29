@@ -301,6 +301,7 @@ async function requireRobotsPermission(
           !mimeType(type) || [
             "text/plain",
             "application/octet-stream",
+            "text/html",
           ].includes(mimeType(type)),
         maxBytes: 512 * 1024,
         timeoutMs: 4_000,
@@ -309,12 +310,19 @@ async function requireRobotsPermission(
       undefined,
       policy,
     )
-      .then(({ source, headers }) => {
+      .then(({ source, headers, contentType }) => {
         cached.expiresAt = publisherExpiry(
           publisherCache(headers),
           cached.expiresAt,
         );
-        return parseRobots(source.toString("utf8"));
+        const text = source.toString("utf8");
+        if (mimeType(contentType) === "text/html") {
+          // Some sites serve their homepage for unrecognized paths.
+          return /^\s*(?:<!doctype\s+html[\s>]|<html[\s>])/i.test(text)
+            ? () => true
+            : "unavailable" as const;
+        }
+        return parseRobots(text);
       })
       .catch((error) =>
         error instanceof PublicDownloadError &&
