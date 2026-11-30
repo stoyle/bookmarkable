@@ -7,8 +7,8 @@ import {
   PublicDownloadError,
   textArticleFormat,
 } from "./public-url.ts";
-import { extractArticle } from "./article.ts";
-import { extractPdfArticle } from "./pdf-article.ts";
+import type { extractArticle } from "./article.ts";
+import { parseArticle } from "./parse-article.ts";
 import { fetchBookmarkMetadata, readLinkPreview } from "./link-preview.ts";
 import { youtubeVideoId } from "../youtube.ts";
 import { publisherDomainPolicy } from "./publisher-domains.ts";
@@ -108,9 +108,20 @@ export async function runArticleCapture(
   let page: Awaited<ReturnType<typeof download>> | undefined;
   try {
     page = await download(job.url);
-    article = isPdfContentType(page.contentType)
-      ? await extractPdfArticle(page, AbortSignal.timeout(8000))
-      : extractArticle(page);
+    article = await parseArticle(
+      {
+        kind: "capture",
+        page: {
+          source: page.source,
+          url: page.url,
+          contentType: page.contentType,
+        },
+      },
+      isPdfContentType(page.contentType)
+        ? AbortSignal.timeout(8000)
+        : undefined,
+      true,
+    );
   } catch (error) {
     const reason = error instanceof Error ? error.cause ?? error : error;
     const code = error instanceof PublicDownloadError

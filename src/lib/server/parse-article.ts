@@ -1,0 +1,143 @@
+import { Worker } from "node:worker_threads";
+import { addAbortListener } from "node:events";
+import { TextArticleError } from "./article.ts";
+import type {
+  ArticleReply,
+  ArticleResults,
+  ArticleWork,
+} from "./article-worker.ts";
+import { PdfArticleError } from "./pdf-article.ts";
+import { PublicDownloadError } from "./public-url.ts";
+
+type Parsed = ArticleResults[keyof ArticleResults];
+type Job = {
+  request: ArticleWork;
+  signal: AbortSignal;
+  resolve: (article: Parsed) => void;
+  reject: (error: unknown) => void;
+  dispose: () => void;
+};
+
+const foreground: Job[] = [];
+const background: Job[] = [];
+let working = false;
+let worker: Worker | undefined;
+
+export function parseArticle<K extends ArticleWork["kind"]>(
+  request: Extract<ArticleWork, { kind: K }> & { kind: K },
+  signal?: AbortSignal,
+  lowPriority?: boolean,
+): Promise<ArticleResults[K]>;
+export async function parseArticle(
+  request: ArticleWork,
+  signal?: AbortSignal,
+  lowPriority = false,
+): Promise<Parsed> {
+  const timeout = AbortSignal.timeout(12_000);
+  const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  deadline.throwIfAborted();
+  if (foreground.length + background.length >= 24) {
+    throw new PublicDownloadError("reader_busy", "The reader is busy.");
+  }
+  const queue = lowPriority ? background : foreground;
+  return await new Promise((resolve, reject) => {
+    const listener = addAbortListener(deadline, () => {
+      const index = queue.indexOf(job);
+      if (index >= 0) queue.splice(index, 1);
+      reject(deadline.reason);
+    });
+    const job: Job = {
+      request,
+      signal: deadline,
+      resolve,
+      reject,
+      dispose: () => listener[Symbol.dispose](),
+    };
+    queue.push(job);
+    void drain();
+  });
+}
+
+async function drain() {
+  if (working) return;
+  working = true;
+  try {
+    for (
+      let job = foreground.shift() ?? background.shift();
+      job;
+      job = foreground.shift() ?? background.shift()
+    ) {
+      job.dispose();
+      try {
+        job.signal.throwIfAborted();
+        const { articleWorkerUrl } = await import("./article-worker.ts");
+        job.signal.throwIfAborted();
+        const current = worker ?? new Worker(new URL(articleWorkerUrl));
+        if (!worker) {
+          worker = current;
+          current.on("error", () => {});
+          current.once("exit", () => {
+            if (worker === current) worker = undefined;
+          });
+        }
+        current.ref();
+        try {
+          job.resolve(unpack(await send(current, job)));
+        } catch (error) {
+          // A timed-out synchronous parse must stop before the next job starts.
+          if (job.signal.aborted) {
+            worker = undefined;
+            await current.terminate();
+          }
+          throw error;
+        } finally {
+          current.unref();
+        }
+      } catch (error) {
+        job.reject(error);
+      }
+    }
+  } finally {
+    working = false;
+  }
+}
+
+async function send(current: Worker, job: Job) {
+  const result = Promise.withResolvers<ArticleReply>();
+  const abort = addAbortListener(
+    job.signal,
+    () => result.reject(job.signal.reason),
+  );
+  const exit = () => result.reject(new Error("Article worker stopped."));
+  current.once("message", result.resolve);
+  current.once("error", result.reject);
+  current.once("exit", exit);
+  try {
+    job.signal.throwIfAborted();
+    current.postMessage(job.request);
+    return await result.promise;
+  } finally {
+    abort[Symbol.dispose]();
+    current.off("message", result.resolve);
+    current.off("error", result.reject);
+    current.off("exit", exit);
+  }
+}
+
+function unpack(reply: ArticleReply) {
+  if ("article" in reply) return reply.article;
+  const { failure, code, message = "", hostname } = reply;
+  if (code && failure === "publisher") {
+    throw new PublicDownloadError(code, message, hostname);
+  }
+  if (code && failure === "text") {
+    throw new TextArticleError(code, message, hostname);
+  }
+  if (
+    code === "pdf_no_text" || code === "pdf_too_long" ||
+    code === "pdf_unreadable"
+  ) {
+    throw new PdfArticleError(code);
+  }
+  throw new Error("No readable article was found.");
+}

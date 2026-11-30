@@ -30,7 +30,7 @@ test "$(psql_in_container -d "$fresh" -c "SELECT to_regclass('bookmark_versions'
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
   deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/starred_bookmark_database.ts
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/run_bookmark_database.ts
+  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules,src tests/run_bookmark_database.ts
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
   deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/accounts_database.ts
 DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \

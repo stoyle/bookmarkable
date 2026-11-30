@@ -1,5 +1,5 @@
 import { setTimeout } from "node:timers";
-import { extractLiveArticle, extractLiveOriginalArticle } from "./article.ts";
+import { parseArticle } from "./parse-article.ts";
 import { fetchLivePublicPage } from "./public-url.ts";
 import { publisherCache, publisherExpiry } from "./publisher-cache.ts";
 
@@ -33,12 +33,21 @@ async function prepare(
     Date.now() + lifetime,
   );
   signal?.throwIfAborted();
+  const page = {
+    source: source.source,
+    url: source.url,
+    contentType: source.contentType,
+  };
   const article = kind === "original"
-    ? extractLiveOriginalArticle(source)
-    : extractLiveArticle(source, kind === "reader");
+    ? await parseArticle({ kind: "original", page }, signal)
+    : await parseArticle({
+      kind: "live",
+      page,
+      includeImages: kind === "reader",
+    }, signal);
   if (!article.html) throw new Error("No original layout was found.");
   const archiveRestriction = source.archiveRestriction ??
-    article.archiveRestriction;
+    ("archiveRestriction" in article ? article.archiveRestriction : undefined);
   return {
     document: {
       ...article,

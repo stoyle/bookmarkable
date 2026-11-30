@@ -1,12 +1,9 @@
 import { createHash } from "node:crypto";
 import { json, type RequestEvent } from "@sveltejs/kit";
 import { bookmarkId } from "../bookmark-input.ts";
-import {
-  extractLiveArticle,
-  privateReaderHtml,
-  TextArticleError,
-} from "./article.ts";
-import { extractPdfArticle, PdfArticleError } from "./pdf-article.ts";
+import { privateReaderHtml, TextArticleError } from "./article.ts";
+import { PdfArticleError } from "./pdf-article.ts";
+import { parseArticle } from "./parse-article.ts";
 import type { ReaderAssets } from "../reader-assets.ts";
 import type { BlockedReaderAsset } from "../reader-asset-notice.ts";
 import { filterDirectReader } from "./direct-assets.ts";
@@ -32,16 +29,24 @@ export async function readLiveArticle(
   source: string,
   signal: AbortSignal,
   includeImages = false,
+  prefetch = false,
 ) {
   const page = await fetchPublicReadingCopy(source, "live", signal);
   signal.throwIfAborted();
   const isPdf = isPdfContentType(page.contentType);
-  const article = isPdf
-    ? await extractPdfArticle(
-      page,
-      AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-    )
-    : extractLiveArticle(page, includeImages);
+  const article = await parseArticle(
+    {
+      kind: "live",
+      page: {
+        source: page.source,
+        url: page.url,
+        contentType: page.contentType,
+      },
+      includeImages,
+    },
+    isPdf ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : signal,
+    prefetch,
+  );
   const restriction = page.archiveRestriction ??
     ("archiveRestriction" in article ? article.archiveRestriction : undefined);
   const now = Date.now();
@@ -88,9 +93,8 @@ export function liveArticleHandler(
     }
     const id = bookmarkId.safeParse(params.id);
     if (!id.success) return new Response(null, { status: 404, headers });
-    const acquire = request.headers.get("x-bookmarkable-prefetch") === "1"
-      ? prefetchSlot
-      : slot;
+    const prefetch = request.headers.get("x-bookmarkable-prefetch") === "1";
+    const acquire = prefetch ? prefetchSlot : slot;
     const release = acquire(account.id);
     if (!release) {
       return json({ error: "The live reader is busy. Try again shortly." }, {
@@ -107,6 +111,7 @@ export function liveArticleHandler(
           source,
           request.signal,
           mode !== "private",
+          prefetch,
         );
       let rendered: { html: string; blocked: BlockedReaderAsset[] } = {
         html: article.html,
