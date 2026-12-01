@@ -1,3 +1,5 @@
+import { rememberLiveArticleSource } from "../src/lib/server/live-article-source.ts";
+import { publisherDomainPolicy } from "../src/lib/server/publisher-domains.ts";
 import { removeTag, tagCounts } from "../src/lib/server/tags.ts";
 import {
   addSavedSearch,
@@ -649,7 +651,20 @@ https://example.dev/parallel`,
       url,
       contentType: "text/html; charset=utf-8",
     });
-  await runArticleCapture(manual!, (url) => downloadArticle(url, paragraph));
+  rememberLiveArticleSource(
+    manual!.owner_id,
+    manual!.url,
+    publisherDomainPolicy().key,
+    {
+      ...await downloadArticle(manual!.url, paragraph),
+      headers: { "cache-control": "s-maxage=300" },
+      transferredBytes: 0,
+      encoding: "identity",
+      archiveRestriction: undefined,
+      notModified: false,
+    },
+  );
+  await runArticleCapture(manual!);
   assert.equal((await findBookmark(firstImport))?.capture_state, "ready");
   const success = await db.query(
     "SELECT state, finished_at FROM jobs WHERE id = $1",

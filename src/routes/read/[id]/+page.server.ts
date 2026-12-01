@@ -8,7 +8,7 @@ import { versionNumber } from "#lib/article-version.ts";
 import { youtubeVideoId } from "#lib/youtube.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { starBookmark } from "#lib/server/bookmark-star.ts";
-import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
+import { issueExplanation } from "#lib/library-health.ts";
 import { latestCaptureFailureCode } from "#lib/server/library-health.ts";
 import {
   bookmarkId,
@@ -93,7 +93,7 @@ export const load: PageServerLoad = async (
     unread,
     neighbors,
     liveNeighbors,
-    captureRestriction,
+    captureFailureCode,
   } = await withLibraryRead(async () => {
     const bookmark = await findBookmark(id);
     if (!bookmark) error(404, "Bookmark not found");
@@ -123,7 +123,7 @@ export const load: PageServerLoad = async (
     return {
       bookmark,
       trackPosition,
-      captureRestriction: !selected && bookmark.capture_state === "unavailable"
+      captureFailureCode: bookmark.capture_state === "unavailable"
         ? await latestCaptureFailureCode(id)
         : null,
       selected,
@@ -195,7 +195,9 @@ export const load: PageServerLoad = async (
   return {
     bookmark,
     youtubeVideo,
-    captureRestriction: publisherCaptureNotice(captureRestriction),
+    copyFailure: bookmark.capture_state === "unavailable"
+      ? issueExplanation(captureFailureCode ?? null)
+      : null,
     liveArticle,
     liveOriginal,
     article: article
@@ -323,7 +325,14 @@ export const actions: Actions = {
   },
 
   capture: async ({ params }) => {
-    if (!await queueCapture(validId(params.id))) {
+    const id = validId(params.id);
+    if (!await queueCapture(id)) {
+      const bookmark = await findBookmark(id);
+      if (
+        bookmark && !bookmark.trashed_at &&
+        (bookmark.capture_state === "pending" ||
+          bookmark.capture_state === "fetching")
+      ) return {};
       return fail(409, {
         copyError: "The private copy request is no longer available.",
       });

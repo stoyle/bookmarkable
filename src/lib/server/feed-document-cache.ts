@@ -1,4 +1,6 @@
 import { setTimeout } from "node:timers";
+import { rememberLiveArticleSource } from "./live-article-source.ts";
+import { publisherDomainPolicy } from "./publisher-domains.ts";
 import { parseArticle } from "./parse-article.ts";
 import { fetchLivePublicPage } from "./public-url.ts";
 import { publisherCache, publisherExpiry } from "./publisher-cache.ts";
@@ -22,7 +24,9 @@ async function prepare(
   url: string,
   kind: FeedDocumentKind,
   signal?: AbortSignal,
+  account?: string,
 ): Promise<{ document: FeedDocument; expires: number }> {
+  const policyKey = publisherDomainPolicy().key;
   const source = await fetchLivePublicPage(
     url,
     signal,
@@ -48,6 +52,16 @@ async function prepare(
   if (!article.html) throw new Error("No original layout was found.");
   const archiveRestriction = source.archiveRestriction ??
     ("archiveRestriction" in article ? article.archiveRestriction : undefined);
+  signal?.throwIfAborted();
+  if (account) {
+    rememberLiveArticleSource(
+      account,
+      url,
+      policyKey,
+      source,
+      archiveRestriction,
+    );
+  }
   return {
     document: {
       ...article,
@@ -133,7 +147,7 @@ export function createFeedDocumentCache(
       const key = JSON.stringify([account, url, kind]);
       const hit = cached(key);
       if (hit) return hit;
-      const result = await load(url, kind, signal);
+      const result = await load(url, kind, signal, account);
       signal.throwIfAborted();
       store(key, result);
       return result.document;

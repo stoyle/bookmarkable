@@ -13,6 +13,7 @@ import {
   bookmarkStarKey,
   bookmarkTrashKey,
   moveBookmarkToTrash,
+  privateCopyKey,
 } from "#lib/shortcuts.ts";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
@@ -915,6 +916,8 @@ $effect(() => {
 });
 
 let copyMenuOpen = $state(false);
+let copyMenu = $state<HTMLDetailsElement>();
+let saveCopyButton = $state<HTMLButtonElement>();
 let changingCopy = $state(false);
 const savedHighlights = $derived(
   data.highlights.filter(({ version }) => version !== null),
@@ -923,12 +926,18 @@ const savedNoteCount = $derived(
   savedHighlights.filter(({ note }) => note).length,
 );
 
-const copyAction: SubmitFunction = () => {
+const copyAction: SubmitFunction = ({ cancel }) => {
+  if (working || changingCopy) {
+    cancel();
+    return;
+  }
   changingCopy = true;
   return async ({ result, update }) => {
     try {
-      await update();
-      if (result.type === "failure") await invalidate("app:reader");
+      await update({ invalidateAll: false });
+      if (result.type === "success" || result.type === "failure") {
+        await invalidate("app:reader");
+      }
     } finally {
       changingCopy = false;
     }
@@ -1053,6 +1062,8 @@ const shortcuts = {
   [bookmarkTrashKey]: () =>
     moveBookmarkToTrash(readerLayout, rememberTrashReturn),
   r: () => activate(nextReadButton),
+  [privateCopyKey]: () =>
+    copyMenu ? toggleReaderPopover(copyMenu) : activate(saveCopyButton),
   h: () => toggleReaderPopover(passagesMenu),
   a: () => toggleReaderPopover(toolsMenu),
   o: () => originalLink.click(),
@@ -1150,8 +1161,8 @@ $effect(() => {
       onToggle={() => { copyMenuOpen = false; toolsOpen = false; passagesOpen = false; }} />
     {/if}
     {#if !bookmark.trashed_at && bookmark.latest_version}
-      <details class="reader-popover" bind:open={copyMenuOpen} use:dismissiblePopup>
-        <summary class="button quiet" title="Private copy saved" aria-label="Private copy saved"
+      <details class="reader-popover" bind:this={copyMenu} bind:open={copyMenuOpen} use:dismissiblePopup>
+        <summary class="button quiet" title="Private copy saved" aria-label="Private copy saved" aria-keyshortcuts="C"
           onclick={() => { passagesOpen = false; layoutMenuOpen = false; toolsOpen = false; }}>
           <Icon name="bookmark" size={17} /><span class="private-copy-label">Private copy saved</span>
         </summary>
@@ -1176,7 +1187,7 @@ $effect(() => {
       <span class="bookmark-meta">Private copy saved</span>
     {:else if data.liveArticle && liveArticle?.html && !liveNotice}
       <form method="POST" action={`?/capture&${viewParams}`} use:enhance={copyAction}>
-        <button class="button quiet" title="Save private copy" aria-label="Save private copy" disabled={working || changingCopy}>
+        <button class="button quiet" bind:this={saveCopyButton} title="Save private copy" aria-label="Save private copy" aria-keyshortcuts="C" disabled={working || changingCopy}>
           <Icon name="bookmark-plus" size={17} /><span class="private-copy-label">{working || changingCopy ? "Saving private copy…" : "Save private copy"}</span>
         </button>
       </form>
@@ -1313,8 +1324,11 @@ $effect(() => {
 <ShortcutHelp actions={shortcuts} showControls={false} {frame} onSwipe={swipeArticle} bind:this={shortcutHelp} />
 {#if form && "copyError" in form}
   <p class="reader-notice failure" role="alert">{form.copyError}</p>
-{:else if bookmark.capture_state === "unavailable" && data.liveArticle && liveArticle?.html && !liveNotice}
-  <p class="reader-notice failure" role="status">{data.captureRestriction?.detail ?? "A private copy couldn’t be saved."}</p>
+{:else if data.copyFailure && !bookmark.trashed_at && !liveNotice}
+  <p class="reader-notice failure" role="status">
+    {bookmark.latest_version ? "The private copy couldn’t be refreshed." : "A private copy couldn’t be saved."}
+    {data.copyFailure}
+  </p>
 {/if}
 <p class="reader-notice" class:visually-hidden={!notice} class:failure={notice?.error} role="status">
   {notice?.text ?? ""}

@@ -172,6 +172,7 @@ Deno.test("Original reports its first position before the frame's assets finish 
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "t" }));
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "s" }));
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "d" }));
+    window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "c" }));
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "l" }));
     window.dispatchEvent(
       new window.KeyboardEvent("keydown", { key: "ArrowRight" }),
@@ -179,11 +180,12 @@ Deno.test("Original reports its first position before the frame's assets finish 
     window.dispatchEvent(
       new window.KeyboardEvent("keydown", { key: "ArrowLeft", repeat: true }),
     );
-    assert.equal(messages.length, 7);
+    assert.equal(messages.length, 8);
     assert.deepEqual(JSON.parse(JSON.stringify(messages.slice(3))), [
       { type: "bookmarkable-reader-shortcut", key: "t" },
       { type: "bookmarkable-reader-shortcut", key: "s" },
       { type: "bookmarkable-reader-shortcut", key: "d" },
+      { type: "bookmarkable-reader-shortcut", key: "c" },
       { type: "bookmarkable-reader-shortcut", key: "ArrowRight" },
     ]);
     assert.deepEqual(JSON.parse(JSON.stringify(messages[2])), {

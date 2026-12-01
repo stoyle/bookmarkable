@@ -2,6 +2,7 @@ export const feedLoadArticleKey = "f";
 export const feedBookmarkKeys = { queue: "s", library: "b" } as const;
 export const bookmarkStarKey = "s";
 export const bookmarkTrashKey = "d";
+export const privateCopyKey = "c";
 
 export const readerNeighborKeys = ["ArrowLeft", "ArrowRight"] as const;
 export const savedReaderFrameKeys = [
@@ -9,6 +10,7 @@ export const savedReaderFrameKeys = [
   "t",
   bookmarkStarKey,
   bookmarkTrashKey,
+  privateCopyKey,
 ];
 
 export function moveBookmarkToTrash(

@@ -8,6 +8,7 @@ import {
   textArticleFormat,
 } from "./public-url.ts";
 import type { extractArticle } from "./article.ts";
+import { cachedLiveArticleSource } from "./live-article-source.ts";
 import { parseArticle } from "./parse-article.ts";
 import { fetchBookmarkMetadata, readLinkPreview } from "./link-preview.ts";
 import { youtubeVideoId } from "../youtube.ts";
@@ -95,9 +96,7 @@ export async function runBookmarkMetadata(
 
 export async function runArticleCapture(
   job: Capture,
-  download: (url: string) => Promise<Parameters<typeof extractArticle>[0]> = (
-    url,
-  ) => fetchPublicReadingCopy(url, "capture"),
+  download?: (url: string) => Promise<Parameters<typeof extractArticle>[0]>,
 ) {
   if (youtubeVideoId(job.url)) {
     await failCapture(job, "unsupported_content");
@@ -105,9 +104,18 @@ export async function runArticleCapture(
   }
   const db = database();
   let article;
-  let page: Awaited<ReturnType<typeof download>> | undefined;
+  let page: Parameters<typeof extractArticle>[0] | undefined;
   try {
-    page = await download(job.url);
+    const policy = publisherDomainPolicy();
+    const cached =
+      !download && policy.fetchAllowed && job.source === "refresh" &&
+        job.latest_version === null
+        ? cachedLiveArticleSource(job.owner_id, job.url, policy.key)
+        : undefined;
+    page = cached ??
+      await (download
+        ? download(job.url)
+        : fetchPublicReadingCopy(job.url, "capture"));
     article = await parseArticle(
       {
         kind: "capture",
@@ -120,16 +128,16 @@ export async function runArticleCapture(
       isPdfContentType(page.contentType)
         ? AbortSignal.timeout(8000)
         : undefined,
-      true,
+      job.source !== "refresh",
     );
   } catch (error) {
     const reason = error instanceof Error ? error.cause ?? error : error;
     const code = error instanceof PublicDownloadError
       ? error.code
-      : page
-      ? "extraction_failed"
       : reason instanceof Error && reason.name === "TimeoutError"
       ? "timeout"
+      : page
+      ? "extraction_failed"
       : "download_failed";
     let preview;
     try {

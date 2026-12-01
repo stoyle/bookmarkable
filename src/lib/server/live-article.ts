@@ -3,6 +3,7 @@ import { json, type RequestEvent } from "@sveltejs/kit";
 import { bookmarkId } from "../bookmark-input.ts";
 import { privateReaderHtml, TextArticleError } from "./article.ts";
 import { PdfArticleError } from "./pdf-article.ts";
+import { rememberLiveArticleSource } from "./live-article-source.ts";
 import { parseArticle } from "./parse-article.ts";
 import type { ReaderAssets } from "../reader-assets.ts";
 import type { BlockedReaderAsset } from "../reader-asset-notice.ts";
@@ -30,7 +31,9 @@ export async function readLiveArticle(
   signal: AbortSignal,
   includeImages = false,
   prefetch = false,
+  account?: string,
 ) {
+  const policyKey = publisherDomainPolicy().key;
   const page = await fetchPublicReadingCopy(source, "live", signal);
   signal.throwIfAborted();
   const isPdf = isPdfContentType(page.contentType);
@@ -49,6 +52,17 @@ export async function readLiveArticle(
   );
   const restriction = page.archiveRestriction ??
     ("archiveRestriction" in article ? article.archiveRestriction : undefined);
+  signal.throwIfAborted();
+  if (account) {
+    rememberLiveArticleSource(
+      account,
+      source,
+      policyKey,
+      page,
+      restriction,
+      true,
+    );
+  }
   const now = Date.now();
   const cache = publisherCache(page.headers, now, "private");
   const cacheUntil = restriction || cache.noStore
@@ -112,6 +126,7 @@ export function liveArticleHandler(
           request.signal,
           mode !== "private",
           prefetch,
+          account.id,
         );
       let rendered: { html: string; blocked: BlockedReaderAsset[] } = {
         html: article.html,

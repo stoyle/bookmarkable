@@ -86,7 +86,7 @@ const explanations: Record<string, string> = {
     "The publisher reported a server error because its service is temporarily unavailable. Try again later.",
   http_504:
     "The publisher's gateway timed out waiting for a response. A retry may succeed.",
-  timeout: "The page took too long to download. A retry may succeed.",
+  timeout: "Downloading or preparing the page took too long. Try again.",
   interrupted: "The capture stopped before it could finish. You can retry it.",
   download_failed:
     "Bookmarkable could not complete the connection or download. Try opening the original or retrying later.",

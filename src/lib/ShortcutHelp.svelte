@@ -17,6 +17,7 @@ import {
   bookmarkTrashKey,
   feedBookmarkKeys,
   feedLoadArticleKey,
+  privateCopyKey,
   savedReaderFrameKeys,
   shortcutKey,
 } from "./shortcuts.ts";
@@ -94,6 +95,10 @@ const groups = [
       },
       { keys: ["M"], label: "Mark read or unread" },
       { keys: ["R"], label: "Mark read and open next" },
+      {
+        keys: [privateCopyKey.toUpperCase()],
+        label: "Save private copy or open removal options",
+      },
       { keys: ["H"], label: "Toggle passages" },
       { keys: ["A"], label: "Toggle article options" },
       { keys: ["O"], label: "Open original" },

@@ -9,6 +9,8 @@ interface CaptureJob {
   url: string;
   claim_id: string;
   job_id: string;
+  owner_id: string;
+  latest_version: number | null;
 }
 
 interface ImportCaptureStatus {
@@ -100,7 +102,7 @@ export async function claimCapture(includeMetadata = false) {
     }
     const result = await client.query<CaptureJob & { source: string | null }>(
       `WITH next AS (
-         SELECT j.id AS job_id, b.id, b.url, j.type, j.source
+         SELECT j.id AS job_id, b.id, b.url, b.owner_id, b.latest_version, j.type, j.source
          FROM jobs AS j JOIN bookmarks AS b ON b.id = j.bookmark_id
          JOIN app_users AS owner ON owner.id = b.owner_id AND owner.disabled_at IS NULL
          LEFT JOIN import_capture_control AS control ON control.owner_id = b.owner_id
@@ -123,7 +125,7 @@ export async function claimCapture(includeMetadata = false) {
        )
        UPDATE jobs AS j SET state = 'running', started_at = now(), claim_id = gen_random_uuid()
        FROM next WHERE j.id = next.job_id
-       RETURNING next.id, next.url, j.claim_id, next.job_id, next.type, next.source`,
+       RETURNING next.id, next.url, j.claim_id, next.job_id, next.type, next.source, next.owner_id, next.latest_version`,
       [captureConcurrency, includeMetadata],
     );
     const job = result.rows[0];
