@@ -5,6 +5,7 @@ import {
   extractLiveOriginalArticle,
   TextArticleError,
 } from "./article.ts";
+import { readBookmarkMetadata, readLinkPreview } from "./link-preview.ts";
 import { extractPdfArticle, PdfArticleError } from "./pdf-article.ts";
 import { isPdfContentType, PublicDownloadError } from "./public-url.ts";
 
@@ -15,11 +16,15 @@ type Pdf = Awaited<ReturnType<typeof extractPdfArticle>>;
 export type ArticleWork =
   | { kind: "original"; page: Source }
   | { kind: "live"; page: Source; includeImages: boolean }
-  | { kind: "capture"; page: Source };
+  | { kind: "capture"; page: Source }
+  | { kind: "preview"; page: Source }
+  | { kind: "metadata"; page: Source };
 export type ArticleResults = {
   original: ReturnType<typeof extractLiveOriginalArticle>;
   live: ReturnType<typeof extractLiveArticle> | Pdf;
   capture: ReturnType<typeof extractArticle> | Pdf;
+  preview: ReturnType<typeof readLinkPreview>;
+  metadata: ReturnType<typeof readBookmarkMetadata>;
 };
 
 export type ArticleReply =
@@ -36,6 +41,10 @@ parentPort?.on("message", async (request: ArticleWork) => {
   try {
     const article = request.kind === "original"
       ? extractLiveOriginalArticle(page)
+      : request.kind === "preview"
+      ? readLinkPreview(page)
+      : request.kind === "metadata"
+      ? readBookmarkMetadata(page)
       : isPdfContentType(page.contentType)
       ? await extractPdfArticle(page)
       : request.kind === "live"

@@ -55,6 +55,8 @@ export function issueLabel(code: string | null) {
       return "Too many redirects";
     case "unsupported_encoding":
       return "Unsupported compression";
+    case "article_memory_limit":
+      return "Page exceeded the processing limit";
     case "content_too_large":
       return "Page too large";
     case "storage_limit":
@@ -108,6 +110,8 @@ const explanations: Record<string, string> = {
     "The publisher sent too many redirects. Try saving the destination URL from your browser.",
   unsupported_encoding:
     "The publisher compressed the response in a format Bookmarkable does not support.",
+  article_memory_limit:
+    "This page exceeded Bookmarkable’s processing limit. You can still open the original.",
   content_too_large:
     "The page exceeded the capture size limit. You can still open the link directly.",
   publisher_no_transform:

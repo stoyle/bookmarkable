@@ -10,7 +10,7 @@ import {
 import type { extractArticle } from "./article.ts";
 import { cachedLiveArticleSource } from "./live-article-source.ts";
 import { parseArticle } from "./parse-article.ts";
-import { fetchBookmarkMetadata, readLinkPreview } from "./link-preview.ts";
+import { fetchBookmarkMetadata, type readLinkPreview } from "./link-preview.ts";
 import { youtubeVideoId } from "../youtube.ts";
 import { publisherDomainPolicy } from "./publisher-domains.ts";
 import { logServerError } from "./server-log.ts";
@@ -142,10 +142,15 @@ export async function runArticleCapture(
     let preview;
     try {
       if (
-        page && !isPdfContentType(page.contentType) &&
+        code === "extraction_failed" && page &&
+        !isPdfContentType(page.contentType) &&
         !textArticleFormat(page.contentType)
       ) {
-        preview = readLinkPreview(page);
+        preview = await parseArticle(
+          { kind: "preview", page },
+          undefined,
+          true,
+        );
       }
     } catch {
       // Keep the usable link even if metadata extraction fails too.

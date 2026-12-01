@@ -30,7 +30,11 @@ export async function fetchLinkPreview(
   signal?: AbortSignal,
 ): Promise<LinkPreview> {
   const id = youtubeVideoId(url);
-  if (!id) return readLinkPreview(await fetchPublicPage(url, signal));
+  if (!id) {
+    const page = await fetchPublicPage(url, signal);
+    const { parseArticle } = await import("./parse-article.ts");
+    return await parseArticle({ kind: "preview", page }, signal);
+  }
 
   const domain = new URL(url).hostname;
   const metadata = await fetchYouTubeMetadata(id, domain, signal);
@@ -46,9 +50,10 @@ export async function fetchBookmarkMetadata(
   url: string,
 ): Promise<BookmarkMetadata> {
   const id = youtubeVideoId(url);
-  return id
-    ? await fetchYouTubeMetadata(id, new URL(url).hostname)
-    : readBookmarkMetadata(await fetchPublicPage(url));
+  if (id) return await fetchYouTubeMetadata(id, new URL(url).hostname);
+  const page = await fetchPublicPage(url);
+  const { parseArticle } = await import("./parse-article.ts");
+  return await parseArticle({ kind: "metadata", page }, undefined, true);
 }
 
 async function fetchYouTubeMetadata(

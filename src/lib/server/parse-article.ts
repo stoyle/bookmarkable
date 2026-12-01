@@ -18,6 +18,11 @@ type Job = {
   dispose: () => void;
 };
 
+// Keep a large publisher DOM from consuming the server's entire JS heap.
+const resourceLimits = {
+  maxOldGenerationSizeMb: 192,
+  maxYoungGenerationSizeMb: 16,
+};
 const foreground: Job[] = [];
 const background: Job[] = [];
 let working = false;
@@ -72,22 +77,32 @@ async function drain() {
         job.signal.throwIfAborted();
         const { articleWorkerUrl } = await import("./article-worker.ts");
         job.signal.throwIfAborted();
-        const current = worker ?? new Worker(new URL(articleWorkerUrl));
+        const current = worker ??
+          new Worker(new URL(articleWorkerUrl), { resourceLimits });
         if (!worker) {
           worker = current;
-          current.on("error", () => {});
-          current.once("exit", () => {
+          const forget = () => {
             if (worker === current) worker = undefined;
-          });
+          };
+          current.on("error", forget);
+          current.once("exit", forget);
         }
         current.ref();
         try {
           job.resolve(unpack(await send(current, job)));
         } catch (error) {
-          // A timed-out synchronous parse must stop before the next job starts.
-          if (job.signal.aborted) {
+          const exhaustedMemory = error instanceof Error && "code" in error &&
+            error.code === "ERR_WORKER_OUT_OF_MEMORY";
+          // Release the old worker's heap before starting the next job.
+          if (job.signal.aborted || exhaustedMemory) {
             worker = undefined;
             await current.terminate();
+          }
+          if (exhaustedMemory) {
+            throw new PublicDownloadError(
+              "article_memory_limit",
+              "This page exceeded the reader’s processing limit.",
+            );
           }
           throw error;
         } finally {

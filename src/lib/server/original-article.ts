@@ -209,17 +209,15 @@ export function originalArticle(
   purifier: ReturnType<typeof createDOMPurify>,
   url: string,
 ) {
-  const copy = document.cloneNode(true) as Document;
-
-  for (const element of copy.querySelectorAll(publisherChrome)) {
+  for (const element of document.querySelectorAll(publisherChrome)) {
     element.remove();
   }
 
-  for (const link of copy.querySelectorAll("link")) {
+  for (const link of document.querySelectorAll("link")) {
     if (link.rel.toLowerCase() !== "stylesheet") link.remove();
   }
 
-  const cleaned = purifier.sanitize(copy.documentElement.outerHTML, {
+  const cleaned = purifier.sanitize(document.documentElement.outerHTML, {
     WHOLE_DOCUMENT: true,
     RETURN_DOM: true,
     USE_PROFILES: { html: true },

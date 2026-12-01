@@ -10,7 +10,10 @@ export function feedArticleFailure(error: unknown, fallback: string) {
       publisherRestriction: error.code,
     };
   }
-  if (error.code === "publisher_no_transform") {
+  if (
+    error.code === "publisher_no_transform" ||
+    error.code === "article_memory_limit"
+  ) {
     return { error: issueExplanation(error.code) };
   }
   if (error.verificationRequired) {

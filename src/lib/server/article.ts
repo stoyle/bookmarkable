@@ -224,7 +224,12 @@ export function extractArticle(
   source: ArticleSource,
   options?: ArticleExtractionOptions,
 ) {
-  return extract(source, options);
+  const article = extract(source, options);
+  if (options?.temporary || textArticleFormat(source.contentType, source.url)) {
+    return article;
+  }
+  // Close the Reader DOM before building the publisher snapshot.
+  return { ...article, originalHtml: extractOriginalArticle(source) };
 }
 
 export function extractLiveArticle(
@@ -268,9 +273,6 @@ function extract(
     );
     const directive = live && archiveDirectiveInMeta(dom.window.document);
     const purifier = createDOMPurify(dom.window);
-    const originalHtml = temporary
-      ? ""
-      : originalArticle(dom.window.document, purifier, url);
     const metadata =
       (temporary ? undefined : dom.window.document.head?.cloneNode(true)) as
         | HTMLElement
@@ -361,7 +363,7 @@ function extract(
         ? archiveBlockCode("meta", directive)
         : undefined,
       readerImages: readerImageSources(body),
-      originalHtml,
+      originalHtml: "",
       thumbnailUrl,
       text,
       metadata: articleMetadata(metadata, url, article),

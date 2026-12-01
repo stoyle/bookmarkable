@@ -30,3 +30,25 @@ Deno.test("article worker prioritizes reader requests and skips canceled queued 
   await Promise.all([running, background, canceled, foreground]);
   assert.deepEqual(order, ["running", "foreground", "background"]);
 });
+
+Deno.test("the article worker prepares link previews and bookmark metadata", async () => {
+  const page = {
+    source: new TextEncoder().encode(
+      '<title>Example article</title><meta name="description" content="Example summary">' +
+        '<meta property="og:site_name" content="Example publisher">' +
+        "<article><p>" + "Some readable article text. ".repeat(30) +
+        "</p></article>",
+    ),
+    url: "https://example.test/article",
+    contentType: "text/html",
+  };
+  assert.deepEqual(await parseArticle({ kind: "preview", page }), {
+    domain: "example.test",
+    title: "Example article",
+    description: "Example summary",
+    thumbnailUrl: null,
+  });
+  const metadata = await parseArticle({ kind: "metadata", page });
+  assert.equal(metadata.publisher, "Example publisher");
+  assert.ok(metadata.readingMinutes);
+});
