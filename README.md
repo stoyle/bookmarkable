@@ -206,13 +206,14 @@ previews, with one of each per account. Exports have a five-minute deadline.
 The container bundles HaGeZi's Multi Light and TIF Mini domain feeds with their
 license. Builds copy the license from the repository and fetch each list from
 jsDelivr, falling back to HaGeZi’s GitHub repository if needed. Both lists must
-pass validation. The server fetches updated copies every eight hours and keeps
-the last successful copy during an outage. A source checkout without a bundled
-copy tries to download both lists at startup and logs any failure. Production
-pauses server downloads if no threat list is available. Lookups stay in memory,
-and feed requests contain no bookmark URLs. To exempt a false positive, set
-`PUBLISHER_DOMAIN_ALLOWLIST` to comma-separated exact hostnames and restart the
-app. Exceptions apply to both lists.
+pass validation. Startup only reads local copies. For a source checkout, run
+`deno task bundle-domains` after building to populate `build/domain-lists/`. The
+first network refresh runs after eight hours and repeats every eight hours,
+keeping the last successful copy during an outage. Production logs missing or
+invalid lists and pauses publisher downloads if no threat list is available.
+Lookups stay in memory, and feed requests contain no bookmark URLs. To exempt a
+false positive, set `PUBLISHER_DOMAIN_ALLOWLIST` to comma-separated exact
+hostnames and restart the app. Exceptions apply to both lists.
 
 Publisher downloads use the `Bookmarkable` crawler token and follow `robots.txt`
 on each request destination, including redirects. An absent file (404 or 410)

@@ -94,16 +94,20 @@ export async function refreshPublisherDomains() {
   }));
 }
 
-export async function loadPublisherDomains(requireThreats: boolean) {
+export async function loadPublisherDomains(
+  requireThreats: boolean,
+  read: (path: string) => Promise<string> = (path) => readFile(path, "utf8"),
+) {
   requireThreatFeed = requireThreats;
   for (const feed of ["threats", "trackers"] as const) {
     try {
-      update(feed, await readFile(`build/domain-lists/${feed}.txt`, "utf8"));
+      update(feed, await read(`build/domain-lists/${feed}.txt`));
     } catch {
-      // Source checkouts use live lists. Release images supply a startup copy.
+      if (requireThreats) {
+        console.warn(
+          `Bundled publisher domain list missing or invalid: ${feed}`,
+        );
+      }
     }
-  }
-  if (!lists.threats.size || !lists.trackers.size) {
-    await refreshPublisherDomains();
   }
 }

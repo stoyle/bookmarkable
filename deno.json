@@ -10,6 +10,7 @@
   ],
   "tasks": {
     "dev": "deno run -P=tooling --no-prompt --allow-net --allow-run=dbmate --preload=./src/lib/server/article.ts npm:vite dev --host 127.0.0.1",
+    "bundle-domains": "deno run --no-prompt --allow-net=cdn.jsdelivr.net,raw.githubusercontent.com --allow-read=scripts/HaGeZi-LICENSE.txt --allow-write=build ./scripts/bundle-domain-feeds.ts",
     "build": "deno run -P=tooling --no-prompt npm:vite build",
     "check": "deno run -P=tooling --no-prompt npm:@sveltejs/kit sync && deno run --no-prompt --allow-read --allow-write=. --deny-write=.git,.aws,.codex,.agents --allow-env --allow-sys=uid,gid,homedir --allow-ffi=node_modules --deny-import npm:svelte-check --tsconfig ./tsconfig.json",
     "migrate": "dbmate --migrations-dir migrations --no-dump-schema migrate",

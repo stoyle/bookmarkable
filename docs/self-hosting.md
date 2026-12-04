@@ -74,7 +74,9 @@ The migration login needs to own the app database and create the restricted
 `bookmarkable_library` role or have that role provisioned and granted by the
 database administrator. The runtime login must be able to assume it. If you run
 without the container, use `deno install --frozen`, `deno task build`,
-`deno task migrate` with dbmate available, and `deno task start`.
+`deno task bundle-domains`, `deno task migrate` with dbmate available, and
+`deno task start`. Bundle the lists after each build. Startup reads them from
+disk and pauses publisher downloads if the threat list is missing or invalid.
 
 In production, the menu shows the deployment timestamp in the reader’s local
 time and the app revision when they are available. Set
