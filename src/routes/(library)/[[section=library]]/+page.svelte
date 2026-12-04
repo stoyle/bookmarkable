@@ -36,6 +36,7 @@ import {
 import Icon from "#lib/Icon.svelte";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
 import ListActionFeedback from "#lib/ListActionFeedback.svelte";
+import { queueSwipe } from "#lib/queue-swipe.ts";
 import { listAction } from "#lib/list-action.ts";
 import { dismissibleDialog, dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
@@ -656,92 +657,104 @@ function actionUrl(name: string) {
           </button>
         </form>
       {/if}
-      <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList} use:focusListItem>
+      <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList} use:focusListItem
+        use:queueSwipe={filters.view === "queue" && !selecting}>
         {#each data.bookmarks as bookmark (bookmark.id)}
           {@const label = bookmarkTitle(bookmark.title, bookmark.url)}
-          <li class="bookmark-row">
-            <div class="bookmark-leading">
-              {#if selecting && filters.view !== "trash"}
-                <input class="bookmark-selection" type="checkbox" form="bulk-bookmarks"
-                  name="ids" value={bookmark.id} bind:group={selection} disabled={applyingBulk}
-                  aria-label={`Select: ${label}`}>
-              {/if}
-              <ListThumbnail fallback={bookmark.has_reader ? "book" : "link"}
-                src={bookmark.thumbnail_key && data.assetMode !== "private"
-                  ? `/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}` : undefined} />
-            </div>
-            <div class="bookmark-content">
-              <div class="bookmark-meta">
-                {#if !bookmark.read_at && !bookmark.trashed_at && filters.view !== "queue"}
-                  <span class="unread-indicator">Unread</span>
+          <li class:queue-item={filters.view === "queue" && !selecting}>
+            {#if filters.view === "queue" && !selecting}
+              <button type="button" class="swipe-action" data-swipe-action="read" disabled={readingAction.pending.has(bookmark.id)}>
+                <Icon name="check" size={23} />Mark read
+              </button>
+              <button type="button" class="swipe-action" data-swipe-action="trash">
+                <Icon name="trash" size={22} />Trash
+              </button>
+            {/if}
+            <div class="bookmark-row">
+              <div class="bookmark-leading">
+                {#if selecting && filters.view !== "trash"}
+                  <input class="bookmark-selection" type="checkbox" form="bulk-bookmarks"
+                    name="ids" value={bookmark.id} bind:group={selection} disabled={applyingBulk}
+                    aria-label={`Select: ${label}`}>
                 {/if}
-                <span title={bookmark.domain}>{bookmark.publisher || bookmark.domain}</span>
-                <span aria-hidden="true">·</span>
-                <time datetime={bookmark.saved_at.toISOString()}>Added {date.format(bookmark.saved_at)}</time>
-                {#if bookmark.reading_minutes}
-                  <span aria-hidden="true">·</span><span>{bookmark.reading_minutes} min read</span>
-                {/if}
-                {#if bookmark.passage_count}
+                <ListThumbnail fallback={bookmark.has_reader ? "book" : "link"}
+                  src={bookmark.thumbnail_key && data.assetMode !== "private"
+                    ? `/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}` : undefined} />
+              </div>
+              <div class="bookmark-content">
+                <div class="bookmark-meta">
+                  {#if !bookmark.read_at && !bookmark.trashed_at && filters.view !== "queue"}
+                    <span class="unread-indicator">Unread</span>
+                  {/if}
+                  <span title={bookmark.domain}>{bookmark.publisher || bookmark.domain}</span>
                   <span aria-hidden="true">·</span>
-                  <a class="bookmark-passages" href={readUrl(bookmark.id, true)}>
-                    {bookmark.passage_count} {bookmark.passage_count === 1 ? "passage" : "passages"}
-                  </a>
+                  <time datetime={bookmark.saved_at.toISOString()}>Added {date.format(bookmark.saved_at)}</time>
+                  {#if bookmark.reading_minutes}
+                    <span aria-hidden="true">·</span><span>{bookmark.reading_minutes} min read</span>
+                  {/if}
+                  {#if bookmark.passage_count}
+                    <span aria-hidden="true">·</span>
+                    <a class="bookmark-passages" href={readUrl(bookmark.id, true)}>
+                      {bookmark.passage_count} {bookmark.passage_count === 1 ? "passage" : "passages"}
+                    </a>
+                  {/if}
+                  {#if bookmark.trashed_at}
+                    <span aria-hidden="true">·</span>
+                    <time datetime={bookmark.trashed_at.toISOString()}>Trashed {date.format(bookmark.trashed_at)}</time>
+                  {/if}
+                  {#if !bookmark.trashed_at && (bookmark.capture_state === "pending" || bookmark.capture_state === "fetching")}
+                    <span aria-hidden="true">·</span><span>{bookmark.capture_state === "pending" && bookmark.import_capture ? "Reader queued" : "Preparing reader…"}</span>
+                  {:else if bookmark.capture_state === "unavailable" && !bookmark.has_reader}
+                    <span aria-hidden="true">·</span><span>Link only</span>
+                  {/if}
+                </div>
+                <h2><a class="bookmark-title" data-item-id={bookmark.id} href={readUrl(bookmark.id)} title={label}>{label}</a></h2>
+                {#if bookmark.snippet}
+                  <p class="excerpt search-match">
+                    {#each bookmark.snippet.split(new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g")) as part}
+                      {#if part.startsWith(snippetStart) && part.endsWith(snippetEnd)}
+                        <mark>{part.slice(1, -1)}</mark>
+                      {:else}{part}{/if}
+                    {/each}
+                  </p>
+                {:else if bookmark.excerpt}
+                  <p class="excerpt">{bookmark.excerpt}</p>
                 {/if}
-                {#if bookmark.trashed_at}
-                  <span aria-hidden="true">·</span>
-                  <time datetime={bookmark.trashed_at.toISOString()}>Trashed {date.format(bookmark.trashed_at)}</time>
-                {/if}
-                {#if !bookmark.trashed_at && (bookmark.capture_state === "pending" || bookmark.capture_state === "fetching")}
-                  <span aria-hidden="true">·</span><span>{bookmark.capture_state === "pending" && bookmark.import_capture ? "Reader queued" : "Preparing reader…"}</span>
-                {:else if bookmark.capture_state === "unavailable" && !bookmark.has_reader}
-                  <span aria-hidden="true">·</span><span>Link only</span>
+                {#if bookmark.tags.length}
+                  <ul class="tags" aria-label="Tags">
+                    {#each bookmark.tags as tag (tag)}
+                      <li><a href={libraryUrl({ ...filters, tags: [tag], page: 1 })}>{tag}</a></li>
+                    {/each}
+                  </ul>
                 {/if}
               </div>
-              <h2><a class="bookmark-title" data-item-id={bookmark.id} href={readUrl(bookmark.id)} title={label}>{label}</a></h2>
-              {#if bookmark.snippet}
-                <p class="excerpt search-match">
-                  {#each bookmark.snippet.split(new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g")) as part}
-                    {#if part.startsWith(snippetStart) && part.endsWith(snippetEnd)}
-                      <mark>{part.slice(1, -1)}</mark>
-                    {:else}{part}{/if}
-                  {/each}
-                </p>
-              {:else if bookmark.excerpt}
-                <p class="excerpt">{bookmark.excerpt}</p>
+              <div class="row-action">
+              <a class="button icon-only" href={bookmark.url} target="_blank" rel="noreferrer"
+                title="Open original" aria-label={`Open original: ${label}`}>
+                <Icon name="external" size={16} />
+              </a>
+              {#if !bookmark.trashed_at}
+              <BookmarkStar id={bookmark.id} {label} starred={bookmark.starred}
+                action={actionUrl("star")} beforeSave={() => restoreFocusAfterUnstar(bookmark.id)} />
+              <form method="POST" action={actionUrl("state")} aria-busy={readingAction.pending.has(bookmark.id)}
+                use:enhance={readingAction.submit}>
+                <input type="hidden" name="id" value={bookmark.id}>
+                <input type="hidden" name="state" value={bookmark.read_at ? "unread" : "read"}>
+                <input type="hidden" name="from" value={activeUrl}>
+                <button
+                  class="button icon-only"
+                  data-mark-read
+                  disabled={readingAction.pending.has(bookmark.id)}
+                  title={bookmark.read_at ? "Mark unread" : "Mark read"}
+                  aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${label}`}
+                ><Icon name={bookmark.read_at ? "clock" : "check"} size={18} /></button>
+              </form>
               {/if}
-              {#if bookmark.tags.length}
-                <ul class="tags" aria-label="Tags">
-                  {#each bookmark.tags as tag (tag)}
-                    <li><a href={libraryUrl({ ...filters, tags: [tag], page: 1 })}>{tag}</a></li>
-                  {/each}
-                </ul>
-              {/if}
-            </div>
-            <div class="row-action">
-            <a class="button icon-only" href={bookmark.url} target="_blank" rel="noreferrer"
-              title="Open original" aria-label={`Open original: ${label}`}>
-              <Icon name="external" size={16} />
-            </a>
-            {#if !bookmark.trashed_at}
-            <BookmarkStar id={bookmark.id} {label} starred={bookmark.starred}
-              action={actionUrl("star")} beforeSave={() => restoreFocusAfterUnstar(bookmark.id)} />
-            <form method="POST" action={actionUrl("state")} aria-busy={readingAction.pending.has(bookmark.id)}
-              use:enhance={readingAction.submit}>
-              <input type="hidden" name="id" value={bookmark.id}>
-              <input type="hidden" name="state" value={bookmark.read_at ? "unread" : "read"}>
-              <input type="hidden" name="from" value={activeUrl}>
-              <button
-                class="button icon-only"
-                disabled={readingAction.pending.has(bookmark.id)}
-                title={bookmark.read_at ? "Mark unread" : "Mark read"}
-                aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${label}`}
-              ><Icon name={bookmark.read_at ? "clock" : "check"} size={18} /></button>
-            </form>
-            {/if}
-            <BookmarkActions id={bookmark.id} {label}
-              trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl}
-              beforeChange={() => restoreAfterTrash(bookmark.id)}
-              editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
+              <BookmarkActions id={bookmark.id} {label}
+                trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl}
+                beforeChange={() => restoreAfterTrash(bookmark.id)}
+                editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
+              </div>
             </div>
           </li>
         {/each}
