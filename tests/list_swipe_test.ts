@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { queueSwipe } from "../src/lib/queue-swipe.ts";
+import { listSwipe } from "../src/lib/list-swipe.ts";
 
 function fixture() {
-  const item = `<li class="queue-item">
-    <button data-swipe-action="read"></button><button data-swipe-action="trash"></button>
-    <a class="bookmark-title" href="#article">Article</a>
-    <button data-mark-read></button>
+  const item = `<li class="swipe-item">
+    <button data-swipe-action="state"></button><button data-swipe-action="trash"></button>
+    <a data-item-id="1" class="bookmark-title" href="#article">Article</a>
+    <button data-swipe-state></button>
     <details><button name="action" value="trash"></button></details>
   </li>`;
   const { window } = new JSDOM(`<ul>${item}${item}</ul>`);
@@ -21,16 +21,20 @@ function fixture() {
   const actions: string[] = [];
   rows.forEach((row, i) => {
     row.setPointerCapture = () => {};
-    row.querySelector("[data-mark-read]")!.addEventListener(
+    row.querySelector("[data-swipe-state]")!.addEventListener(
       "click",
-      () => actions.push("read" + i),
+      () =>
+        actions.push(
+          (row.querySelector("[data-swipe-state]")!.getAttribute("value") ??
+            "read") + i,
+        ),
     );
     row.querySelector("[value=trash]")!.addEventListener(
       "click",
       () => actions.push("trash" + i),
     );
   });
-  const swipe = queueSwipe(list, true);
+  const swipe = listSwipe(list, true);
   function fire(target: Element, type: string, clientX = 160, clientY = 80) {
     const event = new window.MouseEvent(type, {
       bubbles: true,
@@ -60,14 +64,14 @@ Deno.test("queue swipes reveal one action and require a separate tap on the corr
   const { window, rows, actions, drag, fire, tap } = fixture();
   try {
     const title = rows[0].querySelector("a")!;
-    drag(title, 130);
-    assert.equal(rows[0].dataset.reveal, "read");
+    drag(title, -130);
+    assert.equal(rows[0].dataset.reveal, "state");
     assert.ok(fire(title, "click").defaultPrevented);
     assert.deepEqual(actions, []);
-    tap(rows[0].querySelector("[data-swipe-action=read]")!);
+    tap(rows[0].querySelector("[data-swipe-action=state]")!);
     assert.deepEqual(actions, ["read0"]);
     assert.equal(rows[0].dataset.reveal, undefined);
-    drag(rows[1], -65);
+    drag(rows[1], 65);
     assert.equal(rows[1].dataset.reveal, "trash");
     assert.deepEqual(actions, ["read0"]);
     tap(rows[1].querySelector("[data-swipe-action=trash]")!);
@@ -83,7 +87,7 @@ Deno.test("queue ignores scrolling, edges, controls, cancellation, selection mod
     drag(row, 60, 85);
     drag(row, 24);
     drag(row, 90, 0, 15);
-    drag(row.querySelector("[data-mark-read]")!, 70);
+    drag(row.querySelector("[data-swipe-state]")!, 70);
     fire(row, "pointerdown");
     fire(row, "pointermove", 235);
     fire(row, "pointercancel");
@@ -96,7 +100,7 @@ Deno.test("queue ignores scrolling, edges, controls, cancellation, selection mod
     assert.equal(row.dataset.reveal, undefined);
     swipe.update(true);
     drag(row, 70);
-    assert.equal(row.dataset.reveal, "read");
+    assert.equal(row.dataset.reveal, "trash");
     media.matches = false;
     media.dispatchEvent(new window.Event("change"));
     assert.equal(row.parentElement!.dataset.sveltekitPreloadData, undefined);
@@ -120,7 +124,7 @@ Deno.test("queue dismisses on tap, reverse swipe, Escape, changing rows or teard
     drag(one, -60);
     drag(two, 50);
     assert.equal(one.dataset.reveal, undefined);
-    assert.equal(two.dataset.reveal, "read");
+    assert.equal(two.dataset.reveal, "trash");
     window.document.dispatchEvent(
       new window.KeyboardEvent("keydown", { key: "Escape" }),
     );
@@ -131,6 +135,50 @@ Deno.test("queue dismisses on tap, reverse swipe, Escape, changing rows or teard
     assert.equal(two.dataset.reveal, undefined);
     assert.equal(one.dataset.reveal, undefined);
     assert.deepEqual(actions, []);
+  } finally {
+    window.close();
+  }
+});
+
+Deno.test("library offers Read later only for a read bookmark and keeps Trash on the right swipe", () => {
+  const { window, rows: [read, queued], drag, tap, actions } = fixture();
+  try {
+    queued.querySelector("[data-swipe-action=state]")!.remove();
+    read.querySelector("[data-swipe-state]")!.setAttribute("value", "unread");
+    drag(read, -65);
+    assert.equal(read.dataset.reveal, "state");
+    assert.deepEqual(actions, []);
+    tap(read.querySelector("[data-swipe-action=state]")!);
+    assert.deepEqual(actions, ["unread0"]);
+    drag(queued, -80);
+    assert.equal(queued.dataset.reveal, undefined);
+    drag(queued, 75);
+    assert.equal(queued.dataset.reveal, "trash");
+  } finally {
+    window.close();
+  }
+});
+
+Deno.test("feed swipes mark read once on release and never open a menu or navigate", () => {
+  const { window, rows: [row], drag, fire, actions } = fixture();
+  try {
+    row.dataset.swipeImmediate = "";
+    row.querySelector("[data-swipe-action=trash]")!.remove();
+    const title = row.querySelector("a")!;
+    drag(title, 100);
+    drag(title, -40);
+    drag(title, -90, 110);
+    assert.deepEqual(actions, []);
+    fire(title, "pointerdown");
+    fire(title, "pointermove", 50);
+    assert.deepEqual(actions, []);
+    fire(title, "pointerup", 50);
+    assert.equal(row.dataset.reveal, undefined);
+    assert.ok(fire(title, "click").defaultPrevented);
+    assert.deepEqual(actions, ["read0"]);
+    row.classList.remove("swipe-item");
+    drag(title, -95);
+    assert.deepEqual(actions, ["read0"]);
   } finally {
     window.close();
   }

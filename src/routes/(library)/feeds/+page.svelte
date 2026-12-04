@@ -17,6 +17,7 @@ import Icon from "#lib/Icon.svelte";
 import { getFeedRefresh } from "#lib/feed-refresh-context.ts";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
 import ListActionFeedback from "#lib/ListActionFeedback.svelte";
+import { listSwipe } from "#lib/list-swipe.ts";
 import { listAction } from "#lib/list-action.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
@@ -423,80 +424,87 @@ function rememberPosition(
     {/if}
 
     {#if data.items.length}
-      <ul class="feed-items" aria-label="Feed items" bind:this={items} use:focusListItem>
+      <ul class="feed-items" aria-label="Feed items" bind:this={items} use:focusListItem use:listSwipe={true}>
         {#each data.items as item (item.id)}
           {@const thumbnail = item.thumbnail_key && data.assetMode !== "private"
             ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}` : undefined}
-          <li class:feed-unread={!item.read_at}>
-            <ListThumbnail fallback="rss" compact={!thumbnail} src={thumbnail ?? sourceIcons.get(item.feed_id)} />
-            <div class="feed-content">
-              <div class="bookmark-meta">
-                <span>{sources.get(item.feed_id)}</span>
-                <span aria-hidden="true">·</span>
-                <time datetime={item.displayed_at.toISOString()}>{date.format(item.displayed_at)}</time>
-                {#if item.byline}<span aria-hidden="true">·</span><span>{item.byline}</span>{/if}
-                {#if !item.read_at}<span class="unread-indicator">Unread</span>{/if}
-              </div>
-              <h2><a class="feed-open" data-item-id={item.id} href={feedReaderUrl(item.id)}
-                data-sveltekit-reload onclick={rememberPosition}>{item.title}</a></h2>
-              {#if item.summary}<p>{item.summary}</p>{/if}
-              {#if data.hidden && item.hidden_by?.length}
-                <small class="feed-hide-reason">Hidden by {item.hidden_by.join(", ")}</small>
-              {/if}
-              <div class="utility-nav feed-actions">
-                <a class="button quiet feed-external-link" href={item.url} target="_blank" rel="noreferrer"
-                  aria-label={`Open original: ${item.title}`} title="Open original">
-                  <Icon name="external" size={17} /><span>Open original</span>
-                </a>
-                {#if item.discussion_url}
-                  <a class="button quiet feed-external-link" href={item.discussion_url} target="_blank" rel="noreferrer"
-                    aria-label={`${discussionLabel(item.discussion_count)}: ${item.title}`} title={discussionLabel(item.discussion_count)}>
-                    <Icon name="discussion" size={17} /><span>Open discussion</span>
-                    {#if item.discussion_count !== null}
-                      <small class="feed-discussion-count" aria-hidden="true">{compactDiscussionCount.format(item.discussion_count)}</small>
-                    {/if}
+          <li class:feed-unread={!item.read_at} class:swipe-item={!item.read_at} data-swipe-immediate>
+            {#if !item.read_at}
+              <span class="swipe-action" data-swipe-action="state" aria-hidden="true">
+                <Icon name="check" size={23} />Mark read
+              </span>
+            {/if}
+            <div class="feed-row">
+              <ListThumbnail fallback="rss" compact={!thumbnail} src={thumbnail ?? sourceIcons.get(item.feed_id)} />
+              <div class="feed-content">
+                <div class="bookmark-meta">
+                  <span>{sources.get(item.feed_id)}</span>
+                  <span aria-hidden="true">·</span>
+                  <time datetime={item.displayed_at.toISOString()}>{date.format(item.displayed_at)}</time>
+                  {#if item.byline}<span aria-hidden="true">·</span><span>{item.byline}</span>{/if}
+                  {#if !item.read_at}<span class="unread-indicator">Unread</span>{/if}
+                </div>
+                <h2><a class="feed-open" data-item-id={item.id} href={feedReaderUrl(item.id)}
+                  data-sveltekit-reload onclick={rememberPosition}>{item.title}</a></h2>
+                {#if item.summary}<p>{item.summary}</p>{/if}
+                {#if data.hidden && item.hidden_by?.length}
+                  <small class="feed-hide-reason">Hidden by {item.hidden_by.join(", ")}</small>
+                {/if}
+                <div class="utility-nav feed-actions">
+                  <a class="button quiet feed-external-link" href={item.url} target="_blank" rel="noreferrer"
+                    aria-label={`Open original: ${item.title}`} title="Open original">
+                    <Icon name="external" size={17} /><span>Open original</span>
                   </a>
-                {/if}
-                {#if item.bookmark_id}
-                  {@const savedLabel = item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
-                  <a class="button quiet" href={readerUrl(item.bookmark_id, "/")} aria-label={`${savedLabel}: ${item.title}`}>
-                    <Icon name={item.bookmark_trashed_at ? "trash" : item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
-                    {savedLabel}
-                  </a>
-                {:else}
-                  <form method="POST" action={action("save")} use:enhance={itemAction.submit}>
+                  {#if item.discussion_url}
+                    <a class="button quiet feed-external-link" href={item.discussion_url} target="_blank" rel="noreferrer"
+                      aria-label={`${discussionLabel(item.discussion_count)}: ${item.title}`} title={discussionLabel(item.discussion_count)}>
+                      <Icon name="discussion" size={17} /><span>Open discussion</span>
+                      {#if item.discussion_count !== null}
+                        <small class="feed-discussion-count" aria-hidden="true">{compactDiscussionCount.format(item.discussion_count)}</small>
+                      {/if}
+                    </a>
+                  {/if}
+                  {#if item.bookmark_id}
+                    {@const savedLabel = item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
+                    <a class="button quiet" href={readerUrl(item.bookmark_id, "/")} aria-label={`${savedLabel}: ${item.title}`}>
+                      <Icon name={item.bookmark_trashed_at ? "trash" : item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
+                      {savedLabel}
+                    </a>
+                  {:else}
+                    <form method="POST" action={action("save")} use:enhance={itemAction.submit}>
+                      <input type="hidden" name="item" value={item.id}>
+                      <button class="button quiet" name="destination" value="queue" aria-label={`Save to Read later: ${item.title}`} title="Save to Read later"
+                        disabled={itemAction.pending.has(item.id)}>
+                        <Icon name="clock" size={17} /><span>Save to Read later</span>
+                      </button>
+                      <button class="button quiet" name="destination" value="library" aria-label={`Add to Library: ${item.title}`} title="Add to Library"
+                        disabled={itemAction.pending.has(item.id)}>
+                        <Icon name="bookmark-plus" size={17} /><span>Add to Library</span>
+                      </button>
+                    </form>
+                  {/if}
+                  <form method="POST" action={action("mark")} use:enhance={itemAction.submit}>
                     <input type="hidden" name="item" value={item.id}>
-                    <button class="button quiet" name="destination" value="queue" aria-label={`Save to Read later: ${item.title}`} title="Save to Read later"
-                      disabled={itemAction.pending.has(item.id)}>
-                      <Icon name="clock" size={17} /><span>Save to Read later</span>
+                    <button class="button quiet" data-swipe-state={!item.read_at ? "" : undefined} name="state" value={item.read_at ? "unread" : "read"}
+                      disabled={itemAction.pending.has(item.id)}
+                      aria-label={`${item.read_at ? "Mark unread" : "Mark read"}: ${item.title}`} title={item.read_at ? "Mark unread" : "Mark read"}>
+                      <Icon name={item.read_at ? "select" : "check"} size={17} /><span>{item.read_at ? "Mark unread" : "Mark read"}</span>
                     </button>
-                    <button class="button quiet" name="destination" value="library" aria-label={`Add to Library: ${item.title}`} title="Add to Library"
-                      disabled={itemAction.pending.has(item.id)}>
-                      <Icon name="bookmark-plus" size={17} /><span>Add to Library</span>
-                    </button>
                   </form>
-                {/if}
-                <form method="POST" action={action("mark")} use:enhance={itemAction.submit}>
-                  <input type="hidden" name="item" value={item.id}>
-                  <button class="button quiet" name="state" value={item.read_at ? "unread" : "read"}
-                    disabled={itemAction.pending.has(item.id)}
-                    aria-label={`${item.read_at ? "Mark unread" : "Mark read"}: ${item.title}`} title={item.read_at ? "Mark unread" : "Mark read"}>
-                    <Icon name={item.read_at ? "select" : "check"} size={17} /><span>{item.read_at ? "Mark unread" : "Mark read"}</span>
-                  </button>
-                </form>
-                {#if data.hidden}
-                  <form method="POST" action={action("visibility")} use:enhance={itemAction.submit}>
-                    <input type="hidden" name="item" value={item.id}>
-                    <button class="button quiet" name="visible" value="yes"
-                      aria-label={`Show this item: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Show this item</button>
-                  </form>
-                {:else if item.keep_visible}
-                  <form method="POST" action={action("visibility")} use:enhance={itemAction.submit}>
-                    <input type="hidden" name="item" value={item.id}>
-                    <button class="button quiet" name="visible" value="rules"
-                      aria-label={`Apply hide rules again: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Apply hide rules again</button>
-                  </form>
-                {/if}
+                  {#if data.hidden}
+                    <form method="POST" action={action("visibility")} use:enhance={itemAction.submit}>
+                      <input type="hidden" name="item" value={item.id}>
+                      <button class="button quiet" name="visible" value="yes"
+                        aria-label={`Show this item: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Show this item</button>
+                    </form>
+                  {:else if item.keep_visible}
+                    <form method="POST" action={action("visibility")} use:enhance={itemAction.submit}>
+                      <input type="hidden" name="item" value={item.id}>
+                      <button class="button quiet" name="visible" value="rules"
+                        aria-label={`Apply hide rules again: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Apply hide rules again</button>
+                    </form>
+                  {/if}
+                </div>
               </div>
             </div>
           </li>
@@ -703,7 +711,7 @@ function rememberPosition(
   padding: 0;
   list-style: none;
 }
-.feed-items li {
+.feed-row {
   position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

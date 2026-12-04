@@ -36,7 +36,7 @@ import {
 import Icon from "#lib/Icon.svelte";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
 import ListActionFeedback from "#lib/ListActionFeedback.svelte";
-import { queueSwipe } from "#lib/queue-swipe.ts";
+import { listSwipe } from "#lib/list-swipe.ts";
 import { listAction } from "#lib/list-action.ts";
 import { dismissibleDialog, dismissiblePopup } from "#lib/popup-dismissal.ts";
 import {
@@ -329,6 +329,9 @@ function typeSearch(value: string) {
 }
 
 let selecting = $state(false);
+let swipeEnabled = $derived(
+  !selecting && (filters.view === "queue" || filters.view === "library"),
+);
 let selection = $state<string[]>([]);
 let selectionUrl = "";
 const bulkActions = [
@@ -658,14 +661,20 @@ function actionUrl(name: string) {
         </form>
       {/if}
       <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList} use:focusListItem
-        use:queueSwipe={filters.view === "queue" && !selecting}>
+        use:listSwipe={swipeEnabled}>
         {#each data.bookmarks as bookmark (bookmark.id)}
           {@const label = bookmarkTitle(bookmark.title, bookmark.url)}
-          <li class:queue-item={filters.view === "queue" && !selecting}>
-            {#if filters.view === "queue" && !selecting}
-              <button type="button" class="swipe-action" data-swipe-action="read" disabled={readingAction.pending.has(bookmark.id)}>
-                <Icon name="check" size={23} />Mark read
-              </button>
+          <li class:swipe-item={swipeEnabled}>
+            {#if swipeEnabled}
+              {#if filters.view === "queue" || bookmark.read_at}
+                <button type="button" class="swipe-action" data-swipe-action="state" disabled={readingAction.pending.has(bookmark.id)}>
+                  {#if bookmark.read_at}
+                    <Icon name="clock" size={23} />Read later
+                  {:else}
+                    <Icon name="check" size={23} />Mark read
+                  {/if}
+                </button>
+              {/if}
               <button type="button" class="swipe-action" data-swipe-action="trash">
                 <Icon name="trash" size={22} />Trash
               </button>
@@ -743,7 +752,7 @@ function actionUrl(name: string) {
                 <input type="hidden" name="from" value={activeUrl}>
                 <button
                   class="button icon-only"
-                  data-mark-read
+                  data-swipe-state
                   disabled={readingAction.pending.has(bookmark.id)}
                   title={bookmark.read_at ? "Mark unread" : "Mark read"}
                   aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${label}`}

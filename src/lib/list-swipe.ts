@@ -3,7 +3,7 @@ import { moveBookmarkToTrash } from "./shortcuts.ts";
 const width = 88;
 const threshold = 36;
 
-export function queueSwipe(list: HTMLUListElement, enabled: boolean) {
+export function listSwipe(list: HTMLUListElement, enabled: boolean) {
   const document = list.ownerDocument;
   const view = document.defaultView!;
   const mobile = view.matchMedia("(max-width: 700px)");
@@ -14,6 +14,8 @@ export function queueSwipe(list: HTMLUListElement, enabled: boolean) {
     x: number;
     y: number;
     offset: number;
+    left: boolean;
+    right: boolean;
     moving: boolean;
   } | undefined;
   let suppressClick = false;
@@ -44,9 +46,11 @@ export function queueSwipe(list: HTMLUListElement, enabled: boolean) {
       event.clientX > document.documentElement.clientWidth - 32 ||
       (view.visualViewport?.scale ?? 1) !== 1 ||
       document.getSelection()?.isCollapsed === false ||
-      target.closest("button, input, summary, details, .row-action")
+      target.closest(
+        "button, input, summary, details, .row-action, .feed-actions",
+      )
     ) return;
-    const row = target.closest<HTMLElement>(".queue-item");
+    const row = target.closest<HTMLElement>(".swipe-item");
     if (
       !row || row.parentElement !== list || row.querySelector("details[open]")
     ) {
@@ -58,8 +62,10 @@ export function queueSwipe(list: HTMLUListElement, enabled: boolean) {
       x: event.clientX,
       y: event.clientY,
       offset: row === open
-        ? (row.dataset.reveal === "read" ? width : -width)
+        ? (row.dataset.reveal === "trash" ? width : -width)
         : 0,
+      left: !!row.querySelector('[data-swipe-action="state"]'),
+      right: !!row.querySelector('[data-swipe-action="trash"]'),
       moving: false,
     };
   }
@@ -82,13 +88,18 @@ export function queueSwipe(list: HTMLUListElement, enabled: boolean) {
       drag.row.setPointerCapture(event.pointerId);
       drag.row.dataset.dragging = "";
     }
-    const offset = Math.max(-width, Math.min(width, drag.offset + dx));
+    const distance = drag.offset + dx;
+    const allowed = distance < 0 ? drag.left : drag.right;
+    // Ease into the stop instead of hitting a hard limit under the finger.
+    const pull = Math.abs(distance);
+    const travel = pull <= 64 ? pull : width - 24 * Math.exp(-(pull - 64) / 24);
+    const offset = allowed ? Math.sign(distance) * travel : 0;
     drag.row.style.setProperty("--drag", `${offset}px`);
   }
 
   function end(event: PointerEvent) {
     if (!drag || event.pointerId !== drag.pointer) return;
-    const { row, moving, x, offset } = drag;
+    const { row, moving, x, offset, left, right } = drag;
     drag = undefined;
     if (!moving) return;
     suppressClick = true;
@@ -96,10 +107,19 @@ export function queueSwipe(list: HTMLUListElement, enabled: boolean) {
     delete row.dataset.dragging;
     const distance = offset + event.clientX - x;
     close();
+    if (distance < 0 ? !left : !right) return;
+    if (row.hasAttribute("data-swipe-immediate")) {
+      if (distance <= -56) changeState(row);
+      return;
+    }
     if (Math.abs(distance) >= threshold) {
-      row.dataset.reveal = distance > 0 ? "read" : "trash";
+      row.dataset.reveal = distance > 0 ? "trash" : "state";
       open = row;
     }
+  }
+
+  function changeState(row: HTMLElement) {
+    row.querySelector<HTMLButtonElement>("[data-swipe-state]")?.click();
   }
 
   function click(event: MouseEvent) {
@@ -122,13 +142,13 @@ export function queueSwipe(list: HTMLUListElement, enabled: boolean) {
     }
     if (action.dataset.swipeAction !== revealed) return;
     if (revealed === "trash") moveBookmarkToTrash(row);
-    else row.querySelector<HTMLButtonElement>("[data-mark-read]")?.click();
+    else changeState(row);
   }
 
   function escape(event: KeyboardEvent) {
     if (event.key !== "Escape" || !open) return;
     event.preventDefault();
-    open.querySelector<HTMLElement>(".bookmark-title")?.focus({
+    open.querySelector<HTMLElement>("[data-item-id]")?.focus({
       preventScroll: true,
     });
     close();

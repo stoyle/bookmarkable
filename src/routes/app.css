@@ -2849,25 +2849,29 @@ mark {
   display: none;
 }
 @media (max-width: 700px) {
-  .queue-item {
+  .swipe-item {
     position: relative;
     touch-action: pan-y pinch-zoom;
   }
-  .queue-item:is([data-reveal], [data-dragging]) {
+  .swipe-item:not(:has(details[open])) {
     overflow: clip;
   }
-  .queue-item[data-reveal="read"] {
+  .swipe-item[data-reveal="trash"] {
     --reveal: 88px;
   }
-  .queue-item[data-reveal="trash"] {
+  .swipe-item[data-reveal="state"] {
     --reveal: -88px;
   }
-  .queue-item:is([data-reveal], [data-dragging]) > .bookmark-row {
+  .swipe-item:is([data-reveal], [data-dragging]) > * {
     transform: translateX(var(--drag, var(--reveal)));
+  }
+  .swipe-item:is([data-reveal], [data-dragging]) {
     user-select: none;
     -webkit-user-select: none;
   }
-  .queue-item .swipe-action {
+  .swipe-item .swipe-action {
+    display: grid;
+    visibility: hidden;
     position: absolute;
     inset-block: 1px 2px;
     width: 88px;
@@ -2883,25 +2887,25 @@ mark {
     gap: 5px;
     pointer-events: none;
   }
-  .queue-item [data-swipe-action="read"] {
-    left: -88px;
-  }
-  .queue-item [data-swipe-action="trash"] {
+  .swipe-item [data-swipe-action="state"] {
     right: -88px;
+  }
+  .swipe-item [data-swipe-action="trash"] {
+    left: -88px;
     background: var(--error);
   }
-  .queue-item[data-dragging] .swipe-action,
-  .queue-item[data-reveal="read"] [data-swipe-action="read"],
-  .queue-item[data-reveal="trash"] [data-swipe-action="trash"] {
-    display: grid;
-    transform: translateX(var(--drag, var(--reveal)));
+  .swipe-item[data-dragging] .swipe-action,
+  .swipe-item[data-reveal="state"] [data-swipe-action="state"],
+  .swipe-item[data-reveal="trash"] [data-swipe-action="trash"] {
+    visibility: visible;
   }
-  .queue-item[data-reveal]:not([data-dragging]) .swipe-action {
+  .swipe-item[data-reveal]:not([data-dragging]) button.swipe-action {
     pointer-events: auto;
   }
 }
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
-  .queue-item[data-reveal]:not([data-dragging]) > * {
-    transition: transform 160ms ease-out;
+  .swipe-item:not([data-dragging]) > * {
+    transition: transform 300ms cubic-bezier(0.2, 0.85, 0.25, 1), visibility
+      300ms;
   }
 }
