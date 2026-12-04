@@ -204,11 +204,13 @@ Each process allows up to two simultaneous library exports and three link
 previews, with one of each per account. Exports have a five-minute deadline.
 
 The container bundles HaGeZi's Multi Light and TIF Mini domain feeds with their
-license. The server fetches updated copies every eight hours and keeps the last
-successful copy during an outage. A source checkout without a bundled copy tries
-to download both lists at startup and logs any failure. Production pauses server
-downloads if no threat list is available. Lookups stay in memory, and feed
-requests contain no bookmark URLs. To exempt a false positive, set
+license. Builds copy the license from the repository and fetch each list from
+jsDelivr, falling back to HaGeZi’s GitHub repository if needed. Both lists must
+pass validation. The server fetches updated copies every eight hours and keeps
+the last successful copy during an outage. A source checkout without a bundled
+copy tries to download both lists at startup and logs any failure. Production
+pauses server downloads if no threat list is available. Lookups stay in memory,
+and feed requests contain no bookmark URLs. To exempt a false positive, set
 `PUBLISHER_DOMAIN_ALLOWLIST` to comma-separated exact hostnames and restart the
 app. Exceptions apply to both lists.
 

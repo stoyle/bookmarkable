@@ -10,8 +10,8 @@ COPY tsconfig.json vite.config.ts ./
 COPY src ./src
 COPY static ./static
 RUN deno task build
-COPY scripts/bundle-domain-feeds.ts ./scripts/
-RUN deno run --no-prompt --allow-net=cdn.jsdelivr.net --allow-write=build ./scripts/bundle-domain-feeds.ts
+COPY scripts/bundle-domain-feeds.ts scripts/HaGeZi-LICENSE.txt ./scripts/
+RUN deno run --no-prompt --allow-net=cdn.jsdelivr.net,raw.githubusercontent.com --allow-read=scripts/HaGeZi-LICENSE.txt --allow-write=build ./scripts/bundle-domain-feeds.ts
 
 FROM deno AS production-dependencies
 WORKDIR /app

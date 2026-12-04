@@ -1,9 +1,9 @@
-const feedRoot = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest";
+export const feedRoot =
+  "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest";
 export const domainFeeds = {
   trackers: `${feedRoot}/wildcard/light-onlydomains.txt`,
   threats: `${feedRoot}/wildcard/tif.mini-onlydomains.txt`,
 };
-export const domainFeedLicense = `${feedRoot}/LICENSE`;
 
 export function normalizeHostname(input: string) {
   return input.trim().toLowerCase().replace(/\.+$/, "");
@@ -32,7 +32,10 @@ export async function downloadDomainFeed(
     signal: AbortSignal.timeout(12_000),
   });
   if (!response.ok || !response.body) {
-    throw new Error("Domain feed unavailable.");
+    await response.body?.cancel();
+    throw new Error(
+      `Domain feed unavailable at ${url} (HTTP ${response.status}).`,
+    );
   }
   const reader = response.body.getReader();
   try {

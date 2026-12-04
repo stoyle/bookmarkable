@@ -15,4 +15,5 @@
 !migrations/*.sql
 !scripts/
 !scripts/bundle-domain-feeds.ts
+!scripts/HaGeZi-LICENSE.txt
 !scripts/start-container.ts

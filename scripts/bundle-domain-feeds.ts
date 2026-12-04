@@ -1,20 +1,41 @@
 import {
-  domainFeedLicense,
   domainFeeds,
   downloadDomainFeed,
+  feedRoot,
   parseDomainFeed,
 } from "../src/lib/server/domain-feeds.ts";
 
-const directory = "build/domain-lists";
-await Deno.mkdir(directory, { recursive: true });
-for (const [name, url] of Object.entries(domainFeeds)) {
-  const source = await downloadDomainFeed(url);
-  if (parseDomainFeed(source).size < 1000) {
-    throw new Error(`Incomplete ${name} feed.`);
+const upstream = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main";
+
+export async function bundleSource(
+  name: keyof typeof domainFeeds,
+  download = downloadDomainFeed,
+) {
+  const primary = domainFeeds[name];
+  const errors: unknown[] = [];
+  for (const url of [primary, primary.replace(feedRoot, upstream)]) {
+    try {
+      const source = await download(url);
+      if (parseDomainFeed(source).size < 1000) {
+        throw new Error("Fewer than 1000 distinct domains.");
+      }
+      return source;
+    } catch (error) {
+      console.warn(`Failed to bundle ${name} from ${url}: ${error}`);
+      errors.push(error);
+    }
   }
-  await Deno.writeTextFile(`${directory}/${name}.txt`, source);
+  throw new AggregateError(errors, `No valid source for ${name}.`);
 }
-await Deno.writeTextFile(
-  `${directory}/LICENSE.txt`,
-  await downloadDomainFeed(domainFeedLicense, 128 * 1024),
-);
+
+if (import.meta.main) {
+  const directory = "build/domain-lists";
+  await Deno.mkdir(directory, { recursive: true });
+  await Deno.copyFile("scripts/HaGeZi-LICENSE.txt", `${directory}/LICENSE.txt`);
+  for (const name of Object.keys(domainFeeds) as (keyof typeof domainFeeds)[]) {
+    await Deno.writeTextFile(
+      `${directory}/${name}.txt`,
+      await bundleSource(name),
+    );
+  }
+}
