@@ -2,8 +2,8 @@
 !Dockerfile
 !LICENSE
 !THIRD_PARTY_NOTICES.md
-!deno.json
-!deno.lock
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
 !package.json
 !tsconfig.json
 !vite.config.ts

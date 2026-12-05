@@ -1,7 +1,8 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderSavedReader } from "../src/lib/server/reader-document.ts";
 
-Deno.test("Reader reuses a document only for the same account, input, mode and filter revision", () => {
+test("Reader reuses a document only for the same account, input, mode and filter revision", () => {
   const html = '<p>Text</p><img src="https://asset.example/photo.png">';
   const request = {
     account: "reader-one",
@@ -45,7 +46,7 @@ Deno.test("Reader reuses a document only for the same account, input, mode and f
   assert.deepEqual(privateView.blocked, []);
 });
 
-Deno.test("Direct Reader still omits security-blocked resources with tracker filtering off", () => {
+test("Direct Reader still omits security-blocked resources with tracker filtering off", () => {
   const result = renderSavedReader(
     '<img src="https://asset.example/photo.png">',
     {

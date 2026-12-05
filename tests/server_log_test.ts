@@ -1,7 +1,8 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { errorDetails, logServerError } from "../src/lib/server/server-log.ts";
 
-Deno.test("undefined-column errors expose only a database column identifier", () => {
+test("undefined-column errors expose only a database column identifier", () => {
   const details = (message: string) =>
     errorDetails(Object.assign(new Error(message), { code: "42703" }));
   assert.equal(
@@ -14,7 +15,7 @@ Deno.test("undefined-column errors expose only a database column identifier", ()
   );
 });
 
-Deno.test("server error logs keep actionable locations and omit exception data", () => {
+test("server error logs keep actionable locations and omit exception data", () => {
   const error = Object.assign(
     new TypeError("https://example.test/?token=secret"),
     {

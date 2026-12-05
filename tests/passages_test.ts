@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import {
@@ -13,7 +14,7 @@ import {
   selectedPassage,
 } from "../src/lib/passage-range.ts";
 
-Deno.test("passage offsets preserve inline markup and repeated text", () => {
+test("passage offsets preserve inline markup and repeated text", () => {
   const { window } = new JSDOM(
     "<article><p>🍏 A <strong>quote</strong>.</p><p>A <em>quote</em>.</p></article><p>Outside</p>",
   );
@@ -55,7 +56,7 @@ Deno.test("passage offsets preserve inline markup and repeated text", () => {
   window.close();
 });
 
-Deno.test("passage notes accept blank edits and enforce the storage limit", () => {
+test("passage notes accept blank edits and enforce the storage limit", () => {
   assert.deepEqual(passageNoteInput.parse({ note: "  Keep this.\n" }), {
     note: "Keep this.",
   });
@@ -67,7 +68,7 @@ Deno.test("passage notes accept blank edits and enforce the storage limit", () =
   );
 });
 
-Deno.test("passage controls anchor to the visible edge of a multiline selection", () => {
+test("passage controls anchor to the visible edge of a multiline selection", () => {
   const { window } = new JSDOM("<article>Highlighted text</article>");
   try {
     const range = window.document.createRange();
@@ -83,7 +84,7 @@ Deno.test("passage controls anchor to the visible edge of a multiline selection"
   }
 });
 
-Deno.test("highlight clicks hit the painted lines and skip the gap between them", () => {
+test("highlight clicks hit the painted lines and skip the gap between them", () => {
   const lines = [
     { left: 40, right: 120, top: 20, bottom: 36 },
     { left: 20, right: 70, top: 44, bottom: 60 },
@@ -94,7 +95,7 @@ Deno.test("highlight clicks hit the painted lines and skip the gap between them"
   assert.equal(passageContainsPoint(lines, 100, 52), false);
 });
 
-Deno.test("the highlight popover stays near the pointer and inside the viewport", () => {
+test("the highlight popover stays near the pointer and inside the viewport", () => {
   assert.deepEqual(
     passagePopoverPosition({ x: 50, y: 50 }, 200, 100, 400, 300),
     { x: 58, y: 58 },
@@ -109,7 +110,7 @@ Deno.test("the highlight popover stays near the pointer and inside the viewport"
   );
 });
 
-Deno.test("multiline highlights measure just the covered text, including markup", () => {
+test("multiline highlights measure just the covered text, including markup", () => {
   const { window } = new JSDOM(
     "<article><p>Before a</p><p><b>short</b> line</p><p>ends here after</p></article>",
   );

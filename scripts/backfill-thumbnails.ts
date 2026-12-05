@@ -2,7 +2,7 @@ import { JSDOM } from "jsdom";
 import pg from "pg";
 import { articleThumbnail } from "../src/lib/server/thumbnail.ts";
 
-const connectionString = Deno.env.get("DATABASE_URL");
+const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
   throw new Error("Set DATABASE_URL before backfilling thumbnails.");
 }

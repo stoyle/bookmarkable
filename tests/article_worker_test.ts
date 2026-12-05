@@ -1,7 +1,8 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseArticle } from "../src/lib/server/parse-article.ts";
 
-Deno.test("article worker prioritizes reader requests and skips canceled queued work", async () => {
+test("article worker prioritizes reader requests and skips canceled queued work", async () => {
   const page = {
     source: new TextEncoder().encode("# Test title\n\nTest article text."),
     url: "https://example.test/test.md",
@@ -31,7 +32,7 @@ Deno.test("article worker prioritizes reader requests and skips canceled queued 
   assert.deepEqual(order, ["running", "foreground", "background"]);
 });
 
-Deno.test("the article worker prepares link previews and bookmark metadata", async () => {
+test("the article worker prepares link previews and bookmark metadata", async () => {
   const page = {
     source: new TextEncoder().encode(
       '<title>Example article</title><meta name="description" content="Example summary">' +

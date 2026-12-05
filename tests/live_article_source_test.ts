@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import {
@@ -5,7 +6,7 @@ import {
   rememberLiveArticleSource,
 } from "../src/lib/server/live-article-source.ts";
 
-Deno.test("first private capture can reuse a fresh source for the same reader and policy", () => {
+test("first private capture can reuse a fresh source for the same reader and policy", () => {
   const url = "https://example.org/story";
   const key = "test-policy";
   const page = {

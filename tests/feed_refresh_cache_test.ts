@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import type { IncomingHttpHeaders } from "node:http";
 import { readFeedRefresh } from "../src/lib/server/feed-refresh-cache.ts";
 
-Deno.test("public snapshots can be shared but personalized and manual refreshes are independent", async () => {
+test("public snapshots can be shared but personalized and manual refreshes are independent", async () => {
   const signal = new AbortController().signal;
   const scenarios: [string, IncomingHttpHeaders, boolean, number][] = [
     ["public", { "cache-control": "public, max-age=60" }, false, 1],
@@ -45,7 +46,7 @@ Deno.test("public snapshots can be shared but personalized and manual refreshes 
   }
 });
 
-Deno.test("canceling a concurrent refresh leaves the original download usable", async () => {
+test("canceling a concurrent refresh leaves the original download usable", async () => {
   const url = "https://feeds.example.test/cancel";
   const request = new AbortController();
   const response = Promise.withResolvers<void>();

@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import type { ReaderAssets } from "../src/lib/reader-assets.ts";
 import { liveArticleHandler } from "../src/lib/server/live-article.ts";
 import assert from "node:assert/strict";
@@ -23,7 +24,7 @@ import {
 import { allowsLiveArticle } from "../src/lib/publisher-capture-notice.ts";
 import { parseRobots } from "../src/lib/server/robots.ts";
 
-Deno.test("robots rules merge matching groups and compare paths and queries", () => {
+test("robots rules merge matching groups and compare paths and queries", () => {
   const allowed = parseRobots(`
     User-agent: *
     Disallow: /
@@ -59,7 +60,7 @@ Deno.test("robots rules merge matching groups and compare paths and queries", ()
   );
 });
 
-Deno.test("publisher opt-outs apply to subdomains even on the security allowlist", () => {
+test("publisher opt-outs apply to subdomains even on the security allowlist", () => {
   const policy = domainPolicy(
     new Set(),
     new Set(),
@@ -74,7 +75,7 @@ Deno.test("publisher opt-outs apply to subdomains even on the security allowlist
   assert.equal(policy.block("otherexample.org", false), null);
 });
 
-Deno.test("known reading service restrictions supplement the wildcard group", () => {
+test("known reading service restrictions supplement the wildcard group", () => {
   const rules = `
     User-agent: *
     Disallow: /default-private
@@ -108,7 +109,7 @@ Deno.test("known reading service restrictions supplement the wildcard group", ()
   assert.equal(own(new URL("https://example.org/articles/story")), true);
 });
 
-Deno.test("article and preview extraction honor publisher archive directives", () => {
+test("article and preview extraction honor publisher archive directives", () => {
   assert.equal(
     archiveDirectiveInHeaders([
       "X-Robots-Tag",
@@ -141,7 +142,7 @@ Deno.test("article and preview extraction honor publisher archive directives", (
   }
 });
 
-Deno.test("unrestricted live articles can include images when requested", () => {
+test("unrestricted live articles can include images when requested", () => {
   const page = {
     source: Buffer.from(
       `<html lang="nb"><article><h1>News</h1><p>${
@@ -167,7 +168,7 @@ Deno.test("unrestricted live articles can include images when requested", () => 
   assert.deepEqual(article.readerImages, ["https://example.org/photo.jpg"]);
 });
 
-Deno.test("archive restrictions preserve live rendering without allowing a saved copy", () => {
+test("archive restrictions preserve live rendering without allowing a saved copy", () => {
   for (const directive of ["noarchive", "nocache"]) {
     const page = {
       source: Buffer.from(
@@ -227,7 +228,7 @@ Deno.test("archive restrictions preserve live rendering without allowing a saved
   ) assert.equal(allowsLiveArticle(code), false);
 });
 
-Deno.test("publisher downloads check redirect destinations and handle missing or unavailable robots files", async () => {
+test("publisher downloads check redirect destinations and handle missing or unavailable robots files", async () => {
   const requests: string[] = [];
   const original = https.request;
   https.request = ((

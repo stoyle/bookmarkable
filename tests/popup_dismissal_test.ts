@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -34,7 +36,7 @@ function unguardedDialogs(source: string, filename: string) {
   return lines;
 }
 
-Deno.test("dialog guard finds nested and static dynamic dialogs without the shared action", () => {
+test("dialog guard finds nested and static dynamic dialogs without the shared action", () => {
   const source = [
     "<dialog use:dismissibleDialog />",
     "{#if show}<dialog><input type='search'></dialog>{/if}",
@@ -46,14 +48,14 @@ Deno.test("dialog guard finds nested and static dynamic dialogs without the shar
   assert.deepEqual(unguardedDialogs(source, "Guard.svelte"), [2, 3]);
 });
 
-Deno.test("application dialogs use the shared Escape and backdrop dismissal action", async () => {
+test("application dialogs use the shared Escape and backdrop dismissal action", async () => {
   const sourceDir = fileURLToPath(new URL("../src/", import.meta.url));
   const filenames = (await readdir(sourceDir, { recursive: true }))
     .filter((filename) => filename.endsWith(".svelte")).sort();
   assert.ok(filenames.length, "Expected application components to check");
   const violations: string[] = [];
   for (const filename of filenames) {
-    const source = await Deno.readTextFile(join(sourceDir, filename));
+    const source = await readFile(join(sourceDir, filename), "utf8");
     for (const line of unguardedDialogs(source, filename)) {
       violations.push(`src/${filename}:${line}`);
     }
@@ -65,9 +67,10 @@ Deno.test("application dialogs use the shared Escape and backdrop dismissal acti
   );
 });
 
-Deno.test("the reader mounts keyboard help outside the article disclosure", async () => {
-  const source = await Deno.readTextFile(
+test("the reader mounts keyboard help outside the article disclosure", async () => {
+  const source = await readFile(
     new URL("../src/routes/read/[id]/+page.svelte", import.meta.url),
+    "utf8",
   );
   let found = false;
   function visit(node: unknown, insideDetails = false) {
@@ -86,7 +89,7 @@ Deno.test("the reader mounts keyboard help outside the article disclosure", asyn
   assert.equal(found, true);
 });
 
-Deno.test("popup dismissal closes the focused submenu first and restores focus on Escape", () => {
+test("popup dismissal closes the focused submenu first and restores focus on Escape", () => {
   const { window } = new JSDOM(`
     <details id="parent" open><summary>Filters</summary>
       <details id="child" open><summary>Website</summary><input></details>
@@ -151,7 +154,7 @@ Deno.test("popup dismissal closes the focused submenu first and restores focus o
   }
 });
 
-Deno.test("a backdrop click closes a dialog only when dismissal is allowed", () => {
+test("a backdrop click closes a dialog only when dismissal is allowed", () => {
   const { window } = new JSDOM("<dialog open><input></dialog>");
   const dialog = window.document.querySelector("dialog")!;
   Object.defineProperty(dialog, "close", {
@@ -190,7 +193,7 @@ Deno.test("a backdrop click closes a dialog only when dismissal is allowed", () 
   }
 });
 
-Deno.test("Escape closes a dialog from a populated search without overriding child controls or pending saves", () => {
+test("Escape closes a dialog from a populated search without overriding child controls or pending saves", () => {
   const { window } = new JSDOM(
     '<dialog open><input type="search" value="feeds"></dialog>',
   );

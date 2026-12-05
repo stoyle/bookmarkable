@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   loadPublisherDomains,
@@ -11,7 +12,7 @@ function list(prefix: string) {
   );
 }
 
-Deno.test("startup only reads local lists and production waits for a valid threat list", async () => {
+test("startup only reads local lists and production waits for a valid threat list", async () => {
   const original = globalThis.fetch;
   let requests = 0;
   globalThis.fetch = () => {

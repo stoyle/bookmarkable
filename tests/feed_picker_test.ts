@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { compile } from "svelte/compiler";
@@ -8,7 +10,7 @@ async function compilePicker(generate: "client" | "server") {
     filename: "Icon.svelte" | "ChoicePicker.svelte",
   ): Promise<string> {
     const url = new URL(`../src/lib/${filename}`, import.meta.url);
-    const source = await Deno.readTextFile(url);
+    const source = await readFile(url, "utf8");
     const { js } = compile(source, { filename, generate });
     return "data:text/javascript," + encodeURIComponent(js.code.replace(
       /^(import .*?)(["'])([^"']+)\2;/gm,
@@ -27,7 +29,7 @@ async function compilePicker(generate: "client" | "server") {
   return (await import(await compileComponent("ChoicePicker.svelte"))).default;
 }
 
-Deno.test("feed picker keeps a pre-hydration tap and exposes native filter links", async () => {
+test("feed picker keeps a pre-hydration tap and exposes native filter links", async () => {
   const props = {
     name: "feed",
     label: "Feed or folder",
@@ -143,7 +145,7 @@ async function withPickerDom(
   }
 }
 
-Deno.test("bulk picker commits a label click even if focus leaves before activation", async () => {
+test("bulk picker commits a label click even if focus leaves before activation", async () => {
   await withPickerDom(
     "<form></form><button>Outside</button>",
     async (window) => {

@@ -1,11 +1,14 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { compile } from "svelte/compiler";
 import { shareCapturePrefix } from "../src/lib/capture-link.ts";
 
-Deno.test("iPhone capture saves automatically and closes after success", async () => {
-  const source = await Deno.readTextFile(
+test("iPhone capture saves automatically and closes after success", async () => {
+  const source = await readFile(
     new URL("../src/routes/capture/+page.svelte", import.meta.url),
+    "utf8",
   );
   const { js } = compile(source, {
     filename: "+page.svelte",

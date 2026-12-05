@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { JSDOM } from "jsdom";
@@ -44,7 +45,7 @@ import {
   publisherRasterResponse,
 } from "../src/lib/server/publisher-cache.ts";
 
-Deno.test("both Original reader frames forward horizontal swipes to the app", () => {
+test("both Original reader frames forward horizontal swipes to the app", () => {
   const origin = "https://bookmarkable.test";
   const html =
     '<html><body><p>Article text</p><a href="/related">Related</a></body></html>';
@@ -122,7 +123,7 @@ Deno.test("both Original reader frames forward horizontal swipes to the app", ()
   }
 });
 
-Deno.test("Original reports its first position before the frame's assets finish loading", () => {
+test("Original reports its first position before the frame's assets finish loading", () => {
   const origin = "https://bookmarkable.test";
   const dom = new JSDOM(
     attachReaderFrameTracking(
@@ -200,7 +201,7 @@ Deno.test("Original reports its first position before the frame's assets finish 
   }
 });
 
-Deno.test("Reader mode shortcuts use the picker’s normal submit buttons", () => {
+test("Reader mode shortcuts use the picker’s normal submit buttons", () => {
   const dom = new JSDOM(`<details><form method="POST">
     <button name="mode" value="private" aria-pressed="true">Private</button>
     <button name="mode" value="proxied" aria-pressed="false">Proxied</button>
@@ -225,7 +226,7 @@ Deno.test("Reader mode shortcuts use the picker’s normal submit buttons", () =
   }
 });
 
-Deno.test("Original feed frame reports readiness and forwards shortcuts to the app origin", () => {
+test("Original feed frame reports readiness and forwards shortcuts to the app origin", () => {
   const origin = "https://bookmarkable.test";
   const dom = new JSDOM(
     attachFeedFrameShortcuts(
@@ -289,7 +290,7 @@ Deno.test("Original feed frame reports readiness and forwards shortcuts to the a
   }
 });
 
-Deno.test("a feed frame reports scroll measurements only at phone widths", () => {
+test("a feed frame reports scroll measurements only at phone widths", () => {
   const origin = "https://bookmarkable.test";
   const dom = new JSDOM(
     attachFeedFrameShortcuts(
@@ -335,7 +336,7 @@ Deno.test("a feed frame reports scroll measurements only at phone widths", () =>
   }
 });
 
-Deno.test("publisher proxying is the default and preserves an existing Private Reader preference", () => {
+test("publisher proxying is the default and preserves an existing Private Reader preference", () => {
   const cookies = new Map<string, string>();
   assert.equal(preferredReaderAssets(cookies), "proxied");
   cookies.set(legacyPrivateReaderCookie, "on");
@@ -359,7 +360,7 @@ Deno.test("publisher proxying is the default and preserves an existing Private R
   );
 });
 
-Deno.test("a temporary Original grant requires a matching browser token and is scoped to the article", () => {
+test("a temporary Original grant requires a matching browser token and is scoped to the article", () => {
   const values = new Map<string, string>();
   const id = "bookmark-id";
   const cookies: Pick<Cookies, "get" | "set" | "delete"> = {
@@ -388,7 +389,7 @@ Deno.test("a temporary Original grant requires a matching browser token and is s
   assert.equal(preferredReaderAssets(cookies), "proxied");
 });
 
-Deno.test("feed Reader defaults to Private and keeps Direct opt-in separate from saved articles", () => {
+test("feed Reader defaults to Private and keeps Direct opt-in separate from saved articles", () => {
   const url = new URL("https://bookmarkable.test/feeds/read/article");
   const preferences = new Map([[readerAssetsCookie, "direct"]]);
   const cookies: Pick<Cookies, "get" | "set"> = {
@@ -411,7 +412,7 @@ Deno.test("feed Reader defaults to Private and keeps Direct opt-in separate from
   assert.equal(preferredReaderAssets(cookies), "direct");
 });
 
-Deno.test("selecting a feed mode from the excerpt opens the full article in that layout", async () => {
+test("selecting a feed mode from the excerpt opens the full article in that layout", async () => {
   const modes = [
     ["private", "reader"],
     ["proxied", "original"],
@@ -460,7 +461,7 @@ Deno.test("selecting a feed mode from the excerpt opens the full article in that
   }
 });
 
-Deno.test("toggling feed tracker filtering keeps the feed excerpt open", async () => {
+test("toggling feed tracker filtering keeps the feed excerpt open", async () => {
   const values = new Map<string, string>();
   const cookies = {
     get: values.get.bind(values),
@@ -484,7 +485,7 @@ Deno.test("toggling feed tracker filtering keeps the feed excerpt open", async (
   assert.equal(preferredTrackerFiltering(cookies), false);
 });
 
-Deno.test("proxied feed images require an account and item-scoped document token", () => {
+test("proxied feed images require an account and item-scoped document token", () => {
   const sources = [
     "https://publisher.test/photo.png",
     "https://tracker.test/pixel.png",
@@ -504,7 +505,7 @@ Deno.test("proxied feed images require an account and item-scoped document token
   assert.equal(feedReaderImage("owner", "item", token, 2), null);
 });
 
-Deno.test("Reader image paths resolve only indexed images from the saved version", () => {
+test("Reader image paths resolve only indexed images from the saved version", () => {
   const source =
     '<p>Text <img src="https://example.org/one" srcset="https://example.org/large 2x"> end</p>';
   assert.equal(
@@ -516,7 +517,7 @@ Deno.test("Reader image paths resolve only indexed images from the saved version
   assert.equal(savedReaderImage(source, 128), null);
 });
 
-Deno.test("proxied assets honour publisher freshness and revalidate privately in the browser", async () => {
+test("proxied assets honour publisher freshness and revalidate privately in the browser", async () => {
   const now = Date.parse("2026-11-19T10:00:00Z");
   const cache = publisherCache({
     "cache-control": "public, max-age=120",
@@ -597,7 +598,7 @@ Deno.test("proxied assets honour publisher freshness and revalidate privately in
   assert.equal(downloads, 3);
 });
 
-Deno.test("Original fetches assets concurrently, deduplicates URLs, and prefers a larger photo", async () => {
+test("Original fetches assets concurrently, deduplicates URLs, and prefers a larger photo", async () => {
   const requests: string[] = [];
   let active = 0;
   let peak = 0;
@@ -635,7 +636,7 @@ Deno.test("Original fetches assets concurrently, deduplicates URLs, and prefers 
   assert.equal(snapshot.freshUntil, 0);
 });
 
-Deno.test("Proxied Original caps oversized article photos within the reader frame", async () => {
+test("Proxied Original caps oversized article photos within the reader frame", async () => {
   const { html } = await proxyOriginalSnapshot(
     `<html><body><article>
       <img alt="Lead" src="/lead.png" width="2600" height="1800"
@@ -666,7 +667,7 @@ Deno.test("Proxied Original caps oversized article photos within the reader fram
   );
 });
 
-Deno.test("Proxied Original falls back to smaller responsive photos", async () => {
+test("Proxied Original falls back to smaller responsive photos", async () => {
   const requests: string[] = [];
   const { html } = await proxyOriginalSnapshot(
     `<html><body><picture>
@@ -710,7 +711,7 @@ Deno.test("Proxied Original falls back to smaller responsive photos", async () =
   ]);
 });
 
-Deno.test("Proxied Original leaves a responsive photo unavailable instead of enlarging its preview", async () => {
+test("Proxied Original leaves a responsive photo unavailable instead of enlarging its preview", async () => {
   const preview =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==";
   const requests: string[] = [];
@@ -764,7 +765,7 @@ Deno.test("Proxied Original leaves a responsive photo unavailable instead of enl
   assert.equal(missingAssets, true);
 });
 
-Deno.test("Proxied Original prioritises the article photo over queued fonts", async () => {
+test("Proxied Original prioritises the article photo over queued fonts", async () => {
   const fonts = Array.from(
     { length: 40 },
     (_, index) =>
@@ -803,7 +804,7 @@ Deno.test("Proxied Original prioritises the article photo over queued fonts", as
   assert.match(html, /<img src="data:image\/png;base64,/);
 });
 
-Deno.test("Proxied Original leaves room for a stylesheet after photos finish", async () => {
+test("Proxied Original leaves room for a stylesheet after photos finish", async () => {
   const images = Array.from(
     { length: 4 },
     (_, index) => `<img src="/photo-${index}.png">`,
@@ -838,7 +839,7 @@ Deno.test("Proxied Original leaves room for a stylesheet after photos finish", a
   assert.match(html, /<img src="data:image\/png;base64,/);
 });
 
-Deno.test("Proxied Original embeds stylesheet imports, images, and fonts and drops unavailable assets", async () => {
+test("Proxied Original embeds stylesheet imports, images, and fonts and drops unavailable assets", async () => {
   const requests: string[] = [];
   const { html, missingAssets } = await proxyOriginalSnapshot(
     `<!doctype html><html><head>

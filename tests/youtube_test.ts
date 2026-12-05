@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readYouTubeMetadata } from "../src/lib/server/link-preview.ts";
 import { youtubeVideoId } from "../src/lib/youtube.ts";
 
 const id = "dQw4w9WgXcQ";
 
-Deno.test("YouTube metadata recognizes video links across share formats", () => {
+test("YouTube metadata recognizes video links across share formats", () => {
   for (
     const url of [
       `https://www.youtube.com/watch?list=abc&v=${id}&t=30`,
@@ -30,7 +31,7 @@ Deno.test("YouTube metadata recognizes video links across share formats", () => 
   ) assert.equal(youtubeVideoId(url), null);
 });
 
-Deno.test("YouTube metadata keeps the title, channel and thumbnail", () => {
+test("YouTube metadata keeps the title, channel and thumbnail", () => {
   const thumbnailUrl = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
   const video = {
     type: "video",

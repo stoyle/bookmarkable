@@ -104,8 +104,9 @@ hosting it on the web.
 
 ## Stack and local development
 
-- Use TypeScript and SvelteKit, with Deno for the runtime and dependency
-  management. Commit the dependency lockfile and use frozen installs. Share Zod
+- Use TypeScript and SvelteKit, with Node.js for the runtime and pnpm for
+  dependency management. Keep install scripts and automatic pre/post hooks
+  disabled. Commit the dependency lockfile and use frozen installs. Share Zod
   schemas where browser and server validate the same input. Validate submitted
   data on the server before writing it.
 - Commit coherent, working increments as you build features.
@@ -132,7 +133,7 @@ hosting it on the web.
   link-preview thumbnails from Bookmarkable using the bounded public raster
   downloader. Captured articles may load publisher assets through their reader
   rendering paths.
-- Give Deno tasks explicit permissions that fit their work. Limit production
+- Give Node.js tasks explicit permissions that fit their work. Limit production
   file access to the build and its dependencies.
 - Use Postgres and connect through `DATABASE_URL` so deployment can use
   self-managed or managed Postgres. Use Postgres full-text search.

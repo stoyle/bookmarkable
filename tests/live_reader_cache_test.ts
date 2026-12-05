@@ -1,7 +1,8 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { liveReaderCache } from "../src/lib/live-reader-cache.ts";
 
-Deno.test("bookmark navigation reuses adjacent downloads and drops expired or restricted articles", async () => {
+test("bookmark navigation reuses adjacent downloads and drops expired or restricted articles", async () => {
   const cache = liveReaderCache();
   const realFetch = globalThis.fetch;
   let calls = 0;
@@ -33,7 +34,7 @@ Deno.test("bookmark navigation reuses adjacent downloads and drops expired or re
   }
 });
 
-Deno.test("opening a neighbor retries a busy prefetch in the foreground", async () => {
+test("opening a neighbor retries a busy prefetch in the foreground", async () => {
   const cache = liveReaderCache();
   const realFetch = globalThis.fetch;
   const warmResponse = Promise.withResolvers<Response>();
@@ -63,7 +64,7 @@ Deno.test("opening a neighbor retries a busy prefetch in the foreground", async 
   }
 });
 
-Deno.test("leaving the reader aborts neighbor downloads and keeps the open article", async () => {
+test("leaving the reader aborts neighbor downloads and keeps the open article", async () => {
   const cache = liveReaderCache();
   const originalFetch = globalThis.fetch;
   const current = Promise.withResolvers<Response>();

@@ -22,23 +22,16 @@ psql_in_container() {
 }
 
 migrate_database() {
-  DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$1?sslmode=disable" deno task migrate
+  DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$1?sslmode=disable" pnpm run migrate
 }
 
 migrate_database "$fresh"
 test "$(psql_in_container -d "$fresh" -c "SELECT to_regclass('bookmark_versions')")" = bookmark_versions
-DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/starred_bookmark_database.ts
-DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules,src tests/run_bookmark_database.ts
-DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/accounts_database.ts
-DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/beta_accounts_database.ts
-DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/feeds_database.ts
-DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
-  deno run --cached-only --frozen-lockfile --deny-import --no-prompt --allow-env --allow-net=127.0.0.1:55432 --allow-read=node_modules tests/contact_messages_database.ts
+for suite in starred_bookmark run_bookmark accounts beta_accounts feeds contact_messages; do
+  DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
+    node --permission --allow-net --allow-worker --allow-fs-read=node_modules \
+      --allow-fs-read=src --allow-fs-read=tests --allow-fs-read=package.json "tests/${suite}_database.ts"
+done
 
 psql_in_container -d "$legacy" -c "CREATE TABLE schema_migrations (name text PRIMARY KEY)"
 for file in migrations/00[1-4]_*.sql; do

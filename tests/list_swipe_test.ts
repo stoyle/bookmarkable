@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { listSwipe } from "../src/lib/list-swipe.ts";
@@ -60,7 +61,7 @@ function fixture() {
   return { window, media, rows, actions, swipe, fire, drag, tap };
 }
 
-Deno.test("queue swipes reveal one action and require a separate tap on the correct bookmark", () => {
+test("queue swipes reveal one action and require a separate tap on the correct bookmark", () => {
   const { window, rows, actions, drag, fire, tap } = fixture();
   try {
     const title = rows[0].querySelector("a")!;
@@ -81,7 +82,7 @@ Deno.test("queue swipes reveal one action and require a separate tap on the corr
   }
 });
 
-Deno.test("queue ignores scrolling, edges, controls, cancellation, selection mode and desktop", () => {
+test("queue ignores scrolling, edges, controls, cancellation, selection mode and desktop", () => {
   const { window, rows: [row], actions, swipe, drag, fire, media } = fixture();
   try {
     drag(row, 60, 85);
@@ -112,7 +113,7 @@ Deno.test("queue ignores scrolling, edges, controls, cancellation, selection mod
   }
 });
 
-Deno.test("queue dismisses on tap, reverse swipe, Escape, changing rows or teardown", () => {
+test("queue dismisses on tap, reverse swipe, Escape, changing rows or teardown", () => {
   const { window, rows: [one, two], actions, swipe, drag, tap } = fixture();
   try {
     drag(one, -50);
@@ -140,7 +141,7 @@ Deno.test("queue dismisses on tap, reverse swipe, Escape, changing rows or teard
   }
 });
 
-Deno.test("library offers Read later only for a read bookmark and keeps Trash on the right swipe", () => {
+test("library offers Read later only for a read bookmark and keeps Trash on the right swipe", () => {
   const { window, rows: [read, queued], drag, tap, actions } = fixture();
   try {
     queued.querySelector("[data-swipe-action=state]")!.remove();
@@ -159,7 +160,7 @@ Deno.test("library offers Read later only for a read bookmark and keeps Trash on
   }
 });
 
-Deno.test("feed swipes mark read once on release and never open a menu or navigate", () => {
+test("feed swipes mark read once on release and never open a menu or navigate", () => {
   const { window, rows: [row], drag, fire, actions } = fixture();
   try {
     row.dataset.swipeImmediate = "";

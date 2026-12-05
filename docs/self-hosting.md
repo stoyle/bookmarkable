@@ -48,9 +48,8 @@ save a link, and see live updates before importing a library.
 The production image uses a non-root distroless runtime. The Compose example
 drops all Linux capabilities for the app, sets `no-new-privileges`, and makes
 the app's root filesystem read-only. A writable, non-executable 32 MiB temporary
-mount at `/tmp` holds Deno's cache and the deployment timestamp. Apply these
-settings on managed hosts that expose them. Use container logs for startup
-diagnostics.
+mount at `/tmp` holds the deployment timestamp. Apply these settings on managed
+hosts that expose them. Use container logs for startup diagnostics.
 
 The app writes JSON events to the container logs. Filter for `feeds.sweep` to
 see hourly refresh totals, including zero-work sweeps, and `feeds.refresh` to
@@ -73,10 +72,12 @@ and available code locations.
 The migration login needs to own the app database and create the restricted
 `bookmarkable_library` role or have that role provisioned and granted by the
 database administrator. The runtime login must be able to assume it. If you run
-without the container, use `deno install --frozen`, `deno task build`,
-`deno task bundle-domains`, `deno task migrate` with dbmate available, and
-`deno task start`. Bundle the lists after each build. Startup reads them from
-disk and pauses publisher downloads if the threat list is missing or invalid.
+without the container, use Node.js 26 and the pnpm version pinned in
+`package.json`. Run `pnpm install --frozen-lockfile --ignore-scripts`,
+`pnpm run build`, `pnpm run bundle-domains`, `pnpm run migrate` with dbmate
+available, and `pnpm run start`. Bundle the lists after each build. Startup
+reads them from disk and pauses publisher downloads if the threat list is
+missing or invalid.
 
 In production, the menu shows the deployment timestamp in the reader’s local
 time and the app revision when they are available. Set

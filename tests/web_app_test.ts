@@ -1,16 +1,20 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bookPages, bookRibbon, brandFavicon } from "../src/lib/brand-mark.ts";
 
-Deno.test("robots.txt disallows crawling all paths for every crawler", async () => {
-  const robots = await Deno.readTextFile(
+test("robots.txt disallows crawling all paths for every crawler", async () => {
+  const robots = await readFile(
     new URL("../static/robots.txt", import.meta.url),
+    "utf8",
   );
   assert.equal(robots.trim(), "User-agent: *\nDisallow: /");
 });
 
-Deno.test("mobile tabs reserve the same bottom clearance as the scrolling page", async () => {
-  const css = await Deno.readTextFile(
+test("mobile tabs reserve the same bottom clearance as the scrolling page", async () => {
+  const css = await readFile(
     new URL("../src/routes/app.css", import.meta.url),
+    "utf8",
   );
   assert.match(
     css,
@@ -34,9 +38,10 @@ Deno.test("mobile tabs reserve the same bottom clearance as the scrolling page",
   );
 });
 
-Deno.test("overlay entrances are limited to open controls and respect reduced motion", async () => {
-  const css = await Deno.readTextFile(
+test("overlay entrances are limited to open controls and respect reduced motion", async () => {
+  const css = await readFile(
     new URL("../src/routes/app.css", import.meta.url),
+    "utf8",
   );
   assert.match(
     css,
@@ -48,7 +53,7 @@ Deno.test("overlay entrances are limited to open controls and respect reduced mo
   );
 });
 
-Deno.test("the browser icon uses the selected palette and the shared book mark", () => {
+test("the browser icon uses the selected palette and the shared book mark", () => {
   const palette = ["#aabbfd", "#192447", "#c7adf1"] as const;
   const url = brandFavicon(...palette);
   assert.ok(url.startsWith("data:image/svg+xml,"));
@@ -60,9 +65,10 @@ Deno.test("the browser icon uses the selected palette and the shared book mark",
   }
 });
 
-Deno.test("Bookmarkable can launch from the Home Screen as a standalone app", async () => {
-  const app = await Deno.readTextFile(
+test("Bookmarkable can launch from the Home Screen as a standalone app", async () => {
+  const app = await readFile(
     new URL("../src/app.html", import.meta.url),
+    "utf8",
   );
   assert.match(app, /rel="icon" href="\/favicon\.png"/);
   assert.match(
@@ -76,7 +82,7 @@ Deno.test("Bookmarkable can launch from the Home Screen as a standalone app", as
 
   const assets = new URL("../static/", import.meta.url);
   const manifest = JSON.parse(
-    await Deno.readTextFile(new URL("app.webmanifest", assets)),
+    await readFile(new URL("app.webmanifest", assets), "utf8"),
   );
   assert.equal(manifest.name, "Bookmarkable");
   assert.equal(manifest.display, "standalone");
@@ -91,7 +97,7 @@ Deno.test("Bookmarkable can launch from the Home Screen as a standalone app", as
   for (const size of [64, 180, 192, 512]) {
     const src = icons.get(`${size}x${size}`);
     assert.ok(src, `Missing ${size}px icon`);
-    const png = await Deno.readFile(new URL(src, assets));
+    const png = await readFile(new URL(src, assets));
     assert.equal(new TextDecoder().decode(png.subarray(12, 16)), "IHDR");
     const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
     assert.equal(header.getUint32(16), size);

@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   archiveBlockCode,
@@ -11,7 +12,7 @@ import {
   issueLabel,
 } from "../src/lib/library-health.ts";
 
-Deno.test("health separates missing, blocked, timed-out and unknown captures", () => {
+test("health separates missing, blocked, timed-out and unknown captures", () => {
   assert.equal(captureIssue("http_410"), "gone");
   assert.equal(captureIssue("http_401"), "blocked");
   assert.equal(captureIssue("http_429"), "blocked");
@@ -21,7 +22,7 @@ Deno.test("health separates missing, blocked, timed-out and unknown captures", (
   assert.equal(captureIssue("http_500"), "other");
 });
 
-Deno.test("capture explanations distinguish download, parsing, and publisher failures", () => {
+test("capture explanations distinguish download, parsing, and publisher failures", () => {
   assert.match(issueExplanation("extraction_failed"), /page downloaded/);
   assert.match(issueExplanation("too_many_redirects"), /destination URL/);
   assert.match(
@@ -56,7 +57,7 @@ Deno.test("capture explanations distinguish download, parsing, and publisher fai
   );
 });
 
-Deno.test("live notices distinguish archive restrictions from blocked downloads", () => {
+test("live notices distinguish archive restrictions from blocked downloads", () => {
   const code = archiveBlockCode("header", "noarchive");
   const capture = publisherCaptureNotice(code);
   const live = publisherLiveNotice(code);
@@ -67,7 +68,7 @@ Deno.test("live notices distinguish archive restrictions from blocked downloads"
   assert.equal(publisherLiveNotice("http_403"), undefined);
 });
 
-Deno.test("likely duplicates only strip common tracking params", () => {
+test("likely duplicates only strip common tracking params", () => {
   assert.equal(
     duplicateKey("https://example.org/?id=a%26b&utm_campaign=x&fbclid=y#ref"),
     "https://example.org/?id=a%26b#ref",

@@ -1,10 +1,11 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createFeedDocumentCache } from "../src/lib/server/feed-document-cache.ts";
 
 const url = "https://example.org/article";
 const signal = new AbortController().signal;
 
-Deno.test("feed documents are isolated by account, URL and layout and expire after five minutes", async () => {
+test("feed documents are isolated by account, URL and layout and expire after five minutes", async () => {
   let time = Date.now();
   let downloads = 0;
   const cache = createFeedDocumentCache(
@@ -29,7 +30,7 @@ Deno.test("feed documents are isolated by account, URL and layout and expire aft
   assert.equal((await cache.get("owner", url, "private", signal)).html, "5");
 });
 
-Deno.test("publisher expiry and failed or non-cacheable responses remain retryable", async () => {
+test("publisher expiry and failed or non-cacheable responses remain retryable", async () => {
   let time = Date.now();
   let downloads = 0;
   const cache = createFeedDocumentCache(
@@ -55,7 +56,7 @@ Deno.test("publisher expiry and failed or non-cacheable responses remain retryab
   assert.equal((await cache.get("owner", url, "reader", signal)).html, "4");
 });
 
-Deno.test("reading cannot grow the feed document cache past the byte budget", async () => {
+test("reading cannot grow the feed document cache past the byte budget", async () => {
   let downloads = 0;
   const cache = createFeedDocumentCache(
     (url) =>

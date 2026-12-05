@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   readListReturn,
@@ -5,7 +6,7 @@ import {
   returnBookmark,
 } from "../src/lib/library-return.ts";
 
-Deno.test("reader list return validates data read from browser storage", () => {
+test("reader list return validates data read from browser storage", () => {
   const path = "/read-later?tag=web";
   const saved = { path, opened: "a", order: ["a", "b"], offset: 240 };
   assert.deepEqual(
@@ -31,7 +32,7 @@ Deno.test("reader list return validates data read from browser storage", () => {
   }
 });
 
-Deno.test("returns to the row's previous position after the list changes", () => {
+test("returns to the row's previous position after the list changes", () => {
   const calls: [string, number | undefined][] = [];
   const viewport = {
     scrollBy: (options: ScrollToOptions) => calls.push(["by", options.top]),
@@ -52,11 +53,11 @@ Deno.test("returns to the row's previous position after the list changes", () =>
   assert.deepEqual(calls, [["by", 45], ["to", 240]]);
 });
 
-Deno.test("returning to the library focuses the original bookmark if present", () => {
+test("returning to the library focuses the original bookmark if present", () => {
   assert.equal(returnBookmark("b", ["a", "b", "c"], ["c", "b", "a"]), "b");
 });
 
-Deno.test("returning after a bookmark leaves the list focuses the next available row", () => {
+test("returning after a bookmark leaves the list focuses the next available row", () => {
   assert.equal(returnBookmark("b", ["a", "b", "c", "d"], ["a", "d"]), "d");
   assert.equal(returnBookmark("c", ["a", "b", "c"], ["a", "b", "d"]), "d");
   assert.equal(returnBookmark("c", ["a", "b", "c"], ["a", "b"]), "b");

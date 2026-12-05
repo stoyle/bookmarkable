@@ -1,11 +1,14 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
 import { parse } from "svelte/compiler";
 import ts from "typescript";
 
-Deno.test("background feed checks keep one indicator across consecutive batches", async () => {
-  const source = await Deno.readTextFile(
+test("background feed checks keep one indicator across consecutive batches", async () => {
+  const source = await readFile(
     new URL("../src/routes/+layout.svelte", import.meta.url),
+    "utf8",
   );
   const { instance } = parse(source, { modern: true });
   const effect = instance?.content.body.find((statement) =>

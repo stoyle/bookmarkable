@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   type Account,
@@ -9,7 +10,7 @@ import {
 } from "../src/lib/server/accounts.ts";
 import { ownerId } from "../src/lib/server/library-db.ts";
 
-Deno.test("the local-user shortcut stays out of real browser authentication", () => {
+test("the local-user shortcut stays out of real browser authentication", () => {
   const local = (path: string) => new URL(path, "http://localhost:5173");
   assert.equal(
     developmentUserForRequest(true, local("/admin"), "owner"),
@@ -34,7 +35,7 @@ Deno.test("the local-user shortcut stays out of real browser authentication", ()
   );
 });
 
-Deno.test("role preview only applies to the loopback development owner", () => {
+test("role preview only applies to the loopback development owner", () => {
   const local = new URL("http://localhost:5173/read/article");
   const owner: Account = {
     id: ownerId,
@@ -74,7 +75,7 @@ Deno.test("role preview only applies to the loopback development owner", () => {
   }
 });
 
-Deno.test("authentication cookies require Secure outside loopback development", () => {
+test("authentication cookies require Secure outside loopback development", () => {
   const expected = { path: "/", httpOnly: true, secure: true, sameSite: "lax" };
   assert.deepEqual(
     accountCookieOptions(false, new URL("https://example.org")),

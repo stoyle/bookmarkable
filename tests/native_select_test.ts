@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -26,7 +28,7 @@ function usesNativeSelect(source: string, filename: string) {
     : /<select(?=[\s/>])/i.test(source);
 }
 
-Deno.test("native dropdown guard recognizes nested and static dynamic selects", () => {
+test("native dropdown guard recognizes nested and static dynamic selects", () => {
   assert.equal(
     usesNativeSelect("{#if show}<select></select>{/if}", "Check.svelte"),
     true,
@@ -45,7 +47,7 @@ Deno.test("native dropdown guard recognizes nested and static dynamic selects", 
   );
 });
 
-Deno.test("application templates use ChoicePicker instead of native selects", async () => {
+test("application templates use ChoicePicker instead of native selects", async () => {
   const sourceDir = fileURLToPath(new URL("../src/", import.meta.url));
   const filenames = (await readdir(sourceDir, { recursive: true }))
     .filter((filename) => /\.(svelte|html)$/.test(filename));
@@ -53,7 +55,7 @@ Deno.test("application templates use ChoicePicker instead of native selects", as
 
   const violations: string[] = [];
   for (const filename of filenames) {
-    const source = await Deno.readTextFile(join(sourceDir, filename));
+    const source = await readFile(join(sourceDir, filename), "utf8");
     if (usesNativeSelect(source, filename)) violations.push(`src/${filename}`);
   }
   assert.deepEqual(

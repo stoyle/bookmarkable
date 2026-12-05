@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
@@ -8,7 +9,7 @@ import {
 } from "../src/lib/capture-link.ts";
 import { bookmarkDevice } from "../src/lib/server/bookmarks.ts";
 
-Deno.test("bookmark device records only a recognized desktop or mobile category", () => {
+test("bookmark device records only a recognized desktop or mobile category", () => {
   assert.equal(
     bookmarkDevice(new Headers({ "user-agent": "Mozilla/5.0 (Macintosh)" })),
     "desktop",
@@ -24,7 +25,7 @@ Deno.test("bookmark device records only a recognized desktop or mobile category"
   assert.equal(bookmarkDevice(new Headers()), null);
 });
 
-Deno.test("iPhone capture keeps the full URL", () => {
+test("iPhone capture keeps the full URL", () => {
   const url = "https://example.org/story?q=a%26b&lang=nb#two+two";
   const handoff = new URL(
     shareCapturePrefix("https://bookmarks.example.org") +
@@ -43,7 +44,7 @@ Deno.test("iPhone capture keeps the full URL", () => {
   );
 });
 
-Deno.test("the bookmarklet follows a new-tab capture link with the selected passage", () => {
+test("the bookmarklet follows a new-tab capture link with the selected passage", () => {
   const origin = "https://bookmarks.example.org";
   const input = {
     url: "https://example.org/story?a=1&b=2#heading",
@@ -96,7 +97,7 @@ Deno.test("the bookmarklet follows a new-tab capture link with the selected pass
   }
 });
 
-Deno.test("the default bookmarklet opens the capture popup and retains the original URL and quote", () => {
+test("the default bookmarklet opens the capture popup and retains the original URL and quote", () => {
   const origin = "https://bookmarks.example.org";
   const input = {
     url: "https://example.org/story?q=one%26two#section",
@@ -130,7 +131,7 @@ Deno.test("the default bookmarklet opens the capture popup and retains the origi
   });
 });
 
-Deno.test("installed same-tab bookmarklets still request a return to the source page", () => {
+test("installed same-tab bookmarklets still request a return to the source page", () => {
   const capture = captureFragment(
     "#url=https%3A%2F%2Fexample.org%2F&sameTab=1",
   );

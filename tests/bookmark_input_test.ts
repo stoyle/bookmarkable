@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   bookmarkTags,
@@ -6,7 +7,7 @@ import {
 } from "../src/lib/bookmark-input.ts";
 import { bookmarkTitle } from "../src/lib/bookmark-title.ts";
 
-Deno.test("capture title and tags are normalized without requiring either field", () => {
+test("capture title and tags are normalized without requiring either field", () => {
   const url = "https://example.org/article";
   assert.deepEqual(saveInput.parse({ url }), { url });
   assert.deepEqual(
@@ -27,7 +28,7 @@ Deno.test("capture title and tags are normalized without requiring either field"
   );
 });
 
-Deno.test("a bookmark with 20 maximum-length tags can be edited as a comma-separated list", () => {
+test("a bookmark with 20 maximum-length tags can be edited as a comma-separated list", () => {
   const tags = Array.from(
     { length: 20 },
     (_, i) => String(i).padStart(40, "a"),
@@ -39,7 +40,7 @@ Deno.test("a bookmark with 20 maximum-length tags can be edited as a comma-separ
   );
 });
 
-Deno.test("link-only bookmark labels fall back to a readable slug or domain", () => {
+test("link-only bookmark labels fall back to a readable slug or domain", () => {
   const url = "https://example.org/sport/en-artikkel/12345";
   assert.equal(bookmarkTitle("Published title", url), "Published title");
   assert.equal(bookmarkTitle(url, url), "en artikkel");

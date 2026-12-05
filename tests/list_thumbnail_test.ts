@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { listThumbnailLoader } from "../src/lib/server/list-thumbnail.ts";
 import { publisherDomainPolicy } from "../src/lib/server/publisher-domains.ts";
 
-Deno.test("list thumbnails wait for a download slot and skip canceled requests", async () => {
+test("list thumbnails wait for a download slot and skip canceled requests", async () => {
   const pending: (() => void)[] = [];
   const starts: string[] = [];
   const raster = { source: Buffer.from("picture"), type: "image/jpeg" };

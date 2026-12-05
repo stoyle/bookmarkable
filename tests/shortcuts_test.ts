@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import {
@@ -19,7 +20,7 @@ const event = {
   repeat: false,
 };
 
-Deno.test("shortcuts leave text entry, composition, modals, and browser chords alone", () => {
+test("shortcuts leave text entry, composition, modals, and browser chords alone", () => {
   assert.equal(shortcutKey(event, false, false), "n");
   assert.equal(shortcutKey(event, true, false), undefined);
   assert.equal(shortcutKey(event, false, true), undefined);
@@ -37,7 +38,7 @@ Deno.test("shortcuts leave text entry, composition, modals, and browser chords a
   );
 });
 
-Deno.test("held keys can move through bookmarks without repeating commands", () => {
+test("held keys can move through bookmarks without repeating commands", () => {
   assert.equal(
     shortcutKey({ ...event, repeat: true }, false, false),
     undefined,
@@ -48,7 +49,7 @@ Deno.test("held keys can move through bookmarks without repeating commands", () 
   );
 });
 
-Deno.test("bookmark keyboard navigation stays within the current page", () => {
+test("bookmark keyboard navigation stays within the current page", () => {
   assert.equal(adjacentIndex(-1, 0, 1), -1);
   assert.equal(adjacentIndex(-1, 3, 1), 0);
   assert.equal(adjacentIndex(-1, 3, -1), 2);
@@ -57,7 +58,7 @@ Deno.test("bookmark keyboard navigation stays within the current page", () => {
   assert.equal(adjacentIndex(2, 3, 1), 2);
 });
 
-Deno.test("clicking row content focuses the item for shortcuts without taking over row controls", () => {
+test("clicking row content focuses the item for shortcuts without taking over row controls", () => {
   const { window } = new JSDOM(`
     <ul>
       <li><a href="/one" data-item-id="one">One</a>
@@ -104,7 +105,7 @@ Deno.test("clicking row content focuses the item for shortcuts without taking ov
   }
 });
 
-Deno.test("the trash shortcut submits the focused item's existing trash action once", () => {
+test("the trash shortcut submits the focused item's existing trash action once", () => {
   const { window } = new JSDOM(`
     <li id="focused"><details><summary>Manage</summary><form>
       <button name="action" value="trash">Move to Trash</button>

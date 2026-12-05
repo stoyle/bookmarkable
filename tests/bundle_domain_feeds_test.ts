@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bundleSource } from "../scripts/bundle-domain-feeds.ts";
 
@@ -5,7 +6,7 @@ const valid = Array.from({ length: 1000 }, (_, i) => `d${i}.example`).join(
   "\n",
 );
 
-Deno.test("bundling uses the first valid feed unchanged", async () => {
+test("bundling uses the first valid feed unchanged", async () => {
   const urls: string[] = [];
   assert.equal(
     await bundleSource("trackers", (url) => {
@@ -19,7 +20,7 @@ Deno.test("bundling uses the first valid feed unchanged", async () => {
   ]);
 });
 
-Deno.test("bundling falls back to the same upstream list for failed or incomplete downloads", async () => {
+test("bundling falls back to the same upstream list for failed or incomplete downloads", async () => {
   for (const failure of [new Error("HTTP 503"), "<html>Unavailable</html>"]) {
     const urls: string[] = [];
     const source = await bundleSource("threats", (url) => {
@@ -36,7 +37,7 @@ Deno.test("bundling falls back to the same upstream list for failed or incomplet
   }
 });
 
-Deno.test("bundling fails when neither source supplies a valid list", async () => {
+test("bundling fails when neither source supplies a valid list", async () => {
   await assert.rejects(
     bundleSource(
       "trackers",

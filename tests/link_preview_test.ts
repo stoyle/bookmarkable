@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   readBookmarkMetadata,
@@ -12,7 +13,7 @@ function preview(html: string) {
   });
 }
 
-Deno.test("link preview uses publisher metadata and resolves the thumbnail", () => {
+test("link preview uses publisher metadata and resolves the thumbnail", () => {
   assert.deepEqual(
     preview(`<title>Fallback</title>
       <meta property="og:title" content="  The  article ">
@@ -27,7 +28,7 @@ Deno.test("link preview uses publisher metadata and resolves the thumbnail", () 
   );
 });
 
-Deno.test("link preview can identify a page that has no metadata", () => {
+test("link preview can identify a page that has no metadata", () => {
   assert.deepEqual(preview("<p>Nothing in the head</p>"), {
     domain: "news.example.org",
     title: "news.example.org",
@@ -36,7 +37,7 @@ Deno.test("link preview can identify a page that has no metadata", () => {
   });
 });
 
-Deno.test("link-only bookmarks keep preview metadata and an estimate from readable text", () => {
+test("link-only bookmarks keep preview metadata and an estimate from readable text", () => {
   const source = (html: string) => ({
     source: new TextEncoder().encode(html),
     url: "https://news.example.org/features/story",

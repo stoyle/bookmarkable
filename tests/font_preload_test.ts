@@ -1,10 +1,12 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
-Deno.test("app font preloads use the same cacheable URLs as the font faces", async () => {
+test("app font preloads use the same cacheable URLs as the font faces", async () => {
   const routes = new URL("../src/routes/", import.meta.url);
   const [layout, css] = await Promise.all([
-    Deno.readTextFile(new URL("+layout.svelte", routes)),
-    Deno.readTextFile(new URL("app.css", routes)),
+    readFile(new URL("+layout.svelte", routes), "utf8"),
+    readFile(new URL("app.css", routes), "utf8"),
   ]);
   const faces = [...css.matchAll(/src: url\("([^"]+\.woff2)"\)/g)].map(
     ([, path]) => path.replace(/^\.\.\/lib\/fonts\//, ""),

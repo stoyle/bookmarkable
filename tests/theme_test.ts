@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { compile } from "svelte/compiler";
@@ -10,7 +12,7 @@ import {
   themeKey,
 } from "../src/lib/theme.ts";
 
-Deno.test("appearance keeps legacy choices and falls back to Garden", () => {
+test("appearance keeps legacy choices and falls back to Garden", () => {
   assert.equal(readTheme("light"), "light");
   assert.equal(readTheme("dark"), "dark");
   assert.equal(readTheme(null), "light");
@@ -22,9 +24,10 @@ Deno.test("appearance keeps legacy choices and falls back to Garden", () => {
   }
 });
 
-Deno.test("Slate follows device appearance before the app loads", async () => {
-  const boot = await Deno.readTextFile(
+test("Slate follows device appearance before the app loads", async () => {
+  const boot = await readFile(
     new URL("../static/theme.js", import.meta.url),
+    "utf8",
   );
   const { window } = new JSDOM("<html></html>", {
     url: "https://bookmarks.example.org",
@@ -57,14 +60,14 @@ Deno.test("Slate follows device appearance before the app loads", async () => {
   }
 });
 
-Deno.test("theme previews revert on dismissal and persist only on apply", async () => {
+test("theme previews revert on dismissal and persist only on apply", async () => {
   const client = new URL(
     "../../index-client.js",
     import.meta.resolve("svelte/internal/client"),
   );
   async function compileComponent(filename: string, icon?: string) {
     const url = new URL(`../src/lib/${filename}`, import.meta.url);
-    const { js } = compile(await Deno.readTextFile(url), {
+    const { js } = compile(await readFile(url, "utf8"), {
       filename,
       generate: "client",
     });

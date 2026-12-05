@@ -1,7 +1,8 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { searchChoices } from "../src/lib/choice-picker.ts";
 
-Deno.test("the website picker finds options in a long list and retains the selected value while searching", () => {
+test("the website picker finds options in a long list and retains the selected value while searching", () => {
   const websites = Array.from({ length: 150 }, (_, index) => {
     const domain = `site-${index}.example`;
     return { value: domain, label: domain };
@@ -21,7 +22,7 @@ Deno.test("the website picker finds options in a long list and retains the selec
   );
 });
 
-Deno.test("website choices render one page and search across all pages", () => {
+test("website choices render one page and search across all pages", () => {
   const websites = Array.from({ length: 710 }, (_, index) => ({
     value: `site-${index}.example`,
     label: `site-${index}.example`,

@@ -13,9 +13,7 @@ mkdir "$test_dir/scripts" "$test_dir/build"
 cp scripts/start-container.ts "$test_dir/scripts/"
 cd "$test_dir"
 start_container() {
-  exec deno run --no-config --node-modules-dir=manual --no-prompt --deny-import --allow-env --allow-net \
-    --allow-run="$test_dir/dbmate" --allow-read="build,node_modules,$test_dir/bookmarkable-deployed-at" \
-    --allow-write="$test_dir/bookmarkable-deployed-at" scripts/start-container.ts >> startup.log
+  exec node --permission --allow-net --allow-worker --allow-fs-read=build --allow-fs-read=node_modules --allow-fs-read=package.json --allow-child-process --allow-fs-read="$test_dir/bookmarkable-deployed-at" --allow-fs-write="$test_dir/bookmarkable-deployed-at" scripts/start-container.ts >> startup.log
 }
 
 cat > dbmate <<'SH'
@@ -26,13 +24,10 @@ SH
 cat > build/index.js <<'JS'
 import process from "node:process";
 
-for (const permission of ["run", "write", "read"]) {
-  const descriptor = permission === "run"
-    ? { name: permission, command: Deno.env.get("TMPDIR") + "/dbmate" }
-    : { name: permission, path: Deno.env.get("TMPDIR") + "/bookmarkable-deployed-at" };
-  if (Deno.permissions.requestSync(descriptor).state !== "denied") {
-    throw new Error("Server retained startup permission " + permission);
-  }
+const stamp = process.env.TMPDIR + "/bookmarkable-deployed-at";
+if (process.permission.has("child") || process.permission.has("fs.write", stamp) ||
+    process.permission.has("fs.read", stamp)) {
+  throw new Error("Server retained startup permissions");
 }
 const { HOST, PORT, ORIGIN, BOOKMARKABLE_DEPLOYED_AT, SHUTDOWN_TEST } = process.env;
 if (SHUTDOWN_TEST === "1") {

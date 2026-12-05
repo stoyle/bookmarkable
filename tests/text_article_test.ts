@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   extractArticle,
@@ -11,7 +12,7 @@ import {
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
-Deno.test("plain text preserves spacing, escapes markup, and produces searchable text", () => {
+test("plain text preserves spacing, escapes markup, and produces searchable text", () => {
   const page = {
     source: encode("  A < B & C\r\n\r\n**Still plain text.**"),
     url: "https://example.org/Reading%20notes.txt",
@@ -29,7 +30,7 @@ Deno.test("plain text preserves spacing, escapes markup, and produces searchable
   assert.equal(readLinkPreview(page).description, article.excerpt);
 });
 
-Deno.test("Markdown produces safe Reader markup and previews for either text media type", () => {
+test("Markdown produces safe Reader markup and previews for either text media type", () => {
   const source = encode(
     "# Field notes\n\n## Details\n\n- **Important**\n- [Guide](guide.txt)\n\n```\nA < B\n```\n\n<script>alert(1)</script>\n\n[Unsafe](javascript:alert%281%29)\n\n![Photo](https://example.org/image.jpg)",
   );
@@ -65,7 +66,7 @@ Deno.test("Markdown produces safe Reader markup and previews for either text med
   }
 });
 
-Deno.test("text extraction honors the advertised encoding and rejects unreadable or oversized documents", () => {
+test("text extraction honors the advertised encoding and rejects unreadable or oversized documents", () => {
   const page = {
     source: Uint8Array.of(0x63, 0x61, 0x66, 0xe9),
     url: "https://example.org/notes.txt",

@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { parseDomainFeed } from "../src/lib/server/domain-feeds.ts";
@@ -27,7 +28,7 @@ const allowed = new Set(["ok.tracker.example"]);
 const filtered = domainPolicy(trackers, threats, allowed, true, "test:on");
 const unfiltered = domainPolicy(trackers, threats, allowed, false, "test:off");
 
-Deno.test("tracker filtering defaults to on and stays independent of reader mode", () => {
+test("tracker filtering defaults to on and stays independent of reader mode", () => {
   const values = new Map<string, string>();
   const cookies = {
     get: (name: string) => values.get(name),
@@ -45,7 +46,7 @@ Deno.test("tracker filtering defaults to on and stays independent of reader mode
   assert.equal(preferredTrackerFiltering(cookies), false);
 });
 
-Deno.test("Proxied Original reports blocked asset hosts without calling its loaders", async () => {
+test("Proxied Original reports blocked asset hosts without calling its loaders", async () => {
   const reject = () => {
     assert.fail("The asset loader should be skipped");
   };
@@ -76,7 +77,7 @@ Deno.test("Proxied Original reports blocked asset hosts without calling its load
   );
 });
 
-Deno.test("Proxied Original explains publisher robots restrictions on resources", async () => {
+test("Proxied Original explains publisher robots restrictions on resources", async () => {
   const result = await proxyOriginalSnapshot(
     '<img src="https://static.example/story/photo.jpg">',
     "https://news.example/story",
@@ -108,7 +109,7 @@ Deno.test("Proxied Original explains publisher robots restrictions on resources"
   );
 });
 
-Deno.test("domain filters match full DNS labels and keep threat blocking independent", async () => {
+test("domain filters match full DNS labels and keep threat blocking independent", async () => {
   assert.deepEqual([...trackers], ["tracker.example"]);
   assert.equal(
     filtered.block("ASSET.Tracker.Example.", true),
@@ -144,7 +145,7 @@ Deno.test("domain filters match full DNS labels and keep threat blocking indepen
   );
 });
 
-Deno.test("Direct Original strips listed assets and restricts nested fetches to identified origins", () => {
+test("Direct Original strips listed assets and restricts nested fetches to identified origins", () => {
   const result = filterDirectSnapshot(
     `<!doctype html><html><head><base href="https://news.example/story">
     <link rel="stylesheet" href="https://styles.example/story.css">
@@ -182,7 +183,7 @@ Deno.test("Direct Original strips listed assets and restricts nested fetches to 
   assert.doesNotMatch(csp, /tracker\.example|threat\.example/);
 });
 
-Deno.test("Direct Reader removes listed image sources and leaves allowed images", () => {
+test("Direct Reader removes listed image sources and leaves allowed images", () => {
   const result = filterDirectReader(
     '<img src="https://tracker.example/pixel"><img src="https://news.example/photo">',
     "https://news.example",
@@ -196,7 +197,7 @@ Deno.test("Direct Reader removes listed image sources and leaves allowed images"
   }]);
 });
 
-Deno.test("Direct preserves commas in responsive image URLs while blocking listed candidates", () => {
+test("Direct preserves commas in responsive image URLs while blocking listed candidates", () => {
   const source = "https://news.example/story";
   const result = filterDirectSnapshot(
     `<picture><source srcset="/wide?fit=1440,810 1440w, https://tracker.example/t?fit=2,2 2w">

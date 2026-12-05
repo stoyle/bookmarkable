@@ -1,8 +1,9 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { libraryExportBody } from "../src/lib/server/library-export.ts";
 import { requestSlots } from "../src/lib/server/request-slots.ts";
 
-Deno.test("request slots cap per-account and total concurrency", () => {
+test("request slots cap per-account and total concurrency", () => {
   const start = requestSlots(2);
   const release = start("one")!;
   assert.equal(start("one"), null);
@@ -14,7 +15,7 @@ Deno.test("request slots cap per-account and total concurrency", () => {
   assert.equal(start("one"), null);
 });
 
-Deno.test("export abort closes its iterator and releases the slot with a stalled reader", async () => {
+test("export abort closes its iterator and releases the slot with a stalled reader", async () => {
   const abort = new AbortController();
   let closeIterator!: () => void;
   const closed = new Promise<void>((resolve) => closeIterator = resolve);

@@ -1,3 +1,4 @@
+import { test } from "node:test";
 /// <reference lib="dom" />
 import assert from "node:assert/strict";
 import { extractPdfArticle } from "../src/lib/server/pdf-article.ts";
@@ -38,7 +39,7 @@ function pdf(...pages: string[]) {
   return { source: encoder.encode(file), url: "https://example.org/guide.pdf" };
 }
 
-Deno.test("PDF text reflows in Reader and is escaped as plain text", async () => {
+test("PDF text reflows in Reader and is escaped as plain text", async () => {
   const article = await extractPdfArticle(pdf("A < B & C", "Second page"));
   assert.equal(article.title, "Reader PDF");
   assert.equal(article.byline, "Example Author");
@@ -48,7 +49,7 @@ Deno.test("PDF text reflows in Reader and is escaped as plain text", async () =>
   assert.deepEqual(article.readerImages, []);
 });
 
-Deno.test("PDFs with no text and PDFs beyond the page limit fail clearly", async () => {
+test("PDFs with no text and PDFs beyond the page limit fail clearly", async () => {
   await assert.rejects(extractPdfArticle(pdf("")), { code: "pdf_no_text" });
   await assert.rejects(
     extractPdfArticle(pdf(...Array<string>(101).fill("Page"))),

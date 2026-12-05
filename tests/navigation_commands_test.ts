@@ -1,7 +1,8 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { paletteCommands } from "../src/lib/navigation-commands.ts";
 
-Deno.test("palette keeps matching destinations ahead of the library search", () => {
+test("palette keeps matching destinations ahead of the library search", () => {
   const initial = paletteCommands("", false);
   assert.equal(initial[0].href, "/read-later");
   assert.ok(initial.some(({ href }) => href === "/library#search"));
@@ -14,14 +15,14 @@ Deno.test("palette keeps matching destinations ahead of the library search", () 
   assert.equal(paletteCommands("starred", false)[0].href, "/starred");
 });
 
-Deno.test("free text becomes a normalized, safely encoded library search", () => {
+test("free text becomes a normalized, safely encoded library search", () => {
   const commands = paletteCommands("  fjord & review#1\0 ", false);
   assert.equal(commands.length, 1);
   assert.equal(commands[0].label, "Search library for “fjord & review#1”");
   assert.equal(commands[0].href, "/library?q=fjord+%26+review%231");
 });
 
-Deno.test("command palette only offers admin links to admins", () => {
+test("command palette only offers admin links to admins", () => {
   assert.deepEqual(paletteCommands("admin", false).map(({ href }) => href), [
     "/library?q=admin",
   ]);

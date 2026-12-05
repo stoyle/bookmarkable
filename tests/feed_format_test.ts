@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { parseFeed, parseOpml } from "../src/lib/server/feed-format.ts";
 import { subscriptionUrl } from "../src/lib/server/feed-subscriptions.ts";
 
-Deno.test("feed URLs accept copied links with invisible spacing or markup", () => {
+test("feed URLs accept copied links with invisible spacing or markup", () => {
   const url = "https://www.nettavisen.no/service/rich-rss";
   for (
     const input of [url, `\u200b${url}\u2060`, `<${url}>`, `[RSS](${url})`]
@@ -22,7 +23,7 @@ Deno.test("feed URLs accept copied links with invisible spacing or markup", () =
   }
 });
 
-Deno.test("OPML imports nested subscriptions and skips duplicate and invalid URLs", () => {
+test("OPML imports nested subscriptions and skips duplicate and invalid URLs", () => {
   const list = parseOpml(Buffer.from(`
     <opml version="2.0"><body><outline text="News">
       <outline text="First feed" xmlUrl="https://example.org/rss#feeds"/>
@@ -51,7 +52,7 @@ Deno.test("OPML imports nested subscriptions and skips duplicate and invalid URL
   );
 });
 
-Deno.test("RSS preserves item identity, resolves links, and returns plain summaries", () => {
+test("RSS preserves item identity, resolves links, and returns plain summaries", () => {
   const feed = parseFeed(
     Buffer.from(`
     <rss version="2.0"><channel><title>Daily news</title>
@@ -79,7 +80,7 @@ Deno.test("RSS preserves item identity, resolves links, and returns plain summar
   }]);
 });
 
-Deno.test("feed discussion links use RSS comments and Atom replies metadata", () => {
+test("feed discussion links use RSS comments and Atom replies metadata", () => {
   const rss = parseFeed(
     Buffer.from(`<rss><channel>
       <item><link>https://article.example/story</link><comments>/discussion?id=1&amp;sort=new</comments></item>
@@ -111,7 +112,7 @@ Deno.test("feed discussion links use RSS comments and Atom replies metadata", ()
   ]);
 });
 
-Deno.test("feeds can provide an explicitly labeled discussion link in item HTML", () => {
+test("feeds can provide an explicitly labeled discussion link in item HTML", () => {
   const atom = parseFeed(
     Buffer.from(`<feed xmlns="http://www.w3.org/2005/Atom">
       <entry><id>https://example.org/thread/42</id><link href="https://publisher.example/story"/>
@@ -149,7 +150,7 @@ Deno.test("feeds can provide an explicitly labeled discussion link in item HTML"
   ]);
 });
 
-Deno.test("RSS thumbnails prefer Media RSS, then image enclosures and inline images", () => {
+test("RSS thumbnails prefer Media RSS, then image enclosures and inline images", () => {
   const feed = parseFeed(
     Buffer.from(`
     <rss xmlns:m="http://search.yahoo.com/mrss/"><channel>
@@ -186,7 +187,7 @@ Deno.test("RSS thumbnails prefer Media RSS, then image enclosures and inline ima
   assert.equal(feed.entries[3].summary, "Teaser");
 });
 
-Deno.test("Atom supports image enclosure links and inline XHTML images", () => {
+test("Atom supports image enclosure links and inline XHTML images", () => {
   const feed = parseFeed(
     Buffer.from(`
     <feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.org/">
@@ -207,7 +208,7 @@ Deno.test("Atom supports image enclosure links and inline XHTML images", () => {
   ]);
 });
 
-Deno.test("retains feed-supplied reading text separately from the list summary", () => {
+test("retains feed-supplied reading text separately from the list summary", () => {
   const rss = parseFeed(
     Buffer.from(`
     <rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
@@ -251,7 +252,7 @@ Deno.test("retains feed-supplied reading text separately from the list summary",
   assert.equal(atom.entries[1].readerText, "");
 });
 
-Deno.test("Atom resolves inherited XML bases and chooses alternate article links", () => {
+test("Atom resolves inherited XML bases and chooses alternate article links", () => {
   const feed = parseFeed(
     Buffer.from(`
     <feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.org/news/">
@@ -268,7 +269,7 @@ Deno.test("Atom resolves inherited XML bases and chooses alternate article links
   assert.equal(feed.entries[0].summary, "A summary");
 });
 
-Deno.test("Atom publisher metadata, byline inheritance, topics, and reply counts", () => {
+test("Atom publisher metadata, byline inheritance, topics, and reply counts", () => {
   const feed = parseFeed(
     Buffer.from(
       `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:thr="http://purl.org/syndication/thread/1.0"
@@ -313,7 +314,7 @@ Deno.test("Atom publisher metadata, byline inheritance, topics, and reply counts
   assert.equal(feed.entries[1].publishedAt, null);
 });
 
-Deno.test("feeds reject DTDs and unrelated XML", () => {
+test("feeds reject DTDs and unrelated XML", () => {
   assert.throws(
     () =>
       parseFeed(
@@ -328,7 +329,7 @@ Deno.test("feeds reject DTDs and unrelated XML", () => {
   );
 });
 
-Deno.test("discovery follows a feed directory and returns only readable feeds", async () => {
+test("discovery follows a feed directory and returns only readable feeds", async () => {
   const { validateFeed } = await import("../src/lib/server/feed-validation.ts");
   const origin = "https://publisher.test";
   const directory = `${origin}/rss/`;
@@ -379,7 +380,7 @@ Deno.test("discovery follows a feed directory and returns only readable feeds", 
   assert.equal(requested.length, 5);
 });
 
-Deno.test("OPML validation skips broken feeds and keeps the imported title and folder", async () => {
+test("OPML validation skips broken feeds and keeps the imported title and folder", async () => {
   const { validateOpmlFeeds } = await import(
     "../src/lib/server/feed-validation.ts"
   );

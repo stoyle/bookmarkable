@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { Readable } from "node:stream";
@@ -13,7 +14,7 @@ import {
   readResponseBody,
 } from "../src/lib/server/public-url.ts";
 
-Deno.test("article extraction preserves readable structure and strips active content", () => {
+test("article extraction preserves readable structure and strips active content", () => {
   const source = new TextEncoder().encode(`
     <html lang="en-GB"><head>
       <title>Making a reader</title>
@@ -130,7 +131,7 @@ Deno.test("article extraction preserves readable structure and strips active con
   assert.doesNotMatch(withImages.html, /onerror|<script|<style/);
 });
 
-Deno.test("Private Reader preserves article text and removes publisher assets from stored HTML", () => {
+test("Private Reader preserves article text and removes publisher assets from stored HTML", () => {
   const html = privateReaderHtml(`
     <link rel="stylesheet" href="https://example.org/remote.css">
     <style>@import "https://example.org/remote.css";</style>
@@ -152,7 +153,7 @@ Deno.test("Private Reader preserves article text and removes publisher assets fr
   assert.doesNotMatch(html, /remote|<img|<iframe|embed|track|<style/);
 });
 
-Deno.test("article fetching rejects non-public address ranges", async () => {
+test("article fetching rejects non-public address ranges", async () => {
   for (
     const address of [
       "127.0.0.1",
@@ -174,7 +175,7 @@ Deno.test("article fetching rejects non-public address ranges", async () => {
   await assert.rejects(fetchPublicPage("http://127.0.0.1"), /not public/);
 });
 
-Deno.test("original snapshot styles target script-driven NRK panels in older captures", () => {
+test("original snapshot styles target script-driven NRK panels in older captures", () => {
   const html = "<html><head><style>body { color: navy; }</style></HEAD>" +
     "<body><article><h1>Saved article</h1></article></body></html>";
   const styled = styleOriginalSnapshot(html);
@@ -210,7 +211,7 @@ Deno.test("original snapshot styles target script-driven NRK panels in older cap
   );
 });
 
-Deno.test("capture decodes gzip and Brotli and accepts uncompressed responses", async () => {
+test("capture decodes gzip and Brotli and accepts uncompressed responses", async () => {
   const html = Buffer.from("<html><p>Test content.</p></html>".repeat(120));
   for (
     const [encoding, transfer] of [
@@ -229,7 +230,7 @@ Deno.test("capture decodes gzip and Brotli and accepts uncompressed responses", 
   }
 });
 
-Deno.test("capture bounds both encoded and decoded response bytes", async () => {
+test("capture bounds both encoded and decoded response bytes", async () => {
   const html = Buffer.from("<p>Sample content</p>".repeat(120));
   const encoded = gzipSync(html);
   assert.ok(encoded.length < html.length);
@@ -247,7 +248,7 @@ Deno.test("capture bounds both encoded and decoded response bytes", async () => 
   );
 });
 
-Deno.test("capture propagates cancellation and rejects invalid or unrecognized compression", async () => {
+test("capture propagates cancellation and rejects invalid or unrecognized compression", async () => {
   const buffer = Buffer.from("Not a compressed page");
   await assert.rejects(
     readResponseBody(Readable.from([buffer]), "zstd", 1024),

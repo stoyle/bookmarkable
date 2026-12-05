@@ -1,7 +1,8 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { securityEvent } from "../src/lib/server/security-events.ts";
 
-Deno.test("security events keep alerts and counts without logging account identifiers", () => {
+test("security events keep alerts and counts without logging account identifiers", () => {
   const lines: string[] = [];
   const originalWarn = console.warn;
   try {

@@ -25,13 +25,20 @@ import {
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 
 export class PublicDownloadError extends Error {
+  readonly code: string;
+  readonly hostname?: string;
+  readonly verificationRequired: boolean;
+
   constructor(
-    readonly code: string,
+    code: string,
     message: string,
-    readonly hostname?: string,
-    readonly verificationRequired = false,
+    hostname?: string,
+    verificationRequired = false,
   ) {
     super(message);
+    this.code = code;
+    this.hostname = hostname;
+    this.verificationRequired = verificationRequired;
   }
 }
 

@@ -1,0 +1,4 @@
+ignoreScripts: true
+enablePrePostScripts: false
+ignorePnpmfile: true
+minimumReleaseAge: 1440

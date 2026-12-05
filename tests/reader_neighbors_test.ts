@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { compile } from "svelte/compiler";
@@ -8,7 +10,7 @@ async function compilePage(
   dependencies: Record<string, string> = {},
 ) {
   const url = new URL(`../src/${path}`, import.meta.url);
-  const source = await Deno.readTextFile(url);
+  const source = await readFile(url, "utf8");
   const { js } = compile(source, {
     filename: path,
     generate: "server",
@@ -26,7 +28,7 @@ async function compilePage(
   return "data:text/javascript," + encodeURIComponent(code);
 }
 
-Deno.test("reader paging preserves neighbor URLs and omits missing links", async () => {
+test("reader paging preserves neighbor URLs and omits missing links", async () => {
   const { default: ReaderNeighbors } = await import(
     await compilePage("lib/ReaderNeighbors.svelte")
   );
@@ -69,7 +71,7 @@ Deno.test("reader paging preserves neighbor URLs and omits missing links", async
   );
 });
 
-Deno.test("paging from a full feed article links to each neighbor's excerpt", async () => {
+test("paging from a full feed article links to each neighbor's excerpt", async () => {
   const noop = (names: string[]) =>
     "data:text/javascript," + encodeURIComponent(
       names.map((name) => `export function ${name}(){}`).join("\n"),

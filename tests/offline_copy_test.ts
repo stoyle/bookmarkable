@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { JSDOM } from "jsdom";
@@ -12,7 +13,7 @@ const raster = Buffer.from(
   "base64",
 );
 
-Deno.test("Private Reader downloads never fetch publisher assets", async () => {
+test("Private Reader downloads never fetch publisher assets", async () => {
   const requested: string[] = [];
   const unexpected = (url: string) => {
     requested.push(url);
@@ -35,7 +36,7 @@ Deno.test("Private Reader downloads never fetch publisher assets", async () => {
   assert.deepEqual(requested, []);
 });
 
-Deno.test("offline snapshots embed publisher styles and assets and block remote content", async () => {
+test("offline snapshots embed publisher styles and assets and block remote content", async () => {
   const images: string[] = [];
   const styles: string[] = [];
   const html = await makeOfflineCopy(
@@ -111,7 +112,7 @@ Deno.test("offline snapshots embed publisher styles and assets and block remote 
   }
 });
 
-Deno.test("offline Reader preserves article structure and metadata with an expired asset budget", async () => {
+test("offline Reader preserves article structure and metadata with an expired asset budget", async () => {
   const html = await makeOfflineCopy(
     {
       title: "A clean copy",

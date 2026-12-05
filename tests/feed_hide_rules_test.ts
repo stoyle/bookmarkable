@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseFeedHideDraft } from "../src/lib/feed-hide-rules.ts";
 
@@ -8,7 +9,7 @@ const draft = {
   expiresOn: "",
 };
 
-Deno.test("feed expressions give AND higher precedence and honor grouping", () => {
+test("feed expressions give AND higher precedence and honor grouping", () => {
   const parse = (terms: string) =>
     parseFeedHideDraft({ ...draft, terms, boolean: true });
   assert.deepEqual(parse("sponsored OR shopping AND Black Friday"), {
@@ -38,7 +39,7 @@ Deno.test("feed expressions give AND higher precedence and honor grouping", () =
   }
 });
 
-Deno.test("existing rules keep operator words and parentheses as literal text", () => {
+test("existing rules keep operator words and parentheses as literal text", () => {
   const terms = ["Buy AND Save (today)", "Carbon OR Steel"];
   assert.deepEqual(parseFeedHideDraft({ ...draft, terms: terms.join("\n") }), {
     terms,

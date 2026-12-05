@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   onboardingReturn,
@@ -6,7 +7,7 @@ import {
   tourSteps,
 } from "../src/lib/onboarding.ts";
 
-Deno.test("the tour opens at the first step and preserves Account replay between steps", () => {
+test("the tour opens at the first step and preserves Account replay between steps", () => {
   assert.deepEqual([...tourSteps], [
     "welcome",
     "save",
@@ -25,7 +26,7 @@ Deno.test("the tour opens at the first step and preserves Account replay between
   assert.equal(tourPath("welcome"), "/onboarding");
 });
 
-Deno.test("the tour can resume a local sign-in destination without dropping its fragment", () => {
+test("the tour can resume a local sign-in destination without dropping its fragment", () => {
   const origin = "https://bookmarkable.example";
   assert.equal(
     onboardingReturn("/capture#url=example", origin),

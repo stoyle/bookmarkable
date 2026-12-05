@@ -1,7 +1,9 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { backgroundInvalidation } from "../src/lib/background-invalidation.ts";
 
-Deno.test("bookmark and feed updates wait for the current navigation", () => {
+test("bookmark and feed updates wait for the current navigation", () => {
   let navigating = true;
   const invalidated: string[][] = [];
   const updates = backgroundInvalidation(
@@ -21,7 +23,7 @@ Deno.test("bookmark and feed updates wait for the current navigation", () => {
   assert.deepEqual(invalidated.at(-1), ["app:feeds"]);
 });
 
-Deno.test("pending changes are dropped when the session ends", () => {
+test("pending changes are dropped when the session ends", () => {
   let hidden = true;
   const invalidated: string[] = [];
   const updates = backgroundInvalidation(
@@ -35,7 +37,7 @@ Deno.test("pending changes are dropped when the session ends", () => {
   assert.deepEqual(invalidated, []);
 });
 
-Deno.test("update keys use the same URL serialization as the router", () => {
+test("update keys use the same URL serialization as the router", () => {
   const invalidated: string[] = [];
   const updates = backgroundInvalidation(
     () => false,
@@ -48,10 +50,11 @@ Deno.test("update keys use the same URL serialization as the router", () => {
   assert.deepEqual(invalidated, ["https://bookmarkable.test/"]);
 });
 
-Deno.test("feed views refresh their saved-bookmark status on library changes", async () => {
+test("feed views refresh their saved-bookmark status on library changes", async () => {
   for (const route of ["(library)/feeds", "feeds/read/[id]"]) {
-    const source = await Deno.readTextFile(
+    const source = await readFile(
       new URL(`../src/routes/${route}/+page.server.ts`, import.meta.url),
+      "utf8",
     );
     assert.match(source, /depends\([^)]*"app:library"/, route);
   }

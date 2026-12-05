@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   accountFromSession,
@@ -9,7 +10,7 @@ import {
   requestRateLimit,
 } from "../src/lib/server/public-requests.ts";
 
-Deno.test("public request limits cap each address and the total before database work", () => {
+test("public request limits cap each address and the total before database work", () => {
   const limited = requestRateLimit(3, 2, 1000);
   assert.equal(limited("first", 100), false);
   assert.equal(limited("first", 200), false);
@@ -19,7 +20,7 @@ Deno.test("public request limits cap each address and the total before database 
   assert.equal(limited("third", 1100), false);
 });
 
-Deno.test("public body limits reject oversized headers and stop reading excess bytes", async () => {
+test("public body limits reject oversized headers and stop reading excess bytes", async () => {
   const url = "https://bookmarkable.test/auth";
   const oversized = new Request(url, {
     method: "POST",
@@ -33,6 +34,7 @@ Deno.test("public body limits reject oversized headers and stop reading excess b
   function request() {
     return new Request(url, {
       method: "POST",
+      duplex: "half",
       body: new ReadableStream({
         start(controller) {
           controller.enqueue(bytes.slice(0, 3));
@@ -46,9 +48,10 @@ Deno.test("public body limits reject oversized headers and stop reading excess b
   assert.deepEqual(await readPublicRequestText(request(), 3), { status: 413 });
 });
 
-Deno.test("public body deadlines release a stalled reader", async () => {
+test("public body deadlines release a stalled reader", async () => {
   const request = new Request("https://bookmarkable.test/contact", {
     method: "POST",
+    duplex: "half",
     body: new ReadableStream({}),
   });
   const deadline = new AbortController();
@@ -58,9 +61,9 @@ Deno.test("public body deadlines release a stalled reader", async () => {
   assert.equal(request.body?.locked, false);
 });
 
-Deno.test("session lookup admission shares pending work and rejects excess distinct sessions", async () => {
-  const originalUrl = Deno.env.get("DATABASE_URL");
-  Deno.env.set("DATABASE_URL", "postgres://localhost/bookmarkable_test");
+test("session lookup admission shares pending work and rejects excess distinct sessions", async () => {
+  const originalUrl = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = "postgres://localhost/bookmarkable_test";
   const pool = sessionDatabase();
   const originalQuery = pool.query;
   let queries = 0;
@@ -91,7 +94,7 @@ Deno.test("session lookup admission shares pending work and rejects excess disti
     result.resolve({ rows: [] });
     await Promise.allSettled(pending);
     Object.defineProperty(pool, "query", { value: originalQuery });
-    if (originalUrl === undefined) Deno.env.delete("DATABASE_URL");
-    else Deno.env.set("DATABASE_URL", originalUrl);
+    if (originalUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = originalUrl;
   }
 });

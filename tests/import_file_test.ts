@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ImportFileError,
@@ -5,7 +6,7 @@ import {
 } from "../src/lib/server/import-file.ts";
 import { parseImport } from "../src/lib/server/parse-import.ts";
 
-Deno.test("bookmark parser runs in a worker and preserves validation errors", async () => {
+test("bookmark parser runs in a worker and preserves validation errors", async () => {
   const signal = AbortSignal.timeout(10_000);
   const result = await parseImport("https://example.org", true, signal);
   assert.equal(result.bookmarks[0].url, "https://example.org/");
@@ -26,7 +27,7 @@ Deno.test("bookmark parser runs in a worker and preserves validation errors", as
   );
 });
 
-Deno.test("Pinboard JSON keeps original metadata and explicit reading state", () => {
+test("Pinboard JSON keeps original metadata and explicit reading state", () => {
   const result = parseImportFile(
     JSON.stringify([
       {
@@ -63,7 +64,7 @@ Deno.test("Pinboard JSON keeps original metadata and explicit reading state", ()
   assert.throws(() => parseImportFile("[{", false), /could not be read/);
 });
 
-Deno.test("Pinboard XML uses tag attributes and decodes metadata entities", () => {
+test("Pinboard XML uses tag attributes and decodes metadata entities", () => {
   const { format, bookmarks } = parseImportFile(
     `<?xml version="1.0"?>
        <posts><post href="https://example.com/a?x=1&amp;y=2" description="One &amp; two"
@@ -81,7 +82,7 @@ Deno.test("Pinboard XML uses tag attributes and decodes metadata entities", () =
   });
 });
 
-Deno.test("browser HTML extracts bookmarks inside folders and ignores unrelated markup", () => {
+test("browser HTML extracts bookmarks inside folders and ignores unrelated markup", () => {
   const { format, bookmarks, invalid } = parseImportFile(
     `<!DOCTYPE NETSCAPE-Bookmark-file-1>
     <H1>Bookmarks</H1>
@@ -104,7 +105,7 @@ Deno.test("browser HTML extracts bookmarks inside folders and ignores unrelated 
   }]);
 });
 
-Deno.test("browser folder tags follow nested lists and stay within each folder", () => {
+test("browser folder tags follow nested lists and stay within each folder", () => {
   const { bookmarks } = parseImportFile(
     `<!DOCTYPE NETSCAPE-Bookmark-file-1>
     <H1>Bookmarks</H1>
@@ -130,7 +131,7 @@ Deno.test("browser folder tags follow nested lists and stay within each folder",
   ]);
 });
 
-Deno.test("URL lists honor the reading preference and metadata limits are bounded", () => {
+test("URL lists honor the reading preference and metadata limits are bounded", () => {
   const urls = " https://example.org/alpha\r\n\rhttps://example.org/beta#keep ";
   assert.deepEqual(
     parseImportFile(urls, true).bookmarks.map((
@@ -161,7 +162,7 @@ Deno.test("URL lists honor the reading preference and metadata limits are bounde
   assert.deepEqual(result.bookmarks[0].tags, tags.slice(0, 20));
 });
 
-Deno.test("import pickers accept supported extensions and reject binary file names", async () => {
+test("import pickers accept supported extensions and reject binary file names", async () => {
   const {
     acceptsImportFile,
     bookmarkFileAccept,

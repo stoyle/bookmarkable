@@ -157,7 +157,7 @@ try {
   assert.equal(await allowAuthAttempt(address), true);
 
   const setup = secretToken();
-  Deno.env.set("BOOKMARKABLE_SETUP_TOKEN", setup);
+  process.env.BOOKMARKABLE_SETUP_TOKEN = setup;
   await registerSetupInvite();
   const setupHash = tokenHash(setup);
   assert.equal((await availableInvitation(setupHash))?.setup_user_id, ownerId);

@@ -23,18 +23,18 @@ Homebrew can also install the full runtime with `brew install container`. Run
 
 - `mise trust` enables this checkout's local tasks and development
   configuration.
-- `mise run dev` installs locked dependencies through Deno, starts Postgres on
+- `mise run dev` installs locked dependencies through pnpm, starts Postgres on
   `127.0.0.1:55432`, applies migrations, and serves the app on localhost.
 - Stop the web app with Ctrl-C. `mise run down` stops Postgres and preserves the
   local database. `mise run reset` recreates the development database and
   deletes saved development bookmarks.
 - Vite reloads source changes in the browser. Changes under `migrations/` apply
   pending migrations and reload the browser. Restart `mise run dev` to pick up
-  changes to its launch command, dependencies, or Deno permissions.
+  changes to its launch command, dependencies, or Node.js permissions.
 - `mise run check` runs formatting, lint, and type checks.
 - `mise run test` runs the regression suite offline. Run `mise run install`
   separately to populate the dependency cache on a fresh checkout.
-- `mise run build` builds the standalone server, which can run under Deno.
+- `mise run build` builds the standalone server, which runs on Node.js.
 
 Use **Save link** to paste a URL and optionally preview it before saving. For
 one-click capture, expand the sidebar, open **Browser bookmarklet**, and drag
@@ -207,7 +207,7 @@ The container bundles HaGeZi's Multi Light and TIF Mini domain feeds with their
 license. Builds copy the license from the repository and fetch each list from
 jsDelivr, falling back to HaGeZi’s GitHub repository if needed. Both lists must
 pass validation. Startup only reads local copies. For a source checkout, run
-`deno task bundle-domains` after building to populate `build/domain-lists/`. The
+`pnpm run bundle-domains` after building to populate `build/domain-lists/`. The
 first network refresh runs after eight hours and repeats every eight hours,
 keeping the last successful copy during an outage. Production logs missing or
 invalid lists and pauses publisher downloads if no threat list is available.
@@ -273,19 +273,16 @@ connections, check **System Settings → Privacy & Security → Local Network** 
 `container-runtime-linux`. Apple documents this symptom in its
 [port-forwarding issue](https://github.com/apple/container/issues/2029).
 
-Review and commit `deno.lock` with dependency changes. Deno applies its
-publication-age policy at resolution and disables npm lifecycle scripts by
-default.
+Use the Node.js and pnpm versions pinned in `mise.toml`. Review and commit
+`pnpm-lock.yaml` with dependency changes. New resolutions have a 24-hour minimum
+publication age. The project disables install scripts for the app and its
+dependencies, pnpmfile hooks, and automatic pre/post hooks. Run intended tasks
+explicitly with `pnpm run`. Deno is used only for formatting and linting.
 
-The dev task preloads the article parser so Deno resolves its npm modules before
-Vite loads server-side routes dynamically.
-
-Development, builds, and checks use the named Deno permission set in
-`deno.json`. Vite needs checkout writes for temporary config files and native
-modules from `node_modules`. The type checker also reads parent directories to
-resolve modules. Network access is enabled for the dev server and article
-capture. The standalone production server has read access to its build and
-dependencies, with no write, subprocess, or native-addon permissions.
+The regression suite runs with network access disabled. The production server
+can read its build, dependencies and package manifest, use worker threads and
+access the network. Container startup drops subprocess and write permissions
+after migrations and recording the deployment timestamp.
 
 The server tasks bind to loopback. By default, `mise run dev` with the provided
 local database opens the owner library without a sign-in prompt. Switch between
@@ -310,7 +307,7 @@ ahead of time if the migration login cannot create roles. If the runtime and
 migration logins differ, the runtime also needs access to the app tables and
 role as described in the account decision.
 
-Install and build with Deno, run dbmate, then start the server with `ORIGIN` set
+Install and build with pnpm, run dbmate, then start the server with `ORIGIN` set
 to the external HTTPS origin. Keep the dev-user setting off. No production
 operation requires mise. Back up any existing database and stop the old app and
 workers before applying the ownership migration.

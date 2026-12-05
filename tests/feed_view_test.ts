@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   feedDates,
@@ -8,7 +9,7 @@ import {
 } from "../src/lib/feed-view.ts";
 import { feedDateRange } from "../src/lib/server/feed-day.ts";
 
-Deno.test("feed links default to unread and keep old Today links working", () => {
+test("feed links default to unread and keep old Today links working", () => {
   assert.deepEqual(readFeedFilters(new URLSearchParams()), {
     status: "unread",
     date: "any",
@@ -19,7 +20,7 @@ Deno.test("feed links default to unread and keep old Today links working", () =>
   });
 });
 
-Deno.test("reading status and date filters cycle independently and round-trip", () => {
+test("reading status and date filters cycle independently and round-trip", () => {
   const query = new URLSearchParams({ feed: "subscription" });
   for (const status of feedStatuses) {
     for (const date of feedDates) {
@@ -39,7 +40,7 @@ Deno.test("reading status and date filters cycle independently and round-trip", 
   ]);
 });
 
-Deno.test("Before today ends at the same local midnight where New today begins", () => {
+test("Before today ends at the same local midnight where New today begins", () => {
   const now = Temporal.Instant.from("2026-11-22T23:10:00Z");
   const today = feedDateRange("today", "Europe/Oslo", now);
   const earlier = feedDateRange("earlier", "Europe/Oslo", now);

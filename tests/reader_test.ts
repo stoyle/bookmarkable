@@ -1,3 +1,4 @@
+import { test } from "node:test";
 /// <reference lib="dom" />
 import assert from "node:assert/strict";
 import {
@@ -10,13 +11,13 @@ import {
 } from "../src/lib/reading-progress.ts";
 import { layoutForReaderMode } from "../src/lib/reader-style.ts";
 
-Deno.test("reader mode determines the layout for feeds and bookmarks", () => {
+test("reader mode determines the layout for feeds and bookmarks", () => {
   assert.equal(layoutForReaderMode("private"), "reader");
   assert.equal(layoutForReaderMode("proxied"), "original");
   assert.equal(layoutForReaderMode("direct"), "original");
 });
 
-Deno.test("a reading position must be a bounded whole pixel offset", () => {
+test("a reading position must be a bounded whole pixel offset", () => {
   for (const invalid of [null, "", -1, "120.1", Infinity, 10000001]) {
     assert.equal(readingOffset(invalid), null);
   }
@@ -25,7 +26,7 @@ Deno.test("a reading position must be a bounded whole pixel offset", () => {
   assert.equal(readingOffset(4200), 4200);
 });
 
-Deno.test("progress is sent immediately and allows refreshing the queue after navigation", async () => {
+test("progress is sent immediately and allows refreshing the queue after navigation", async () => {
   const navigation = Promise.withResolvers<void>();
   const posted = Promise.withResolvers<Response>();
   const events: string[] = [];
@@ -62,7 +63,7 @@ Deno.test("progress is sent immediately and allows refreshing the queue after na
   assert.deepEqual(events, ["post", "refresh"]);
 });
 
-Deno.test("completion requires moving downward to the end of a scrollable page", () => {
+test("completion requires moving downward to the end of a scrollable page", () => {
   assert.equal(scrolledToEnd(0, 0, 700, 700), false);
   assert.equal(scrolledToEnd(800, 800, 700, 1500), false);
   assert.equal(scrolledToEnd(800, 799, 700, 1500), false);
@@ -70,7 +71,7 @@ Deno.test("completion requires moving downward to the end of a scrollable page",
   assert.equal(scrolledToEnd(760, 797, 700, 1500), true);
 });
 
-Deno.test("reading progress adapts to a materially different viewport", () => {
+test("reading progress adapts to a materially different viewport", () => {
   assert.equal(restoredOffset({ offset: 350, extent: null }, 800), 350);
   assert.equal(restoredOffset({ offset: 350, extent: 1000 }, 1080), 350);
   assert.equal(restoredOffset({ offset: 350, extent: 1000 }, 2000), 700);

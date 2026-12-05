@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { readerSwipe } from "../src/lib/reader-swipe.ts";
@@ -43,7 +44,7 @@ function fixture(hasPrevious = true) {
   return { window, paragraph, main, actions, action, finger, fire };
 }
 
-Deno.test("a deliberate short horizontal swipe invokes Next or Previous once", () => {
+test("a deliberate short horizontal swipe invokes Next or Previous once", () => {
   const { window, paragraph, actions, action, finger, fire } = fixture();
   try {
     fire(paragraph, "touchstart", [finger(250)]);
@@ -70,7 +71,7 @@ Deno.test("a deliberate short horizontal swipe invokes Next or Previous once", (
   }
 });
 
-Deno.test("a swipe past the first article does not navigate", () => {
+test("a swipe past the first article does not navigate", () => {
   const { window, paragraph, actions, finger, fire } = fixture(false);
   try {
     fire(paragraph, "touchstart", [finger(110)]);
@@ -82,7 +83,7 @@ Deno.test("a swipe past the first article does not navigate", () => {
   }
 });
 
-Deno.test("residual scrolling does not veto a new deliberate horizontal swipe", () => {
+test("residual scrolling does not veto a new deliberate horizontal swipe", () => {
   const { window, paragraph, actions, finger, fire } = fixture();
   let offset = 10;
   Object.defineProperty(window, "scrollY", { get: () => offset });
@@ -106,7 +107,7 @@ Deno.test("residual scrolling does not veto a new deliberate horizontal swipe", 
   }
 });
 
-Deno.test("reader swipes yield to edges, scrolling, selection, links, and extra touches", () => {
+test("reader swipes yield to edges, scrolling, selection, links, and extra touches", () => {
   const { window, paragraph, main, actions, finger, fire } = fixture();
   try {
     for (

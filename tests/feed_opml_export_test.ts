@@ -1,9 +1,10 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { parseOpml } from "../src/lib/server/feed-format.ts";
 import { renderFeedOpml } from "../src/lib/server/feed-opml-export.ts";
 
-Deno.test("feed OPML round-trips folders, unfiled feeds, and escaped XML attributes", () => {
+test("feed OPML round-trips folders, unfiled feeds, and escaped XML attributes", () => {
   const web = "https://example.org/rss?topic=tech&latest=1";
   const name = 'News / Oslo & "Tech"';
   const xml = renderFeedOpml([

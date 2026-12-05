@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bookmarkTitle } from "../src/lib/bookmark-title.ts";
 import { githubItemTitle } from "../src/lib/github-title.ts";
@@ -10,7 +11,7 @@ import {
 const issue = "https://github.com/example/project/issues/123#issuecomment-456";
 const pullRequest = "https://github.com/example/project/pull/42";
 
-Deno.test("GitHub issue and PR titles put the repository and number first", () => {
+test("GitHub issue and PR titles put the repository and number first", () => {
   assert.equal(
     githubItemTitle(
       issue,
@@ -42,7 +43,7 @@ Deno.test("GitHub issue and PR titles put the repository and number first", () =
   );
 });
 
-Deno.test("GitHub preview, bookmark metadata and Reader use the same title", () => {
+test("GitHub preview, bookmark metadata and Reader use the same title", () => {
   const page = {
     url: issue,
     contentType: "text/html; charset=utf-8",

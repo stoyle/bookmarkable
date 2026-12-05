@@ -1,8 +1,11 @@
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 
-Deno.test("signed-in pages share heading typography and a phone size", async () => {
-  const css = await Deno.readTextFile(
+test("signed-in pages share heading typography and a phone size", async () => {
+  const css = await readFile(
     new URL("../src/routes/app.css", import.meta.url),
+    "utf8",
   );
   assert.match(
     css,
@@ -11,9 +14,10 @@ Deno.test("signed-in pages share heading typography and a phone size", async () 
   assert.match(css, /--page-heading-size: clamp\(34px, 8.7vw, 46px\)/);
 });
 
-Deno.test("compact feed actions keep accessible names when their captions are hidden", async () => {
-  const feed = await Deno.readTextFile(
+test("compact feed actions keep accessible names when their captions are hidden", async () => {
+  const feed = await readFile(
     new URL("../src/routes/(library)/feeds/+page.svelte", import.meta.url),
+    "utf8",
   );
   assert.match(
     feed,
@@ -38,20 +42,22 @@ Deno.test("compact feed actions keep accessible names when their captions are hi
   assert.match(feed, /\.feed-actions \.button \{\s*min-height: 44px/);
 });
 
-Deno.test("the unsubscribe confirmation replaces its trigger and can be canceled", async () => {
-  const manage = await Deno.readTextFile(
+test("the unsubscribe confirmation replaces its trigger and can be canceled", async () => {
+  const manage = await readFile(
     new URL(
       "../src/routes/(library)/feeds/manage/+page.svelte",
       import.meta.url,
     ),
+    "utf8",
   );
   assert.match(manage, /\.remove-feed\[open\] > summary \{\s*display: none/);
   assert.match(manage, /type="button" onclick=\{cancelUnsubscribe\}>Cancel/);
 });
 
-Deno.test("input borders stand out against page and field backgrounds in every theme", async () => {
-  const css = await Deno.readTextFile(
+test("input borders stand out against page and field backgrounds in every theme", async () => {
+  const css = await readFile(
     new URL("../src/routes/app.css", import.meta.url),
+    "utf8",
   );
   const palettes = [
     ...css.matchAll(/([^{}]+)\{([^{}]*--control-border:[^{}]*)\}/g),

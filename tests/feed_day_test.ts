@@ -1,7 +1,8 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { feedDay } from "../src/lib/server/feed-day.ts";
 
-Deno.test("feed day starts and ends at local midnight across daylight saving changes", () => {
+test("feed day starts and ends at local midnight across daylight saving changes", () => {
   const spring = feedDay(
     "Europe/Oslo",
     Temporal.Instant.from("2026-03-29T09:00:00Z"),
@@ -16,7 +17,7 @@ Deno.test("feed day starts and ends at local midnight across daylight saving cha
   assert.equal(fall.end.toISOString(), "2026-10-25T23:00:00.000Z");
 });
 
-Deno.test("invalid or absent feed time zones use UTC", () => {
+test("invalid or absent feed time zones use UTC", () => {
   const now = Temporal.Instant.from("2026-11-21T23:30:00Z");
   assert.deepEqual(feedDay("Not/A_Zone", now), feedDay(null, now));
   assert.equal(

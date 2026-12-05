@@ -1,3 +1,4 @@
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import {
   domainFeeds,
   downloadDomainFeed,
@@ -30,10 +31,10 @@ export async function bundleSource(
 
 if (import.meta.main) {
   const directory = "build/domain-lists";
-  await Deno.mkdir(directory, { recursive: true });
-  await Deno.copyFile("scripts/HaGeZi-LICENSE.txt", `${directory}/LICENSE.txt`);
+  await mkdir(directory, { recursive: true });
+  await copyFile("scripts/HaGeZi-LICENSE.txt", `${directory}/LICENSE.txt`);
   for (const name of Object.keys(domainFeeds) as (keyof typeof domainFeeds)[]) {
-    await Deno.writeTextFile(
+    await writeFile(
       `${directory}/${name}.txt`,
       await bundleSource(name),
     );

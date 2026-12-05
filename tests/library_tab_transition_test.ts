@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   changesPrimaryTab,
@@ -10,7 +11,7 @@ import {
 
 const url = (path: string) => new URL(path, "https://bookmarkable.test");
 
-Deno.test("mobile tab positions match only the same list view", () => {
+test("mobile tab positions match only the same list view", () => {
   assert.deepEqual(
     primaryTabPositionKey(url("/library")),
     { tab: "library", path: "/library" },
@@ -26,7 +27,7 @@ Deno.test("mobile tab positions match only the same list view", () => {
   assert.equal(primaryTabPositionKey(url("/feeds/read/id")), undefined);
 });
 
-Deno.test("only transitions between distinct primary tabs animate", () => {
+test("only transitions between distinct primary tabs animate", () => {
   assert.ok(changesPrimaryTab(url("/read-later"), url("/feeds")));
   assert.ok(changesPrimaryTab(url("/feeds?date=today"), url("/library")));
   assert.ok(changesPrimaryTab(url("/library"), url("/read-later")));
@@ -48,7 +49,7 @@ Deno.test("only transitions between distinct primary tabs animate", () => {
   );
 });
 
-Deno.test("reader transition direction follows the adjacent item's exact URL", () => {
+test("reader transition direction follows the adjacent item's exact URL", () => {
   for (const route of ["/read", "/feeds/read"]) {
     const from = url(`${route}/current`);
     const previous = `${route}/first?from=list`;
@@ -70,7 +71,7 @@ Deno.test("reader transition direction follows the adjacent item's exact URL", (
   }
 });
 
-Deno.test("a view transition lets navigation commit before the new snapshot", async () => {
+test("a view transition lets navigation commit before the new snapshot", async () => {
   const navigation = Promise.withResolvers<void>();
   let update: (() => Promise<void>) | undefined;
   const finished = Promise.withResolvers<void>();
@@ -98,7 +99,7 @@ Deno.test("a view transition lets navigation commit before the new snapshot", as
   await finished.promise;
 });
 
-Deno.test("a failed transition cannot block tab navigation", async () => {
+test("a failed transition cannot block tab navigation", async () => {
   await transitionNavigation(() => {
     throw new Error("Could not start transition");
   }, Promise.resolve());

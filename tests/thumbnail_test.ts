@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import {
@@ -10,7 +11,7 @@ const source = "https://news.example.org/features/story";
 const choose = (html: string, metadata = "") =>
   articleThumbnail(JSDOM.fragment(html), source, JSDOM.fragment(metadata));
 
-Deno.test("publisher preview wins over article images", () => {
+test("publisher preview wins over article images", () => {
   assert.equal(
     choose(
       '<img src="/wide.jpg" width="1200" height="800">',
@@ -20,7 +21,7 @@ Deno.test("publisher preview wins over article images", () => {
   );
 });
 
-Deno.test("a tiny or decorative publisher preview falls back to the largest useful article image", () => {
+test("a tiny or decorative publisher preview falls back to the largest useful article image", () => {
   const content =
     '<img src="/mid.jpg" width="360" height="200"><img src="/logo.png" width="2000" height="1200"><img src="/wide.jpg" width="1200" height="800">';
   assert.equal(
@@ -32,7 +33,7 @@ Deno.test("a tiny or decorative publisher preview falls back to the largest usef
   );
 });
 
-Deno.test("figure markup breaks a tie between unmeasured images", () => {
+test("figure markup breaks a tie between unmeasured images", () => {
   assert.equal(
     choose(
       '<img src="/unsized.jpg"><figure><img src="//cdn.example.org/figure.jpg"></figure>',
@@ -41,7 +42,7 @@ Deno.test("figure markup breaks a tie between unmeasured images", () => {
   );
 });
 
-Deno.test("ambiguous images, tracking pixels, and local URLs produce no thumbnail", () => {
+test("ambiguous images, tracking pixels, and local URLs produce no thumbnail", () => {
   assert.equal(choose('<img src="/one.jpg"><img src="/two.jpg">'), null);
   assert.equal(
     choose(
@@ -51,7 +52,7 @@ Deno.test("ambiguous images, tracking pixels, and local URLs produce no thumbnai
   );
 });
 
-Deno.test("thumbnail downloads only accept raster bytes matching the declared type", () => {
+test("thumbnail downloads only accept raster bytes matching the declared type", () => {
   const bytes = (value: string) => new TextEncoder().encode(value);
   const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0]);
   assert.equal(matchesRasterType(png, "image/png"), true);
@@ -64,7 +65,7 @@ Deno.test("thumbnail downloads only accept raster bytes matching the declared ty
   assert.equal(matchesRasterType(png.subarray(0, 4), "image/png"), false);
 });
 
-Deno.test("thumbnail downloads use the public address restrictions", async () => {
+test("thumbnail downloads use the public address restrictions", async () => {
   await assert.rejects(
     fetchPublicRaster("http://127.0.0.1", 1024),
     /not public/,

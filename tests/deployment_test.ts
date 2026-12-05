@@ -1,8 +1,9 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatDeploymentTime } from "../src/lib/deployment-time.ts";
 import { deploymentMetadata } from "../src/lib/server/deployment.ts";
 
-Deno.test("deployment metadata exposes a normalized timestamp and Git SHA", () => {
+test("deployment metadata exposes a normalized timestamp and Git SHA", () => {
   assert.deepEqual(
     deploymentMetadata("AB".repeat(20), "2026-11-23T11:30:00+01:00"),
     { deployedAt: "2026-11-23T10:30:00Z", revision: "ab".repeat(20) },
@@ -10,7 +11,7 @@ Deno.test("deployment metadata exposes a normalized timestamp and Git SHA", () =
   assert.equal(deploymentMetadata("cd".repeat(32)).revision, "cd".repeat(32));
 });
 
-Deno.test("missing or invalid deployment metadata is treated as unavailable", () => {
+test("missing or invalid deployment metadata is treated as unavailable", () => {
   const unavailable = { deployedAt: null, revision: null };
   assert.deepEqual(deploymentMetadata(), unavailable);
   assert.deepEqual(
@@ -19,7 +20,7 @@ Deno.test("missing or invalid deployment metadata is treated as unavailable", ()
   );
 });
 
-Deno.test("deployment time uses the selected time zone without a zone suffix", () => {
+test("deployment time uses the selected time zone without a zone suffix", () => {
   const timestamp = "2026-11-23T23:30:00Z";
   assert.equal(
     formatDeploymentTime(timestamp, "Europe/Oslo"),

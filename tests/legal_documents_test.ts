@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { Buffer } from "node:buffer";
 import {
@@ -9,7 +10,7 @@ function encoded(text: string) {
   return Buffer.from(text).toString("base64");
 }
 
-Deno.test("policy documents preserve Unicode, Markdown structure and links", () => {
+test("policy documents preserve Unicode, Markdown structure and links", () => {
   const html = renderLegalMarkdown(encoded(
     "# Privacy notice\n\n## Bruk og lagring\n\n- Les om **pålogging**.\n- [Kontakt](mailto:help@example.org)",
   ));
@@ -20,7 +21,7 @@ Deno.test("policy documents preserve Unicode, Markdown structure and links", () 
   assert.match(html, /href="mailto:help@example.org"/);
 });
 
-Deno.test("policies strip active HTML and embedded resources", () => {
+test("policies strip active HTML and embedded resources", () => {
   const html = renderLegalMarkdown(encoded(
     `[Unsafe](javascript:alert%281%29)
 <img src="https://example.org/pixel">
@@ -34,7 +35,7 @@ Deno.test("policies strip active HTML and embedded resources", () => {
   assert.doesNotMatch(html, /javascript:|<img|<iframe|<script|style=|onclick=/);
 });
 
-Deno.test("known missing policies have a placeholder and unknown slugs do not", () => {
+test("known missing policies have a placeholder and unknown slugs do not", () => {
   assert.equal(renderLegalMarkdown(undefined), null);
   assert.equal(renderLegalMarkdown("not base64"), null);
   assert.equal(renderLegalMarkdown(encoded(" \n ")), null);
@@ -42,24 +43,24 @@ Deno.test("known missing policies have a placeholder and unknown slugs do not", 
   assert.equal(renderLegalMarkdown("/w=="), null);
   assert.equal(loadLegalDocument("unknown"), null);
 
-  const original = Deno.env.get("LEGAL_COOKIES");
+  const original = process.env.LEGAL_COOKIES;
   try {
-    Deno.env.delete("LEGAL_COOKIES");
+    delete process.env.LEGAL_COOKIES;
     assert.deepEqual(loadLegalDocument("cookies"), {
       title: "Cookies and browser storage",
       html: null,
     });
-    Deno.env.set("LEGAL_COOKIES", encoded("Cookie text."));
+    process.env.LEGAL_COOKIES = encoded("Cookie text.");
     const rendered = loadLegalDocument("cookies");
     assert.equal(rendered?.html, "<p>Cookie text.</p>");
     assert.equal(loadLegalDocument("cookies"), rendered);
-    Deno.env.set("LEGAL_COOKIES", encoded("Updated cookie text."));
+    process.env.LEGAL_COOKIES = encoded("Updated cookie text.");
     assert.equal(
       loadLegalDocument("cookies")?.html,
       "<p>Updated cookie text.</p>",
     );
   } finally {
-    if (original === undefined) Deno.env.delete("LEGAL_COOKIES");
-    else Deno.env.set("LEGAL_COOKIES", original);
+    if (original === undefined) delete process.env.LEGAL_COOKIES;
+    else process.env.LEGAL_COOKIES = original;
   }
 });

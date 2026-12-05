@@ -1,3 +1,4 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   libraryDestination,
@@ -11,7 +12,7 @@ import { canPrefixSearch } from "../src/lib/server/search-query.ts";
 
 const url = (path: string) => new URL(path, "https://bookmarkable.test");
 
-Deno.test("main navigation keeps the active destination across filters and feed subpages", () => {
+test("main navigation keeps the active destination across filters and feed subpages", () => {
   const destination = (path: string) => libraryDestination(url(path));
   assert.equal(destination("/read-later?sort=oldest"), "queue");
   assert.equal(destination("/library?tag=news"), "library");
@@ -27,7 +28,7 @@ Deno.test("main navigation keeps the active destination across filters and feed 
   assert.equal(destination("/admin/inbox"), "more");
 });
 
-Deno.test("live search normalizes input the same way as a library request", () => {
+test("live search normalizes input the same way as a library request", () => {
   assert.equal(libraryQuery("  brook\0lyn  "), "brooklyn");
   assert.equal(libraryQuery("x".repeat(400)).length, 300);
   assert.equal(
@@ -40,7 +41,7 @@ Deno.test("live search normalizes input the same way as a library request", () =
   );
 });
 
-Deno.test("only plain search terms opt into partial-word matches", () => {
+test("only plain search terms opt into partial-word matches", () => {
   assert.equal(canPrefixSearch("oak tr"), true);
   assert.equal(canPrefixSearch("blåbær"), true);
   assert.equal(canPrefixSearch("oak OR birch"), false);
@@ -50,7 +51,7 @@ Deno.test("only plain search terms opt into partial-word matches", () => {
   assert.equal(canPrefixSearch(""), false);
 });
 
-Deno.test("filters survive return links and only apply where meaningful", () => {
+test("filters survive return links and only apply where meaningful", () => {
   const from =
     "/read-later?q=bl%C3%A5&tag=norsk&host=example.org&sort=oldest&page=2";
   assert.equal(libraryReturn(from), from);
@@ -62,14 +63,14 @@ Deno.test("filters survive return links and only apply where meaningful", () => 
   assert.equal(readLibraryFilters(url("/library?page=-1")).page, 1);
 });
 
-Deno.test("repeat tag query parameters keep combinations and remove duplicates", () => {
+test("repeat tag query parameters keep combinations and remove duplicates", () => {
   const from = "/library?tag=wood&tag=Norwegian&tag=wood";
   const filters = readLibraryFilters(url(from));
   assert.deepEqual(filters.tags, ["wood", "norwegian"]);
   assert.equal(libraryReturn(from), "/library?tag=wood&tag=norwegian");
 });
 
-Deno.test("the library has an explicit unfiltered URL and existing filtered links still work", () => {
+test("the library has an explicit unfiltered URL and existing filtered links still work", () => {
   assert.equal(libraryUrl(), "/library");
   assert.equal(libraryReturn("/"), "/library");
   assert.equal(libraryUrl({ view: "queue" }), "/read-later");
@@ -79,7 +80,7 @@ Deno.test("the library has an explicit unfiltered URL and existing filtered link
   );
 });
 
-Deno.test("the path determines the section regardless of obsolete view parameters", () => {
+test("the path determines the section regardless of obsolete view parameters", () => {
   const location = url("/starred?view=trash&tag=web");
   assert.equal(libraryDestination(location), "starred");
   assert.equal(readLibraryFilters(location).view, "starred");
@@ -87,7 +88,7 @@ Deno.test("the path determines the section regardless of obsolete view parameter
   assert.equal(readLibraryFilters(url("/?view=starred")).view, "library");
 });
 
-Deno.test("saved searches resolve old and new paths and reject unrelated destinations", () => {
+test("saved searches resolve old and new paths and reject unrelated destinations", () => {
   assert.equal(
     savedSearchPath("/?view=queue&tag=web&page=3"),
     "/read-later?tag=web",
