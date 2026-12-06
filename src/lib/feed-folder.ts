@@ -11,3 +11,14 @@ export function feedFolderName(value: FormDataEntryValue | null) {
     ? name
     : null;
 }
+
+export function matchesFeedSubscription(
+  feed: { title: string; url: string },
+  folder: string,
+  query: string,
+) {
+  const searchable = `${feed.title} ${feed.url} ${folder}`.toLowerCase();
+  return query.trim().toLowerCase().split(/\s+/u).every((term) =>
+    searchable.includes(term)
+  );
+}
