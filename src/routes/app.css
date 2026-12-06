@@ -795,6 +795,16 @@ textarea,
   font-size: 11px;
   line-height: 1;
 }
+.feed-reader-actions,
+.feed-reader-actions form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.feed-reader-actions form {
+  gap: 6px;
+}
 @media (max-width: 700px) {
   .feed-external-link:has(.feed-discussion-count) {
     position: relative;
@@ -805,6 +815,26 @@ textarea,
   .feed-external-link .feed-discussion-count {
     position: absolute;
     bottom: 2px;
+  }
+  .feed-reader-actions,
+  .feed-reader-actions form {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .feed-reader-actions .button {
+    flex: none;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .feed-reader-actions .button > span {
+    display: none;
+  }
+}
+@media (max-width: 342px) {
+  .feed-reader-actions,
+  .feed-reader-actions form {
+    gap: 4px;
   }
 }
 .unread-indicator {

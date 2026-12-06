@@ -277,7 +277,7 @@ function rememberPosition(
         <a class="button quiet" href={filtersUrl({ ...filters, status: "unread" }, 1, data.feed, data.folder, data.topic, false)}>Back to Feeds</a>
       {:else if data.subscriptions.length}
         <a class="button quiet" href={readingViewUrl}
-          data-sveltekit-preload-data="off"><Icon name="book" size={16} /> Reading view</a>
+          data-sveltekit-preload-data="false"><Icon name="book" size={16} /> Reading view</a>
       {/if}
       <ShortcutHelp actions={shortcuts} feedList />
       <details class="feed-menu" bind:this={feedMenu} use:dismissiblePopup>

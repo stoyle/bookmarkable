@@ -354,7 +354,7 @@ $effect(() => {
 
 {#snippet articleActions()}
   {@const stateLabel = data.item.read_at ? "Mark unread" : "Mark read"}
-<div class="utility-nav feed-reader-actions">
+<div class="feed-reader-actions">
       {#if fullArticle}
         <a class="button quiet" href={feedUrl} aria-label="Show feed text" title="Show feed text">
           <Icon name="rss" size={17} /><span>Show feed text</span>
@@ -442,11 +442,6 @@ $effect(() => {
 .feed-reader-actions {
   margin-top: 16px;
 }
-.feed-reader-actions form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .feed-reader-actions .button:not(.feed-external-link) > :global(svg) {
   display: none;
 }
@@ -454,28 +449,8 @@ $effect(() => {
   .feed-original-actions {
     padding-inline: 8px;
   }
-  .feed-reader-actions,
-  .feed-reader-actions form {
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-  .feed-reader-actions .button {
-    flex: none;
-    width: 44px;
-    min-height: 44px;
-    padding: 0;
-  }
-  .feed-reader-actions .button > span {
-    display: none;
-  }
   .feed-reader-actions .button:not(.feed-external-link) > :global(svg) {
     display: block;
-  }
-}
-@media (max-width: 342px) {
-  .feed-reader-actions,
-  .feed-reader-actions form {
-    gap: 4px;
   }
 }
 .feed-excerpt {

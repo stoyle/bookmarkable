@@ -299,17 +299,19 @@ let exit: HTMLAnchorElement;
 <svelte:window onwheel={scrollIntent} ontouchmove={scrollIntent}
   onpointerdown={pointerdown} onscroll={scrolled} onkeydown={keydown} />
 
-<nav class="reader-bar reading-bar" bind:this={bar}
-  aria-label="Feed reading navigation">
-  <a class="reader-back" href={data.back} bind:this={exit}
-    aria-keyshortcuts="Escape">
-    <Icon name="arrow-left" size={18} /> Back to Feeds
-  </a>
-  <div class="reading-progress">
-    <h1>Reading view</h1>
-    <p>{unread} of {total} unread</p>
-  </div>
-</nav>
+<div class="reader-chrome">
+  <nav class="reader-bar reading-bar" bind:this={bar}
+    aria-label="Feed reading navigation">
+    <a class="reader-back" href={data.back} bind:this={exit}
+      aria-label="Back to Feeds" aria-keyshortcuts="Escape">
+      <Icon name="arrow-left" size={18} /><span>Back to Feeds</span>
+    </a>
+    <div class="reading-progress">
+      <h1>Reading view</h1>
+      <p>{unread} of {total} unread</p>
+    </div>
+  </nav>
+</div>
 
 <main class="reader reading-stream">
   {#if progress.failed}
@@ -340,38 +342,40 @@ let exit: HTMLAnchorElement;
           {#if item.clipped || !item.text}
             <a class="button quiet continue-reading" href={itemUrl(item.id)}>Continue reading <Icon name="arrow-right" size={16} /></a>
           {/if}
-          <a class="button quiet" href={item.url} target="_blank" rel="noreferrer"
-            aria-label={`Open original: ${item.title}`}>
-            <Icon name="external" size={17} /> Open original
-          </a>
-          {#if item.discussionUrl}
-            <a class="button quiet" href={item.discussionUrl} target="_blank" rel="noreferrer"
-              aria-label={`${discussionLabel(item.discussionCount)}: ${item.title}`}>
-              <Icon name="discussion" size={17} /> Open discussion
-              {#if item.discussionCount !== null}
-                <small aria-hidden="true">{compactDiscussionCount.format(item.discussionCount)}</small>
-              {/if}
+          <div class="feed-reader-actions">
+            <a class="button quiet feed-external-link" href={item.url} target="_blank" rel="noreferrer"
+              aria-label={`Open original: ${item.title}`} title="Open original">
+              <Icon name="external" size={17} /><span>Open original</span>
             </a>
-          {/if}
-          {#if bookmark}
-            <a class="button quiet" href={readerUrl(bookmark.id, "/")}
-              aria-label={`${bookmarkLabels[bookmark.location]}: ${item.title}`}>
-              <Icon name={bookmark.location === "trash" ? "trash" : bookmark.location === "library" ? "bookmark" : "clock"} size={17} />
-              {bookmarkLabels[bookmark.location]}
-            </a>
-          {:else}
-            <form method="POST" action={`?/save&${data.context}`} use:enhance={saveBookmark}>
-              <input type="hidden" name="item" value={item.id}>
-              <button class="button quiet" name="destination" value="queue" disabled={savingBookmarks[item.id]}
-                aria-label={`Save to Read later: ${item.title}`}>
-                <Icon name="clock" size={17} /> Save to Read later
-              </button>
-              <button class="button quiet" name="destination" value="library" disabled={savingBookmarks[item.id]}
-                aria-label={`Add to Library: ${item.title}`}>
-                <Icon name="bookmark-plus" size={17} /> Add to Library
-              </button>
-            </form>
-          {/if}
+            {#if item.discussionUrl}
+              <a class="button quiet feed-external-link" href={item.discussionUrl} target="_blank" rel="noreferrer"
+                aria-label={`${discussionLabel(item.discussionCount)}: ${item.title}`} title={discussionLabel(item.discussionCount)}>
+                <Icon name="discussion" size={17} /><span>Open discussion</span>
+                {#if item.discussionCount !== null}
+                  <small class="feed-discussion-count" aria-hidden="true">{compactDiscussionCount.format(item.discussionCount)}</small>
+                {/if}
+              </a>
+            {/if}
+            {#if bookmark}
+              <a class="button quiet" href={readerUrl(bookmark.id, "/")}
+                aria-label={`${bookmarkLabels[bookmark.location]}: ${item.title}`} title={bookmarkLabels[bookmark.location]}>
+                <Icon name={bookmark.location === "trash" ? "trash" : bookmark.location === "library" ? "bookmark" : "clock"} size={17} />
+                <span>{bookmarkLabels[bookmark.location]}</span>
+              </a>
+            {:else}
+              <form method="POST" action={`?/save&${data.context}`} use:enhance={saveBookmark}>
+                <input type="hidden" name="item" value={item.id}>
+                <button class="button quiet" name="destination" value="queue" disabled={savingBookmarks[item.id]}
+                  aria-label={`Save to Read later: ${item.title}`} title="Save to Read later">
+                  <Icon name="clock" size={17} /><span>Save to Read later</span>
+                </button>
+                <button class="button quiet" name="destination" value="library" disabled={savingBookmarks[item.id]}
+                  aria-label={`Add to Library: ${item.title}`} title="Add to Library">
+                  <Icon name="bookmark-plus" size={17} /><span>Add to Library</span>
+                </button>
+              </form>
+            {/if}
+          </div>
         </footer>
       </article>
     {/each}
@@ -450,19 +454,35 @@ let exit: HTMLAnchorElement;
 .stream-text {
   white-space: pre-line;
 }
-footer,
-footer form {
+footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-footer {
   margin-top: 18px;
 }
 @media (max-width: 700px) {
-  footer .button {
+  .reading-progress {
+    justify-content: space-between;
+    padding-inline: 6px 8px;
+  }
+  .reading-bar h1 {
+    color: var(--ink);
+  }
+  .reading-progress p {
+    font-size: 13px;
+  }
+  .reading-item {
+    padding-block: 20px;
+  }
+  footer {
+    margin-top: 12px;
+  }
+  .continue-reading {
     min-height: 44px;
+    padding-inline: 0 8px;
+    border-color: transparent;
+    background: transparent;
   }
 }
 .stream-end {

@@ -38,6 +38,29 @@ test("mobile tabs reserve the same bottom clearance as the scrolling page", asyn
   );
 });
 
+test("the feed stream uses sticky reader chrome and compact phone actions", async () => {
+  const [page, css] = await Promise.all([
+    readFile(
+      new URL("../src/routes/feeds/reading/+page.svelte", import.meta.url),
+      "utf8",
+    ),
+    readFile(new URL("../src/routes/app.css", import.meta.url), "utf8"),
+  ]);
+  assert.match(
+    page,
+    /<div class="reader-chrome">\s*<nav class="reader-bar reading-bar"/,
+  );
+  assert.match(
+    css,
+    /\.reader-chrome\s*\{\s*display: block;\s*position: sticky/,
+  );
+  assert.match(page, /<footer>[\s\S]*<div class="feed-reader-actions">/);
+  assert.match(
+    css,
+    /\.feed-reader-actions \.button\s*\{[^}]*width: 44px;[^}]*min-height: 44px;/,
+  );
+});
+
 test("overlay entrances are limited to open controls and respect reduced motion", async () => {
   const css = await readFile(
     new URL("../src/routes/app.css", import.meta.url),
