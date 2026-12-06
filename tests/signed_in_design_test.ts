@@ -14,10 +14,17 @@ test("signed-in pages share heading typography and a phone size", async () => {
   assert.match(css, /--page-heading-size: clamp\(34px, 8.7vw, 46px\)/);
 });
 
-test("compact feed actions keep accessible names when their captions are hidden", async () => {
-  const feed = await readFile(
-    new URL("../src/routes/(library)/feeds/+page.svelte", import.meta.url),
-    "utf8",
+test("feed items share the library row and keep accessible names for their icon buttons", async () => {
+  const [feed, css] = await Promise.all([
+    readFile(
+      new URL("../src/routes/(library)/feeds/+page.svelte", import.meta.url),
+      "utf8",
+    ),
+    readFile(new URL("../src/routes/app.css", import.meta.url), "utf8"),
+  ]);
+  assert.match(
+    feed,
+    /class="bookmark-row feed-row"[\s\S]+class="bookmark-leading"[\s\S]+class="bookmark-content"[\s\S]+class="row-action"/,
   );
   assert.match(
     feed,
@@ -39,7 +46,10 @@ test("compact feed actions keep accessible names when their captions are hidden"
     feed,
     /href=\{item\.discussion_url\} target="_blank"[^>]*aria-label=\{`\$\{discussionLabel\(item\.discussion_count\)\}: \$\{item\.title\}`\}/,
   );
-  assert.match(feed, /\.feed-actions \.button \{\s*min-height: 44px/);
+  assert.match(
+    css,
+    /\.row-action \.icon-only\s*\{\s*width: 44px;\s*min-height: 44px;/,
+  );
 });
 
 test("the unsubscribe confirmation replaces its trigger and can be canceled", async () => {

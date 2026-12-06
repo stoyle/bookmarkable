@@ -47,7 +47,7 @@ export function listSwipe(list: HTMLUListElement, enabled: boolean) {
       (view.visualViewport?.scale ?? 1) !== 1 ||
       document.getSelection()?.isCollapsed === false ||
       target.closest(
-        "button, input, summary, details, .row-action, .feed-actions",
+        "button, input, summary, details, .row-action",
       )
     ) return;
     const row = target.closest<HTMLElement>(".swipe-item");

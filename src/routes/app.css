@@ -795,6 +795,13 @@ textarea,
   font-size: 11px;
   line-height: 1;
 }
+.feed-external-link.icon-only:has(.feed-discussion-count) {
+  flex-direction: column;
+  gap: 0;
+}
+.feed-external-link.icon-only .feed-discussion-count {
+  padding-block: 0;
+}
 .feed-reader-actions,
 .feed-reader-actions form {
   display: flex;
@@ -806,13 +813,13 @@ textarea,
   gap: 6px;
 }
 @media (max-width: 700px) {
-  .feed-external-link:has(.feed-discussion-count) {
+  .feed-external-link:not(.icon-only):has(.feed-discussion-count) {
     position: relative;
   }
-  .feed-external-link:has(.feed-discussion-count) > svg {
+  .feed-external-link:not(.icon-only):has(.feed-discussion-count) > svg {
     transform: translateY(-4px);
   }
-  .feed-external-link .feed-discussion-count {
+  .feed-external-link:not(.icon-only) .feed-discussion-count {
     position: absolute;
     bottom: 2px;
   }
