@@ -2533,7 +2533,7 @@ mark {
     }
   }
   #library-navigation {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding-block: 4px;
   }
   #library-navigation :is(a, button) {

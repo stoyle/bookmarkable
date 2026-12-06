@@ -7,7 +7,7 @@ import {
 function primaryTab(url: URL) {
   if (url.pathname === "/feeds") return "feeds";
   const view = libraryDestination(url);
-  if (view === "queue" || view === "library") return view;
+  if (view === "queue" || view === "library" || view === "starred") return view;
 }
 
 export function changesPrimaryTab(from?: URL, to?: URL) {

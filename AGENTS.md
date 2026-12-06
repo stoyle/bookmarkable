@@ -32,9 +32,9 @@ hosting it on the web.
 - Keep the library sidebar collapsible and remember its state. Provide keyboard
   navigation and a desktop shortcuts guide with a setting for single-key
   shortcuts. Use **D** to move the focused bookmark or open article to Trash.
-- On phones, put Read later, Feeds, and Library in the bottom tab bar. Put
-  secondary links in its dismissible More menu. Give bookmark titles two lines
-  and keep their actions accessible below the text.
+- On phones, put Read later, Feeds, Library, and Starred in the bottom tab bar.
+  Put secondary links in its dismissible More menu. Give bookmark titles two
+  lines and keep their actions accessible below the text.
 - Give the article a full-page reader with comfortable typography and a clear
   way back to the library or queue. Keep **Open original** and the reading-state
   action easy to reach. Let users clear items from the queue without opening

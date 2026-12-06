@@ -17,6 +17,10 @@ test("mobile tab positions match only the same list view", () => {
     { tab: "library", path: "/library" },
   );
   assert.deepEqual(
+    primaryTabPositionKey(url("/starred?q=article")),
+    { tab: "starred", path: "/starred?q=article" },
+  );
+  assert.deepEqual(
     primaryTabPositionKey(url("/feeds?topic=Tech&feed=id")),
     primaryTabPositionKey(url("/feeds?feed=id&topic=Tech")),
   );
@@ -40,7 +44,9 @@ test("only transitions between distinct primary tabs animate", () => {
     false,
   );
   assert.equal(changesPrimaryTab(url("/feeds"), url("/feeds/manage")), false);
-  assert.equal(changesPrimaryTab(url("/library"), url("/starred")), false);
+  assert.ok(changesPrimaryTab(url("/library"), url("/starred")));
+  assert.ok(changesPrimaryTab(url("/starred"), url("/read-later")));
+  assert.equal(changesPrimaryTab(url("/starred"), url("/trash")), false);
   assert.equal(changesPrimaryTab(url("/library"), url("/read/item")), false);
   assert.equal(changesPrimaryTab(undefined, url("/feeds")), false);
   assert.equal(

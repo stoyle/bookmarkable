@@ -206,10 +206,10 @@ function closeMenuOnEscape(event: KeyboardEvent) {
     <div class="sidebar-navigation">
       <nav id="library-navigation" aria-label="Main navigation" class="nav">
       {#each navigation as item (item.view)}
-        {@render destination(item, item.view === "trash" || item.view === "starred")}
+        {@render destination(item, item.view === "trash")}
       {/each}
       <button type="button" class="mobile-menu-toggle"
-        class:active={mobileMenuOpen || activeDestination === "trash" || activeDestination === "starred" || activeDestination === "more"}
+        class:active={mobileMenuOpen || activeDestination === "trash" || activeDestination === "more"}
         bind:this={mobileMenuToggle}
         aria-expanded={mobileMenuOpen} aria-controls="sidebar-secondary"
         onclick={toggleMobileMenu}>
@@ -221,7 +221,7 @@ function closeMenuOnEscape(event: KeyboardEvent) {
       <div id="sidebar-secondary" class="sidebar-secondary"
         class:mobile-open={mobileMenuOpen} bind:this={mobileMenu}>
     <nav class="nav sidebar-group mobile-library-secondary" aria-label="More library views">
-      {#each navigation.filter(({ view }) => view === "starred" || view === "trash") as item (item.view)}
+      {#each navigation.filter(({ view }) => view === "trash") as item (item.view)}
         {@render destination(item)}
       {/each}
     </nav>
