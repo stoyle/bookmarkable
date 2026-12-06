@@ -1,3 +1,4 @@
+import { loadSvelteClient, svelteClientUrl } from "./svelte-client.ts";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -14,17 +15,13 @@ test("iPhone capture saves automatically and closes after success", async () => 
     filename: "+page.svelte",
     generate: "client",
   });
-  const client = new URL(
-    "../../index-client.js",
-    import.meta.resolve("svelte/internal/client"),
-  );
   const code = js.code.replace(
     /^(import .*?)(["'])([^"']+)\2;/gm,
     (_, prefix: string, _quote: string, specifier: string) => {
       const resolved = specifier === "$app/navigation"
         ? "data:text/javascript,export const goto = (path) => history.replaceState(null, '', path)"
         : specifier === "svelte"
-        ? client.href
+        ? svelteClientUrl.href
         : import.meta.resolve(specifier);
       return `${prefix}${JSON.stringify(resolved)};`;
     },
@@ -68,7 +65,7 @@ test("iPhone capture saves automatically and closes after success", async () => 
     const { default: Capture } = await import(
       "data:text/javascript," + encodeURIComponent(code)
     );
-    const { mount, unmount } = await import(client.href);
+    const { mount, unmount } = await loadSvelteClient();
     const target = window.document.querySelector("main")!;
     const instance = mount(Capture, { target });
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));

@@ -83,6 +83,9 @@ function privateReaderBody(dom: JSDOM, html: string, sourceUrl?: string) {
     ALLOW_ARIA_ATTR: false,
     RETURN_DOM_FRAGMENT: true,
   });
+  const body = dom.window.document.createElement("div");
+  if (!fragment) return body;
+
   for (const link of fragment.querySelectorAll("a[href]")) {
     if (sourceUrl) {
       const href = absoluteUrl(link.getAttribute("href"), sourceUrl);
@@ -95,7 +98,6 @@ function privateReaderBody(dom: JSDOM, html: string, sourceUrl?: string) {
     link.setAttribute("rel", "noreferrer noopener");
     link.setAttribute("target", "_blank");
   }
-  const body = dom.window.document.createElement("div");
   body.append(fragment);
   return body;
 }
@@ -297,6 +299,8 @@ function extract(
       ALLOW_ARIA_ATTR: false,
       RETURN_DOM_FRAGMENT: true,
     });
+
+    if (!fragment) throw new Error("No article text was found.");
 
     for (const link of fragment.querySelectorAll("a[href]")) {
       const href = absoluteUrl(link.getAttribute("href"), url);

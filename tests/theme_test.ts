@@ -1,3 +1,4 @@
+import { loadSvelteClient, svelteClientUrl } from "./svelte-client.ts";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -61,10 +62,6 @@ test("Slate follows device appearance before the app loads", async () => {
 });
 
 test("theme previews revert on dismissal and persist only on apply", async () => {
-  const client = new URL(
-    "../../index-client.js",
-    import.meta.resolve("svelte/internal/client"),
-  );
   async function compileComponent(filename: string, icon?: string) {
     const url = new URL(`../src/lib/${filename}`, import.meta.url);
     const { js } = compile(await readFile(url, "utf8"), {
@@ -77,7 +74,7 @@ test("theme previews revert on dismissal and persist only on apply", async () =>
         const resolved = specifier === "./Icon.svelte"
           ? icon
           : specifier === "svelte"
-          ? client.href
+          ? svelteClientUrl.href
           : specifier.startsWith(".")
           ? new URL(specifier, url).href
           : import.meta.resolve(specifier);
@@ -94,6 +91,7 @@ test("theme previews revert on dismissal and persist only on apply", async () =>
   const globals = {
     window,
     document,
+    customElements: window.customElements,
     localStorage,
     Node: window.Node,
     Comment: window.Comment,
@@ -113,7 +111,7 @@ test("theme previews revert on dismissal and persist only on apply", async () =>
         await compileComponent("Icon.svelte"),
       )
     );
-    const { mount, flushSync, unmount } = await import(client.href);
+    const { mount, flushSync, unmount } = await loadSvelteClient();
     const instance = mount(Picker, { target: document.body });
     try {
       flushSync();

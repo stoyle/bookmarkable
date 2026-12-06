@@ -258,7 +258,7 @@ export function originalArticle(
     ],
   });
 
-  if (cleaned.nodeName !== "HTML") return null;
+  if (cleaned?.nodeName !== "HTML") return null;
   const snapshot = cleaned as HTMLElement;
   const head = snapshot.querySelector("head");
   if (!head) return null;

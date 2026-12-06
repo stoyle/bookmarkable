@@ -1,3 +1,4 @@
+import { loadSvelteClient } from "./svelte-client.ts";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -53,7 +54,7 @@ test("feed picker keeps a pre-hydration tap and exposes native filter links", as
     assert.equal(picker.open, true);
 
     const ClientPicker = await compilePicker("client");
-    const { flushSync, hydrate, unmount } = await import(client.href);
+    const { flushSync, hydrate, unmount } = await loadSvelteClient();
     const instance = hydrate(ClientPicker, { target, props, recover: false });
     try {
       flushSync();
@@ -99,11 +100,6 @@ test("feed picker keeps a pre-hydration tap and exposes native filter links", as
   });
 });
 
-const client = new URL(
-  "../../index-client.js",
-  import.meta.resolve("svelte/internal/client"),
-);
-
 async function withPickerDom(
   body: string,
   run: (window: JSDOM["window"]) => Promise<void>,
@@ -118,6 +114,7 @@ async function withPickerDom(
     const key of [
       "window",
       "document",
+      "customElements",
       "Node",
       "Comment",
       "Element",
@@ -153,7 +150,7 @@ test("bulk picker commits a label click even if focus leaves before activation",
       const form = document.querySelector("form")!;
       const outside = document.querySelector("button")!;
       const Picker = await compilePicker("client");
-      const { mount, flushSync, unmount } = await import(client.href);
+      const { mount, flushSync, unmount } = await loadSvelteClient();
       const choices: string[] = [];
       const instance = mount(Picker, {
         target: form,
