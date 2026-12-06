@@ -8,6 +8,7 @@ export interface StorageUsage {
   bytes: number;
 }
 
+// Construct feed rows explicitly so their size does not depend on the query plan.
 const storageTotals = `WITH live_bookmarks AS (
        SELECT * FROM bookmarks
        WHERE trashed_at IS NULL OR trashed_at > now() - interval '24 hours'
@@ -30,10 +31,10 @@ const storageTotals = `WITH live_bookmarks AS (
        FROM bookmark_highlights AS h JOIN live_bookmarks AS b ON b.id = h.bookmark_id
        GROUP BY b.owner_id
      ), feed_usage AS (
-       SELECT owner_id, count(*) AS feeds, sum(pg_column_size(f)) AS bytes
+       SELECT owner_id, count(*) AS feeds, sum(pg_column_size(ROW(f.*))) AS bytes
        FROM feed_subscriptions AS f GROUP BY owner_id
      ), feed_item_usage AS (
-       SELECT f.owner_id, sum(pg_column_size(i)) AS bytes
+       SELECT f.owner_id, sum(pg_column_size(ROW(i.*))) AS bytes
        FROM feed_items AS i JOIN feed_subscriptions AS f ON f.id = i.feed_id
        GROUP BY f.owner_id
      )`;
