@@ -4,7 +4,11 @@ FROM ghcr.io/amacneil/dbmate:2.38.1 AS dbmate
 
 FROM node AS dependencies
 WORKDIR /app
-RUN npm install --global --ignore-scripts pnpm@10.34.9
+# Install the native binary directly so pnpm's wrapper needs no install hooks.
+RUN pnpm_package="@pnpm/exe.linux-$(node -p process.arch)" \
+    && npm install --global --ignore-scripts "${pnpm_package}@12.26.0" \
+    && ln -s "$(npm root -g)/${pnpm_package}/pnpm" /usr/local/bin/pnpm \
+    && pnpm --version
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
