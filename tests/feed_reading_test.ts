@@ -5,6 +5,8 @@ import {
   readingExcerpt,
   readingScrollRange,
 } from "../src/lib/feed-reading.ts";
+import { get } from "svelte/store";
+import { readingProgress } from "../src/lib/feed-reading-progress.ts";
 import { feedReadingView } from "../src/lib/server/feed-reading-view.ts";
 
 test("reading previews keep short posts and break long posts at a paragraph", () => {
@@ -43,6 +45,48 @@ test("a scroll can pass several cards while the next card stays unread", () => {
     end: 3,
     read: false,
   });
+});
+
+test("reading progress tracks scroll reversals while a write is pending", async () => {
+  const item = { id: "first", read: false };
+  const second = { id: "second", read: true };
+  const writes: { ids: string[]; read: boolean }[] = [];
+  const first = Promise.withResolvers<string[]>();
+  const progress = readingProgress((ids, read) => {
+    writes.push({ ids, read });
+    return writes.length === 1 ? first.promise : Promise.resolve(ids);
+  });
+  progress.setRead([item, second], true);
+  assert.equal(get(progress).unreadChange, -1);
+  const saving = progress.save();
+  progress.setRead([item, second], false);
+  assert.equal(get(progress).unreadChange, 1);
+  first.resolve([item.id]);
+  await saving;
+  assert.deepEqual(writes, [
+    { ids: [item.id], read: true },
+    { ids: [item.id, second.id], read: false },
+  ]);
+  assert.deepEqual(get(progress), { unreadChange: 1, failed: false });
+});
+
+test("a failed write can be retried and a missing item reverts its pending count", async () => {
+  let attempts = 0;
+  const progress = readingProgress((ids) => {
+    if (++attempts === 1) return Promise.reject(new Error("Failed"));
+    return Promise.resolve(ids.slice(0, 1));
+  });
+  progress.setRead([{ id: "first", read: false }, {
+    id: "missing",
+    read: false,
+  }], true);
+  await progress.save();
+  assert.deepEqual(get(progress), { unreadChange: -2, failed: true });
+  await progress.save();
+  assert.equal(attempts, 1);
+  await progress.save(true);
+  assert.equal(attempts, 2);
+  assert.deepEqual(get(progress), { unreadChange: -1, failed: false });
 });
 
 test("a reading session keeps its feed filters and fixes the day at entry", () => {

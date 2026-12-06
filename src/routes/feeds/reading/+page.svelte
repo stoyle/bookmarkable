@@ -1,59 +1,11 @@
 <script module lang="ts">
-import { z } from "zod";
+import { readingProgress } from "#lib/feed-reading-progress.ts";
 import type { ReadingBatch, ReadingBookmark } from "#lib/feed-reading.ts";
-
-type ReadingItem = ReadingBatch["items"][number];
-
-const markedItems = z.array(z.uuid());
-
-class ReadingProgress {
-  pending = $state<Record<string, boolean>>({});
-  saved = $state<Record<string, boolean>>({});
-  failed = $state(false);
-  #saving = false;
-
-  read(item: ReadingItem) {
-    return this.pending[item.id] ?? this.saved[item.id] ?? item.read;
-  }
-
-  async save(retry = false) {
-    if (this.#saving || (this.failed && !retry)) return;
-    this.failed = false;
-    this.#saving = true;
-    try {
-      let entries = Object.entries(this.pending);
-      while (entries.length) {
-        const [, read] = entries[0];
-        const ids = entries.filter(([, state]) => state === read).slice(0, 30)
-          .map(([id]) => id);
-        const body = new URLSearchParams({ state: read ? "read" : "unread" });
-        for (const id of ids) body.append("item", id);
-        const response = await fetch("/feeds/reading/items", {
-          method: "POST",
-          body,
-          keepalive: true,
-        });
-        if (!response.ok) throw new Error("Couldn’t save reading status.");
-        for (const id of markedItems.parse(await response.json())) {
-          this.saved[id] = read;
-        }
-        for (const id of ids) {
-          if (this.pending[id] === read) delete this.pending[id];
-        }
-        entries = Object.entries(this.pending);
-      }
-    } catch {
-      this.failed = true;
-    } finally {
-      this.#saving = false;
-    }
-  }
-}
 
 let parked: {
   key: string;
   batches: ReadingBatch[];
-  progress: ReadingProgress;
+  progress: ReturnType<typeof readingProgress>;
   bookmarks: Record<string, ReadingBookmark | null>;
   failedImages: Record<string, boolean>;
   offset: number;
@@ -78,17 +30,14 @@ let savedOffset = restored?.offset;
 let batches = $state(restored?.batches ?? [untrack(() => data.batch)]);
 let items = $derived(batches.flatMap((batch) => batch.items));
 let next = $derived(batches.at(-1)?.next ?? null);
-const progress = restored?.progress ?? new ReadingProgress();
+const progress = restored?.progress ?? readingProgress();
 let bookmarks = $state<Record<string, ReadingBookmark | null>>(
   restored?.bookmarks ?? {},
 );
 let savingBookmarks = $state<Record<string, boolean>>({});
 let total = $derived(batches[0].total);
 let unread = $derived(
-  total - (batches[0].alreadyRead ?? 0) - items.reduce(
-    (change, item) => change + Number(progress.read(item)) - Number(item.read),
-    0,
-  ),
+  total - (batches[0].alreadyRead ?? 0) + $progress.unreadChange,
 );
 let failedImages = $state<Record<string, boolean>>(
   restored?.failedImages ?? {},
@@ -283,9 +232,7 @@ function scrolled() {
 
   const line = bar.getBoundingClientRect().bottom;
   const { start, end, read } = readingScrollRange(cards.children, line, delta);
-  for (const item of items.slice(start, end)) {
-    if (progress.read(item) !== read) progress.pending[item.id] = read;
-  }
+  progress.setRead(items.slice(start, end), read);
   void progress.save();
 }
 
@@ -314,7 +261,7 @@ let exit: HTMLAnchorElement;
 </div>
 
 <main class="reader reading-stream">
-  {#if progress.failed}
+  {#if $progress.failed}
     <div class="read-error" role="status">
       Reading status couldn’t be saved.
       <button type="button" class="button quiet" onclick={() => progress.save(true)}>Retry</button>
