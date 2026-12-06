@@ -145,9 +145,9 @@ hosting it on the web.
   `src/lib/server/public-url.ts`. Sanitize stored article HTML and keep original
   layouts in the sandbox with only the app’s nonced bridge. The `/updates` event
   stream uses Postgres `LISTEN`/`NOTIFY` and needs a session connection.
-- Use mise to pin project tools and provide the development tasks. On this Mac,
-  run local Postgres with Apple's `container` runtime. Treat installation of the
-  full container runtime as machine setup.
+- Use mise to pin project tools and provide the development tasks. Run local
+  Postgres with Podman. Treat installation of the container runtime as machine
+  setup.
 - Design `mise run dev` to start the local database, wait for it, apply
   migrations, and launch the app. `mise run down` should stop the project
   database and keep its data. `mise run reset` should recreate only the

@@ -15,11 +15,10 @@ copies are private to the account that saved them on that instance.
 
 Install [mise](https://mise.jdx.dev/). You can
 [supply your own PostgreSQL database](#database-and-runtime) on any platform.
-For automatic database setup on macOS, install
-[Apple's container runtime](https://github.com/apple/container/releases).
-Homebrew can also install the full runtime with `brew install container`. Run
-`container system start` once to set it up. If it needs a Linux kernel, run
-`container system kernel set --recommended`.
+For automatic database setup, install
+[Podman](https://podman.io/getting-started/installation). On macOS, install it
+with `brew install podman`, run `podman machine init` once, then run
+`podman machine start` before starting Bookmarkable.
 
 - `mise trust` enables this checkout's local tasks and development
   configuration.
@@ -268,10 +267,9 @@ that database and skips the local container. For a loopback-only development
 session, also set `BOOKMARKABLE_DEV_USER=owner`. The commands `mise run down`
 and `mise run reset` act on the project's local container and volume.
 
-If Postgres is ready inside the container but the published port resets
-connections, check **System Settings → Privacy & Security → Local Network** for
-`container-runtime-linux`. Apple documents this symptom in its
-[port-forwarding issue](https://github.com/apple/container/issues/2029).
+If you're switching from Apple Container, Podman creates its own Postgres
+volume. Keep the old volume until you've migrated any local data you want to
+keep.
 
 Use the Node.js and pnpm versions pinned in `mise.toml`. Review and commit
 `pnpm-lock.yaml` with dependency changes. New resolutions have a 24-hour minimum

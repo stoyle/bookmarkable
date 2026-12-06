@@ -6,19 +6,19 @@ fresh=bookmarkable_test_fresh_$$
 legacy=bookmarkable_test_legacy_$$
 
 ./scripts/db up-existing
-container exec "$container_name" createdb -U bookmarkable "$fresh"
+podman exec "$container_name" createdb -U bookmarkable "$fresh"
 cleanup() {
-  container exec "$container_name" dropdb -U bookmarkable --if-exists "$fresh"
+  podman exec "$container_name" dropdb -U bookmarkable --if-exists "$fresh"
   if [ "${legacy_created:-}" = yes ]; then
-    container exec "$container_name" dropdb -U bookmarkable "$legacy"
+    podman exec "$container_name" dropdb -U bookmarkable "$legacy"
   fi
 }
 trap cleanup EXIT
-container exec "$container_name" createdb -U bookmarkable "$legacy"
+podman exec "$container_name" createdb -U bookmarkable "$legacy"
 legacy_created=yes
 
 psql_in_container() {
-  container exec -i "$container_name" psql -X -v ON_ERROR_STOP=1 -At -U bookmarkable "$@"
+  podman exec -i "$container_name" psql -X -v ON_ERROR_STOP=1 -At -U bookmarkable "$@"
 }
 
 migrate_database() {
