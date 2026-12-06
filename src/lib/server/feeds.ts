@@ -5,6 +5,7 @@ import {
 } from "./feed-hide-rules.ts";
 import { listFeedFolders } from "./feed-folders.ts";
 import type { FeedStatus } from "../feed-view.ts";
+import { type ReadingBatch, readingExcerpt } from "../feed-reading.ts";
 import type { FeedDateRange } from "./feed-day.ts";
 import { bookmarkDigest } from "./bookmarks.ts";
 import { requestSlots } from "./request-slots.ts";
@@ -307,11 +308,15 @@ export async function findFeedIconUrl(id: string) {
 }
 
 export async function markFeedItem(id: string, read: boolean) {
-  return (await libraryQuery<Pick<Item, "url">>(
+  return (await markFeedItems([id], read))[0];
+}
+
+export async function markFeedItems(ids: string[], read: boolean) {
+  return (await libraryQuery<Pick<Item, "id" | "url">>(
     `UPDATE feed_items SET read_at = CASE WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END
-     WHERE id = $1 RETURNING url`,
-    [id, read],
-  )).rows[0];
+     WHERE id = ANY($1::uuid[]) RETURNING id, url`,
+    [ids, read],
+  )).rows;
 }
 
 export async function feedUnreadCount(
@@ -689,6 +694,32 @@ interface ReadingItem extends Item {
 const readingSessionsForOwner =
   "FROM feed_reading_sessions WHERE owner_id = library_user_id()";
 
+function feedReadingFilters(
+  feed: string | null,
+  day: FeedDateRange | undefined,
+  folder: string | null,
+  status: FeedStatus,
+  topic: string | null,
+) {
+  return [
+    feed,
+    day?.start ?? null,
+    day?.end ?? null,
+    folder,
+    status,
+    feed ? topic : null,
+  ];
+}
+
+function feedReadingSessionKey(
+  filters: ReturnType<typeof feedReadingFilters>,
+  listedAt: Date,
+  anchor: string | null,
+  hidden: boolean,
+) {
+  return bookmarkDigest(JSON.stringify([...filters, listedAt, anchor, hidden]));
+}
+
 async function ensureFeedReadingSession(
   scope: Buffer,
   filters: unknown[],
@@ -731,6 +762,81 @@ async function ensureFeedReadingSession(
   });
 }
 
+export const feedReadingBatchSize = 12;
+
+export async function feedReadingBatch(
+  { feed, day, folder, topic, listedAt }: {
+    feed: string | null;
+    day?: FeedDateRange;
+    folder: string | null;
+    topic: string | null;
+    listedAt: Date;
+  },
+  offset: number,
+  showImages: boolean,
+) {
+  const filters = feedReadingFilters(feed, day, folder, "unread", topic);
+  const scope = feedReadingSessionKey(filters, listedAt, null, false);
+  const loadBatch = () =>
+    libraryQuery<{
+      total: number;
+      already_read: number | null;
+      items: Omit<ReadingBatch["items"][number], "clipped">[];
+    }>(
+      `WITH ${activeFeedHideRules}, snapshot AS MATERIALIZED (
+         SELECT items, items[$2::int + 1:$2::int + $3::int] AS batch, cardinality(items) AS total
+         ${readingSessionsForOwner} AND scope = $1
+       )
+       SELECT total,
+         CASE WHEN $2::int = 0 THEN (
+           SELECT count(*)::int FROM feed_items
+           WHERE id = ANY(snapshot.items) AND read_at IS NOT NULL
+         ) END AS already_read,
+         coalesce((
+         SELECT json_agg(item.data ORDER BY entry.ordinal)
+         FROM unnest(snapshot.batch) WITH ORDINALITY AS entry(id, ordinal)
+         JOIN feed_items i ON i.id = entry.id
+         JOIN feed_subscriptions f ON f.id = i.feed_id
+         LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
+           AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
+         CROSS JOIN LATERAL (SELECT json_build_object(
+           'id', i.id, 'title', i.title, 'url', i.url,
+           'discussionUrl', i.discussion_url, 'discussionCount', i.discussion_count,
+           'bookmark', CASE WHEN b.id IS NOT NULL THEN json_build_object(
+             'id', b.id, 'location', CASE WHEN b.trashed_at IS NOT NULL THEN 'trash'
+               WHEN b.read_at IS NOT NULL THEN 'library' ELSE 'queue' END
+           ) END,
+           'source', coalesce(nullif(f.title, ''), split_part(f.url, '/', 3)),
+           'byline', i.byline, 'text', coalesce(nullif(i.reader_text, ''), i.summary),
+           'displayedAt', coalesce(i.published_at, i.discovered_at),
+           'read', i.read_at IS NOT NULL,
+           'thumbnail', CASE WHEN $4::boolean AND i.thumbnail_url IS NOT NULL
+             THEN '/feeds/thumbnail/' || i.id || '?v=' || md5(i.thumbnail_url) END
+         ) AS data) item
+         WHERE NOT ${feedItemHidden("i", "f")}
+       ), '[]'::json) AS items
+       FROM snapshot`,
+      [scope, offset, feedReadingBatchSize, showImages],
+    ).then(({ rows }) => rows[0]);
+
+  let batch = await loadBatch();
+  if (!batch) {
+    await ensureFeedReadingSession(scope, filters, listedAt, null, false);
+    batch = await loadBatch();
+  }
+  if (!batch) throw new Error("Feed reading session is unavailable.");
+  const next = offset + feedReadingBatchSize;
+  return {
+    items: batch.items.map(({ text, ...item }) => ({
+      ...item,
+      ...readingExcerpt(text),
+    })),
+    next: next < batch.total ? next : null,
+    total: batch.total,
+    alreadyRead: batch.already_read,
+  };
+}
+
 export async function feedReadingItem(
   id: string,
   feed: string | null,
@@ -742,16 +848,9 @@ export async function feedReadingItem(
   listAnchor: string | null = null,
   hidden = false,
 ) {
-  const filters = [
-    feed,
-    day?.start ?? null,
-    day?.end ?? null,
-    folder,
-    status,
-    feed ? topic : null,
-  ];
+  const filters = feedReadingFilters(feed, day, folder, status, topic);
   const scope = listedAt
-    ? bookmarkDigest(JSON.stringify([...filters, listedAt, listAnchor, hidden]))
+    ? feedReadingSessionKey(filters, listedAt, listAnchor, hidden)
     : null;
   // Resolve the adjacent ID before searching feed_items. Evaluating an array
   // subscript inside the item scan can decompress the snapshot for every row.

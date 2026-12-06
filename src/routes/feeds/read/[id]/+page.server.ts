@@ -68,11 +68,16 @@ export const load: PageServerLoad = async (
   if (Number.isSafeInteger(page) && page > 1 && page <= 1000) {
     context.set("page", String(page));
   }
-  const back = context.size ? `/feeds?${context}` : "/feeds";
+  const reading = bookmarkId.safeParse(url.searchParams.get("reading")).data;
+  const backToFeeds = context.size ? `/feeds?${context}` : "/feeds";
   const position = item.list_position && item.list_total
     ? { index: item.list_position, total: item.list_total }
     : null;
   context.set("listAt", String(timestamp));
+  const back = reading
+    ? `/feeds/reading?${context}#item-${reading}`
+    : backToFeeds;
+  if (reading) context.set("reading", reading);
   if (anchor) context.set("listAnchor", anchor);
   const assetMode = feedReaderAssets(url, cookies);
   const style = layoutForReaderMode(assetMode);
@@ -85,6 +90,7 @@ export const load: PageServerLoad = async (
     position,
     timeZone: day?.zone,
     back,
+    reading: Boolean(reading),
     context: context.size ? `?${context}` : "",
     assetMode,
     style,

@@ -1,0 +1,485 @@
+<script module lang="ts">
+import { z } from "zod";
+import type { ReadingBatch, ReadingBookmark } from "#lib/feed-reading.ts";
+
+type ReadingItem = ReadingBatch["items"][number];
+
+const markedItems = z.array(z.uuid());
+
+class ReadingProgress {
+  pending = $state<Record<string, boolean>>({});
+  saved = $state<Record<string, boolean>>({});
+  failed = $state(false);
+  #saving = false;
+
+  read(item: ReadingItem) {
+    return this.pending[item.id] ?? this.saved[item.id] ?? item.read;
+  }
+
+  async save(retry = false) {
+    if (this.#saving || (this.failed && !retry)) return;
+    this.failed = false;
+    this.#saving = true;
+    try {
+      let entries = Object.entries(this.pending);
+      while (entries.length) {
+        const [, read] = entries[0];
+        const ids = entries.filter(([, state]) => state === read).slice(0, 30)
+          .map(([id]) => id);
+        const body = new URLSearchParams({ state: read ? "read" : "unread" });
+        for (const id of ids) body.append("item", id);
+        const response = await fetch("/feeds/reading/items", {
+          method: "POST",
+          body,
+          keepalive: true,
+        });
+        if (!response.ok) throw new Error("Couldn’t save reading status.");
+        for (const id of markedItems.parse(await response.json())) {
+          this.saved[id] = read;
+        }
+        for (const id of ids) {
+          if (this.pending[id] === read) delete this.pending[id];
+        }
+        entries = Object.entries(this.pending);
+      }
+    } catch {
+      this.failed = true;
+    } finally {
+      this.#saving = false;
+    }
+  }
+}
+
+let parked: {
+  key: string;
+  batches: ReadingBatch[];
+  progress: ReadingProgress;
+  bookmarks: Record<string, ReadingBookmark | null>;
+  failedImages: Record<string, boolean>;
+  offset: number;
+} | undefined;
+</script>
+
+<script lang="ts">
+import { afterNavigate, beforeNavigate } from "$app/navigation";
+import { enhance, type SubmitFunction } from "$app/forms";
+import { tick, untrack } from "svelte";
+import { readingBatch, readingScrollRange } from "#lib/feed-reading.ts";
+import { compactDiscussionCount, discussionLabel } from "#lib/feed-view.ts";
+import Icon from "#lib/Icon.svelte";
+import ListActionFeedback from "#lib/ListActionFeedback.svelte";
+import { readerUrl } from "#lib/library-url.ts";
+import type { PageProps } from "./$types";
+
+let { data, form }: PageProps = $props();
+let key = $derived(`${data.accountId}:${data.context}`);
+const restored = untrack(() => parked?.key === key ? parked : undefined);
+let savedOffset = restored?.offset;
+let batches = $state(restored?.batches ?? [untrack(() => data.batch)]);
+let items = $derived(batches.flatMap((batch) => batch.items));
+let next = $derived(batches.at(-1)?.next ?? null);
+const progress = restored?.progress ?? new ReadingProgress();
+let bookmarks = $state<Record<string, ReadingBookmark | null>>(
+  restored?.bookmarks ?? {},
+);
+let savingBookmarks = $state<Record<string, boolean>>({});
+let total = $derived(batches[0].total);
+let unread = $derived(
+  total - (batches[0].alreadyRead ?? 0) - items.reduce(
+    (change, item) => change + Number(progress.read(item)) - Number(item.read),
+    0,
+  ),
+);
+let failedImages = $state<Record<string, boolean>>(
+  restored?.failedImages ?? {},
+);
+let loading = $state<Promise<void>>();
+let loadFailed = $state(false);
+let bar: HTMLElement;
+let cards: HTMLDivElement;
+let sentinel = $state<HTMLButtonElement>();
+let active = false;
+let navigation = 0;
+let previousScroll = 0;
+let scrollIntentUntil = 0;
+let date = $derived(
+  new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeZone: data.timeZone,
+  }),
+);
+let batchUrl = $derived(`/feeds/reading/items?${data.context}`);
+
+function itemUrl(id: string) {
+  return `/feeds/read/${id}?${data.context}&reading=${id}`;
+}
+
+async function fetchBatch(offset: number) {
+  const response = await fetch(`${batchUrl}&offset=${offset}`);
+  if (!response.ok) throw new Error("Couldn’t load feed items.");
+  return readingBatch.parse(await response.json());
+}
+
+function loadMore() {
+  if (next === null) return;
+  return loading ??= appendBatches(next);
+}
+
+async function appendBatches(offset: number) {
+  loadFailed = false;
+  try {
+    // A snapshot page can be empty if its entries were hidden or expired.
+    while (true) {
+      const batch = await fetchBatch(offset);
+      batches.push(batch);
+      if (batch.items.length || batch.next === null) break;
+      offset = batch.next;
+    }
+  } catch {
+    loadFailed = true;
+  } finally {
+    loading = undefined;
+  }
+}
+
+$effect(() => {
+  if (!sentinel || loading || loadFailed) return;
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) void loadMore();
+  }, { rootMargin: "700px 0px" });
+  observer.observe(sentinel);
+  return () => observer.disconnect();
+});
+
+async function refreshBookmarks(
+  index: number,
+  ids: (string | null | undefined)[],
+) {
+  try {
+    const batch = await fetchBatch(index ? batches[index - 1].next ?? 0 : 0);
+    for (const item of batch.items) {
+      if (ids.includes(item.id)) bookmarks[item.id] = item.bookmark;
+    }
+  } catch {
+    // The saved bookmark is visible in the library even if this refresh fails.
+  }
+}
+
+const saveBookmark: SubmitFunction = ({ formData, cancel }) => {
+  const id = formData.get("item");
+  if (typeof id !== "string" || savingBookmarks[id]) return cancel();
+  savingBookmarks[id] = true;
+  return async ({ result, update }) => {
+    try {
+      await update({ invalidateAll: false });
+      if (result.type === "success") {
+        const index = batches.findIndex((batch) =>
+          batch.items.some((item) => item.id === id)
+        );
+        if (index >= 0) await refreshBookmarks(index, [id]);
+      }
+    } finally {
+      delete savingBookmarks[id];
+    }
+  };
+};
+
+const bookmarkLabels = {
+  queue: "In Read later",
+  library: "In Library",
+  trash: "In Trash",
+} as const;
+
+beforeNavigate(({ to }) => {
+  navigation++;
+  active = false;
+  const path = to?.url.pathname;
+  if (!path?.startsWith("/feeds/read/") && !path?.startsWith("/read/")) return;
+  parked = {
+    key,
+    batches: [...batches],
+    bookmarks,
+    failedImages,
+    progress,
+    offset: window.scrollY,
+  };
+});
+
+afterNavigate(async ({ from, to }) => {
+  if (!to) return;
+  const current = navigation;
+  let anchor = to.url.hash
+    ? document.getElementById(to.url.hash.slice(1))
+    : null;
+  if (savedOffset !== undefined) {
+    await tick();
+    if (current !== navigation) return;
+    window.scrollTo({ top: savedOffset, behavior: "instant" });
+    savedOffset = undefined;
+    const ids = [
+      from?.url.searchParams.get("reading"),
+      from?.url.pathname.split("/").at(-1),
+    ];
+    batches.forEach((batch, index) => {
+      if (batch.items.some(({ id }) => ids.includes(id))) {
+        void refreshBookmarks(index, ids);
+      }
+    });
+  } else if (to.url.hash.startsWith("#item-")) {
+    while (!anchor && next !== null && !loadFailed) {
+      await loadMore();
+      await tick();
+      if (current !== navigation) return;
+      anchor = document.getElementById(to.url.hash.slice(1));
+    }
+    anchor?.scrollIntoView();
+  }
+  previousScroll = window.scrollY;
+  scrollIntentUntil = 0;
+  active = true;
+});
+
+function scrollIntent(event: Event) {
+  if (!event.isTrusted || !active) return;
+  const target = event.target;
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.closest("input, textarea, dialog"))
+  ) return;
+  scrollIntentUntil = performance.now() + 1800;
+}
+
+function pointerdown(event: PointerEvent) {
+  if (event.target === document.documentElement) scrollIntent(event);
+}
+
+function keydown(event: KeyboardEvent) {
+  if (
+    event.key === "Escape" && !event.defaultPrevented &&
+    !document.querySelector("dialog[open]")
+  ) {
+    exit?.click();
+    return;
+  }
+  if (event.defaultPrevented || event.isComposing) return;
+  if (event.key === " " && event.target instanceof HTMLButtonElement) return;
+  if (
+    ["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(
+      event.key,
+    )
+  ) {
+    scrollIntent(event);
+  }
+}
+
+function scrolled() {
+  const current = window.scrollY;
+  const delta = current - previousScroll;
+  previousScroll = current;
+  if (
+    !active || !cards || !bar || delta === 0 || document.hidden ||
+    performance.now() > scrollIntentUntil
+  ) return;
+
+  const line = bar.getBoundingClientRect().bottom;
+  const { start, end, read } = readingScrollRange(cards.children, line, delta);
+  for (const item of items.slice(start, end)) {
+    if (progress.read(item) !== read) progress.pending[item.id] = read;
+  }
+  void progress.save();
+}
+
+let exit: HTMLAnchorElement;
+</script>
+
+<svelte:head>
+  <title>Reading view · Bookmarkable</title>
+</svelte:head>
+
+<svelte:window onwheel={scrollIntent} ontouchmove={scrollIntent}
+  onpointerdown={pointerdown} onscroll={scrolled} onkeydown={keydown} />
+
+<nav class="reader-bar reading-bar" bind:this={bar}
+  aria-label="Feed reading navigation">
+  <a class="reader-back" href={data.back} bind:this={exit}
+    aria-keyshortcuts="Escape">
+    <Icon name="arrow-left" size={18} /> Back to Feeds
+  </a>
+  <div class="reading-progress">
+    <h1>Reading view</h1>
+    <p>{unread} of {total} unread</p>
+  </div>
+</nav>
+
+<main class="reader reading-stream">
+  {#if progress.failed}
+    <div class="read-error" role="status">
+      Reading status couldn’t be saved.
+      <button type="button" class="button quiet" onclick={() => progress.save(true)}>Retry</button>
+    </div>
+  {/if}
+  <div bind:this={cards}>
+    {#each items as item (item.id)}
+      {@const bookmark = item.id in bookmarks ? bookmarks[item.id] : item.bookmark}
+      <article id={`item-${item.id}`} class="reading-item">
+        <header>
+          <p class="bookmark-meta">
+            <span>{item.source}</span>
+            <span aria-hidden="true">·</span>
+            <time datetime={item.displayedAt}>{date.format(new Date(item.displayedAt))}</time>
+          </p>
+          <h2><a href={itemUrl(item.id)}>{item.title}</a></h2>
+          {#if item.byline}<p class="bookmark-meta">{item.byline}</p>{/if}
+        </header>
+        {#if item.thumbnail && !failedImages[item.id]}
+          <img class="reading-image" src={item.thumbnail} alt="" loading="lazy" decoding="async"
+            onerror={() => { failedImages[item.id] = true; }} />
+        {/if}
+        {#if item.text}<div class="article-body stream-text">{item.text}</div>{/if}
+        <footer>
+          {#if item.clipped || !item.text}
+            <a class="button quiet continue-reading" href={itemUrl(item.id)}>Continue reading <Icon name="arrow-right" size={16} /></a>
+          {/if}
+          <a class="button quiet" href={item.url} target="_blank" rel="noreferrer"
+            aria-label={`Open original: ${item.title}`}>
+            <Icon name="external" size={17} /> Open original
+          </a>
+          {#if item.discussionUrl}
+            <a class="button quiet" href={item.discussionUrl} target="_blank" rel="noreferrer"
+              aria-label={`${discussionLabel(item.discussionCount)}: ${item.title}`}>
+              <Icon name="discussion" size={17} /> Open discussion
+              {#if item.discussionCount !== null}
+                <small aria-hidden="true">{compactDiscussionCount.format(item.discussionCount)}</small>
+              {/if}
+            </a>
+          {/if}
+          {#if bookmark}
+            <a class="button quiet" href={readerUrl(bookmark.id, "/")}
+              aria-label={`${bookmarkLabels[bookmark.location]}: ${item.title}`}>
+              <Icon name={bookmark.location === "trash" ? "trash" : bookmark.location === "library" ? "bookmark" : "clock"} size={17} />
+              {bookmarkLabels[bookmark.location]}
+            </a>
+          {:else}
+            <form method="POST" action={`?/save&${data.context}`} use:enhance={saveBookmark}>
+              <input type="hidden" name="item" value={item.id}>
+              <button class="button quiet" name="destination" value="queue" disabled={savingBookmarks[item.id]}
+                aria-label={`Save to Read later: ${item.title}`}>
+                <Icon name="clock" size={17} /> Save to Read later
+              </button>
+              <button class="button quiet" name="destination" value="library" disabled={savingBookmarks[item.id]}
+                aria-label={`Add to Library: ${item.title}`}>
+                <Icon name="bookmark-plus" size={17} /> Add to Library
+              </button>
+            </form>
+          {/if}
+        </footer>
+      </article>
+    {/each}
+  </div>
+  {#if next !== null}
+    <div class="stream-end">
+      <button type="button" class="button quiet" bind:this={sentinel} disabled={Boolean(loading)} onclick={loadMore}>
+        {loading ? "Loading…" : loadFailed ? "Couldn’t load more. Retry" : "Load more"}
+      </button>
+    </div>
+  {:else if items.length}
+    <div class="stream-end end-of-queue"><p>End of this reading queue.</p></div>
+  {:else}
+    <div class="stream-end"><p>No unread feed items in this view.</p></div>
+  {/if}
+</main>
+<ListActionFeedback result={form} />
+
+<style>
+.reading-bar {
+  min-height: 48px;
+}
+.reading-progress {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: baseline;
+  gap: 2px 14px;
+  text-align: end;
+}
+.reading-progress p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.reading-bar h1 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+.reading-stream {
+  padding-block-start: clamp(24px, 5vw, 56px);
+}
+.reading-item {
+  scroll-margin-top: 64px;
+  padding-block: clamp(24px, 5vw, 48px);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.reading-item:first-child {
+  padding-block-start: 0;
+}
+.reading-item header {
+  margin-bottom: 20px;
+}
+.reading-item h2 {
+  font: 400 clamp(30px, 6vw, 44px)/1.08 var(--serif);
+  margin: 8px 0;
+}
+.reading-item h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.reading-item h2 a:hover {
+  text-decoration: underline;
+}
+.reading-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: contain;
+  margin-block-end: 20px;
+}
+.stream-text {
+  white-space: pre-line;
+}
+footer,
+footer form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+footer {
+  margin-top: 18px;
+}
+@media (max-width: 700px) {
+  footer .button {
+    min-height: 44px;
+  }
+}
+.stream-end {
+  padding-block: 28px;
+  text-align: center;
+  color: var(--muted);
+}
+.end-of-queue {
+  min-height: 100svh;
+}
+.read-error {
+  position: fixed;
+  z-index: 5;
+  inset: auto 12px max(12px, env(safe-area-inset-bottom)) auto;
+  padding: 8px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+</style>

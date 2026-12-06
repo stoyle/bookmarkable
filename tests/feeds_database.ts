@@ -24,12 +24,14 @@ import { exportFeedOpml } from "../src/lib/server/feed-opml-export.ts";
 import { feedDay } from "../src/lib/server/feed-day.ts";
 import {
   feedInbox,
+  feedReadingBatch,
   feedReadingItem,
   feedUnreadCount,
   findFeedIconUrl,
   findFeedThumbnailUrl,
   markAllFeedItemsRead,
   markFeedItem,
+  markFeedItems,
   refreshDueFeeds,
   refreshOverdueFeeds,
   subscribeToFeed,
@@ -135,6 +137,22 @@ try {
     assert.equal((await feedReadingItem(newer.id, id))?.next_id, older.id);
     assert.equal((await feedReadingItem(older.id, id))?.previous_id, newer.id);
     const listedAt = new Date(Date.now() + 1000);
+    const scope = { feed: id, folder: null, topic: null, listedAt };
+    const reading = await feedReadingBatch(scope, 0, true);
+    assert.deepEqual(reading.items.map(({ id }) => id), [newer.id, older.id]);
+    assert.equal(reading.next, null);
+    const story = reading.items.find((item) => item.url === article);
+    assert.match(story?.thumbnail ?? "", /^\/feeds\/thumbnail\//);
+    assert.equal(story?.text, "Full feed entry 1.");
+    assert.equal(reading.total, 2);
+    assert.equal(reading.alreadyRead, 0);
+    assert.deepEqual(
+      await withLibrary(
+        ownerId,
+        () => markFeedItems([newer.id, older.id], true),
+      ),
+      [],
+    );
     const initialPosition = await feedReadingItem(
       newer.id,
       id,
@@ -163,6 +181,24 @@ try {
     assert.equal(nextPosition?.list_position, 2);
     assert.equal(nextPosition?.list_total, 2);
     assert.equal(nextPosition?.previous_id, newer.id);
+    const resumed = await feedReadingBatch(scope, 0, false);
+    assert.equal(resumed.alreadyRead, 1);
+    assert.deepEqual(
+      resumed.items.map(({ id, read, thumbnail }) => [id, read, thumbnail]),
+      [
+        [newer.id, true, null],
+        [older.id, false, null],
+      ],
+    );
+    assert.deepEqual(
+      (await markFeedItems([older.id], true)).map(({ id }) => id),
+      [
+        older.id,
+      ],
+    );
+    assert.equal((await feedReadingBatch(scope, 0, false)).alreadyRead, 2);
+    await markFeedItems([older.id], false);
+    assert.equal((await feedReadingBatch(scope, 0, false)).alreadyRead, 1);
     const openedAfterRead = new Date(listedAt.getTime() + 2000);
     const anchoredOlderItem = await feedReadingItem(
       older.id,

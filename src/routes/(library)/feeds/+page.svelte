@@ -187,6 +187,11 @@ function feedReaderUrl(id: string) {
   return `/feeds/read/${id}?${query}`;
 }
 
+let readingViewUrl = $derived.by(() => {
+  const query = parameters({ ...filters, status: "unread" }, 1);
+  return query ? `/feeds/reading?${query}` : "/feeds/reading";
+});
+
 function moveItem(step: 1 | -1) {
   const active = document.activeElement;
   const links = items?.querySelectorAll<HTMLAnchorElement>(".feed-open");
@@ -270,6 +275,9 @@ function rememberPosition(
     <div class="utility-nav feed-title-actions">
       {#if data.hidden}
         <a class="button quiet" href={filtersUrl({ ...filters, status: "unread" }, 1, data.feed, data.folder, data.topic, false)}>Back to Feeds</a>
+      {:else if data.subscriptions.length}
+        <a class="button quiet" href={readingViewUrl}
+          data-sveltekit-preload-data="off"><Icon name="book" size={16} /> Reading view</a>
       {/if}
       <ShortcutHelp actions={shortcuts} feedList />
       <details class="feed-menu" bind:this={feedMenu} use:dismissiblePopup>

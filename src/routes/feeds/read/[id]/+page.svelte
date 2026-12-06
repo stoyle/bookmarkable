@@ -74,7 +74,7 @@ animateReaderNeighbors(() =>
 );
 let originalLink: HTMLAnchorElement | undefined;
 let loadArticleLink = $state<HTMLAnchorElement>();
-let stateButton: HTMLButtonElement | undefined;
+let stateButton = $state<HTMLButtonElement>();
 let saveForLater = $state<HTMLButtonElement>();
 let addToLibrary = $state<HTMLButtonElement>();
 let saving = $state(false);
@@ -203,7 +203,7 @@ $effect(() => {
   const id = itemId;
   const assets = mode;
   retry;
-  const continuing = resume || untrack(() => openedItem === id);
+  const continuing = data.reading || resume || untrack(() => openedItem === id);
   if (continuing) openedItem = id;
   const layout = fullArticle ? style : "feed";
   const query = new URLSearchParams({
@@ -247,8 +247,9 @@ $effect(() => {
 <div class="reader-chrome" use:mobileReaderToolbar={originalLayout ? frame : undefined}>
 <nav class="reader-bar" aria-label="Feed reader navigation">
   <a class="reader-back" href={data.back} bind:this={backLink}
-    data-sveltekit-reload aria-label="Back to Feeds" aria-keyshortcuts="Escape">
-    <Icon name="arrow-left" size={18} /><span>Back to Feeds</span>
+    data-sveltekit-reload={!data.reading} aria-keyshortcuts="Escape"
+    aria-label={data.reading ? "Back to Reading view" : "Back to Feeds"}>
+    <Icon name="arrow-left" size={18} /><span>{data.reading ? "Back to Reading view" : "Back to Feeds"}</span>
   </a>
   <div class="reader-actions">
     <ReaderAssetsPicker action={assetAction} {mode}
@@ -401,12 +402,14 @@ $effect(() => {
           </button>
         </form>
       {/if}
-      <form method="POST" action={`?/mark${actionContext}`} use:enhance>
-        <input type="hidden" name="item" value={data.item.id}>
-        <button class="button quiet" name="state" value={data.item.read_at ? "unread" : "read"} disabled={!article && openedItem !== itemId} bind:this={stateButton} aria-keyshortcuts="M" aria-label={stateLabel} title={stateLabel}>
-          <Icon name={data.item.read_at ? "select" : "check"} size={17} /><span>{stateLabel}</span>
-        </button>
-      </form>
+      {#if !data.reading}
+        <form method="POST" action={`?/mark${actionContext}`} use:enhance>
+          <input type="hidden" name="item" value={data.item.id}>
+          <button class="button quiet" name="state" value={data.item.read_at ? "unread" : "read"} disabled={!article && openedItem !== itemId} bind:this={stateButton} aria-keyshortcuts="M" aria-label={stateLabel} title={stateLabel}>
+            <Icon name={data.item.read_at ? "select" : "check"} size={17} /><span>{stateLabel}</span>
+          </button>
+        </form>
+      {/if}
     </div>
 {/snippet}
 
