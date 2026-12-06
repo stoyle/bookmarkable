@@ -285,6 +285,7 @@ function rememberPosition(
         <div class="feed-menu-panel">
           <button type="button" class="button quiet" aria-expanded={adding} aria-controls="feed-subscribe"
             onclick={toggleSetup}><Icon name="plus" size={16} /> Add feed</button>
+          <a class="button quiet" href="/feeds/popular"><Icon name="rss" size={16} /> Popular feeds</a>
           <a class="button quiet" href="/feeds/manage">Manage feeds</a>
           <a class="button quiet" href="/feeds/rules?new=1">Create hide rule</a>
           <a class="button quiet" href="/feeds/rules">Manage hide rules</a>
@@ -328,7 +329,10 @@ function rememberPosition(
 
   {#if adding}
     <form id="feed-subscribe" class="feed-subscribe" method="POST" action={action("subscribe")} onsubmit={() => validating = true}>
-      <label for="feed-url">Feed or website URL</label>
+      <div class="utility-nav">
+        <label for="feed-url">Feed or website URL</label>
+        <a class="button quiet" href="/feeds/popular">Browse popular feeds</a>
+      </div>
       <div class="utility-nav">
         <input id="feed-url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" autocapitalize="off" required maxlength="4096" placeholder="https://example.com/feed.xml" value={form?.sourceUrl ?? ""}>
         <button class="button primary">{validating ? "Checking…" : "Follow feed"}</button>

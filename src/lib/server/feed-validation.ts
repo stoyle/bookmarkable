@@ -11,6 +11,25 @@ type FeedValidation =
   | { feeds: NewFeedSubscription[]; error?: never }
   | { feeds?: never; error: string };
 
+export async function verifyFeedForAccount(
+  account: string,
+  url: string,
+  signal: AbortSignal,
+  discover: boolean,
+): Promise<FeedValidation | { busy: true }> {
+  const release = feedValidationSlot(account);
+  if (!release) return { busy: true };
+  try {
+    return await validateFeed(
+      url,
+      AbortSignal.any([signal, AbortSignal.timeout(16_000)]),
+      discover,
+    );
+  } finally {
+    release();
+  }
+}
+
 export async function validateFeed(
   url: string,
   signal: AbortSignal,

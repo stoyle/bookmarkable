@@ -13,10 +13,7 @@ import {
   showFeedUnreadBadge,
 } from "#lib/server/feed-preferences.ts";
 import { feedItemActions } from "#lib/server/feed-item-actions.ts";
-import {
-  feedValidationSlot,
-  validateFeed,
-} from "#lib/server/feed-validation.ts";
+import { verifyFeedForAccount } from "#lib/server/feed-validation.ts";
 import {
   preferredReaderAssets,
   preferredTrackerFiltering,
@@ -239,23 +236,18 @@ export const actions: Actions = {
     if (!locals.account) {
       return fail(401, { error: "Sign in to follow feeds.", add: true });
     }
-    const release = feedValidationSlot(locals.account.id);
-    if (!release) {
+    const result = await verifyFeedForAccount(
+      locals.account.id,
+      url,
+      request.signal,
+      true,
+    );
+    if ("busy" in result) {
       return fail(429, {
         error: "Feed verification is busy. Try again shortly.",
         add: true,
         sourceUrl: url,
       });
-    }
-    let result;
-    try {
-      result = await validateFeed(
-        url,
-        AbortSignal.any([request.signal, AbortSignal.timeout(16_000)]),
-        true,
-      );
-    } finally {
-      release();
     }
     if (!result.feeds) {
       return fail(422, { error: result.error, add: true, sourceUrl: url });

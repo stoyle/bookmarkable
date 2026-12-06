@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 import { parse } from "svelte/compiler";
 import ts from "typescript";
 
-test("background feed checks keep one indicator across consecutive batches", async () => {
+test("background feed checks keep their indicator across batches and check newly followed feeds", async () => {
   const source = await readFile(
     new URL("../src/routes/+layout.svelte", import.meta.url),
     "utf8",
@@ -31,6 +31,7 @@ test("background feed checks keep one indicator across consecutive batches", asy
     AbortController,
     background: { request: () => {} },
     checkingFeeds: false,
+    requestFeedCheck: () => {},
     document: { hidden: false, addEventListener: () => {} },
     fetch() {
       const response = Promise.withResolvers<Response>();
@@ -78,5 +79,21 @@ test("background feed checks keep one indicator across consecutive batches", asy
       assert.equal(context.checkingFeeds, true);
     }
   }
+  assert.deepEqual([...timers.values()].map(({ delay }) => delay), [120_000]);
+
+  fireTimer(120_000);
+  assert.equal(responses.length, 4);
+  context.requestFeedCheck();
+  assert.equal(responses.length, 4);
+  responses[3].resolve(
+    Response.json({ more: false, checked: 0, subscribed: false }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  fireTimer(0);
+  assert.equal(responses.length, 5);
+  responses[4].resolve(
+    Response.json({ more: false, checked: 1, subscribed: true }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual([...timers.values()].map(({ delay }) => delay), [120_000]);
 });

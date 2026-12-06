@@ -20,6 +20,7 @@ import "./app.css";
 let { children, data } = $props();
 let signedIn = $derived(data.signedIn);
 let checkingFeeds = $state(false);
+let requestFeedCheck = () => {};
 const feedDateOptions = { dateStyle: "medium", timeStyle: "short" } as const;
 let feedCheckDate = $state<Intl.DateTimeFormat>();
 setFeedRefresh({
@@ -28,6 +29,9 @@ setFeedRefresh({
   },
   formatDate(date) {
     return feedCheckDate?.format(date) ?? "…";
+  },
+  requestCheck() {
+    requestFeedCheck();
   },
 });
 const background = backgroundInvalidation(
@@ -147,10 +151,12 @@ $effect(() => {
   if (!signedIn) return;
   let timer: number | undefined;
   let pending: AbortController | undefined;
+  let checkRequested = false;
 
   async function refreshFeeds() {
     window.clearTimeout(timer);
     if (document.hidden || pending) return;
+    checkRequested = false;
     const controller = pending = new AbortController();
     const indicator = window.setTimeout(() => {
       if (pending === controller) checkingFeeds = true;
@@ -174,11 +180,14 @@ $effect(() => {
       window.clearTimeout(indicator);
       if (pending === controller) {
         pending = undefined;
-        const schedule = subscribed && !document.hidden &&
+        const schedule = (subscribed || checkRequested) && !document.hidden &&
           !controller.signal.aborted;
         if (!more || !schedule) checkingFeeds = false;
         if (schedule) {
-          timer = window.setTimeout(refreshFeeds, more ? 1500 : 120_000);
+          timer = window.setTimeout(
+            refreshFeeds,
+            checkRequested ? 0 : more ? 1500 : 120_000,
+          );
         }
       }
     }
@@ -201,11 +210,16 @@ $effect(() => {
     resumeFeeds();
   }
 
+  requestFeedCheck = () => {
+    checkRequested = true;
+    void refreshFeeds();
+  };
   void refreshFeeds();
   document.addEventListener("visibilitychange", resumeFeeds);
   window.addEventListener("pageshow", restoreFeeds);
   window.addEventListener("pagehide", stopFeeds);
   return () => {
+    requestFeedCheck = () => {};
     stopFeeds();
     document.removeEventListener("visibilitychange", resumeFeeds);
     window.removeEventListener("pageshow", restoreFeeds);
