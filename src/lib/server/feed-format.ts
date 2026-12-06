@@ -71,6 +71,19 @@ function entryUrl(
     : null;
 }
 
+function decodeFeedEntities(text: string) {
+  return text.replace(
+    /&(?:amp;)*(#(?:\d+|x[\da-f]+)|[a-z][\da-z]*);/giu,
+    (original, entity: string) => {
+      const encoded = `&${entity};`;
+      // Attribute parsing leaves unknown names intact rather than decoding a prefix.
+      const decoded = JSDOM.fragment(`<span title="${encoded}"></span>`)
+        .firstElementChild?.getAttribute("title");
+      return decoded && decoded !== encoded ? decoded : original;
+    },
+  );
+}
+
 function feedContent(
   element: Element | undefined,
   atom: boolean,
@@ -92,6 +105,7 @@ function feedContent(
       ].includes(type))
   ) return { text: "", thumbnailUrl: null };
   const text = element.textContent ?? "";
+  const plain = atom && (type === "text" || type === "text/plain");
   const markup = element.childElementCount
     ? element.cloneNode(true) as Element
     : (!atom || type === "html" || type === "text/html") && text.includes("<")
@@ -128,7 +142,8 @@ function feedContent(
       node.after("\n\n");
     }
   }
-  const cleaned = (markup?.textContent ?? text).trim()
+  const extracted = markup?.textContent ?? text;
+  const cleaned = (plain ? extracted : decodeFeedEntities(extracted)).trim()
     .replace(/[^\S\r\n]+/gu, " ")
     .replace(/\s*[\r\n]+\s*/gu, "\n\n")
     .slice(0, 8000).trimEnd().toWellFormed();

@@ -80,6 +80,40 @@ test("RSS preserves item identity, resolves links, and returns plain summaries",
   }]);
 });
 
+test("RSS decodes escaped punctuation in summaries and reader text", () => {
+  const feed = parseFeed(
+    Buffer.from(
+      `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+      <item><link>/story</link>
+        <description><![CDATA[Gadi Eisenkot had been tasked by Israel&#039;s president to form a new government after Israel&#039;s October election.]]></description>
+        <content:encoded><![CDATA[<p>Israel&amp;#039;s election &mdash; R&amp;D</p><p>&amp;lt;example&amp;gt; &amp;notareference;</p>]]></content:encoded>
+      </item>
+    </channel></rss>`,
+    ),
+    "https://example.org/rss",
+  );
+  assert.equal(
+    feed.entries[0].summary,
+    "Gadi Eisenkot had been tasked by Israel's president to form a new government after Israel's October election.",
+  );
+  assert.equal(
+    feed.entries[0].readerText,
+    "Israel's election — R&D\n\n<example> &notareference;",
+  );
+});
+
+test("Atom decodes HTML summaries and preserves literal plain text", () => {
+  const feed = parseFeed(
+    Buffer.from(`<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><link href="/html"/><summary type="html">Israel&amp;#x27;s election</summary></entry>
+      <entry><link href="/text"/><summary type="text">Use &amp;#039; for an apostrophe.</summary></entry>
+    </feed>`),
+    "https://example.org/atom",
+  );
+  assert.equal(feed.entries[0].summary, "Israel's election");
+  assert.equal(feed.entries[1].summary, "Use &#039; for an apostrophe.");
+});
+
 test("feed discussion links use RSS comments and Atom replies metadata", () => {
   const rss = parseFeed(
     Buffer.from(`<rss><channel>
