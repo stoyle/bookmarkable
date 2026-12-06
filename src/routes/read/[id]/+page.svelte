@@ -1143,12 +1143,6 @@ $effect(() => {
     <Icon name="arrow-left" size={18} />
     <span>{backLabel}</span>
   </a>
-  {#if showProgress && progressVersion !== null}
-    <span class="reader-progress" aria-label={`${percentage}% read${minutesLeft === null ? "" : `, approximately ${minutesLeft} minutes left`}`}>
-      {#if minutesLeft !== null}<span>{minutesLeft} min left</span><span aria-hidden="true">·</span>{/if}
-      <span>{percentage}%</span>
-    </span>
-  {/if}
   <div class="reader-actions">
     <a class="button quiet icon-only" bind:this={originalLink}
       href={bookmark.url} target="_blank" rel="noreferrer"
@@ -1192,42 +1186,9 @@ $effect(() => {
         </button>
       </form>
     {/if}
-    {#if !bookmark.trashed_at || data.previousArticle || data.nextArticle}
-    <div class="reader-reading-actions">
-    {#if !bookmark.trashed_at}
-    <BookmarkStar id={bookmark.id} starred={bookmark.starred}
-      action={`?/star&${viewParams}`} bind:button={starButton} />
-    <form
-      class="reading-state"
-      method="POST"
-      action={`?/state&${viewParams}`}
-      use:enhance={() => {
-        changingState = true;
-        return async ({ update }) => {
-          try {
-            await update();
-          } finally {
-            changingState = false;
-          }
-        };
-      }}
-    >
-      <button name="state" value={bookmark.read_at ? "unread" : "read"}
-        class="button primary" bind:this={stateButton} disabled={changingState}
-        aria-label={action} title={action} aria-keyshortcuts="M"><Icon name={bookmark.read_at ? "clock" : "check"} size={16} /> <span>{action}</span></button>
-      {#if fromQueue}
-        <button name="state" value="next" class="button quiet" disabled={changingState}
-          bind:this={nextReadButton} aria-keyshortcuts="R"
-          aria-label="Mark read and open next" title="Mark read and open next"><span>Read &amp; next</span> <Icon name="arrow-right" size={15} /></button>
-      {/if}
-    </form>
-    {/if}
-    <ReaderNeighbors previous={data.previousArticle} next={data.nextArticle} />
-    </div>
-    {/if}
     {#if data.highlights.length || article.has_reader || (data.privateReader && liveArticle?.revision)}
     <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen} use:dismissiblePopup>
-      <summary class="button passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`} aria-keyshortcuts="H"
+      <summary class="button quiet passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`} aria-keyshortcuts="H"
         onclick={() => { copyMenuOpen = false; toolsOpen = false; layoutMenuOpen = false; }}>
         <Icon name="quote" size={16} />
         {#if data.highlights.length}<span>{data.highlights.length}</span>{/if}
@@ -1296,6 +1257,49 @@ $effect(() => {
       </div>
     </details>
   </div>
+  {#if !bookmark.trashed_at || data.previousArticle || data.nextArticle || (showProgress && progressVersion !== null)}
+    <div class="article-reader-status">
+      {#if !bookmark.trashed_at || data.previousArticle || data.nextArticle}
+        <div class="reader-reading-actions">
+          {#if !bookmark.trashed_at}
+            <BookmarkStar id={bookmark.id} starred={bookmark.starred}
+              action={`?/star&${viewParams}`} bind:button={starButton} />
+            <form class="reading-state" method="POST" action={`?/state&${viewParams}`}
+              use:enhance={() => {
+                changingState = true;
+                return async ({ update }) => {
+                  try {
+                    await update();
+                  } finally {
+                    changingState = false;
+                  }
+                };
+              }}>
+              <button name="state" value={bookmark.read_at ? "unread" : "read"}
+                class="button primary" bind:this={stateButton} disabled={changingState}
+                aria-label={action} title={action} aria-keyshortcuts="M">
+                <Icon name={bookmark.read_at ? "clock" : "check"} size={16} /><span>{action}</span>
+              </button>
+              {#if fromQueue}
+                <button name="state" value="next" class="button quiet" disabled={changingState}
+                  bind:this={nextReadButton} aria-keyshortcuts="R"
+                  aria-label="Mark read and open next" title="Mark read and open next">
+                  <span>Read &amp; next</span><Icon name="arrow-right" size={15} />
+                </button>
+              {/if}
+            </form>
+          {/if}
+          <ReaderNeighbors previous={data.previousArticle} next={data.nextArticle} />
+        </div>
+      {/if}
+      {#if showProgress && progressVersion !== null}
+        <span class="reader-progress" aria-label={`${percentage}% read${minutesLeft === null ? "" : `, approximately ${minutesLeft} minutes left`}`}>
+          {#if minutesLeft !== null}<span>{minutesLeft} min left</span><span aria-hidden="true">·</span>{/if}
+          <span>{percentage}%</span>
+        </span>
+      {/if}
+    </div>
+  {/if}
 </div>
 {#if originalView && !data.liveOriginal && data.assetMode === "proxied" && (data.originalDirect || (frame && missingAssetsFrame === frame))}
   <div class="reader-asset-notice">

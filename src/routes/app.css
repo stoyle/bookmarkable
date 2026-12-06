@@ -1052,6 +1052,7 @@ mark {
 }
 .reader-actions,
 .reader-reading-actions,
+.article-reader-status,
 .reader-neighbors,
 .reading-state,
 .reader-preferences,
@@ -1059,6 +1060,16 @@ mark {
   display: flex;
   align-items: center;
   gap: 5px;
+}
+.article-reader-bar {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.article-reader-bar > .reader-actions {
+  margin-inline-start: auto;
+}
+.article-reader-status {
+  gap: 10px;
 }
 .reader-chevron {
   display: block;
@@ -2803,7 +2814,7 @@ mark {
   .reader-bar {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 3px;
+    gap: 6px;
     padding: 4px 8px 5px;
   }
   .reader-back {
@@ -2814,12 +2825,12 @@ mark {
   .reader-actions {
     justify-content: flex-end;
     flex-wrap: wrap;
-    gap: 3px;
+    gap: 6px;
   }
   .reader-reading-actions,
   .reader-neighbors,
   .reading-state {
-    gap: 3px;
+    gap: 6px;
   }
   .reader-actions .button {
     min-width: 44px;
@@ -2827,16 +2838,8 @@ mark {
     padding-inline: 6px;
     font-size: 13px;
   }
-  .reader-back > span,
-  .reading-state button[value="next"] span {
+  .reader-back > span {
     display: none;
-  }
-  .reader-progress {
-    grid-column: 1 / -1;
-    order: 1;
-    justify-self: center;
-    justify-content: center;
-    font-size: 12px;
   }
   .reader-tools-panel {
     inset-inline-end: 8px;
@@ -2850,10 +2853,9 @@ mark {
   .reader h1 {
     font-size: clamp(36px, 10vw, 53px);
   }
-}
-
-@media (max-width: 550px) {
-  .article-reader-bar .reading-state .primary > span,
+  .article-reader-bar {
+    padding: 6px 12px 8px;
+  }
   .article-reader-bar .reader-layout-label,
   .article-reader-bar .reader-mode-chevron,
   .article-reader-bar .passage-toggle > span {
@@ -2862,16 +2864,28 @@ mark {
   .article-reader-bar .reader-layout-icon {
     display: inline-flex;
   }
-}
-
-@media (max-width: 350px) {
-  .article-reader-bar {
-    gap: 0;
-    padding-inline: 6px;
+  .article-reader-status {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 6px 12px;
   }
-  .article-reader-bar .reader-actions,
-  .article-reader-bar .reading-state {
-    gap: 0;
+  .article-reader-status:not(:has(.reading-state, .reader-progress)) {
+    display: none;
+  }
+  .article-reader-status .button {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .article-reader-status .reading-state .button {
+    padding-inline: 8px;
+  }
+  .article-reader-status .reader-progress {
+    margin-inline-start: auto;
+    font-size: 12px;
+  }
+  .article-reader-bar .reader-tools-panel {
+    max-height: calc(100dvh - 144px);
   }
 }
 
