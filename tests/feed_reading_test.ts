@@ -32,7 +32,7 @@ test("a scroll can pass several cards while the next card stays unread", () => {
   assert.equal(passedReadingItems(items, 45), 3);
   assert.equal(passedReadingItems(items, 1000), 4);
   assert.equal(passedReadingItems([], 45), 0);
-  assert.deepEqual(readingScrollRange(items, 45, 195), {
+  assert.deepEqual(readingScrollRange(items, 45, 200, 395), {
     start: 1,
     end: 3,
     read: true,
@@ -40,11 +40,18 @@ test("a scroll can pass several cards while the next card stays unread", () => {
   const beforeScroll = [-105, 185, 240, 995].map((bottom) => ({
     getBoundingClientRect: () => ({ bottom }),
   }));
-  assert.deepEqual(readingScrollRange(beforeScroll, 45, -195), {
+  assert.deepEqual(readingScrollRange(beforeScroll, 45, 395, 200), {
     start: 1,
     end: 3,
     read: false,
   });
+});
+
+test("a stationary or bouncing viewport does not flip article reading state", () => {
+  const items = [{ getBoundingClientRect: () => ({ bottom: 46 }) }];
+  assert.equal(readingScrollRange(items, 45, 500, 500), null);
+  assert.equal(readingScrollRange(items, 45, -20, 0), null);
+  assert.equal(readingScrollRange(items, 45, 500, 501), null);
 });
 
 test("reading progress tracks scroll reversals while a write is pending", async () => {

@@ -50,7 +50,6 @@ let sentinel = $state<HTMLButtonElement>();
 let active = false;
 let navigation = 0;
 let previousScroll = 0;
-let scrollIntentUntil = 0;
 let date = $derived(
   new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
@@ -184,23 +183,8 @@ afterNavigate(async ({ from, to }) => {
     anchor?.scrollIntoView();
   }
   previousScroll = window.scrollY;
-  scrollIntentUntil = 0;
   active = true;
 });
-
-function scrollIntent(event: Event) {
-  if (!event.isTrusted || !active) return;
-  const target = event.target;
-  if (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || target.closest("input, textarea, dialog"))
-  ) return;
-  scrollIntentUntil = performance.now() + 1800;
-}
-
-function pointerdown(event: PointerEvent) {
-  if (event.target === document.documentElement) scrollIntent(event);
-}
 
 function keydown(event: KeyboardEvent) {
   if (
@@ -208,30 +192,21 @@ function keydown(event: KeyboardEvent) {
     !document.querySelector("dialog[open]")
   ) {
     exit?.click();
-    return;
-  }
-  if (event.defaultPrevented || event.isComposing) return;
-  if (event.key === " " && event.target instanceof HTMLButtonElement) return;
-  if (
-    ["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(
-      event.key,
-    )
-  ) {
-    scrollIntent(event);
   }
 }
 
 function scrolled() {
   const current = window.scrollY;
-  const delta = current - previousScroll;
+  const previous = previousScroll;
   previousScroll = current;
-  if (
-    !active || !cards || !bar || delta === 0 || document.hidden ||
-    performance.now() > scrollIntentUntil
-  ) return;
+  if (!active || !cards || !bar || current === previous || document.hidden) {
+    return;
+  }
 
   const line = bar.getBoundingClientRect().bottom;
-  const { start, end, read } = readingScrollRange(cards.children, line, delta);
+  const range = readingScrollRange(cards.children, line, previous, current);
+  if (!range) return;
+  const { start, end, read } = range;
   progress.setRead(items.slice(start, end), read);
   void progress.save();
 }
@@ -243,8 +218,7 @@ let exit: HTMLAnchorElement;
   <title>Reading view · Bookmarkable</title>
 </svelte:head>
 
-<svelte:window onwheel={scrollIntent} ontouchmove={scrollIntent}
-  onpointerdown={pointerdown} onscroll={scrolled} onkeydown={keydown} />
+<svelte:window onscroll={scrolled} onkeydown={keydown} />
 
 <div class="reader-chrome">
   <nav class="reader-bar reading-bar" bind:this={bar}
@@ -342,6 +316,10 @@ let exit: HTMLAnchorElement;
 <ListActionFeedback result={form} />
 
 <style>
+:global(html:has(.reading-stream)) {
+  /* Changes in article height should never scroll the reading queue. */
+  overflow-anchor: none;
+}
 .reading-bar {
   min-height: 48px;
 }

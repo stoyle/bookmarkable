@@ -67,10 +67,14 @@ export function passedReadingItems(
 export function readingScrollRange(
   items: Parameters<typeof passedReadingItems>[0],
   line: number,
-  delta: number,
+  previousScroll: number,
+  currentScroll: number,
 ) {
+  const delta = Math.max(0, currentScroll) - Math.max(0, previousScroll);
+  if (delta === 0) return null;
   const before = passedReadingItems(items, line - delta);
   const after = passedReadingItems(items, line);
+  if (before === after) return null;
   return {
     start: Math.min(before, after),
     end: Math.max(before, after),
