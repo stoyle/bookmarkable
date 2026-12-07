@@ -18,6 +18,7 @@ export const load: PageServerLoad = async ({ url, cookies, locals }) => {
     ),
     context,
     back,
+    status: scope.status,
     timeZone: scope.day?.zone,
     accountId: locals.account?.id,
   };

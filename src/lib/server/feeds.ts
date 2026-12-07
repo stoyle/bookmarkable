@@ -777,17 +777,18 @@ async function ensureFeedReadingSession(
 export const feedReadingBatchSize = 12;
 
 export async function feedReadingBatch(
-  { feed, day, folder, topic, listedAt }: {
+  { feed, day, folder, topic, listedAt, status }: {
     feed: string | null;
     day?: FeedDateRange;
     folder: string | null;
     topic: string | null;
     listedAt: Date;
+    status: FeedStatus;
   },
   offset: number,
   showImages: boolean,
 ) {
-  const filters = feedReadingFilters(feed, day, folder, "unread", topic);
+  const filters = feedReadingFilters(feed, day, folder, status, topic);
   const scope = feedReadingSessionKey(filters, listedAt, null, false);
   const loadBatch = () =>
     libraryQuery<{

@@ -1,4 +1,10 @@
 import { z } from "zod";
+import type { FeedStatus } from "./feed-view.ts";
+
+export function readingScrollState(status: FeedStatus, down: boolean) {
+  if (status === "read" || (status === "all" && !down)) return null;
+  return down;
+}
 
 const previewLength = 2200;
 

@@ -4,10 +4,20 @@ import {
   passedReadingItems,
   readingExcerpt,
   readingScrollRange,
+  readingScrollState,
 } from "../src/lib/feed-reading.ts";
 import { get } from "svelte/store";
 import { readingProgress } from "../src/lib/feed-reading-progress.ts";
 import { feedReadingView } from "../src/lib/server/feed-reading-view.ts";
+
+test("scrolling changes only the reading states allowed by the selected filter", () => {
+  assert.equal(readingScrollState("read", true), null);
+  assert.equal(readingScrollState("read", false), null);
+  assert.equal(readingScrollState("all", true), true);
+  assert.equal(readingScrollState("all", false), null);
+  assert.equal(readingScrollState("unread", true), true);
+  assert.equal(readingScrollState("unread", false), false);
+});
 
 test("reading previews keep short posts and break long posts at a paragraph", () => {
   const short = "First paragraph.\n\nSecond paragraph.";
@@ -106,6 +116,7 @@ test("a reading session keeps its feed filters and fixes the day at entry", () =
   assert.equal(view.resumed, false);
   assert.equal(view.scope.feed, feed);
   assert.equal(view.scope.topic, "News");
+  assert.equal(view.scope.status, "read");
   assert.equal(
     view.scope.day?.start?.toISOString(),
     "2026-12-05T23:00:00.000Z",
@@ -118,6 +129,6 @@ test("a reading session keeps its feed filters and fixes the day at entry", () =
   assert.deepEqual(resumed.scope, view.scope);
   assert.equal(
     resumed.back,
-    `/feeds?feed=${feed}&topic=News&date=today&tz=Europe%2FOslo`,
+    `/feeds?feed=${feed}&topic=News&view=read&date=today&tz=Europe%2FOslo`,
   );
 });

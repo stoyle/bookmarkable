@@ -191,7 +191,7 @@ function feedReaderUrl(id: string) {
 }
 
 let readingViewUrl = $derived.by(() => {
-  const query = parameters({ ...filters, status: "unread" }, 1);
+  const query = parameters(filters, 1);
   return query ? `/feeds/reading?${query}` : "/feeds/reading";
 });
 

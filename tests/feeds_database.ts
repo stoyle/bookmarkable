@@ -139,7 +139,13 @@ try {
     assert.equal((await feedReadingItem(newer.id, id))?.next_id, older.id);
     assert.equal((await feedReadingItem(older.id, id))?.previous_id, newer.id);
     const listedAt = new Date(Date.now() + 1000);
-    const scope = { feed: id, folder: null, topic: null, listedAt };
+    const scope = {
+      feed: id,
+      folder: null,
+      topic: null,
+      listedAt,
+      status: "unread",
+    } as const;
     const reading = await feedReadingBatch(scope, 0, true);
     assert.deepEqual(reading.items.map(({ id }) => id), [newer.id, older.id]);
     assert.equal(reading.next, null);
@@ -202,6 +208,20 @@ try {
     await markFeedItems([older.id], false);
     assert.equal((await feedReadingBatch(scope, 0, false)).alreadyRead, 1);
     const openedAfterRead = new Date(listedAt.getTime() + 2000);
+    const readBatch = await feedReadingBatch(
+      { ...scope, listedAt: openedAfterRead, status: "read" },
+      0,
+      false,
+    );
+    assert.deepEqual(readBatch.items.map(({ id }) => id), [newer.id]);
+    assert.equal(readBatch.alreadyRead, 1);
+    const allBatch = await feedReadingBatch(
+      { ...scope, listedAt: openedAfterRead, status: "all" },
+      0,
+      false,
+    );
+    assert.deepEqual(allBatch.items.map(({ id }) => id), [newer.id, older.id]);
+    assert.equal(allBatch.alreadyRead, 1);
     const anchoredOlderItem = await feedReadingItem(
       older.id,
       id,

@@ -12,7 +12,7 @@ export function feedReadingView(url: URL, now = Date.now()) {
   const resumed = Number.isSafeInteger(timestamp) && timestamp > 0 &&
     timestamp <= now;
   const listedAt = new Date(resumed ? timestamp : now);
-  const { date } = readFeedFilters(url.searchParams);
+  const { status, date } = readFeedFilters(url.searchParams);
   const feed = bookmarkId.safeParse(url.searchParams.get("feed")).data ?? null;
   const folder = feedFolder(url.searchParams.get("folder"));
   const topic = feed ? readFeedTopic(url.searchParams.get("topic")) : null;
@@ -25,12 +25,12 @@ export function feedReadingView(url: URL, now = Date.now()) {
   if (feed) context.set("feed", feed);
   if (folder) context.set("folder", folder);
   if (topic) context.set("topic", topic);
-  setFeedFilters(context, "unread", date);
+  setFeedFilters(context, status, date);
   if (day && day.zone !== "UTC") context.set("tz", day.zone);
   const back = context.size ? `/feeds?${context}` : "/feeds";
   context.set("listAt", String(listedAt.getTime()));
   return {
-    scope: { feed, folder, topic, day, listedAt },
+    scope: { feed, folder, topic, day, listedAt, status },
     context: context.toString(),
     resumed,
     back,

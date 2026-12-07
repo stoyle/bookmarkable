@@ -16,7 +16,11 @@ let parked: {
 import { afterNavigate, beforeNavigate } from "$app/navigation";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { tick, untrack } from "svelte";
-import { readingBatch, readingScrollRange } from "#lib/feed-reading.ts";
+import {
+  readingBatch,
+  readingScrollRange,
+  readingScrollState,
+} from "#lib/feed-reading.ts";
 import { compactDiscussionCount, discussionLabel } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
 import ListActionFeedback from "#lib/ListActionFeedback.svelte";
@@ -202,12 +206,14 @@ function scrolled() {
   if (!active || !cards || !bar || current === previous || document.hidden) {
     return;
   }
+  const state = readingScrollState(data.status, current > previous);
+  if (state === null) return;
 
   const line = bar.getBoundingClientRect().bottom;
   const range = readingScrollRange(cards.children, line, previous, current);
   if (!range) return;
-  const { start, end, read } = range;
-  progress.setRead(items.slice(start, end), read);
+  const { start, end } = range;
+  progress.setRead(items.slice(start, end), state);
   void progress.save();
 }
 
@@ -229,7 +235,7 @@ let exit: HTMLAnchorElement;
     </a>
     <div class="reading-progress">
       <h1>Reading view</h1>
-      <p>{unread} of {total} unread</p>
+      <p>{data.status === "read" ? `${total} read` : `${unread} of ${total} unread`}</p>
     </div>
   </nav>
 </div>
@@ -310,7 +316,7 @@ let exit: HTMLAnchorElement;
   {:else if items.length}
     <div class="stream-end end-of-queue"><p>End of this reading queue.</p></div>
   {:else}
-    <div class="stream-end"><p>No unread feed items in this view.</p></div>
+    <div class="stream-end"><p>No feed items match this view.</p></div>
   {/if}
 </main>
 <ListActionFeedback result={form} />
