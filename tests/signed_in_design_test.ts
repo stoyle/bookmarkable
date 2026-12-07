@@ -52,6 +52,25 @@ test("feed items share the library row and keep accessible names for their icon 
   );
 });
 
+test("feed reading actions and bylines use their own spacing", async () => {
+  const [reading, item] = await Promise.all([
+    readFile(
+      new URL("../src/routes/feeds/reading/+page.svelte", import.meta.url),
+      "utf8",
+    ),
+    readFile(
+      new URL("../src/routes/feeds/read/[id]/+page.svelte", import.meta.url),
+      "utf8",
+    ),
+  ]);
+  assert.doesNotMatch(reading, /\bcontinue-reading\b/);
+  assert.match(reading, /class="button quiet reading-continue"/);
+  assert.match(
+    item,
+    /\.reader-heading \.feed-byline \{\s*margin-block-start: 8px/,
+  );
+});
+
 test("the unsubscribe confirmation replaces its trigger and can be canceled", async () => {
   const manage = await readFile(
     new URL(

@@ -261,7 +261,7 @@ let exit: HTMLAnchorElement;
         {#if item.text}<div class="article-body stream-text">{item.text}</div>{/if}
         <footer>
           {#if item.clipped || !item.text}
-            <a class="button quiet continue-reading" href={itemUrl(item.id)}>Continue reading <Icon name="arrow-right" size={16} /></a>
+            <a class="button quiet reading-continue" href={itemUrl(item.id)}>Continue reading <Icon name="arrow-right" size={16} /></a>
           {/if}
           <div class="feed-reader-actions">
             <a class="button quiet feed-external-link" href={item.url} target="_blank" rel="noreferrer"
@@ -403,7 +403,7 @@ footer {
   footer {
     margin-top: 12px;
   }
-  .continue-reading {
+  .reading-continue {
     min-height: 44px;
     padding-inline: 0 8px;
     border-color: transparent;

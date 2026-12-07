@@ -304,8 +304,8 @@ $effect(() => {
       <time datetime={data.item.displayed_at.toISOString()}>{date.format(data.item.displayed_at)}</time>
     </p>
     <h1 lang={fullArticle ? article?.language : undefined}>{title}</h1>
-    {#if fullArticle && article?.byline}<p>{article.byline}</p>
-    {:else if data.item.byline}<p>{data.item.byline}</p>{/if}
+    {#if fullArticle && article?.byline}<p class="feed-byline">{article.byline}</p>
+    {:else if data.item.byline}<p class="feed-byline">{data.item.byline}</p>{/if}
     {@render articleActions()}
     {@render feedback()}
   </header>
@@ -428,6 +428,9 @@ $effect(() => {
 .feed-reading-layout > .reader {
   flex: 1;
   margin-block: 0;
+}
+.reader-heading .feed-byline {
+  margin-block-start: 8px;
 }
 .original-feed-reader {
   height: 100dvh;
