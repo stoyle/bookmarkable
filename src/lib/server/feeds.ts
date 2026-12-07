@@ -88,18 +88,21 @@ export async function listFeedSubscriptions(
     topic?: string | null;
   } = {},
 ) {
-  const { rows } = await libraryQuery<Subscription>(
+  const { rows } = await libraryQuery<
+    Subscription & { topic_items: number; topic_unread: number }
+  >(
     `WITH ${activeFeedHideRules}
        SELECT f.id, f.title, f.url, f.folder_id, f.description, f.website_url, md5(f.icon_url) AS icon_key,
          f.refreshed_at, f.last_checked_at, f.refresh_error,
          count(i.id)::int AS items,
-         count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread
+         count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread,
+         count(i.id) FILTER (WHERE f.id = $4 AND $5 = ANY(i.topics))::int AS topic_items,
+         count(i.id) FILTER (WHERE f.id = $4 AND $5 = ANY(i.topics) AND i.read_at IS NULL)::int AS topic_unread
        FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id AND ${
       feedItemHidden("i", "f")
     } = $3::boolean
          AND ($1::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $1)
          AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $2)
-         AND ($4::uuid IS NULL OR f.id <> $4 OR $5::text IS NULL OR $5 = ANY(i.topics))
        GROUP BY f.id ORDER BY lower(f.title), f.id`,
     [day?.start ?? null, day?.end ?? null, hidden, feed, topic],
   );
@@ -144,25 +147,34 @@ export function feedInbox(
        ORDER BY displayed_at DESC, i.id DESC LIMIT $7 OFFSET $8`,
       [...scope, status, pageSize + 1, (page - 1) * pageSize, hidden],
     );
-    const counts = subscriptions.reduce((totals, subscription) => {
-      if (
-        (!feed || subscription.id === feed) &&
-        (!folder || (subscription.folder_id ?? "unfiled") === folder)
-      ) {
-        totals.all += subscription.items;
-        totals.unread += subscription.unread;
-      }
-      return totals;
-    }, { all: 0, unread: 0 });
     const countForStatus = (all: number, unread: number) =>
       ({ all, unread, read: all - unread })[status];
+    const folders = new Map<string, number>();
+    let allFeedsCount = 0;
+    let matchingCount = 0;
+    let matchingUnread = 0;
+    const feeds = subscriptions.map(({ topic_items, topic_unread, ...sub }) => {
+      const folderId = sub.folder_id ?? "unfiled";
+      const unfiltered = countForStatus(sub.items, sub.unread);
+      allFeedsCount += unfiltered;
+      folders.set(folderId, (folders.get(folderId) ?? 0) + unfiltered);
+
+      const inTopic = Boolean(topic && feed === sub.id);
+      const items = inTopic ? topic_items : sub.items;
+      const unread = inTopic ? topic_unread : sub.unread;
+      const count = countForStatus(items, unread);
+      if ((!feed || feed === sub.id) && (!folder || folder === folderId)) {
+        matchingCount += count;
+        matchingUnread += unread;
+      }
+      return { ...sub, items, unread, matchingCount: count };
+    });
     return {
-      subscriptions: subscriptions.map((subscription) => ({
-        ...subscription,
-        matchingCount: countForStatus(subscription.items, subscription.unread),
-      })),
-      matchingCount: countForStatus(counts.all, counts.unread),
-      matchingUnread: hidden || status === "read" ? 0 : counts.unread,
+      subscriptions: feeds,
+      allFeedsCount,
+      folderCounts: Object.fromEntries(folders),
+      matchingCount,
+      matchingUnread: hidden || status === "read" ? 0 : matchingUnread,
       topics: feed
         ? await listFeedTopics(feed, status, day, folder, topic, hidden)
         : [],

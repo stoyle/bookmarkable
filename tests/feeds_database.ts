@@ -131,6 +131,8 @@ try {
     assert.equal(inbox.subscriptions[0].unread, 2);
     assert.equal(inbox.subscriptions[0].matchingCount, 2);
     assert.equal(inbox.matchingCount, 2);
+    assert.equal(inbox.allFeedsCount, 2);
+    assert.deepEqual(inbox.folderCounts, { unfiled: 2 });
     assert.equal((await feedInbox(id, "read", 1)).matchingCount, 0);
     assert.equal(await feedUnreadCount(), 2);
     const [newer, older] = inbox.items;
@@ -330,10 +332,10 @@ try {
     assert.equal(await createFeedFolder("reading"), false);
     const [folder] = await listFeedFolders();
     assert.equal(await moveFeedSubscriptions([id], folder.id), 1);
-    assert.equal(
-      (await feedInbox(null, "all", 1, undefined, folder.id)).items.length,
-      2,
-    );
+    const filed = await feedInbox(null, "all", 1, undefined, folder.id);
+    assert.equal(filed.items.length, 2);
+    assert.equal(filed.allFeedsCount, 2);
+    assert.deepEqual(filed.folderCounts, { [folder.id]: 2 });
     assert.equal(
       (await feedInbox(null, "all", 1, undefined, "unfiled")).items.length,
       0,
@@ -558,6 +560,17 @@ try {
         count,
       );
     }
+    const topicView = await feedInbox(
+      feed.id,
+      "all",
+      1,
+      undefined,
+      null,
+      "Feature",
+    );
+    assert.equal(topicView.matchingCount, 1);
+    assert.equal(topicView.allFeedsCount, 2);
+    assert.deepEqual(topicView.folderCounts, { [feed.folder]: 2 });
     assert.equal(
       (await feedInbox(feed.id, "read", 1, day, feed.folder, "Feature"))
         .matchingCount,

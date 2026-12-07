@@ -48,11 +48,14 @@ let scopedFeeds = $derived(
   ),
 );
 let feedOptions = $derived([
-  { value: "", label: "All feeds" },
-  { value: "folder:unfiled", label: "Unfiled" },
+  { value: "", label: `All feeds (${data.allFeedsCount})` },
+  {
+    value: "folder:unfiled",
+    label: `Unfiled (${data.folderCounts.unfiled ?? 0})`,
+  },
   ...data.folders.map(({ id, name }) => ({
     value: `folder:${id}`,
-    label: `Folder: ${name}`,
+    label: `Folder: ${name} (${data.folderCounts[id] ?? 0})`,
   })),
   ...data.subscriptions.map((feed) => ({
     value: `feed:${feed.id}`,
@@ -452,7 +455,7 @@ function rememberPosition(
               </div>
               <div class="bookmark-content">
                 <div class="bookmark-meta">
-                  <span>{sources.get(item.feed_id)}</span>
+                  <a class="feed-source" href={filtersUrl(filters, 1, item.feed_id, null)}>{sources.get(item.feed_id)}</a>
                   <span aria-hidden="true">·</span>
                   <time datetime={item.displayed_at.toISOString()}>{date.format(item.displayed_at)}</time>
                   {#if item.byline}<span aria-hidden="true">·</span><span>{item.byline}</span>{/if}
@@ -666,6 +669,10 @@ function rememberPosition(
 .feed-picker :global(.choice-panel),
 .topic-picker :global(.choice-panel) {
   inset-inline: 0 auto;
+}
+.feed-source {
+  color: var(--green);
+  text-underline-offset: .15em;
 }
 .feed-filters .active {
   background: var(--nav-active);
