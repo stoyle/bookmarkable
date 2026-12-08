@@ -25,6 +25,14 @@ export function readingExcerpt(text: string) {
   };
 }
 
+export const inlineFeedContent = z.object({
+  text: z.string().optional(),
+  html: z.string().optional(),
+  language: z.string().optional(),
+  archiveRestriction: z.string().optional(),
+  error: z.string().optional(),
+});
+
 const readingBookmark = z.object({
   id: z.uuid(),
   location: z.enum(["trash", "library", "queue"]),

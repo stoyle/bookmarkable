@@ -64,7 +64,10 @@ test("feed reading actions and bylines use their own spacing", async () => {
     ),
   ]);
   assert.doesNotMatch(reading, /\bcontinue-reading\b/);
-  assert.match(reading, /class="button quiet reading-continue"/);
+  assert.match(
+    reading,
+    /<button type="button" class="button quiet reading-continue"\s+aria-expanded=/,
+  );
   assert.match(
     item,
     /\.reader-heading \.feed-byline \{\s*margin-block-start: 8px/,

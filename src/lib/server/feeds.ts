@@ -311,6 +311,14 @@ export async function findFeedThumbnailUrl(id: string) {
   return rows[0]?.thumbnail_url ?? null;
 }
 
+export async function findFeedReadingText(id: string) {
+  const { rows } = await libraryQuery<{ text: string }>(
+    "SELECT coalesce(nullif(reader_text, ''), summary) AS text FROM feed_items WHERE id = $1",
+    [id],
+  );
+  return rows[0]?.text;
+}
+
 export async function findFeedIconUrl(id: string) {
   const { rows } = await libraryQuery<{ icon_url: string | null }>(
     "SELECT icon_url FROM feed_subscriptions WHERE id = $1",

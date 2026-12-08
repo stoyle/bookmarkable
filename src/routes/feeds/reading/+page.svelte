@@ -1,6 +1,12 @@
 <script module lang="ts">
 import { readingProgress } from "#lib/feed-reading-progress.ts";
-import type { ReadingBatch, ReadingBookmark } from "#lib/feed-reading.ts";
+import {
+  inlineFeedContent,
+  type ReadingBatch,
+  type ReadingBookmark,
+} from "#lib/feed-reading.ts";
+
+type ExpandedFeedText = Record<string, { text: string; open: boolean }>;
 
 let parked: {
   key: string;
@@ -8,6 +14,7 @@ let parked: {
   progress: ReturnType<typeof readingProgress>;
   bookmarks: Record<string, ReadingBookmark | null>;
   failedImages: Record<string, boolean>;
+  expandedText: ExpandedFeedText;
   offset: number;
 } | undefined;
 </script>
@@ -24,6 +31,8 @@ import {
 import { compactDiscussionCount, discussionLabel } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
 import ListActionFeedback from "#lib/ListActionFeedback.svelte";
+import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
+import { publisherLiveNotice } from "#lib/publisher-capture-notice.ts";
 import { readerUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
 
@@ -46,6 +55,17 @@ let unread = $derived(
 let failedImages = $state<Record<string, boolean>>(
   restored?.failedImages ?? {},
 );
+let expandedText = $state<ExpandedFeedText>(restored?.expandedText ?? {});
+let liveArticles = $state<
+  Record<string, {
+    html: string;
+    language?: string;
+    archiveRestriction?: string;
+    open: boolean;
+  }>
+>({});
+let expanding = $state<Record<string, boolean>>({});
+let expansionErrors = $state<Record<string, string>>({});
 let loading = $state<Promise<void>>();
 let loadFailed = $state(false);
 let bar: HTMLElement;
@@ -64,6 +84,39 @@ let batchUrl = $derived(`/feeds/reading/items?${data.context}`);
 
 function itemUrl(id: string) {
   return `/feeds/read/${id}?${data.context}&reading=${id}`;
+}
+
+async function toggleExpansion(id: string, clipped: boolean) {
+  const existing = expandedText[id] ?? liveArticles[id];
+  if (existing) {
+    existing.open = !existing.open;
+    return;
+  }
+  if (expanding[id]) return;
+  expanding[id] = true;
+  delete expansionErrors[id];
+  const fallback = "Couldn’t load more. Try again or open the original.";
+  try {
+    const response = clipped
+      ? await fetch(`/feeds/reading/items/${id}`)
+      : await fetch(
+        `/feeds/read/${id}/document?assets=private&layout=reader&open=0`,
+        { method: "POST" },
+      );
+    const content = inlineFeedContent.parse(await response.json());
+    if (!response.ok) {
+      expansionErrors[id] = content.error || fallback;
+    } else if (clipped && content.text) {
+      expandedText[id] = { text: content.text, open: true };
+    } else if (!clipped && content.html) {
+      const { html, language, archiveRestriction } = content;
+      liveArticles[id] = { html, language, archiveRestriction, open: true };
+    } else expansionErrors[id] = fallback;
+  } catch {
+    expansionErrors[id] = fallback;
+  } finally {
+    delete expanding[id];
+  }
 }
 
 async function fetchBatch(offset: number) {
@@ -152,6 +205,7 @@ beforeNavigate(({ to }) => {
     batches: [...batches],
     bookmarks,
     failedImages,
+    expandedText,
     progress,
     offset: window.scrollY,
   };
@@ -250,6 +304,10 @@ let exit: HTMLAnchorElement;
   <div bind:this={cards}>
     {#each items as item (item.id)}
       {@const bookmark = item.id in bookmarks ? bookmarks[item.id] : item.bookmark}
+      {@const text = expandedText[item.id]}
+      {@const live = liveArticles[item.id]}
+      {@const expanded = Boolean(text?.open || live?.open)}
+      {@const samePreview = text?.text.startsWith(item.text) ?? true}
       <article id={`item-${item.id}`} class="reading-item">
         <header>
           <p class="bookmark-meta">
@@ -264,10 +322,16 @@ let exit: HTMLAnchorElement;
           <img class="reading-image" src={item.thumbnail} alt="" loading="lazy" decoding="async"
             onerror={() => { failedImages[item.id] = true; }} />
         {/if}
-        {#if item.text}<div class="article-body stream-text">{item.text}</div>{/if}
+        {#if item.text && (!text?.open || samePreview)}<div class="article-body stream-text">{item.text}</div>{/if}
         <footer>
           {#if item.clipped || !item.text}
-            <a class="button quiet reading-continue" href={itemUrl(item.id)}>Continue reading <Icon name="arrow-right" size={16} /></a>
+            <button type="button" class="button quiet reading-continue"
+              aria-expanded={expanded} aria-controls={`expanded-${item.id}`}
+              aria-disabled={Boolean(expanding[item.id])}
+              onclick={() => toggleExpansion(item.id, item.clipped)}>
+              {expanding[item.id] ? "Loading…" : expanded ? "Show less" : "Continue reading"}
+              <Icon name="chevron-down" size={16} />
+            </button>
           {/if}
           <div class="feed-reader-actions">
             <a class="button quiet feed-external-link" href={item.url} target="_blank" rel="noreferrer"
@@ -304,6 +368,19 @@ let exit: HTMLAnchorElement;
             {/if}
           </div>
         </footer>
+        {#if item.clipped || !item.text}
+          <div id={`expanded-${item.id}`} class="expanded-content" hidden={!expanded && !expansionErrors[item.id]}>
+            {#if text?.open}
+              <div class="article-body stream-text">{samePreview ? text.text.slice(item.text.length).trimStart() : text.text}</div>
+            {:else if live?.open}
+              {@const notice = publisherLiveNotice(live.archiveRestriction)}
+              {#if notice}<PublisherCaptureNotice {notice} originalUrl={item.url} />{/if}
+              <div class="article-body" lang={live.language}>{@html live.html}</div>
+            {:else if expansionErrors[item.id]}
+              <p class="status failure" role="status">{expansionErrors[item.id]}</p>
+            {/if}
+          </div>
+        {/if}
       </article>
     {/each}
   </div>
@@ -384,6 +461,12 @@ let exit: HTMLAnchorElement;
 }
 .stream-text {
   white-space: pre-line;
+}
+.expanded-content {
+  margin-block-start: 16px;
+}
+.reading-continue[aria-expanded="true"] :global(svg) {
+  transform: rotate(180deg);
 }
 footer {
   display: flex;

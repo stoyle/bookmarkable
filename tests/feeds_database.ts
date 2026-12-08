@@ -28,6 +28,7 @@ import {
   feedReadingItem,
   feedUnreadCount,
   findFeedIconUrl,
+  findFeedReadingText,
   findFeedThumbnailUrl,
   markAllFeedItemsRead,
   markFeedItem,
@@ -152,6 +153,7 @@ try {
     const story = reading.items.find((item) => item.url === article);
     assert.match(story?.thumbnail ?? "", /^\/feeds\/thumbnail\//);
     assert.equal(story?.text, "Full feed entry 1.");
+    assert.equal(await findFeedReadingText(story!.id), "Full feed entry 1.");
     assert.equal(reading.total, 2);
     assert.equal(reading.alreadyRead, 0);
     assert.deepEqual(
@@ -369,6 +371,7 @@ try {
     assert.equal(await markAllFeedItemsRead(null), 0);
     assert.equal(await feedReadingItem(feed.entry, null), undefined);
     assert.equal(await findFeedThumbnailUrl(feed.entry), null);
+    assert.equal(await findFeedReadingText(feed.entry), undefined);
     assert.equal(await findFeedIconUrl(feed.id), null);
     const removal = await removeFeed(feed.id);
     assert.ok(isActionFailure(removal));
