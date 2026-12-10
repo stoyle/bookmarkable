@@ -1093,6 +1093,20 @@ mark {
 .reader-neighbors-mobile {
   display: none;
 }
+.article-reader-bottom {
+  position: fixed;
+  z-index: 2;
+  inset-block-end: 18px;
+  inset-inline-end: clamp(16px, 3vw, 40px);
+  pointer-events: none;
+}
+.button.reader-scroll-top {
+  width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  box-shadow: 0 4px 20px var(--shadow);
+  pointer-events: auto;
+}
 .reader-list-position {
   color: var(--muted);
   font-size: 13px;
@@ -1110,8 +1124,50 @@ mark {
   .reader-chrome .reader-neighbors {
     display: none;
   }
-  .reading-layout:has(> .reader-neighbors-mobile):not(.original-view, .original-feed-reader) {
+  .reading-layout:has(> .reader-neighbors-mobile, > .article-reader-bottom > .reader-neighbors-mobile):not(.original-view, .original-feed-reader) {
     padding-block-end: var(--reader-neighbors-height);
+  }
+  .article-reader-bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: center;
+    column-gap: 8px;
+    inset-block-end: var(--mobile-nav-bottom);
+    inset-inline: var(--mobile-nav-left) var(--mobile-nav-right);
+    max-width: 492px;
+    margin-inline: auto;
+  }
+  .article-reader-bottom > .reader-neighbors-mobile {
+    position: static;
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+    pointer-events: auto;
+  }
+  .article-reader-bottom > .reader-scroll-top {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .original-view > .article-reader-bottom:has(.reader-neighbors-mobile) {
+    position: static;
+    flex: none;
+    width: calc(100% - var(--mobile-nav-left) - var(--mobile-nav-right));
+    margin-block-end: var(--mobile-nav-bottom);
+  }
+  .reader-chrome-hidden ~ .article-reader-bottom:not(:focus-within) {
+    transform: translateY(calc(100% + var(--mobile-nav-bottom) + 24px));
+  }
+  .reader-chrome-hidden ~ .article-reader-bottom:not(:focus-within) > * {
+    pointer-events: none;
+  }
+  .original-view > .reader-chrome-hidden ~ .article-reader-bottom:has(.reader-neighbors-mobile):not(:focus-within) {
+    position: fixed;
+    margin-block-end: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .article-reader-bottom {
+      transition: transform 180ms ease;
+    }
   }
   .reader-neighbors-mobile {
     display: grid;
@@ -1148,7 +1204,7 @@ mark {
     grid-column: 2;
     grid-row: 1;
   }
-  .reading-layout:has(> .reader-neighbors-mobile) .passage-feedback {
+  .reading-layout:has(.reader-neighbors-mobile) .passage-feedback {
     inset-block-end: calc(var(--reader-neighbors-height) + .5rem);
   }
 }

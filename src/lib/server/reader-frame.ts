@@ -55,6 +55,10 @@ export function attachReaderFrameTracking(
     addEventListener("message", event => {
       if (event.source !== parent || event.origin !== origin) return;
       if (event.data?.type === "bookmarkable-measure") measure("initial");
+      if (event.data?.type === "bookmarkable-scroll-top") {
+        scrollTo({ top: 0, behavior: "instant" });
+        measure("scroll");
+      }
       if (event.data?.type === "bookmarkable-restore" && Number.isSafeInteger(event.data.offset)) {
         scrollTo({ top: event.data.offset, behavior: "instant" });
         measure("restored");

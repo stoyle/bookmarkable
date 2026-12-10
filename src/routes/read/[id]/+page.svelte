@@ -635,6 +635,7 @@ let lastObservation = 0;
 let positionTimer: ReturnType<typeof setTimeout> | undefined;
 let lastPosition = -1;
 let percentage = $state(0);
+let pastReaderStart = $state(false);
 let progressOverride = $state<boolean>();
 let showProgress = $derived(progressOverride ?? data.showProgress);
 let minutesLeft = $derived(
@@ -656,6 +657,7 @@ function flushPosition(queueReturn?: Promise<void>) {
 function measurePosition(offset: number, extent: number, save = false) {
   offset = Math.min(offset, extent);
   percentage = progressPercent(offset, extent);
+  pastReaderStart = offset > 80;
   if (
     !save || !data.trackPosition || progressVersion === null ||
     lastPosition === offset
@@ -686,6 +688,15 @@ function windowExtent() {
 function requestFramePosition() {
   frameReady = false;
   frame?.contentWindow?.postMessage({ type: "bookmarkable-measure" }, "*");
+}
+
+function scrollToTop() {
+  backLink?.focus({ preventScroll: true });
+  if (originalView) {
+    frame?.contentWindow?.postMessage({ type: "bookmarkable-scroll-top" }, "*");
+  } else {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 }
 
 function originalLoaded() {
@@ -882,6 +893,7 @@ $effect(() => {
   }
   lastReaderView = view;
   percentage = 0;
+  pastReaderStart = false;
   let active = true;
   void tick().then(() => {
     if (!active || navigation !== positionNavigation || view !== positionView) {
@@ -1472,7 +1484,15 @@ $effect(() => {
 
 </main>
 {/if}
-<ReaderNeighbors previous={data.previousArticle} next={data.nextArticle} mobile />
+<div class="article-reader-bottom">
+  <ReaderNeighbors previous={data.previousArticle} next={data.nextArticle} mobile />
+  {#if pastReaderStart}
+    <button type="button" class="button icon-only reader-scroll-top"
+      aria-label="Back to top" title="Back to top" onclick={scrollToTop}>
+      <Icon name="arrow-up" size={20} />
+    </button>
+  {/if}
+</div>
 </div>
 
 {#snippet passages()}

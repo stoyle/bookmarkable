@@ -152,8 +152,13 @@ test("Original reports its first position before the frame's assets finish loadi
         observe() {}
       },
     });
+    const scrollingElement = {
+      scrollTop: 0,
+      scrollHeight: 1200,
+      clientHeight: 800,
+    };
     Object.defineProperty(window.document, "scrollingElement", {
-      value: { scrollTop: 0, scrollHeight: 1200, clientHeight: 800 },
+      value: scrollingElement,
     });
     assert.notEqual(window.document.readyState, "complete");
     window.eval(window.document.querySelector("script")!.textContent);
@@ -195,6 +200,29 @@ test("Original reports its first position before the frame's assets finish loadi
     assert.deepEqual(JSON.parse(JSON.stringify(messages[1])), {
       type: "bookmarkable-reader-shortcut",
       key: "2",
+    });
+
+    scrollingElement.scrollTop = 180;
+    window.scrollTo = ({ top }: ScrollToOptions) => {
+      scrollingElement.scrollTop = top ?? scrollingElement.scrollTop;
+    };
+    const scrollTopMessage = (sender: string) => {
+      const event = new window.MessageEvent("message", {
+        origin: sender,
+        data: { type: "bookmarkable-scroll-top" },
+      });
+      Object.defineProperty(event, "source", { value: window.parent });
+      window.dispatchEvent(event);
+    };
+    scrollTopMessage("https://publisher.test");
+    assert.equal(scrollingElement.scrollTop, 180);
+    scrollTopMessage(origin);
+    assert.equal(scrollingElement.scrollTop, 0);
+    assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1))), {
+      type: "bookmarkable-position",
+      kind: "scroll",
+      offset: 0,
+      extent: 400,
     });
   } finally {
     dom.window.close();
