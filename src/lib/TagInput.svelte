@@ -28,8 +28,12 @@ let cursor = $state(0);
 let focused = $state(false);
 let dismissed = $state(false);
 let active = $state(-1);
+let touchPointer = $state<number | null>(null);
 let options = $derived(suggestTags(tags, value, cursor));
-let open = $derived(focused && !dismissed && !readonly && options.length > 0);
+let open = $derived(
+  (focused || touchPointer !== null) &&
+    !dismissed && !readonly && options.length > 0,
+);
 let listId = $derived(`${id}-suggestions`);
 
 function trackCaret() {
@@ -44,6 +48,7 @@ function edit(next: string) {
 }
 
 async function choose(tag: string) {
+  if (dismissed || readonly) return;
   const completed = completeTag(value, cursor, tag);
   if (completed.value.length > input.maxLength) return;
   edit(completed.value);
@@ -51,7 +56,30 @@ async function choose(tag: string) {
   active = -1;
   cursor = completed.cursor;
   await tick();
-  input.setSelectionRange(completed.cursor, completed.cursor);
+  input?.setSelectionRange(completed.cursor, completed.cursor);
+}
+
+function pointerDown(event: PointerEvent) {
+  if (!event.isPrimary || event.button !== 0) return;
+  // A touch can blur the input before a click reaches the suggestion.
+  if (event.pointerType === "touch") touchPointer = event.pointerId;
+  event.preventDefault();
+}
+
+function pointerCanceled(event: PointerEvent) {
+  if (touchPointer === event.pointerId) touchPointer = null;
+}
+
+function pointerUp(event: PointerEvent, tag: string) {
+  if (touchPointer !== event.pointerId) return;
+  touchPointer = null;
+  const option = event.currentTarget;
+  if (
+    option instanceof HTMLElement &&
+    option.contains(
+      option.ownerDocument.elementFromPoint(event.clientX, event.clientY),
+    )
+  ) void choose(tag);
 }
 
 function handleKey(event: KeyboardEvent) {
@@ -104,7 +132,8 @@ function handleKey(event: KeyboardEvent) {
     <ul id={listId} role="listbox" aria-label="Existing tags">
       {#each options as tag, index (tag)}
         <li id={`${listId}-${index}`} role="option" tabindex="-1" aria-selected={active === index}
-          onpointerdown={(event) => event.preventDefault()}
+          onpointerdown={pointerDown} onpointerup={(event) => pointerUp(event, tag)}
+          onpointercancel={pointerCanceled} onlostpointercapture={pointerCanceled}
           onclick={() => choose(tag)}
           onkeydown={(event) => { if (event.key === "Enter") void choose(tag); }}>{tag}</li>
       {/each}

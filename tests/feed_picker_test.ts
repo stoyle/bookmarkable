@@ -6,9 +6,12 @@ import { JSDOM } from "jsdom";
 import { compile } from "svelte/compiler";
 import { render } from "svelte/server";
 
-async function compilePicker(generate: "client" | "server") {
+async function compilePicker(
+  generate: "client" | "server",
+  filename: "ChoicePicker.svelte" | "TagInput.svelte" = "ChoicePicker.svelte",
+) {
   async function compileComponent(
-    filename: "Icon.svelte" | "ChoicePicker.svelte",
+    filename: string,
   ): Promise<string> {
     const url = new URL(`../src/lib/${filename}`, import.meta.url);
     const source = await readFile(url, "utf8");
@@ -27,8 +30,63 @@ async function compilePicker(generate: "client" | "server") {
   }
 
   const icon = await compileComponent("Icon.svelte");
-  return (await import(await compileComponent("ChoicePicker.svelte"))).default;
+  return (await import(await compileComponent(filename))).default;
 }
+
+test("a tag tap commits after the input blurs, while a canceled swipe does not", async () => {
+  await withPickerDom("<form></form>", async (window) => {
+    const { document } = window;
+    const target = document.querySelector("form")!;
+    const Picker = await compilePicker("client", "TagInput.svelte");
+    const { flushSync, mount, unmount } = await loadSvelteClient();
+    const instance = mount(Picker, {
+      target,
+      props: { id: "tags", tags: ["database"], value: "rust, da" },
+    });
+    try {
+      flushSync();
+      const input = target.querySelector("input")!;
+      const showOption = () => {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+        input.dispatchEvent(new window.Event("select"));
+        flushSync();
+        return target.querySelector<HTMLElement>('[role="option"]')!;
+      };
+      const touch = (type: string) =>
+        new window.PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerType: "touch",
+          pointerId: 1,
+          isPrimary: true,
+        });
+      let option = showOption();
+      option.dispatchEvent(touch("pointerdown"));
+      input.blur();
+      flushSync();
+      assert.equal(option.isConnected, true);
+      option.dispatchEvent(touch("pointercancel"));
+      flushSync();
+      assert.equal(input.value, "rust, da");
+      assert.equal(option.isConnected, false);
+
+      option = showOption();
+      Object.defineProperty(document, "elementFromPoint", {
+        value: () => option,
+      });
+      option.dispatchEvent(touch("pointerdown"));
+      input.blur();
+      flushSync();
+      option.dispatchEvent(touch("pointerup"));
+      option.click();
+      flushSync();
+      assert.equal(new window.FormData(target).get("tags"), "rust, database, ");
+    } finally {
+      await unmount(instance);
+    }
+  });
+});
 
 test("feed picker keeps a pre-hydration tap and exposes native filter links", async () => {
   const props = {
