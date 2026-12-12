@@ -767,6 +767,7 @@ function rememberPosition(
   outline: 2px solid var(--green);
   outline-offset: 3px;
 }
+.feed-row .feed-source,
 .feed-row .row-action :is(a, button) {
   position: relative;
   z-index: 1;
