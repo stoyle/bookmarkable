@@ -1,9 +1,9 @@
 # Bookmarkable
 
-A self-hostable web library for saving links, reading extracted articles, and
-finding them again. Bookmarkable’s source code is open under the
-[MIT license](LICENSE). Each instance is invite-only. Bookmarks and reading
-copies are private to the account that saved them on that instance.
+A self-hosted bookmark manager, read-later app, and RSS and Atom reader built
+with SvelteKit, Node.js, and PostgreSQL. Bookmarkable’s source code is open
+under the [MIT license](LICENSE). Each instance is invite-only. Bookmarks and
+reading copies are private to the account that saved them on that instance.
 
 - [Copyright and publisher rights](#copyright-and-publisher-rights)
 - [For publishers](#for-publishers)
@@ -12,6 +12,17 @@ copies are private to the account that saved them on that instance.
 - [Reading and saving articles](#reading-and-saving-articles)
 - [PostgreSQL schema diagrams](docs/database-schema.md)
 - [Contributing](CONTRIBUTING.md) and [security reports](SECURITY.md)
+
+## Where to start in the code
+
+- [Routes](src/routes) contain the library, feed reader, and article views.
+- [Server modules](src/lib/server) handle fetching, extraction, and storage.
+  Start with [article extraction](src/lib/server/article.ts) and the
+  [publisher restriction tests](tests/publisher_opt_out_test.ts) to see how a
+  page becomes a reading copy.
+- [Database migrations](migrations) and
+  [schema diagrams](docs/database-schema.md) describe how the app stores each
+  account’s library.
 
 ## Copyright and publisher rights
 
@@ -41,6 +52,7 @@ with `brew install podman`, run `podman machine init` once, then run
 
 - `mise trust` enables this checkout's local tasks and development
   configuration.
+- `mise install` installs the tool versions pinned in `mise.toml`.
 - `mise run dev` installs locked dependencies through pnpm, starts Postgres on
   `127.0.0.1:55432`, applies migrations, and serves the app on localhost.
 - Stop the web app with Ctrl-C. `mise run down` stops Postgres and preserves the
@@ -161,6 +173,12 @@ Marking an article read removes it from Read later and keeps it in your library.
 **Move to Trash** keeps a recoverable copy for 24 hours. The app removes expired
 entries while running and on startup. **Empty trash** immediately deletes the
 trash and its saved versions.
+
+When a publisher marks an article or a section as restricted with
+`isAccessibleForFree: false` in supported JSON-LD or HTML metadata, Bookmarkable
+skips the preview, live extraction, and new private copies. The bookmark remains
+available. Choose **Open original** to visit the site. This check does not
+detect every paywall or remove existing copies.
 
 When a publisher allows downloads but asks services to avoid storing a copy,
 Bookmarkable can load the article live as text. On those articles, highlighting

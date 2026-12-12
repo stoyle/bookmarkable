@@ -11,6 +11,8 @@ accounts in fixtures and reports.
 
 Run `mise run check` and `mise run test`. Run `mise run build` for changes to
 the production server or bundles and `mise run test:migrations` for database
-migrations. The migration task uses the Apple-container development setup.
+migrations. Run `./scripts/db up` first to create the local Podman container.
+The migration suite uses disposable databases inside it. Run `mise run down`
+afterward to stop the container.
 
 Report vulnerabilities through the [security policy](SECURITY.md).
