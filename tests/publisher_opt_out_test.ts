@@ -14,7 +14,10 @@ import {
 } from "../src/lib/server/article.ts";
 import { createFeedDocumentCache } from "../src/lib/server/feed-document-cache.ts";
 import { archiveDirectiveInHeaders } from "../src/lib/server/archive-directives.ts";
-import { readLinkPreview } from "../src/lib/server/link-preview.ts";
+import {
+  readBookmarkMetadata,
+  readLinkPreview,
+} from "../src/lib/server/link-preview.ts";
 import { domainPolicy } from "../src/lib/server/publisher-domains.ts";
 import {
   fetchLivePublicPage,
@@ -458,4 +461,33 @@ test("publisher downloads check redirect destinations and handle missing or unav
   } finally {
     https.request = original;
   }
+});
+
+test("restricted articles cannot be captured or opened via live fallbacks", () => {
+  const page = {
+    url: "https://example.org/story",
+    contentType: "text/html",
+    source: Buffer.from(`<html><head><title>News</title></head><body>
+      <article><p>${"Subscriber text. ".repeat(40)}</p></article>
+      <script type="application/ld+json">
+        {"@type":"NewsArticle","isAccessibleForFree":false}
+      </script></body></html>`),
+  };
+  for (
+    const extract of [
+      extractArticle,
+      extractLiveArticle,
+      extractOriginalArticle,
+      extractLiveOriginalArticle,
+      readLinkPreview,
+      readBookmarkMetadata,
+    ]
+  ) {
+    assert.throws(
+      () => extract(page),
+      { code: "publisher_subscription" },
+      extract.name,
+    );
+  }
+  assert.equal(allowsLiveArticle("publisher_subscription"), false);
 });
