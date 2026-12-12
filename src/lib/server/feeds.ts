@@ -5,7 +5,11 @@ import {
 } from "./feed-hide-rules.ts";
 import { listFeedFolders } from "./feed-folders.ts";
 import type { FeedStatus } from "../feed-view.ts";
-import { type ReadingBatch, readingExcerpt } from "../feed-reading.ts";
+import {
+  type ReadingBatch,
+  readingExcerpt,
+  readingPreviewLimit,
+} from "../feed-reading.ts";
 import type { FeedDateRange } from "./feed-day.ts";
 import { bookmarkDigest } from "./bookmarks.ts";
 import { requestSlots } from "./request-slots.ts";
@@ -828,7 +832,7 @@ export async function feedReadingBatch(
                WHEN b.read_at IS NOT NULL THEN 'library' ELSE 'queue' END
            ) END,
            'source', coalesce(nullif(f.title, ''), split_part(f.url, '/', 3)),
-           'byline', i.byline, 'text', coalesce(nullif(i.reader_text, ''), i.summary),
+           'byline', i.byline, 'text', left(coalesce(nullif(i.reader_text, ''), i.summary), $5::int),
            'displayedAt', coalesce(i.published_at, i.discovered_at),
            'read', i.read_at IS NOT NULL,
            'thumbnail', CASE WHEN $4::boolean AND i.thumbnail_url IS NOT NULL
@@ -837,7 +841,7 @@ export async function feedReadingBatch(
          WHERE NOT ${feedItemHidden("i", "f")}
        ), '[]'::json) AS items
        FROM snapshot`,
-      [scope, offset, feedReadingBatchSize, showImages],
+      [scope, offset, feedReadingBatchSize, showImages, readingPreviewLimit],
     ).then(({ rows }) => rows[0]);
 
   let batch = await loadBatch();

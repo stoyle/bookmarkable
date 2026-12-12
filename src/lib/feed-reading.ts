@@ -7,6 +7,8 @@ export function readingScrollState(status: FeedStatus, down: boolean) {
 }
 
 const previewLength = 2200;
+// One extra character distinguishes an exact fit from a clipped post.
+export const readingPreviewLimit = previewLength + 1;
 
 export function readingExcerpt(text: string) {
   if (text.length <= previewLength) return { text, clipped: false };

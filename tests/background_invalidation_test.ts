@@ -1,7 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { backgroundInvalidation } from "../src/lib/background-invalidation.ts";
+import {
+  backgroundInvalidation,
+  capturePolling,
+} from "../src/lib/background-invalidation.ts";
 
 test("bookmark and feed updates wait for the current navigation", () => {
   let navigating = true;
@@ -58,4 +61,36 @@ test("feed views refresh their saved-bookmark status on library changes", async 
     );
     assert.match(source, /depends\([^)]*"app:library"/, route);
   }
+});
+
+test("capture polling runs only while jobs can progress", () => {
+  assert.equal(
+    capturePolling({ pending: 0, fetching: 0, paused: false }),
+    false,
+  );
+  assert.equal(
+    capturePolling({ pending: 1, fetching: 0, paused: false }),
+    true,
+  );
+  assert.equal(
+    capturePolling({ pending: 1, fetching: 0, paused: true }),
+    false,
+  );
+  assert.equal(capturePolling({ pending: 0, fetching: 1, paused: true }), true);
+});
+
+test("a bookmark refresh queued while hidden runs once on return", () => {
+  let hidden = true;
+  const invalidated: string[] = [];
+  const updates = backgroundInvalidation(
+    () => hidden,
+    (resources) => invalidated.push(...resources),
+  );
+  updates.request("app:library");
+  updates.request("app:library");
+  assert.deepEqual(invalidated, []);
+  hidden = false;
+  updates.flush();
+  updates.flush();
+  assert.deepEqual(invalidated, ["app:library"]);
 });

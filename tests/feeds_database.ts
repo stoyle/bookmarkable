@@ -154,6 +154,21 @@ try {
     assert.match(story?.thumbnail ?? "", /^\/feeds\/thumbnail\//);
     assert.equal(story?.text, "Full feed entry 1.");
     assert.equal(await findFeedReadingText(story!.id), "Full feed entry 1.");
+    const longText = "a".repeat(2200) + " more";
+    await database().query(
+      "UPDATE feed_items SET reader_text = $2 WHERE id = $1",
+      [story!.id, longText],
+    );
+    const preview = (await feedReadingBatch(scope, 0, false)).items.find(
+      (item) => item.id === story!.id,
+    );
+    assert.equal(preview?.text, longText.slice(0, 2200));
+    assert.equal(preview?.clipped, true);
+    assert.equal(await findFeedReadingText(story!.id), longText);
+    await database().query(
+      "UPDATE feed_items SET reader_text = $2 WHERE id = $1",
+      [story!.id, story!.text],
+    );
     assert.equal(reading.total, 2);
     assert.equal(reading.alreadyRead, 0);
     assert.deepEqual(

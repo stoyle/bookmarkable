@@ -1,3 +1,9 @@
+export function capturePolling(
+  queue: { fetching: number; pending: number; paused: boolean },
+) {
+  return queue.fetching > 0 || (!queue.paused && queue.pending > 0);
+}
+
 export function backgroundInvalidation(
   blocked: () => boolean,
   invalidate: (resources: ReadonlySet<string>) => void,

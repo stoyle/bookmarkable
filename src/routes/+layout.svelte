@@ -100,7 +100,7 @@ $effect(() => {
   let revision = "";
   let timer: number | undefined;
   function refresh() {
-    if (timer !== undefined || document.hidden) return;
+    if (timer !== undefined) return;
     timer = window.setTimeout(() => {
       timer = undefined;
       background.request(
@@ -118,8 +118,7 @@ $effect(() => {
     if (document.hidden) {
       stream?.close();
       stream = undefined;
-      window.clearTimeout(timer);
-      timer = undefined;
+      // Keep the pending refresh. The next connection already skips this revision.
     } else if (!stream) {
       stream = new EventSource(
         revision

@@ -1,7 +1,7 @@
 <script lang="ts">
 import { enhance } from "$app/forms";
 import { invalidate } from "$app/navigation";
-import { onMount } from "svelte";
+import { capturePolling } from "#lib/background-invalidation.ts";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
@@ -10,7 +10,8 @@ let completed = $derived(queue.ready + queue.unavailable);
 let total = $derived(completed + queue.pending + queue.fetching);
 let updating = $state(false);
 
-onMount(() => {
+$effect(() => {
+  if (!capturePolling(queue)) return;
   // Keep the status current when a proxy or browser buffers the event stream.
   const refresh = window.setInterval(() => {
     if (!document.hidden && !updating) void invalidate("app:capture-queue");
