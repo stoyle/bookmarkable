@@ -26,9 +26,11 @@ lockfile and the upstream notices for each component.
 
 ## SVG sources
 
-The interface icons are inline paths in [Icon.svelte](src/lib/Icon.svelte),
-introduced in `bcaadf0` and extended over time. The
-[brand component](src/lib/BrandMark.svelte) and favicon use the same
-[book and ribbon paths](src/lib/brand-mark.ts) introduced in `25152ea`. The
-repository history identifies no upstream icon pack for these paths. Document
-the source and license here when adding or adapting third-party artwork.
+[Icon.svelte](src/lib/Icon.svelte) imports interface icons from
+[Lucide for Svelte](https://lucide.dev/guide/svelte). Both generated notices
+include the
+[Lucide ISC and Feather MIT license texts](https://lucide.dev/license). Keep
+both when redistributing the icons.
+
+The [brand component](src/lib/BrandMark.svelte) and favicon use the same
+[book and ribbon paths](src/lib/brand-mark.ts) introduced in `25152ea`.

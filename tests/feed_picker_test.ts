@@ -1,39 +1,18 @@
 import { loadSvelteClient } from "./svelte-client.ts";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { compile } from "svelte/compiler";
+import { loadComponent } from "./svelte-component.ts";
 import { render } from "svelte/server";
 
-async function compilePicker(
+function compilePicker(
   generate: "client" | "server",
   filename:
     | "ChoicePicker.svelte"
     | "TagInput.svelte"
     | "ConfirmationActions.svelte" = "ChoicePicker.svelte",
 ) {
-  async function compileComponent(
-    filename: string,
-  ): Promise<string> {
-    const url = new URL(`../src/lib/${filename}`, import.meta.url);
-    const source = await readFile(url, "utf8");
-    const { js } = compile(source, { filename, generate });
-    return "data:text/javascript," + encodeURIComponent(js.code.replace(
-      /^(import .*?)(["'])([^"']+)\2;/gm,
-      (_, prefix: string, _quote: string, specifier: string) => {
-        const resolved = specifier === "./Icon.svelte"
-          ? icon
-          : specifier.startsWith(".")
-          ? new URL(specifier, url).href
-          : import.meta.resolve(specifier);
-        return `${prefix}${JSON.stringify(resolved)};`;
-      },
-    ));
-  }
-
-  const icon = await compileComponent("Icon.svelte");
-  return (await import(await compileComponent(filename))).default;
+  return loadComponent(filename, generate);
 }
 
 test("a tag tap commits after the input blurs, while a canceled swipe does not", async () => {

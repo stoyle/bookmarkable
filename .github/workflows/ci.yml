@@ -25,6 +25,9 @@ jobs:
           for bundle in client server; do
             file="build/$bundle/third-party-licenses.md"
             grep -q '^## svelte - ' "$file"
+            grep -q '^## @lucide/svelte - ' "$file"
+            grep -q 'Lucide Icons and Contributors' "$file"
+            grep -q 'Cole Bemis' "$file"
             grep -q 'Permission is hereby granted' "$file"
           done
       - name: Start disposable PostgreSQL

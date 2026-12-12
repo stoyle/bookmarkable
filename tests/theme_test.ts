@@ -1,9 +1,9 @@
-import { loadSvelteClient, svelteClientUrl } from "./svelte-client.ts";
+import { loadSvelteClient } from "./svelte-client.ts";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { compile } from "svelte/compiler";
+import { loadComponent } from "./svelte-component.ts";
 import {
   applyTheme,
   deviceAppearance,
@@ -62,28 +62,6 @@ test("Slate follows device appearance before the app loads", async () => {
 });
 
 test("theme previews revert on dismissal and persist only on apply", async () => {
-  async function compileComponent(filename: string, icon?: string) {
-    const url = new URL(`../src/lib/${filename}`, import.meta.url);
-    const { js } = compile(await readFile(url, "utf8"), {
-      filename,
-      generate: "client",
-    });
-    const code = js.code.replace(
-      /^(import .*?)(["'])([^"']+)\2;/gm,
-      (_, prefix: string, _quote: string, specifier: string) => {
-        const resolved = specifier === "./Icon.svelte"
-          ? icon
-          : specifier === "svelte"
-          ? svelteClientUrl.href
-          : specifier.startsWith(".")
-          ? new URL(specifier, url).href
-          : import.meta.resolve(specifier);
-        return `${prefix}${JSON.stringify(resolved)};`;
-      },
-    );
-    return "data:text/javascript," + encodeURIComponent(code);
-  }
-
   const { window } = new JSDOM('<html data-theme="parchment"></html>', {
     url: "https://bookmarks.example.org",
   });
@@ -105,12 +83,7 @@ test("theme previews revert on dismissal and persist only on apply", async () =>
     Object.defineProperty(globalThis, key, { configurable: true, value });
   }
   try {
-    const { default: Picker } = await import(
-      await compileComponent(
-        "ThemePicker.svelte",
-        await compileComponent("Icon.svelte"),
-      )
-    );
+    const Picker = await loadComponent("ThemePicker.svelte", "client");
     const { mount, flushSync, unmount } = await loadSvelteClient();
     const instance = mount(Picker, { target: document.body });
     try {
