@@ -1,4 +1,5 @@
 <script lang="ts">
+import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import { libraryUrl } from "#lib/library-url.ts";
 import type { PageProps } from "./$types";
@@ -43,10 +44,7 @@ let removing = $state(false);
             }}>
             <input type="hidden" name="tag" value={item.tag}>
             <p>Remove this tag from all bookmarks? The bookmarks will stay in your library.</p>
-            <div class="utility-nav">
-              <button type="submit" class="button primary" disabled={removing}>Remove tag</button>
-              <button type="button" class="button quiet" disabled={removing} onclick={() => confirming = undefined}>Cancel</button>
-            </div>
+            <ConfirmationActions label="Remove tag" disabled={removing} oncancel={() => confirming = undefined} />
           </form>
         {/if}
       </li>

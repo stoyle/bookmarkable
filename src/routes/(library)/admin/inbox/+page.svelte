@@ -1,4 +1,5 @@
 <script lang="ts">
+import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import type { PageProps } from "./$types";
 
@@ -50,10 +51,10 @@ function pageUrl(page: number) {
                 </button>
               </form>
               <details>
-                <summary>Delete…</summary>
+                <summary class="button quiet">Delete…</summary>
                 <form method="POST" use:enhance>
                   <input type="hidden" name="id" value={contact.id}>
-                  <button class="button quiet" name="operation" value="delete">Delete message</button>
+                  <ConfirmationActions label="Delete message" name="operation" value="delete" />
                 </form>
               </details>
             </div>
@@ -106,12 +107,9 @@ header p,
 }
 .message-actions {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-}
-summary {
-  cursor: pointer;
 }
 details form {
   margin-top: 8px;

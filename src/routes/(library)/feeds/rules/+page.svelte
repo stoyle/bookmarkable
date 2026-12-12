@@ -1,4 +1,5 @@
 <script lang="ts">
+import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { page } from "$app/state";
 import { onMount } from "svelte";
@@ -207,11 +208,13 @@ const saveForm: SubmitFunction = ({ cancel }) => {
                   aria-label={`${rule.enabled ? "Pause" : "Enable"} ${rule.name}`}>{rule.enabled ? "Pause" : "Enable"}</button>
               </form>
             {/if}
-            <details class="remove-rule" use:dismissiblePopup>
+            <details class="remove-rule" use:dismissiblePopup ontoggle={({ currentTarget }) => {
+              if (currentTarget.open) currentTarget.querySelector("button")?.focus();
+            }}>
               <summary class="button quiet" aria-label={`Remove ${rule.name}`}>Remove</summary>
               <form method="POST" action="?/remove" use:enhance>
                 <input type="hidden" name="id" value={rule.id}>
-                <button class="button quiet">Confirm remove</button>
+                <ConfirmationActions label="Remove rule" />
               </form>
             </details>
           </div>

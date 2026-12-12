@@ -1,4 +1,6 @@
 <script lang="ts">
+import FeedUnsubscribe from "#lib/FeedUnsubscribe.svelte";
+import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { onMount, tick } from "svelte";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { afterNavigate } from "$app/navigation";
@@ -224,7 +226,8 @@ afterNavigate(({ from, to }) => {
   const previous = from?.url ?? URL.parse(document.referrer);
   if (
     previous?.origin !== to.url.origin ||
-    !previous.pathname.startsWith("/feeds/read/")
+    (!previous.pathname.startsWith("/feeds/read/") &&
+      !previous.pathname.startsWith("/read/"))
   ) return;
   try {
     const saved = JSON.parse(sessionStorage.getItem(scrollKey) ?? "null");
@@ -252,14 +255,18 @@ function rememberPosition(
 ) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   try {
+    const links = feedLinks();
+    const opened = event.currentTarget.dataset.itemId;
     sessionStorage.setItem(
       scrollKey,
       JSON.stringify({
         path: filtersUrl(filters, data.page),
-        opened: event.currentTarget.dataset.itemId,
-        order: feedLinks().map((link) => link.dataset.itemId ?? ""),
+        opened,
+        order: links.map((link) => link.dataset.itemId ?? ""),
         offset: window.scrollY,
-        rowTop: listRowTop(event.currentTarget),
+        rowTop: listRowTop(
+          links.find((link) => link.dataset.itemId === opened),
+        ),
       }),
     );
   } catch {
@@ -315,15 +322,12 @@ function rememberPosition(
                 }}>
                 <p>Mark {data.matchingUnread} unread {data.matchingUnread === 1 ? "item" : "items"}{data.date === "today" ? " from today" : data.date === "earlier" ? " from before today" : ""}
                   {source ? ` in ${sources.get(source.id)}` : folderName ? ` in ${folderName}` : " across all feeds"}{data.topic ? ` under ${data.topic}` : ""} as read?</p>
-                <button class="button primary">Mark all read</button>
+                <ConfirmationActions label="Mark all read" destructive={false} />
               </form>
             </details>
           {/if}
           {#if source}
-            <form method="POST" action={action("unsubscribe")}>
-              <input type="hidden" name="feed" value={source.id}>
-              <button class="button quiet">Unsubscribe</button>
-            </form>
+            <FeedUnsubscribe id={source.id} title={sources.get(source.id) ?? source.url} action={action("unsubscribe")} />
           {/if}
         </div>
       </details>
@@ -488,7 +492,7 @@ function rememberPosition(
                 {/if}
                 {#if item.bookmark_id}
                   {@const savedLabel = item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
-                  <a class="button icon-only" href={readerUrl(item.bookmark_id, "/")} aria-label={`${savedLabel}: ${item.title}`} title={savedLabel}>
+                  <a class="button icon-only" href={readerUrl(item.bookmark_id, filtersUrl(filters, data.page))} data-item-id={item.id} onclick={rememberPosition} aria-label={`${savedLabel}: ${item.title}`} title={savedLabel}>
                     <Icon name={item.bookmark_trashed_at ? "trash" : item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
                   </a>
                 {:else}
@@ -588,6 +592,8 @@ function rememberPosition(
   display: grid;
   gap: 5px;
   width: min(270px, calc(100vw - 40px));
+  max-height: max(160px, calc(100dvh - 210px));
+  overflow-y: auto;
   margin: 0;
   padding: 8px;
   border: 1px solid var(--line);
@@ -606,6 +612,7 @@ function rememberPosition(
   font-size: .9rem;
   overflow-wrap: anywhere;
 }
+.feed-menu-panel > :global(.remove-feed > summary),
 .feed-menu-panel .button {
   justify-content: flex-start;
   width: 100%;

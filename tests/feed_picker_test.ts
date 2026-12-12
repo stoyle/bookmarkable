@@ -8,7 +8,10 @@ import { render } from "svelte/server";
 
 async function compilePicker(
   generate: "client" | "server",
-  filename: "ChoicePicker.svelte" | "TagInput.svelte" = "ChoicePicker.svelte",
+  filename:
+    | "ChoicePicker.svelte"
+    | "TagInput.svelte"
+    | "ConfirmationActions.svelte" = "ChoicePicker.svelte",
 ) {
   async function compileComponent(
     filename: string,
@@ -248,6 +251,43 @@ test("bulk picker commits a label click even if focus leaves before activation",
         await new Promise(window.requestAnimationFrame);
         assert.equal(picker.open, false);
         assert.equal(document.activeElement, outside);
+      } finally {
+        await unmount(instance);
+      }
+    },
+  );
+});
+
+test("cancel resets a confirmation without submitting and focuses its trigger", async () => {
+  await withPickerDom(
+    '<details open><summary>Remove</summary><form><input type="checkbox" name="confirm"></form></details>',
+    async (window) => {
+      const { document } = window;
+      const target = document.querySelector("form")!;
+      const Actions = await compilePicker(
+        "client",
+        "ConfirmationActions.svelte",
+      );
+      const { flushSync, mount, unmount } = await loadSvelteClient();
+      const instance = mount(Actions, {
+        target,
+        props: { label: "Remove", name: "operation", value: "delete" },
+      });
+      try {
+        flushSync();
+        const [cancel, confirm] = target.querySelectorAll("button");
+        assert.equal(cancel.type, "button");
+        assert.equal(confirm.type, "submit");
+        assert.equal(
+          new window.FormData(target, confirm).get("operation"),
+          "delete",
+        );
+        const checkbox = target.querySelector("input")!;
+        checkbox.checked = true;
+        cancel.click();
+        assert.equal(checkbox.checked, false);
+        assert.equal(document.querySelector("details")!.open, false);
+        assert.equal(document.activeElement, document.querySelector("summary"));
       } finally {
         await unmount(instance);
       }

@@ -117,6 +117,45 @@ export function libraryReturn(input: unknown) {
   return libraryUrl(libraryReturnFilters(input));
 }
 
+export function readerReturn(input: string | null) {
+  if (input && input.length <= 8000 && input.startsWith("/feeds")) {
+    const url = URL.parse(input, "https://bookmarkable.invalid");
+    if (
+      url && (url.pathname === "/feeds" || url.pathname === "/feeds/reading" ||
+        /^\/feeds\/read\/[a-f0-9-]{36}$/i.test(url.pathname))
+    ) {
+      const query = new URLSearchParams();
+      for (
+        const key of [
+          "feed",
+          "folder",
+          "topic",
+          "hidden",
+          "view",
+          "date",
+          "tz",
+          "page",
+          "listAt",
+          "listAnchor",
+          "reading",
+          "assets",
+          "article",
+          "resume",
+        ]
+      ) {
+        const value = url.searchParams.get(key);
+        if (value !== null) query.set(key, value);
+      }
+      const anchor = url.pathname === "/feeds/reading" &&
+          /^#item-[a-f0-9-]{36}$/i.test(url.hash)
+        ? url.hash
+        : "";
+      return url.pathname + (query.size ? `?${query}` : "") + anchor;
+    }
+  }
+  return libraryReturn(input);
+}
+
 export function readerUrl(
   id: string,
   from: string,

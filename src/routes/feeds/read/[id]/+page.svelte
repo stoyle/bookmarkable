@@ -13,6 +13,8 @@ import {
   publisherLiveNotice,
 } from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
+import { readingOffset } from "#lib/reading-progress.ts";
+import ReaderTop from "#lib/ReaderTop.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
 import { readerSwipe, type ReaderSwipeDirection } from "#lib/reader-swipe.ts";
 import { animateReaderNeighbors } from "#lib/reader-navigation-transition.ts";
@@ -62,7 +64,7 @@ let failure = $derived(
     : undefined,
 );
 let feedText = $derived(data.item.reader_text || data.item.summary);
-let backLink: HTMLAnchorElement;
+let backLink = $state<HTMLAnchorElement>();
 let previousItem = $derived(
   data.item.previous_id ? itemUrl(data.item.previous_id) : null,
 );
@@ -81,6 +83,11 @@ let saving = $state(false);
 let mounted = $state(false);
 let slowOriginal = $state(false);
 let frame = $state<HTMLIFrameElement>();
+let scrollY = $state(0);
+let scrolledFrame = $state<HTMLIFrameElement>();
+let pastReaderStart = $derived(
+  originalLayout ? frame && scrolledFrame === frame : scrollY > 80,
+);
 let loadedFrame = $state<HTMLIFrameElement>();
 let originalLiveNotice = $state<ReturnType<typeof publisherLiveNotice>>();
 let modePicker = $state<HTMLDetailsElement>();
@@ -154,7 +161,7 @@ const shortcuts = {
     if (modePicker?.open) {
       modePicker.open = false;
       modePicker.querySelector<HTMLElement>("summary")?.focus();
-    } else backLink.click();
+    } else backLink?.click();
   },
 };
 
@@ -177,7 +184,15 @@ function receiveOriginalStatus(event: MessageEvent) {
   if (
     !frame || event.source !== frame.contentWindow || event.origin !== "null"
   ) return;
+  if (
+    event.data?.type === "bookmarkable-position" && event.data.kind === "scroll"
+  ) {
+    const offset = readingOffset(event.data.offset);
+    if (offset !== null) scrolledFrame = offset > 80 ? frame : undefined;
+    return;
+  }
   if (event.data?.type === feedFrameReadyEvent) {
+    scrolledFrame = undefined;
     loadedFrame = frame;
     originalLiveNotice = publisherLiveNotice(
       typeof event.data.archiveRestriction === "string"
@@ -240,7 +255,7 @@ $effect(() => {
 <svelte:head>
   <title>{title} · Bookmarkable</title>
 </svelte:head>
-<svelte:window onmessage={receiveOriginalStatus} />
+<svelte:window bind:scrollY onmessage={receiveOriginalStatus} />
 
 <div class="reading-layout feed-reading-layout"
   class:original-feed-reader={originalLayout}>
@@ -340,7 +355,12 @@ $effect(() => {
 </main>
 
 {/if}
-<ReaderNeighbors previous={previousItem} next={nextItem} feed nextUnread={data.status === "unread" && !data.position} position={data.position} mobile />
+<div class="article-reader-bottom">
+  <ReaderNeighbors previous={previousItem} next={nextItem} feed nextUnread={data.status === "unread" && !data.position} position={data.position} mobile />
+  {#if pastReaderStart && backLink}
+    <ReaderTop back={backLink} frame={originalLayout ? frame : undefined} />
+  {/if}
+</div>
 </div>
 
 {#snippet feedExcerpt()}
@@ -375,7 +395,7 @@ $effect(() => {
       {/if}
       {#if data.item.bookmark_id}
         {@const savedLabel = data.item.bookmark_trashed_at ? "In Trash" : data.item.bookmark_read_at ? "In Library" : "In Read later"}
-        <a class="button quiet" href={readerUrl(data.item.bookmark_id, "/")} data-sveltekit-reload aria-label={savedLabel} title={savedLabel}>
+        <a class="button quiet" href={readerUrl(data.item.bookmark_id, itemUrl(itemId, querySuffix(viewQuery(fullArticle))))} data-sveltekit-reload aria-label={savedLabel} title={savedLabel}>
           <Icon name={data.item.bookmark_trashed_at ? "trash" : data.item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
           <span>{savedLabel}</span>
         </a>

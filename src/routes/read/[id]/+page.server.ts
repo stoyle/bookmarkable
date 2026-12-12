@@ -16,8 +16,8 @@ import {
   lifecycleAction,
 } from "#lib/bookmark-input.ts";
 import {
-  libraryReturn,
   libraryUrl,
+  readerReturn,
   readerUrl,
   readLibraryFilters,
 } from "#lib/library-url.ts";
@@ -76,7 +76,7 @@ export const load: PageServerLoad = async (
   const trackerFiltering = preferredTrackerFiltering(cookies);
   const privateReader = assetMode === "private";
   const style = layoutForReaderMode(assetMode);
-  const back = libraryReturn(url.searchParams.get("from"));
+  const back = readerReturn(url.searchParams.get("from"));
   const filters = readLibraryFilters(new URL(back, url));
   const requested = url.searchParams.get("version") || null;
   const compared = versionNumber(url.searchParams.get("compare"));
@@ -119,7 +119,9 @@ export const load: PageServerLoad = async (
       : null;
     const trackPosition = filters.view === "queue" && !bookmark.read_at &&
       !bookmark.trashed_at && !previous;
-    const neighbors = await bookmarkNeighbors(filters, id);
+    const neighbors = back.startsWith("/feeds")
+      ? { previous: null, next: null }
+      : await bookmarkNeighbors(filters, id);
     return {
       bookmark,
       trackPosition,
@@ -274,7 +276,7 @@ export const actions: Actions = {
     const id = validId(params.id);
     const command = (await request.formData()).get("mode");
     const query = new URLSearchParams({
-      from: libraryReturn(url.searchParams.get("from")),
+      from: readerReturn(url.searchParams.get("from")),
     });
     const version = versionNumber(url.searchParams.get("version"));
     if (version) query.set("version", String(version));
@@ -319,7 +321,7 @@ export const actions: Actions = {
       return fail(409, { error: "This bookmark has already changed." });
     }
     if (action.data === "trash") {
-      redirect(303, libraryReturn(url.searchParams.get("from")));
+      redirect(303, readerReturn(url.searchParams.get("from")));
     }
     return { message: "Restored." };
   },
@@ -360,7 +362,7 @@ export const actions: Actions = {
           "The private copy or its passages changed. Review them and try again.",
       });
     }
-    redirect(303, readerUrl(id, libraryReturn(url.searchParams.get("from"))));
+    redirect(303, readerUrl(id, readerReturn(url.searchParams.get("from"))));
   },
 
   deleteVersion: async ({ params, request, url }) => {
@@ -374,7 +376,7 @@ export const actions: Actions = {
     if (!await deleteOlderVersion(id, version)) {
       return fail(409, { error: "This older version is no longer available." });
     }
-    redirect(303, readerUrl(id, libraryReturn(url.searchParams.get("from"))));
+    redirect(303, readerUrl(id, readerReturn(url.searchParams.get("from"))));
   },
 
   state: async ({ params, request, url }) => {
@@ -384,7 +386,7 @@ export const actions: Actions = {
       return fail(400, { error: "Invalid reading state." });
     }
     const id = validId(params.id);
-    const back = libraryReturn(url.searchParams.get("from"));
+    const back = readerReturn(url.searchParams.get("from"));
     const filters = readLibraryFilters(new URL(back, url));
     const queue = state === "next" && filters.view === "queue"
       ? await bookmarkNeighbors(filters, id)

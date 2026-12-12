@@ -1,4 +1,5 @@
 <script lang="ts">
+import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
@@ -66,7 +67,7 @@ const descriptions = {
       <summary class="button quiet">Move all to Trash</summary>
       <form method="POST" action={actionUrl("trashGone")} use:enhance={submit}>
         <p>This moves all {data.counts.gone} gone bookmarks, including any saved copies, to Trash. You can restore them within 24 hours.</p>
-        <button class="button quiet" disabled={submitting}>Confirm move to Trash</button>
+        <ConfirmationActions label="Move all to Trash" disabled={submitting} />
       </form>
     </details>
   {:else if data.view === "timeout" && data.counts.timeout}

@@ -1,4 +1,5 @@
 <script lang="ts">
+import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import AccountUsageSummary from "#lib/AccountUsageSummary.svelte";
 import type { PageProps } from "./$types";
@@ -75,14 +76,14 @@ async function copyInvitation(link: string) {
     <p>Bookmark storage includes recoverable Trash. Feed storage estimates cover subscriptions and their stored items.</p>
     {#if data.recent && data.canRevokeSessions}
       <details>
-        <summary>Sign out everyone</summary>
+        <summary class="button quiet">Sign out everyone</summary>
         <form class="save-form" method="POST" action="?/revokeSessions" use:enhance>
           <input type="hidden" name="account" value="all">
           <label class="confirm-sign-out">
             <input type="checkbox" name="confirm" value="yes" required>
             End every active session, including mine
           </label>
-          <button class="button quiet">Sign out everyone</button>
+          <ConfirmationActions label="Sign out everyone" />
         </form>
       </details>
     {/if}
@@ -122,13 +123,13 @@ async function copyInvitation(link: string) {
                   </form>
                 {:else if account.disabled_at}
                   <details>
-                    <summary>Schedule deletion</summary>
+                    <summary class="button quiet">Schedule deletion</summary>
                     <form class="save-form" method="POST" action="?/deletionSchedule" use:enhance>
                       <input type="hidden" name="id" value={account.id}>
                       <label for={`deletion-${account.id}`}>Deletion date (UTC)</label>
                       <input id={`deletion-${account.id}`} type="date" name="date" min={earliestDeletion} required>
                       <small>The account and its library are permanently deleted when due.</small>
-                      <button class="button quiet" name="operation" value="schedule">Schedule permanent deletion</button>
+                      <ConfirmationActions label="Schedule permanent deletion" name="operation" value="schedule" />
                     </form>
                   </details>
                 {/if}

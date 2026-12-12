@@ -17,6 +17,7 @@ import {
 } from "#lib/shortcuts.ts";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
+import ReaderTop from "#lib/ReaderTop.svelte";
 import ReaderNeighbors from "#lib/ReaderNeighbors.svelte";
 import { readListReturn, writeListReturn } from "#lib/library-return.ts";
 import { readerSwipe, type ReaderSwipeDirection } from "#lib/reader-swipe.ts";
@@ -690,15 +691,6 @@ function requestFramePosition() {
   frame?.contentWindow?.postMessage({ type: "bookmarkable-measure" }, "*");
 }
 
-function scrollToTop() {
-  backLink?.focus({ preventScroll: true });
-  if (originalView) {
-    frame?.contentWindow?.postMessage({ type: "bookmarkable-scroll-top" }, "*");
-  } else {
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }
-}
-
 function originalLoaded() {
   // A load event can also mean the frame loaded an error page.
   if (loadedFrame !== frame) requestFramePosition();
@@ -976,8 +968,14 @@ const backLabels: Record<string, string> = {
   trash: "Trash",
 };
 let backLabel = $derived(
-  backLabels[libraryReturnFilters(data.back)?.view ?? "library"] ||
-    "Library",
+  data.back.startsWith("/feeds/reading")
+    ? "Reading view"
+    : data.back.startsWith("/feeds/read/")
+    ? "Feed item"
+    : data.back.startsWith("/feeds")
+    ? "Feeds"
+    : backLabels[libraryReturnFilters(data.back)?.view ?? "library"] ||
+      "Library",
 );
 let action = $derived(bookmark.read_at ? "Mark unread" : "Mark read");
 let fromQueue = $derived(
@@ -994,7 +992,7 @@ let tagDraft = $derived(
 let detailsOpen = $state(false);
 let toolsOpen = $state(false);
 let notice = $state<{ text: string; error: boolean }>();
-let backLink: HTMLAnchorElement;
+let backLink = $state<HTMLAnchorElement>();
 let originalLink: HTMLAnchorElement;
 let stateButton = $state<HTMLButtonElement>();
 let starButton = $state<HTMLButtonElement>();
@@ -1030,6 +1028,7 @@ function swipeArticle(direction: ReaderSwipeDirection) {
 }
 
 function rememberTrashReturn() {
+  if (data.back.startsWith("/feeds")) return;
   const saved = readListReturn(sessionStorage, data.back);
   const id = bookmark.id;
   const neighborId = (href: string | null) =>
@@ -1079,7 +1078,7 @@ const shortcuts = {
   h: () => toggleReaderPopover(passagesMenu),
   a: () => toggleReaderPopover(toolsMenu),
   o: () => originalLink.click(),
-  Escape: () => backLink.click(),
+  Escape: () => backLink?.click(),
 };
 let shortcutHelp: ReturnType<typeof ShortcutHelp>;
 
@@ -1486,11 +1485,8 @@ $effect(() => {
 {/if}
 <div class="article-reader-bottom">
   <ReaderNeighbors previous={data.previousArticle} next={data.nextArticle} mobile />
-  {#if pastReaderStart}
-    <button type="button" class="button icon-only reader-scroll-top"
-      aria-label="Back to top" title="Back to top" onclick={scrollToTop}>
-      <Icon name="arrow-up" size={20} />
-    </button>
+  {#if pastReaderStart && backLink}
+    <ReaderTop back={backLink} frame={originalView ? frame : undefined} />
   {/if}
 </div>
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
 import AccountUsageSummary from "#lib/AccountUsageSummary.svelte";
@@ -113,14 +114,14 @@ async function addPasskey() {
             </div>
             {#if data.account.recent && data.passkeys.length > 1}
               <details>
-                <summary>Remove passkey</summary>
+                <summary class="button quiet">Remove passkey</summary>
                 <form class="save-form" method="POST" action="?/removePasskey" use:enhance>
                   <input type="hidden" name="key" value={key.management_id}>
                   <label class="confirm-passkey">
                     <input type="checkbox" name="confirm" value="yes" required>
                     Sign out everywhere and use a remaining passkey to sign in
                   </label>
-                  <button class="button quiet">Remove passkey</button>
+                  <ConfirmationActions label="Remove passkey" />
                 </form>
               </details>
             {/if}

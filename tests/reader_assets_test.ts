@@ -318,7 +318,7 @@ test("Original feed frame reports readiness and forwards shortcuts to the app or
   }
 });
 
-test("a feed frame reports scroll measurements only at phone widths", () => {
+test("a feed frame reports scroll positions and accepts top requests from its parent", () => {
   const origin = "https://bookmarkable.test";
   const dom = new JSDOM(
     attachFeedFrameShortcuts(
@@ -331,9 +331,12 @@ test("a feed frame reports scroll measurements only at phone widths", () => {
   try {
     const { window } = dom;
     const messages: unknown[] = [];
-    let phone = false;
-    Object.defineProperty(window, "matchMedia", {
-      value: () => ({ matches: phone }),
+    let jumps = 0;
+    Object.defineProperty(window, "scrollTo", {
+      value: ({ top }: ScrollToOptions) => {
+        assert.equal(top, 0);
+        jumps++;
+      },
     });
     Object.defineProperty(window, "parent", {
       value: {
@@ -347,11 +350,16 @@ test("a feed frame reports scroll measurements only at phone widths", () => {
       value: { scrollTop: 120, scrollHeight: 1600, clientHeight: 800 },
     });
     window.eval(window.document.querySelector("script")!.textContent);
-    window.dispatchEvent(new window.Event("scroll"));
-    assert.deepEqual(JSON.parse(JSON.stringify(messages)), [{
-      type: feedFrameReadyEvent,
-    }]);
-    phone = true;
+    for (const sender of ["https://other.test", origin]) {
+      window.dispatchEvent(
+        new window.MessageEvent("message", {
+          origin: sender,
+          source: window.parent,
+          data: { type: "bookmarkable-scroll-top" },
+        }),
+      );
+    }
+    assert.equal(jumps, 1);
     window.dispatchEvent(new window.Event("scroll"));
     assert.deepEqual(JSON.parse(JSON.stringify(messages.slice(1))), [{
       type: "bookmarkable-position",

@@ -5,6 +5,8 @@ import {
   libraryQuery,
   libraryReturn,
   libraryUrl,
+  readerReturn,
+  readerUrl,
   readLibraryFilters,
 } from "../src/lib/library-url.ts";
 import { savedSearchPath } from "../src/lib/saved-search.ts";
@@ -97,4 +99,33 @@ test("saved searches resolve old and new paths and reject unrelated destinations
   assert.equal(savedSearchPath("/trash?tag=web"), null);
   assert.equal(savedSearchPath("/feeds?q=web"), null);
   assert.equal(savedSearchPath("//elsewhere.test/read-later"), null);
+});
+
+test("saved readers return to filtered feeds, feed items and reading anchors", () => {
+  const id = "10000000-0000-4000-8000-000000000001";
+  for (
+    const path of [
+      "/feeds",
+      "/feeds?folder=unfiled&view=read&page=3",
+      `/feeds/reading?feed=${id}&listAt=123#item-${id}`,
+      `/feeds/read/${id}?view=all&listAt=123&article=1&resume=1`,
+      "/read-later?sort=oldest",
+    ]
+  ) {
+    assert.equal(
+      readerReturn(url(readerUrl(id, path)).searchParams.get("from")),
+      path,
+    );
+  }
+  for (
+    const path of [
+      "//outside.example/feeds",
+      "/feeds/manage",
+      "/feeds/../logout",
+      "/feeds/read/bad",
+    ]
+  ) {
+    assert.equal(readerReturn(path), "/library");
+  }
+  assert.equal(readerReturn("/feeds?/save&view=all#bad"), "/feeds?view=all");
 });

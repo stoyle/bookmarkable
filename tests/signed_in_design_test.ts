@@ -74,16 +74,23 @@ test("feed reading actions and bylines use their own spacing", async () => {
   );
 });
 
-test("the unsubscribe confirmation replaces its trigger and can be canceled", async () => {
-  const manage = await readFile(
-    new URL(
-      "../src/routes/(library)/feeds/manage/+page.svelte",
-      import.meta.url,
-    ),
+test("feed menus and management share a cancellable unsubscribe confirmation", async () => {
+  for (const page of ["feeds", "feeds/manage"]) {
+    const source = await readFile(
+      new URL(`../src/routes/(library)/${page}/+page.svelte`, import.meta.url),
+      "utf8",
+    );
+    assert.match(source, /<FeedUnsubscribe /);
+  }
+  const unsubscribe = await readFile(
+    new URL("../src/lib/FeedUnsubscribe.svelte", import.meta.url),
     "utf8",
   );
-  assert.match(manage, /\.remove-feed\[open\] > summary \{\s*display: none/);
-  assert.match(manage, /type="button" onclick=\{cancelUnsubscribe\}>Cancel/);
+  assert.match(
+    unsubscribe,
+    /\.remove-feed\[open\] > summary \{\s*display: none/,
+  );
+  assert.match(unsubscribe, /<ConfirmationActions label="Confirm unsubscribe"/);
 });
 
 test("input borders stand out against page and field backgrounds in every theme", async () => {

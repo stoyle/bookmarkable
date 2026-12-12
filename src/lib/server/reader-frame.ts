@@ -102,8 +102,13 @@ export function attachFeedFrameShortcuts(
   const script = `<script nonce="${nonce}">${forwardShortcuts(keys, target)}
     ${forwardSwipes(target)}
     parent.postMessage(${message}, ${target});${
-    failure ? "" : `addEventListener("scroll", () => {
-          if (!matchMedia("(max-width: 700px)").matches) return;
+    failure ? "" : `addEventListener("message", event => {
+          if (event.source !== parent || event.origin !== ${target}) return;
+          if (event.data?.type === "bookmarkable-scroll-top") {
+            scrollTo({ top: 0, behavior: "instant" });
+          }
+        });
+        addEventListener("scroll", () => {
           const root = document.scrollingElement;
           if (!root) return;
           parent.postMessage({

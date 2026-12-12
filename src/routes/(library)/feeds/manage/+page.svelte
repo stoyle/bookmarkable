@@ -1,4 +1,6 @@
 <script lang="ts">
+import ConfirmationActions from "#lib/ConfirmationActions.svelte";
+import FeedUnsubscribe from "#lib/FeedUnsubscribe.svelte";
 import { enhance, type SubmitFunction } from "$app/forms";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import { matchesFeedSubscription } from "#lib/feed-folder.ts";
@@ -63,23 +65,6 @@ const move: SubmitFunction = ({ cancel }) => {
     }
   };
 };
-
-function focusUnsubscribeConfirmation(
-  event: ToggleEvent & { currentTarget: HTMLDetailsElement },
-) {
-  if (event.currentTarget.open) {
-    event.currentTarget.querySelector("button")?.focus();
-  }
-}
-
-function cancelUnsubscribe(
-  event: MouseEvent & { currentTarget: HTMLButtonElement },
-) {
-  const confirmation = event.currentTarget.closest("details");
-  if (!confirmation) return;
-  confirmation.open = false;
-  confirmation.querySelector("summary")?.focus();
-}
 </script>
 
 <svelte:head>
@@ -184,17 +169,7 @@ function cancelUnsubscribe(
                         <Icon name="external" size={14} /> Open website
                       </a>
                     {/if}
-                    <details class="remove-feed" use:dismissiblePopup ontoggle={focusUnsubscribeConfirmation}>
-                      <summary class="button quiet" aria-label={`Unsubscribe from ${feed.title}`}>Unsubscribe</summary>
-                      <form method="POST" action="?/unsubscribe" use:enhance>
-                        <input type="hidden" name="feed" value={feed.id}>
-                        <p>Unsubscribing removes this feed and its items from Feeds. Saved bookmarks stay in your library.</p>
-                        <div class="utility-nav">
-                          <button class="button quiet" type="button" onclick={cancelUnsubscribe}>Cancel</button>
-                          <button class="button quiet destructive">Confirm unsubscribe</button>
-                        </div>
-                      </form>
-                    </details>
+                    <FeedUnsubscribe id={feed.id} title={feed.title} action="?/unsubscribe" />
                   </div>
                 </div>
               </details>
@@ -232,11 +207,14 @@ function cancelUnsubscribe(
                     <input id={`name-${folder.id}`} name="name" value={folder.name} required maxlength="160" />
                     <button class="button quiet">Rename</button>
                   </form>
-                  <form method="POST" action="?/remove" use:enhance>
-                    <input type="hidden" name="folder" value={folder.id} />
-                    <button class="button quiet destructive">Remove folder</button>
-                    <small>Its feeds will move to Unfiled.</small>
-                  </form>
+                  <details>
+                    <summary class="button quiet">Remove folder</summary>
+                    <form method="POST" action="?/remove" use:enhance>
+                      <input type="hidden" name="folder" value={folder.id} />
+                      <p>Removing this folder moves its feeds to Unfiled.</p>
+                      <ConfirmationActions label="Remove folder" />
+                    </form>
+                  </details>
                 </div>
               </details>
             </li>
@@ -465,17 +443,6 @@ summary::-webkit-details-marker {
   align-items: start;
   gap: 8px;
 }
-.remove-feed[open] {
-  flex: 1 0 100%;
-  padding-block-start: 8px;
-  border-top: 1px solid var(--line);
-}
-.remove-feed[open] > summary {
-  display: none;
-}
-.destructive {
-  color: var(--error);
-}
 .feed-check-schedule {
   display: flex;
   gap: 6px;
@@ -509,8 +476,7 @@ summary::-webkit-details-marker {
 .folder-list > li:last-child {
   border-bottom: 0;
 }
-.folder-identity small,
-.folder-edit-panel small {
+.folder-identity small {
   display: block;
   margin-block-start: 4px;
 }

@@ -224,6 +224,7 @@ afterNavigate(async ({ from, to }) => {
     savedOffset = undefined;
     const ids = [
       from?.url.searchParams.get("reading"),
+      to.url.hash.slice("#item-".length),
       from?.url.pathname.split("/").at(-1),
     ];
     batches.forEach((batch, index) => {
@@ -348,7 +349,7 @@ let exit: HTMLAnchorElement;
               </a>
             {/if}
             {#if bookmark}
-              <a class="button quiet" href={readerUrl(bookmark.id, "/")}
+              <a class="button quiet" href={readerUrl(bookmark.id, `/feeds/reading?${data.context}#item-${item.id}`)}
                 aria-label={`${bookmarkLabels[bookmark.location]}: ${item.title}`} title={bookmarkLabels[bookmark.location]}>
                 <Icon name={bookmark.location === "trash" ? "trash" : bookmark.location === "library" ? "bookmark" : "clock"} size={17} />
                 <span>{bookmarkLabels[bookmark.location]}</span>
