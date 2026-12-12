@@ -23,3 +23,12 @@ Third-party components retain their own licenses.
 JavaScript dependencies and the tools and base components included in container
 images are distributed under their respective licenses. See the dependency
 lockfile and the upstream notices for each component.
+
+## SVG sources
+
+The interface icons are inline paths in [Icon.svelte](src/lib/Icon.svelte),
+introduced in `bcaadf0` and extended over time. The
+[brand component](src/lib/BrandMark.svelte) and favicon use the same
+[book and ribbon paths](src/lib/brand-mark.ts) introduced in `25152ea`. The
+repository history identifies no upstream icon pack for these paths. Document
+the source and license here when adding or adapting third-party artwork.
