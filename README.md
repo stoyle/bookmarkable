@@ -5,11 +5,30 @@ finding them again. Bookmarkable’s source code is open under the
 [MIT license](LICENSE). Each instance is invite-only. Bookmarks and reading
 copies are private to the account that saved them on that instance.
 
+- [Copyright and publisher rights](#copyright-and-publisher-rights)
+- [For publishers](#for-publishers)
 - [Self-host Bookmarkable](docs/self-hosting.md)
 - [Run locally for development](#run-locally)
 - [Reading and saving articles](#reading-and-saving-articles)
 - [PostgreSQL schema diagrams](docs/database-schema.md)
 - [Contributing](CONTRIBUTING.md) and [security reports](SECURITY.md)
+
+## Copyright and publisher rights
+
+Bookmarkable is designed for personal reading. The [MIT license](LICENSE) covers
+Bookmarkable’s source code. Articles, images, and feed content remain subject to
+their respective rights holders’ terms. Only save, download, or share material
+you have permission or another legal basis to use.
+
+Saving a link creates a bookmark. By default, the reader loads the article live.
+Choose **Save private copy** to keep a version in your account. Bookmarkable
+also stores feed entries and can briefly cache live articles. There are no
+public sharing links for saved articles.
+
+Each instance has its own operator. To report a copyright concern, use
+`/contact` on the instance involved. Include the original URL, the work in
+question, and what you would like the operator to do. Operators can follow the
+[guide to publisher requests](docs/self-hosting.md#publisher-requests-and-removals).
 
 ## Run locally
 
@@ -214,22 +233,6 @@ Lookups stay in memory, and feed requests contain no bookmark URLs. To exempt a
 false positive, set `PUBLISHER_DOMAIN_ALLOWLIST` to comma-separated exact
 hostnames and restart the app. Exceptions apply to both lists.
 
-Publisher downloads use the `Bookmarkable` crawler token and follow `robots.txt`
-on each request destination, including redirects. An absent file (404 or 410)
-permits downloads. Other failures to read the rules pause downloads for that
-origin. A Bookmarkable-specific group takes precedence. Otherwise, a restriction
-in the wildcard group or any of the `Instapaper`, `Instaparser`, `Pocket`,
-`PocketParser`, `Readwise`, or `wallabag` groups blocks the download. Rules
-within each group use the most specific matching path. Bookmarkable skips
-article capture and preview when a page specifies `noarchive` or `nocache` for
-all crawlers or for any of these reading services, including Bookmarkable. Those
-articles can still be rendered live without caching the article. HTTP
-`Cache-Control: no-store` governs temporary response caching. Set
-`PUBLISHER_CAPTURE_DENYLIST` to comma-separated publisher hostnames and restart
-the app to block downloads from those hosts and their subdomains. Publisher
-opt-outs take precedence over threat and tracker exceptions. Saved URLs still
-work as bookmarks.
-
 When upgrading from the old capture queue, stop the old backend processes before
 applying the jobs migrations. Then start the upgraded processes against the same
 database. The migrations carry over pending imports and their outcomes.
@@ -237,6 +240,43 @@ database. The migrations carry over pending imports and their outcomes.
 The bookmark list uses the publisher preview image when available, then looks
 for a prominent image in the article. `mise run backfill:thumbnails` can fill in
 thumbnails from previously saved reader copies without refetching.
+
+## For publishers
+
+Bookmarkable’s server identifies itself as `Bookmarkable/0.1`. To block server
+downloads across your site, add this group to your `robots.txt`:
+
+```text
+User-agent: Bookmarkable
+Disallow: /
+```
+
+To allow live reading while opting out of private copies, send this HTTP
+response header on the articles you want to exclude:
+
+```http
+X-Robots-Tag: Bookmarkable: noarchive
+```
+
+For HTML pages, you can instead put
+`<meta name="Bookmarkable" content="noarchive">` in the document head.
+Bookmarkable also recognizes `nocache`. These directives prevent capture,
+preview, and highlighting. The reader can still display live text without
+caching the article. HTTP `Cache-Control: no-store` controls temporary caching.
+
+Publisher downloads use the `Bookmarkable` crawler token and follow `robots.txt`
+on each request destination, including redirects. An absent file (404 or 410)
+permits downloads. Other failures to read the rules pause downloads for that
+origin. A Bookmarkable-specific group takes precedence. Otherwise, a restriction
+in the wildcard group or any of the `Instapaper`, `Instaparser`, `Pocket`,
+`PocketParser`, `Readwise`, or `wallabag` groups blocks the download. Rules
+within each group use the most specific matching path. These rules apply to
+server requests. Direct mode lets the reader’s browser request publisher assets
+itself.
+
+Changing these rules does not delete existing copies. For help with previously
+saved material, contact the
+[instance operator](#copyright-and-publisher-rights).
 
 ## Database migrations
 

@@ -98,6 +98,50 @@ Keep the origin private and use ingress rate limits for `POST /auth` and
 these routes, and PostgreSQL enforces a per-address limit across replicas.
 Ingress limits can also bound traffic before the app receives request bodies.
 
+## Publisher requests and removals
+
+Publish your instance’s terms and explain how you handle copyright reports. Use
+the [instance policy settings](../README.md#instance-policies) to configure
+`LEGAL_TERMS`, `LEGAL_PRIVACY`, and `LEGAL_COOKIES`. Check the published pages
+at `/legal`. If your instance is behind a private network, provide a public
+contact address that publishers can reach.
+
+The `/contact` form accepts reports without signing in. Review them in **Contact
+inbox** at `/admin/inbox`. Ask for the affected URLs and clarify whether the
+request concerns future downloads, existing copies, or both. Handle reports
+according to your published policies and applicable law. Avoid disclosing
+anyone’s private reading history.
+
+- **Future downloads.** Publishers can set
+  [crawler and archive rules](../README.md#for-publishers). To block server
+  downloads on your instance, set `PUBLISHER_CAPTURE_DENYLIST` to
+  comma-separated hostnames, such as `example.org,news.example.net`. Each entry
+  covers its subdomains and takes precedence over allowlist exceptions. Restart
+  every app replica with the new setting. Existing bookmarks still work as
+  links.
+- **Existing copies.** Blocking a hostname does not remove stored material.
+  Review the reported articles and feed entries separately. An account holder
+  can open **Private copy saved** in the reader and remove the copy. This
+  deletes all saved versions and their annotations but retains the bookmark and
+  live passages. Account for exports and backups in your removal process,
+  including how you handle restores.
+
+With the Compose example, add the settings you use under
+`services.app.environment` in `docs/compose.yaml`:
+
+```yaml
+PUBLISHER_CAPTURE_DENYLIST: ${PUBLISHER_CAPTURE_DENYLIST:-}
+LEGAL_TERMS: ${LEGAL_TERMS:-}
+LEGAL_PRIVACY: ${LEGAL_PRIVACY:-}
+LEGAL_COOKIES: ${LEGAL_COOKIES:-}
+```
+
+Set their values in `.env`, then recreate the app container:
+
+```sh
+docker compose --env-file .env -f docs/compose.yaml up -d --force-recreate app
+```
+
 ## Backups and upgrades
 
 Keep regular PostgreSQL backups in protected storage outside the app host and
