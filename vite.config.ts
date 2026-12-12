@@ -54,6 +54,7 @@ function watchMigrations(): Plugin {
 }
 
 export default defineConfig(({ command }) => ({
+  build: { license: { fileName: "third-party-licenses.md" } },
   plugins: [
     watchMigrations(),
     sveltekit({
