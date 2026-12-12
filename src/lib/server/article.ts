@@ -9,7 +9,7 @@ import { readerImageSources } from "./reader-images.ts";
 import { archiveBlockCode } from "../publisher-capture-notice.ts";
 import { githubItemTitle } from "../github-title.ts";
 import { archiveDirectiveInMeta } from "./archive-directives.ts";
-import { requireArchivableDocument } from "./article-archive.ts";
+import { requireReadableDocument } from "./article-archive.ts";
 import { PublicDownloadError, textArticleFormat } from "./public-url.ts";
 
 const maxArticleText = 180_000;
@@ -199,7 +199,7 @@ function extractOriginal(
 ) {
   const dom = new JSDOM(source, { url, contentType });
   try {
-    if (!live) requireArchivableDocument(dom.window.document, url);
+    requireReadableDocument(dom.window.document, url, live);
     const directive = live && archiveDirectiveInMeta(dom.window.document);
     const html = originalArticle(
       dom.window.document,
@@ -267,7 +267,7 @@ function extract(
   if (format) return extractTextArticle({ source, url, contentType }, format);
   const dom = new JSDOM(source, { url, contentType });
   try {
-    if (!live) requireArchivableDocument(dom.window.document, url);
+    requireReadableDocument(dom.window.document, url, live);
     const githubTitle = githubItemTitle(
       url,
       dom.window.document.head?.querySelector('meta[property="og:title"]')

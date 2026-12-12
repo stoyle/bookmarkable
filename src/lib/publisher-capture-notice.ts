@@ -18,6 +18,12 @@ export interface PublisherNotice {
 }
 
 const notices: Record<string, PublisherNotice> = {
+  publisher_subscription: {
+    title: "Read on the publisher’s site",
+    detail:
+      "The publisher restricts access to some or all of this article. Open the original to read it.",
+    technical: { source: "Publisher metadata (isAccessibleForFree)" },
+  },
   publisher_opt_out: {
     title: "Reading copy unavailable",
     detail: "The publisher has opted out of reading copies for this site.",

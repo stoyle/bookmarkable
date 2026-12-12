@@ -3,7 +3,7 @@ import { estimatedReadingMinutes } from "../reading-progress.ts";
 import { JSDOM } from "jsdom";
 import type { LinkPreview } from "../link-preview.ts";
 import { articleThumbnail } from "./thumbnail.ts";
-import { requireArchivableDocument } from "./article-archive.ts";
+import { requireReadableDocument } from "./article-archive.ts";
 import { extractArticle } from "./article.ts";
 import { youtubeVideoId } from "../youtube.ts";
 import { githubItemTitle } from "../github-title.ts";
@@ -138,7 +138,7 @@ function readMetadata(
   const dom = new JSDOM(source, { url, contentType });
   try {
     const { document } = dom.window;
-    requireArchivableDocument(document, url);
+    requireReadableDocument(document, url);
     const domain = new URL(url).hostname;
     const meta = (name: string) =>
       document.head?.querySelector(
