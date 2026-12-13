@@ -1,3 +1,6 @@
+import { JSDOM } from "jsdom";
+import { render } from "svelte/server";
+import { loadComponent } from "./svelte-component.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { env } from "node:process";
@@ -545,5 +548,40 @@ test("user choice binds public client IDs to one exact callback and requires opt
     else env.MCP_CLIENTS = clients;
     if (origin === undefined) delete env.ORIGIN;
     else env.ORIGIN = origin;
+  }
+});
+
+test("OAuth returns to the app through a link outside the consent form", async () => {
+  const Page = await loadComponent(
+    "../routes/oauth/authorize/+page.svelte",
+    "server",
+  );
+  const data = {
+    local: true,
+    origin: "http://127.0.0.1:63489",
+    uri: "http://127.0.0.1:63489/callback",
+    name: "Example",
+    client: "dcr:example",
+    requested: ["read"],
+    proof: "proof",
+  };
+  function page(form: { callback: string } | null) {
+    return JSDOM.fragment(render(Page, { props: { data, form } }).body);
+  }
+  const consent = page(null);
+  assert.ok(consent.querySelector("form"));
+  assert.equal(consent.querySelector("a"), null);
+  for (
+    const callback of [
+      data.uri + "?state=test&code=example",
+      "https://assistant.example/callback?state=test&error=access_denied",
+    ]
+  ) {
+    const result = page({ callback });
+    assert.equal(result.querySelector("form"), null);
+    assert.equal(
+      result.querySelector("a[rel=noreferrer]")?.getAttribute("href"),
+      callback,
+    );
   }
 });

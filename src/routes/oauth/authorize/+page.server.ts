@@ -45,7 +45,7 @@ export const load: PageServerLoad = ({ url, locals, cookies }) => {
   };
 };
 
-export const actions: Actions = {
+export const actions = {
   default: async ({ url, locals, request, cookies }) => {
     if (request.headers.get("origin") !== url.origin) {
       error(
@@ -68,6 +68,8 @@ export const actions: Actions = {
     if (form.get("decision") === "allow") {
       target.searchParams.set("code", await issueCode(session, grant, form));
     } else target.searchParams.set("error", "access_denied");
-    redirect(303, target.href, { external: [target.origin] });
+    // Browsers can apply form-action 'self' to a POST's redirects. Finish
+    // the POST here and navigate from the resulting document instead.
+    return { callback: target.href };
   },
-};
+} satisfies Actions;
