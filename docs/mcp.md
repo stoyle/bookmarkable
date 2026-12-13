@@ -1,0 +1,78 @@
+# Connect an assistant to Bookmarkable
+
+MCP is off by default. A connected assistant can send private library content to
+its provider. Check the client's data handling and tool approval settings before
+connecting. Start with read access and grant only the writes you need.
+
+## Set up the server
+
+1. Choose an MCP client supporting Streamable HTTP and a pre-registered public
+   OAuth client with PKCE (S256). Get its exact OAuth callback URL. Use one
+   fixed callback per client ID. Dynamic registration, refresh tokens and
+   clients that require a client secret are not supported.
+2. Set `ORIGIN` to your canonical HTTPS origin. Set `MCP_CLIENTS` to a JSON
+   object mapping trusted client IDs to callbacks. For example, an assistant
+   listening on port 4777 on your own computer could use
+   `{"desktop":"http://127.0.0.1:4777/callback"}`. Use HTTPS for remote
+   callbacks. Only register callbacks controlled by the intended client.
+3. Deploy with migration 061 and restart all replicas with the same settings.
+   Use the container or `pnpm run start` so the OAuth token endpoint can receive
+   server-to-server form posts. Forward the Authorization header and both
+   `/.well-known/` endpoints. Keep tokens, authorization codes and request
+   bodies out of logs.
+4. Configure the client with the matching ID and callback, endpoint
+   `https://your-host.example/mcp`, and scopes `read`, `read cleanup` or
+   `read save cleanup`. The resource parameter must be the exact endpoint URL in
+   both the authorization and token requests. Use the authorization code flow
+   with token endpoint authentication method `none`.
+5. Sign in with a passkey when prompted. Verify the displayed account, client ID
+   and callback. Both optional write permissions start unchecked. Select the
+   ones to allow and choose **Allow access**.
+
+The authorization server metadata is at
+`/.well-known/oauth-authorization-server`. The protected resource metadata is at
+`/.well-known/oauth-protected-resource/mcp`. An unauthenticated JSON POST to
+`/mcp` returns 401 with a discovery challenge when configured, or 404 when off.
+The endpoint uses stateless JSON responses. Send both `application/json` and
+`text/event-stream` in Accept. Server-to-server requests use bearer tokens.
+
+Access expires after 24 hours or when the authorizing session ends, whichever
+comes first. Reconnect to renew. Use **Account → Connected assistants → Revoke
+access** to remove a grant. Removing a callback from the configuration blocks it
+while absent. Revoke outstanding grants before reusing a client ID. Revoking
+access cannot erase data already sent to another service.
+
+## Review imported links
+
+> Show me up to 25 imported bookmarks with recorded 404 or 410 errors. Include
+> the title, URL and last check date. Group them by domain and wait for me to
+> choose which ones to move to Trash.
+
+`review_broken_links` with `importsOnly: true` uses recorded import provenance.
+Older bookmarks without provenance appear only in the unfiltered review. The
+latest metadata or article check must have failed with HTTP 404 or 410. This is
+historical evidence. The site may have recovered. No live scan runs. Bookmarks
+with a star, saved version, highlight, note or pending job are excluded.
+Timeouts, blocked requests and server errors do not qualify.
+
+With `cleanup`, the client can pass up to 25 selected review values to
+`trash_broken_links`. Bookmarkable checks eligibility again and skips changed
+bookmarks. Restart at page 1 after moving items. The assistant is instructed to
+ask first, but permission applies for the whole connection. Enable write
+confirmation in the client if you want enforcement per call.
+
+Use `restore_bookmark` with the returned ID or restore manually in **Trash**.
+Cleanup access can restore any recoverable bookmark. Items expire after 24 hours
+and emptying Trash removes them sooner. MCP has no permanent delete tool.
+
+## Other tools
+
+- `search_bookmarks` searches text and filters by view, tags and host.
+  `list_read_later` shows the queue. Both accept page numbers starting at 1.
+- `get_bookmark` returns notes and already saved text in chunks. Follow
+  `nextOffset` until it is null. This tool never fetches an article.
+- `list_highlights`, `list_tags` and `list_feed_items` read stored content
+  without changing reading state.
+- With `save`, `save_bookmark` adds a link to Read later with an optional title
+  and comma-separated tags. Normal metadata processing applies. Existing
+  bookmarks keep their current state.

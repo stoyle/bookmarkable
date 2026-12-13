@@ -8,6 +8,7 @@ reading copies are private to the account that saved them on that instance.
 - [Copyright and publisher rights](#copyright-and-publisher-rights)
 - [For publishers](#for-publishers)
 - [Self-host Bookmarkable](docs/self-hosting.md)
+- [Connect an assistant with MCP](docs/mcp.md)
 - [Run locally for development](#run-locally)
 - [Reading and saving articles](#reading-and-saving-articles)
 - [PostgreSQL schema diagrams](docs/database-schema.md)
