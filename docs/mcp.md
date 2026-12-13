@@ -94,8 +94,10 @@ access cannot erase data already sent to another service.
 ## Troubleshoot desktop connections
 
 In ChatGPT desktop, **Settings → MCP servers** configures the local Codex host.
-After saving, select **Restart**. Use `/mcp` in the local Codex composer to
-check that host’s connected servers. The ChatGPT `@` picker lists installed
+After saving, select **Restart** and **Authenticate** if prompted. Choose
+**Codex → Local**, open a local project and type `/mcp` to check the connection.
+If a cloud session shows **Unavailable**, try the same prompt in a new local
+Codex session before reconnecting. The ChatGPT `@` picker lists installed
 plugins. A direct MCP connection doesn’t install a plugin or guarantee that a
 particular Work session has the same tools. See OpenAI’s
 [MCP setup](https://developers.openai.com/codex/mcp/) and

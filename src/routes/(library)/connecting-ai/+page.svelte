@@ -92,7 +92,7 @@ async function copy(value: string) {
 
   <section>
     <h2>2. Add Bookmarkable to your assistant</h2>
-    <p>Choose an assistant you trust. You can check the connector guides for <a href="https://developers.openai.com/plugins/build/auth" rel="noreferrer">ChatGPT (OpenAI)</a>, <a href="https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities" rel="noreferrer">Claude (Anthropic)</a> or <a href="https://docs.mistral.ai/studio/connectors/management" rel="noreferrer">Mistral</a>. Support varies by app and plan. Bookmarkable doesn’t verify or preapprove providers.</p>
+    <p>Choose an assistant you trust. You can check the connector guides for <a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli" rel="noreferrer">ChatGPT (OpenAI)</a>, <a href="https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities" rel="noreferrer">Claude (Anthropic)</a> or <a href="https://docs.mistral.ai/studio/connectors/management" rel="noreferrer">Mistral</a>. Support varies by app and plan. Bookmarkable doesn’t verify or preapprove providers.</p>
     {#if setup.status === "configured"}
       <p>Add a remote MCP server in your assistant’s settings. Name it <strong>Bookmarkable</strong>. Choose <strong>Streamable HTTP</strong> and <strong>OAuth</strong>.</p>
       {#if setup.local || data.developmentSession}
@@ -124,6 +124,12 @@ async function copy(value: string) {
       <p>Choose a public client with PKCE (S256). Leave the client secret blank. Use the server URL as the OAuth resource. Enter scopes separated by spaces.</p>
       <p>Clients that require a secret, multiple callback URLs or refresh tokens won’t work. If your assistant sends no scopes, Bookmarkable defaults to library access. Cancel if you only want feeds.</p>
     </details>
+    <aside>
+      <strong>Using ChatGPT desktop? Choose Codex → Local.</strong>
+      <p>Go to <strong>Settings → MCP servers → Add server</strong>. Save Bookmarkable, select <strong>Restart</strong> and choose <strong>Authenticate</strong> if prompted.</p>
+      <p>Open a local project in Codex and type <code>/mcp</code> to check the connection. Bookmarkable can be connected here without appearing in ChatGPT’s <code>@</code> menu.</p>
+      <p>Cloud sessions may show <strong>Unavailable</strong> even after sign-in. If that happens, try the same prompt in a new local Codex session.</p>
+    </aside>
   </section>
 
   <section>
