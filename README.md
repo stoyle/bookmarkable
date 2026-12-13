@@ -5,14 +5,73 @@ with SvelteKit, Node.js, and PostgreSQL. Bookmarkable’s source code is open
 under the [MIT license](LICENSE). Each instance is invite-only. Bookmarks and
 reading copies are private to the account that saved them on that instance.
 
+<p>
+  <a href="docs/screenshots/library.jpg"><img src="docs/screenshots/library.jpg" width="248" alt="Library with starred bookmarks, tags and reading status"></a>
+  <a href="docs/screenshots/feeds.jpg"><img src="docs/screenshots/feeds.jpg" width="248" alt="Unread feed entries with summaries and source filters"></a>
+  <a href="docs/screenshots/reader.jpg"><img src="docs/screenshots/reader.jpg" width="248" alt="A saved article in the Private reader"></a>
+</p>
+
+- [How Bookmarkable works](#how-bookmarkable-works)
 - [Copyright and publisher rights](#copyright-and-publisher-rights)
 - [For publishers](#for-publishers)
 - [Self-host Bookmarkable](docs/self-hosting.md)
-- [Connect an assistant with MCP](docs/mcp.md)
+- [Connect an assistant with MCP](#connect-an-assistant-with-mcp)
 - [Run locally for development](#run-locally)
 - [Reading and saving articles](#reading-and-saving-articles)
 - [PostgreSQL schema diagrams](docs/database-schema.md)
 - [Contributing](CONTRIBUTING.md) and [security reports](SECURITY.md)
+
+## How Bookmarkable works
+
+An account has a library and a separate feed inbox. **Read later** is a view of
+active unread bookmarks. **Starred** and **Trash** also use the same bookmark
+records. Saving a feed entry adds the link to your library. The bookmark stays
+there even if you unsubscribe or the entry expires.
+
+```mermaid
+flowchart LR
+    U[Account] --> S[Sign-in sessions]
+    U --> F[Feed subscriptions]
+    U --> B[Bookmarks]
+    S --> G[Optional MCP grants]
+    F --> I[Feed entries]
+    I -. Save link .-> B
+    B --> J[Capture jobs]
+    B --> P[Passages and progress]
+    J -. Store copy .-> V[Article versions]
+    B --> V
+```
+
+Solid arrows show ownership or related records. Dotted arrows show actions. For
+example, saving a URL queues metadata work. Opening the link can load the
+article live. Choosing **Save private copy** stores a version in PostgreSQL.
+
+[Explore the data model](docs/database-schema.md) for account isolation, feed
+filters, capture jobs, article versions, sign-in and MCP grants.
+
+## Connect an assistant with MCP
+
+Bookmarkable includes an optional [Model Context Protocol server](docs/mcp.md).
+It is **off by default**. A compatible assistant can search your library, review
+likely duplicates, or prepare a news digest. The assistant does the summarising.
+Bookmarkable supplies the selected data and runs permitted actions.
+
+> Summarise today’s unread stories in Europe/Oslo. Group related coverage, link
+> to the originals and mark only the stories in the summary as read.
+
+For that request, grant `feeds-read feed-status`. The assistant can read feed
+entries and change their read status without access to your bookmarks or notes.
+For library analysis, `read` alone covers statistics, search and cleanup
+reviews. Saving, tagging and moving links to Trash require separate permissions.
+
+Operators register trusted client callbacks in `MCP_CLIENTS`. Clients connect to
+`/mcp` over Streamable HTTP using OAuth with PKCE. Write permissions start
+unchecked and apply to the connection. Enable per-call approval in the client if
+you want to confirm each change. Content may reach the assistant provider.
+Revoke access under **Account → Connected assistants**.
+
+See the [setup guide, permissions and examples](docs/mcp.md) and the
+[tool definitions](src/lib/server/mcp.ts).
 
 ## Where to start in the code
 
@@ -21,6 +80,12 @@ reading copies are private to the account that saved them on that instance.
   Start with [article extraction](src/lib/server/article.ts) and the
   [publisher restriction tests](tests/publisher_opt_out_test.ts) to see how a
   page becomes a reading copy.
+- [Feed queries](src/lib/server/feeds.ts) handle subscriptions, refreshes and
+  reading sessions. [Library queries](src/lib/server/bookmarks.ts) power the
+  reading queue, search and bulk edits.
+- [Library transactions](src/lib/server/library-db.ts) set the account context
+  for PostgreSQL row-level security. [Workers](src/lib/server/capture.ts)
+  process queued jobs. [Live updates](src/routes/updates) notify open tabs.
 - [Database migrations](migrations) and
   [schema diagrams](docs/database-schema.md) describe how the app stores each
   account’s library.
