@@ -14,6 +14,10 @@ let { data }: PageProps = $props();
   <p>This app can read your library, saved article text, notes, highlights, and feed entries. Your AI provider may receive that content.</p>
   <p>Access lasts up to 24 hours. You can revoke it in Account or by signing out of this session.</p>
   <form method="POST" class="save-form">
+    <input type="hidden" name="consent" value={data.proof}>
+    {#if data.requested.some(scope => scope !== "read")}
+      <p>Selected permissions let this app make changes without another prompt. Leave them unchecked for read-only access.</p>
+    {/if}
     {#if data.requested.includes("save")}
       <label><input type="checkbox" name="save"> Also allow saving new links to Read later</label>
     {/if}
@@ -21,7 +25,7 @@ let { data }: PageProps = $props();
       <label><input type="checkbox" name="feed-status"> Also allow marking feed entries read or unread. Read entries expire after 30 days.</label>
     {/if}
     {#if data.requested.includes("cleanup")}
-      <label><input type="checkbox" name="cleanup"> Also allow moving links with recorded 404 or 410 errors to Trash and restoring any recoverable bookmark. Trash expires after 24 hours. The app can act without another prompt.</label>
+      <label><input type="checkbox" name="cleanup"> Also allow moving links with recorded 404 or 410 errors to Trash and restoring any recoverable bookmark. Trash expires after 24 hours.</label>
     {/if}
     <div class="row-action">
       <button class="button quiet" name="decision" value="deny">Cancel</button>

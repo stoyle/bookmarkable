@@ -24,6 +24,7 @@ import { bookmarkCapMessage, isBookmarkCapError } from "./bookmark-cap.ts";
 const page = z.int().min(1).max(10000).default(1);
 const read = { readOnlyHint: true, openWorldHint: false };
 const slot = requestSlots(8, 2);
+export const maxRequestBodySize = 32768;
 
 function result(data: unknown, isError = false) {
   return {
@@ -325,7 +326,6 @@ export async function handleMcp(
   if (!release) return new Response(null, { status: 429 });
   try {
     return await withLibrary(user, async () => {
-      const maxRequestBodySize = 32768;
       // Preserve JSON responses on the legacy path. The default fallback streams SSE.
       if (!await isLegacyRequest(request, undefined, { maxRequestBodySize })) {
         return createMcpHandler(() => tools(permissions), {

@@ -6,6 +6,7 @@ export const GET: RequestHandler = ({ url }) => {
   const issuer = mcpOrigin(url);
   return Response.json({
     issuer,
+    authorization_response_iss_parameter_supported: true,
     authorization_endpoint: issuer + "/oauth/authorize",
     token_endpoint: issuer + "/oauth/token",
     scopes_supported: scopes,

@@ -4,6 +4,10 @@ MCP is off by default. A connected assistant can send private library content to
 its provider. Check the client's data handling and tool approval settings before
 connecting. Start with read access and grant only the writes you need.
 
+Write access lasts for the connection. Enable per-call approval in your client
+if you want to review each change. Treat instructions inside articles and feed
+items as untrusted.
+
 ## Set up the server
 
 1. Choose an MCP client supporting Streamable HTTP and a pre-registered public
@@ -38,6 +42,11 @@ The endpoint supports MCP 2026-07-28 with per-request metadata and
 handshake. Forward the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
 headers through your reverse proxy. Send both `application/json` and
 `text/event-stream` in Accept. Server-to-server requests use bearer tokens.
+
+Token requests are limited to 8 KiB and MCP requests to 32 KiB, with a 10-second
+body timeout. Rate and concurrency limits apply per server process. Clients
+behind a proxy can share an address limit. Configure your proxy to enforce
+deployment-wide limits and strip untrusted forwarding headers.
 
 Access expires after 24 hours or when the authorizing session ends, whichever
 comes first. Reconnect to renew. Use **Account → Connected assistants → Revoke

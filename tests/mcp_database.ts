@@ -49,7 +49,10 @@ try {
   }).toString();
   const grant = authorization(url);
   assert.ok(grant);
-  const code = await issueCode(session.id, grant, "read");
+  const selection = new FormData();
+  selection.set("save", "on");
+  selection.set("feed-status", "on");
+  const code = await issueCode(session.id, grant, selection);
   const params = new URLSearchParams({
     ...client,
     code,
@@ -58,7 +61,12 @@ try {
   });
   assert.equal(await exchangeCode(params, resource), undefined);
   params.set("code_verifier", verifier);
-  const token = await exchangeCode(params, resource);
+  const exchanges = await Promise.all([
+    exchangeCode(params, resource),
+    exchangeCode(params, resource),
+  ]);
+  assert.equal(exchanges.filter(Boolean).length, 1);
+  const token = exchanges[0] ?? exchanges[1];
   assert.ok(token);
   assert.equal(await exchangeCode(params, resource), undefined);
   const header = "Bearer " + token.access_token;
@@ -71,6 +79,33 @@ try {
   });
   await revokeConnection(first, connection.id);
   assert.equal(await authenticateMcp(header, resource), undefined);
+
+  selection.set("cleanup", "on");
+  const connect = async () => {
+    params.set("code", await issueCode(session.id, grant, selection));
+    const result = await exchangeCode(params, resource);
+    assert.ok(result);
+    assert.equal(result.scope, "read cleanup");
+    return "Bearer " + result.access_token;
+  };
+  const access = await connect();
+  delete env.MCP_CLIENTS;
+  assert.equal(await authenticateMcp(access, resource), undefined);
+  env.MCP_CLIENTS = JSON.stringify({ demo: uri });
+  await db.query("UPDATE app_users SET disabled_at=now() WHERE id=$1", [first]);
+  assert.equal(await authenticateMcp(access, resource), undefined);
+  await db.query("UPDATE app_users SET disabled_at=NULL WHERE id=$1", [first]);
+  assert.deepEqual((await authenticateMcp(access, resource))?.permissions, [
+    "read",
+    "cleanup",
+  ]);
+  await db.query("UPDATE mcp_grants SET expires_at=now() WHERE session_id=$1", [
+    session.id,
+  ]);
+  assert.equal(await authenticateMcp(access, resource), undefined);
+  const signedOut = await connect();
+  await db.query("DELETE FROM app_sessions WHERE id=$1", [session.id]);
+  assert.equal(await authenticateMcp(signedOut, resource), undefined);
 
   const feedTool = async (user: string, name: string, args: object) => {
     const version = "2026-07-28";

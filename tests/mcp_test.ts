@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { env } from "node:process";
-import { authorization, mcpClients } from "../src/lib/server/mcp-auth.ts";
+import {
+  authorization,
+  consentProof,
+  matchesConsent,
+  mcpClients,
+} from "../src/lib/server/mcp-auth.ts";
 import { handleMcp } from "../src/lib/server/mcp.ts";
 
 test("MCP requires configured clients, exact redirect, audience and S256", () => {
@@ -20,7 +25,34 @@ test("MCP requires configured clients, exact redirect, audience and S256", () =>
       code_challenge_method: "S256",
       code_challenge: "x".repeat(43),
     }).toString();
-    assert.deepEqual(authorization(url)?.requested, ["read"]);
+    const grant = authorization(url);
+    assert.ok(grant);
+    assert.deepEqual(grant.requested, ["read"]);
+    const proof = consentProof("session", grant);
+    assert.ok(matchesConsent(proof, proof));
+    assert.ok(!matchesConsent(null, proof));
+    assert.ok(!matchesConsent("invalid", proof));
+    assert.ok(!matchesConsent(proof, consentProof("other", grant)));
+    for (
+      const change of [
+        { state: "other" },
+        { challenge: "y".repeat(43) },
+        { requested: ["read", "cleanup"] },
+        { client: "other" },
+        { uri: callback + "/changed" },
+        { resource: "https://other.example/mcp" },
+      ]
+    ) {
+      assert.ok(
+        !matchesConsent(
+          proof,
+          consentProof("session", { ...grant, ...change }),
+        ),
+      );
+    }
+    url.searchParams.set("scope", "read read");
+    assert.equal(authorization(url), undefined);
+    url.searchParams.delete("scope");
     for (
       const [key, value] of Object.entries({
         scope: "read delete",
@@ -39,6 +71,12 @@ test("MCP requires configured clients, exact redirect, audience and S256", () =>
     url.searchParams.append("scope", "read");
     url.searchParams.append("scope", "cleanup");
     assert.equal(authorization(url), undefined);
+    for (const key of ["state", "code", "error", "iss"]) {
+      env.MCP_CLIENTS = JSON.stringify({
+        demo: callback + "?" + key + "=value",
+      });
+      assert.throws(mcpClients, /Invalid MCP client callback/);
+    }
   } finally {
     if (before === undefined) delete env.MCP_CLIENTS;
     else env.MCP_CLIENTS = before;

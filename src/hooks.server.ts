@@ -219,7 +219,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   // Native POST forms need a real Origin for SvelteKit's CSRF check.
   response.headers.set(
     "Referrer-Policy",
-    appDocument && (!standalonePage || contactPage)
+    appDocument && event.route.id !== "/oauth/authorize" &&
+      (!standalonePage || contactPage)
       ? "same-origin"
       : "no-referrer",
   );

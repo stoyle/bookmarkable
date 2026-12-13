@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { Buffer } from "node:buffer";
 import { env } from "node:process";
 import { z } from "zod";
 import {
@@ -22,6 +23,9 @@ export function mcpClients() {
     const url = new URL(uri);
     if (
       url.username || url.password || uri.includes("#") ||
+      ["code", "state", "iss", "error"].some((key) =>
+        url.searchParams.has(key)
+      ) ||
       (url.protocol !== "https:" &&
         !(url.protocol === "http:" && loopbackHosts.includes(url.hostname)))
     ) throw new Error("Invalid MCP client callback.");
@@ -45,17 +49,37 @@ export function authorization(url: URL) {
     !/^[\w-]{43}$/.test(challenge) ||
     p.get("resource") !== resource || !requested.includes("read") ||
     requested.some((s) => !scopes.includes(s)) ||
+    new Set(requested).size !== requested.length ||
     (state && state.length > 2048) ||
     new Set(p.keys()).size !== p.size
   ) return;
   return { client, uri, challenge, resource, requested, state };
 }
 
+type Grant = NonNullable<ReturnType<typeof authorization>>;
+
+// A different session can become active in another tab between render and submit.
+export function consentProof(sessionToken: string, grant: Grant) {
+  return createHmac("sha256", sessionToken).update("bookmarkable:mcp:consent:")
+    .update(JSON.stringify(grant)).digest("hex");
+}
+
+export function matchesConsent(
+  proof: FormDataEntryValue | null,
+  expected: string,
+) {
+  return typeof proof === "string" && tokenPattern.test(proof) &&
+    timingSafeEqual(Buffer.from(proof, "hex"), Buffer.from(expected, "hex"));
+}
+
 export async function issueCode(
   session: string,
-  grant: NonNullable<ReturnType<typeof authorization>>,
-  scope: string,
+  grant: Grant,
+  selected: FormData,
 ) {
+  const scope = grant.requested.filter((s) =>
+    s === "read" || selected.get(s) === "on"
+  ).join(" ");
   const code = secretToken();
   await database().query(
     `INSERT INTO mcp_grants(session_id,client_id,redirect_uri,resource,scope,challenge,code_hash,expires_at)
@@ -119,7 +143,12 @@ export async function authenticateMcp(header: string | null, resource: string) {
   );
   const grant = rows[0];
   if (grant && mcpClients()?.get(grant.client_id) === grant.redirect_uri) {
-    return { user: grant.user_id, permissions: grant.scope.split(" ") };
+    const permissions = grant.scope.split(" ");
+    if (
+      !permissions.includes("read") ||
+      permissions.some((s) => !scopes.includes(s))
+    ) return;
+    return { user: grant.user_id, permissions };
   }
 }
 
