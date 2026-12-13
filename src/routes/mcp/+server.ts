@@ -1,3 +1,4 @@
+import { scopeChallenge } from "#lib/server/mcp-access.ts";
 import { mcpOrigin } from "#lib/server/mcp-origin.ts";
 import { authenticateMcp } from "#lib/server/mcp-auth.ts";
 import { handleMcp, maxRequestBodySize } from "#lib/server/mcp.ts";
@@ -47,6 +48,12 @@ export const POST: RequestHandler = async (
       finish,
     );
     if (!grant) return challenge(origin);
+    const challengeResponse = scopeChallenge(
+      body.text,
+      grant.permissions,
+      origin,
+    );
+    if (challengeResponse) return challengeResponse;
     const headers = new Headers();
     for (
       const key of [

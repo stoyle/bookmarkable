@@ -8,30 +8,10 @@ import {
   tokenHash,
   tokenPattern,
 } from "./accounts.ts";
+import { requiredRead, validScopes } from "../assistant-permissions.ts";
 import { database } from "./db.ts";
 
-export const scopes = [
-  "read",
-  "feeds-read",
-  "save",
-  "organize",
-  "feed-save",
-  "cleanup",
-  "private-cleanup",
-  "feed-status",
-];
-
-function validScopes(values: string[]) {
-  const library = values.includes("read");
-  const feeds = values.includes("feeds-read");
-  return (library || feeds) && values.every((s) => scopes.includes(s)) &&
-    new Set(values).size === values.length &&
-    (library ||
-      (!values.includes("cleanup") && !values.includes("private-cleanup") &&
-        !values.includes("save") && !values.includes("organize"))) &&
-    (feeds ||
-      (!values.includes("feed-status") && !values.includes("feed-save")));
-}
+export { scopes } from "../assistant-permissions.ts";
 
 const clients = z.record(
   z.string().regex(/^[\w.-]{1,100}$/),
@@ -143,14 +123,24 @@ export function matchesConsent(
     timingSafeEqual(Buffer.from(proof, "hex"), Buffer.from(expected, "hex"));
 }
 
+export function approvedScopes(requested: string[], form: FormData) {
+  const both = requested.includes("read") && requested.includes("feeds-read");
+  const selected = requested.filter((scope) => {
+    const read = requiredRead(scope);
+    if (both && form.get(read) !== "on") return false;
+    return scope === read || form.get(scope) === "on";
+  });
+  return validScopes(selected) ? selected : undefined;
+}
+
 export async function issueCode(
   session: string,
   grant: Grant,
   selected: FormData,
 ) {
-  const scope = grant.requested.filter((s) =>
-    s === "read" || s === "feeds-read" || selected.get(s) === "on"
-  ).join(" ");
+  const selectedScopes = approvedScopes(grant.requested, selected);
+  if (!selectedScopes) throw new Error("Select a read permission.");
+  const scope = selectedScopes.join(" ");
   const code = secretToken();
   await database().query(
     `INSERT INTO mcp_grants(session_id,client_id,redirect_uri,resource,scope,challenge,code_hash,expires_at)
@@ -245,4 +235,25 @@ export async function revokeConnection(user: string, id: string) {
     "DELETE FROM mcp_grants g USING app_sessions s WHERE g.session_id=s.id AND s.user_id=$1 AND g.id=$2",
     [user, id],
   );
+}
+
+// An access token may lose permissions, but only a fresh OAuth flow can
+// issue a token with more. Check the original value atomically across tabs.
+export async function restrictConnection(
+  user: string,
+  id: string,
+  previous: string,
+  selected: string[],
+) {
+  const active = previous.split(" ");
+  if (
+    !validScopes(selected) || !selected.every((scope) => active.includes(scope))
+  ) return false;
+  const result = await database().query(
+    `UPDATE mcp_grants g SET scope=$4 FROM app_sessions s
+     WHERE g.session_id=s.id AND s.user_id=$1 AND g.id=$2 AND g.scope=$3
+     AND g.access_hash IS NOT NULL AND g.expires_at>now() AND s.expires_at>now()`,
+    [user, id, previous, selected.join(" ")],
+  );
+  return result.rowCount === 1;
 }

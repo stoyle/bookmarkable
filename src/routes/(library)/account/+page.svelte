@@ -61,7 +61,7 @@ async function addPasskey() {
   </section>
   <section class="account-section" id="assistants">
     <h2>Connected assistants</h2>
-    <p>See <a href="/connecting-ai">Connecting AI</a> for setup instructions, permissions and example prompts.</p>
+    <p><a href="/connecting-ai#assistants">Manage permissions in Connecting AI</a> or revoke a connection here.</p>
     {#if data.assistants.length}
       <ul class="account-list">
         {#each data.assistants as assistant (assistant.id)}

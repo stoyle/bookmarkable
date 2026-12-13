@@ -70,8 +70,9 @@ Administrators can enable user choice with `MCP_ENABLED=true`. See **AI server
 setup** in the admin area. Each user approves their own connections to `/mcp`
 over Streamable HTTP using OAuth with PKCE. Write permissions start unchecked
 and apply to the connection. Enable per-call approval in the client if you want
-to confirm each change. Content may reach the assistant provider. Revoke access
-under **Account → Connected assistants**.
+to confirm each change. Content may reach the assistant provider.
+[Manage permissions](docs/mcp.md#change-permissions) in **Connecting AI** or
+revoke access under **Account → Connected assistants**.
 
 See the [setup guide, permissions and examples](docs/mcp.md) and the
 [tool definitions](src/lib/server/mcp.ts).

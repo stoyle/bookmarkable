@@ -62,11 +62,44 @@ URL.
 
 Request one or both read scopes. Omitting scope defaults to library access. Each
 write scope requires its corresponding read scope. To restrict an assistant to
-news, omit `read`. If the consent page lists the library, cancel and adjust the
-client's requested scopes.
+news, omit `read`. When both read scopes are requested, uncheck library access
+on the consent page to exclude it and any dependent writes.
 
 When upgrading, `read` alone no longer includes feeds. Connections using
 `feed-status` without `feeds-read` stop working. Reconnect with the new scopes.
+
+## Change permissions
+
+Open **Connecting AI → Connected assistants → Manage permissions** for the
+connection you want to change. Uncheck permissions and choose **Apply removals**
+to restrict the token on the next request. Removing a read permission removes
+its dependent writes. To remove everything, revoke the connection in Account.
+
+Checking additional permissions previews a new request. Copy the request to your
+assistant or reconnect with the scopes shown. Review the callback and
+permissions again. Select the writes you intend to allow. Only a new OAuth
+approval can issue a token with more access. Revoke old connections in Account
+if they are no longer needed.
+
+The `connection_access` tool with no arguments reports the current grant and
+links to the permission manager. When the user explicitly asks for more access,
+a client can call it with `{"request":["feed-status"]}`. A missing permission on
+this check or a known tool call returns HTTP 403 with an
+[`insufficient_scope` challenge](https://modelcontextprotocol.io/specification/latest/basic/authorization),
+including the required read scope and resource metadata URL. The check never
+performs the original action. Clients should stop if authorization fails or the
+user declines. Bookmarkable instructs assistants to avoid workarounds but cannot
+control separate browser or computer tools.
+
+If Codex reports “Insufficient scope” without prompting, reconnect through
+Settings or use the CLI. For a server named `bookmarkable`, this requests feed
+reading and status changes only.
+
+```sh
+codex mcp login bookmarkable --scopes feeds-read,feed-status
+```
+
+Approve status changes on the consent screen, then refresh the client’s tools.
 
 ## Protocol and limits
 
@@ -113,11 +146,11 @@ particular Work session has the same tools. See OpenAI’s
    check the chat’s host and available tools.
 3. **Check the request.** Codex can request all scopes advertised by
    Bookmarkable when no scopes are configured. This differs from an OAuth
-   request that omits the scope parameter, which defaults to `read`. Both
-   requested read scopes are granted on approval. The checkboxes control writes
-   only. For feeds alone, set `scopes = ["feeds-read"]` in the existing
-   `[mcp_servers.bookmarkable]` section of the local Codex configuration (use
-   your server name) and reconnect. Verify the consent screen lists only feeds.
+   request that omits the scope parameter, which defaults to `read`. If both
+   reads are requested, keep only the ones you need. For feeds alone, set
+   `scopes = ["feeds-read"]` in the existing `[mcp_servers.bookmarkable]`
+   section of the local Codex configuration (use your server name) and
+   reconnect. Verify the consent screen lists only feeds.
 
 ### Interpreting diagnostics
 

@@ -21,6 +21,7 @@ import {
   exchangeCode,
   issueCode,
   registerMcpClient,
+  restrictConnection,
   revokeConnection,
 } from "../src/lib/server/mcp-auth.ts";
 
@@ -141,6 +142,26 @@ try {
       ?.permissions,
     ["feeds-read", "feed-status"],
   );
+  const [feedConnection] = await connections(first);
+  const reduce = (user: string, permissions: string[]) =>
+    restrictConnection(
+      user,
+      feedConnection.id,
+      feedConnection.scope,
+      permissions,
+    );
+  assert.equal(await reduce(second, ["feeds-read"]), false);
+  assert.equal(await reduce(first, ["feed-status"]), false);
+  assert.equal(await reduce(first, ["feeds-read", "feed-save"]), false);
+  assert.equal(await reduce(first, ["feeds-read"]), true);
+  assert.equal(await reduce(first, ["feeds-read", "feed-status"]), false);
+  assert.deepEqual(
+    (await authenticateMcp("Bearer " + feedToken.access_token, resource))
+      ?.permissions,
+    ["feeds-read"],
+  );
+  selection.set("read", "on");
+  selection.set("feeds-read", "on");
   url.searchParams.set("scope", "read feeds-read organize feed-save");
   const expanded = authorization(url);
   assert.ok(expanded);

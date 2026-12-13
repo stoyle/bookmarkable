@@ -3,6 +3,7 @@ import { accountCookieOptions, sessionCookie } from "#lib/server/accounts.ts";
 import { type Cookies, error, redirect } from "@sveltejs/kit";
 import { mcpOrigin } from "#lib/server/mcp-origin.ts";
 import {
+  approvedScopes,
   authorization,
   callbackDetails,
   consentProof,
@@ -66,6 +67,9 @@ export const actions = {
     if (grant.state !== null) target.searchParams.set("state", grant.state);
     target.searchParams.set("iss", url.origin);
     if (form.get("decision") === "allow") {
+      if (!approvedScopes(grant.requested, form)) {
+        error(400, "Select at least one read permission.");
+      }
       target.searchParams.set("code", await issueCode(session, grant, form));
     } else target.searchParams.set("error", "access_denied");
     // Browsers can apply form-action 'self' to a POST's redirects. Finish

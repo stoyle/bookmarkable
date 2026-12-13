@@ -8,14 +8,17 @@ import { env } from "node:process";
 import { assistantTasks } from "../src/lib/assistant-tasks.ts";
 import { assistantSetup } from "../src/lib/server/assistant-setup.ts";
 import {
+  approvedScopes,
   authorization,
   callbackDetails,
   consentProof,
   matchesConsent,
   mcpClients,
   registerMcpClient,
+  scopes,
 } from "../src/lib/server/mcp-auth.ts";
 import { classifyPrivateLink } from "../src/lib/server/private-links.ts";
+import { scopeChallenge } from "../src/lib/server/mcp-access.ts";
 import { handleMcp } from "../src/lib/server/mcp.ts";
 
 test("MCP consent identifies local callbacks by hostname, regardless of port", () => {
@@ -648,5 +651,125 @@ test("OAuth returns to the app through a link outside the consent form", async (
       result.querySelector("a[rel=noreferrer]")?.getAttribute("href"),
       callback,
     );
+  }
+});
+
+test("approval only includes requested writes with a selected read permission", () => {
+  const form = new FormData();
+  const requested = ["read", "feeds-read", "feed-status", "cleanup"];
+  for (const scope of ["feed-status", "cleanup", "feed-save"]) {
+    form.set(scope, "on");
+  }
+  assert.equal(approvedScopes(requested, form), undefined);
+  form.set("feeds-read", "on");
+  assert.deepEqual(approvedScopes(requested, form), [
+    "feeds-read",
+    "feed-status",
+  ]);
+  form.set("read", "on");
+  assert.deepEqual(approvedScopes(requested, form), requested);
+  assert.deepEqual(approvedScopes(["read"], form), ["read"]);
+});
+
+test("permission guide is available with read-only grants and discourages workarounds", async () => {
+  const grant = ["feeds-read"];
+  const init = await rpc("initialize", grant, {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "test", version: "1" },
+  });
+  assert.match(init, /connection_access/);
+  assert.match(init, /Never bypass permissions through computer use/);
+  const guide = await rpc("tools/call", grant, {
+    name: "connection_access",
+    arguments: {},
+  });
+  assert.match(guide, /https:\/\/library.example\/connecting-ai#assistants/);
+  assert.match(guide, /Mark feed items read or unread/);
+  assert.match(guide, /feed-status/);
+  assert.doesNotMatch(guide, /access_token|redirect_uri/);
+});
+
+test("step-up uses known permissions and never includes tool arguments in challenges", async () => {
+  const origin = "https://library.example";
+  const check = (name: string, args: object, granted = ["read"]) =>
+    scopeChallenge(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        method: "tools/call",
+        id: 1,
+        params: { name, arguments: args },
+      }),
+      granted,
+      origin,
+    );
+  for (
+    const response of [
+      check("set_feed_items_read", { ids: ["PRIVATE"], read: true }, [
+        "feeds-read",
+      ]),
+      check("connection_access", { request: ["feed-status"] }),
+    ]
+  ) {
+    assert.ok(response);
+    assert.equal(response.status, 403);
+    assert.equal(
+      response.headers.get("WWW-Authenticate"),
+      'Bearer error="insufficient_scope", scope="feeds-read feed-status", resource_metadata="https://library.example/.well-known/oauth-protected-resource/mcp"',
+    );
+    assert.doesNotMatch(await response.text(), /PRIVATE/);
+  }
+  assert.match(
+    check("connection_access", { request: ["organize", "feed-save"] })?.headers
+      .get("WWW-Authenticate") ?? "",
+    /scope="read organize feeds-read feed-save"/,
+  );
+  assert.equal(check("connection_access", {}), undefined);
+  assert.equal(check("connection_access", { request: ["unknown"] }), undefined);
+  assert.equal(check("connection_access", { request: ["read"] }), undefined);
+  assert.equal(
+    check("set_feed_items_read", {}, ["feeds-read", "feed-status"]),
+    undefined,
+  );
+  assert.equal(check("unknown", {}), undefined);
+  assert.equal(scopeChallenge("invalid", ["read"], origin), undefined);
+});
+
+test("every hidden tool has a matching step-up challenge and every visible tool passes", async () => {
+  async function catalog(granted: string[]) {
+    const parsed = z.object({
+      result: z.object({ tools: z.array(z.object({ name: z.string() })) }),
+    }).parse(JSON.parse(await rpc("tools/list", granted)));
+    return new Set(parsed.result.tools.map((tool) => tool.name));
+  }
+  const all = await catalog(scopes);
+  for (
+    const granted of [
+      ["read"],
+      ["feeds-read"],
+      ["read", "cleanup", "organize"],
+      ["read", "private-cleanup", "save"],
+      ["feeds-read", "feed-save"],
+      ["feeds-read", "feed-status"],
+    ]
+  ) {
+    const visible = await catalog(granted);
+    for (const name of all) {
+      const challenge = scopeChallenge(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name, arguments: {} },
+        }),
+        granted,
+        "https://library.example",
+      );
+      assert.equal(
+        challenge?.status,
+        visible.has(name) ? undefined : 403,
+        name,
+      );
+    }
   }
 });

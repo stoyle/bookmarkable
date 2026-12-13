@@ -1,10 +1,11 @@
 <script lang="ts">
+import AssistantPermissions from "#lib/AssistantPermissions.svelte";
 import ChoicePicker from "#lib/ChoicePicker.svelte";
 import Icon from "#lib/Icon.svelte";
 import { assistantTasks } from "#lib/assistant-tasks.ts";
 import type { PageProps } from "./$types";
 
-let { data }: PageProps = $props();
+let { data, form }: PageProps = $props();
 let setup = $derived(data.setup);
 let selected = $state(assistantTasks[0].value);
 let task = $derived(
@@ -72,6 +73,22 @@ async function copy(value: string) {
     </aside>
   {/if}
 
+  {#if data.assistants.length || form?.message}
+    <section id="assistants">
+      <h2>Connected assistants</h2>
+      {#if form?.message}<p role="alert">{form.message}</p>{/if}
+      {#each data.assistants as assistant (assistant.id)}
+        <details class="connection">
+          <summary>{assistant.client_id.startsWith("dcr:") ? assistant.origin : assistant.client_id} · Manage permissions</summary>
+          <p class="hint">Expires {assistant.expires_at.toISOString().slice(0,16).replace("T"," ")} UTC · <a href="/account#assistants">Revoke access</a></p>
+          {#key assistant.scope}
+            <AssistantPermissions connection={assistant.id} scope={assistant.scope} />
+          {/key}
+        </details>
+      {/each}
+    </section>
+  {/if}
+
   <section>
     <h2>1. Choose a task</h2>
     <p>Pick an example to see the permissions it needs. This page doesn’t grant access. Review <a href="#privacy">privacy and copyright</a> before connecting.</p>
@@ -135,9 +152,10 @@ async function copy(value: string) {
   <section>
     <h2>3. Confirm access and try the prompt</h2>
     <p>Choose <strong>Connect</strong> in your assistant. Sign in to Bookmarkable with your passkey. Check the account and requested access. Compare the callback address with your assistant’s instructions. Cancel if anything looks unfamiliar.</p>
-    <p>Leave the boxes unchecked for read-only access. Select only the changes you want to allow, then choose <strong>Allow access</strong>. Paste the example prompt into your assistant.</p>
+    <p>If both library and feed access are requested, choose what to share. Leave all changes unchecked for read-only access. Select only the changes you want to allow, then choose <strong>Allow access</strong>. Paste the example prompt into your assistant.</p>
+    <p>If a tool is missing, ask your assistant to check <code>connection_access</code>. It should explain what’s missing and stop. Don’t approve browser or computer use to work around missing access.</p>
     <p>Permission to make changes lasts for the whole connection. Turn on approval for each action in your assistant if you want to confirm changes individually.</p>
-    <p>Access lasts up to 24 hours and ends if you sign out of that session. Reconnect to renew or change permissions. To disconnect sooner, open <a href="/account#assistants">Account → Connected assistants</a> and choose <strong>Revoke access</strong>.</p>
+    <p>Access lasts up to 24 hours and ends if you sign out of that session. Once connected, you can remove permissions under Connected assistants. Reconnect to renew or add access. To disconnect sooner, open <a href="/account#assistants">Account → Connected assistants</a> and choose <strong>Revoke access</strong>.</p>
   </section>
 
   <section>
@@ -202,6 +220,11 @@ code {
   display: block;
   user-select: all;
   margin-top: .28rem;
+}
+.connection {
+  border-top: 1px solid var(--line);
+  padding-block: .8rem;
+  overflow-wrap: anywhere;
 }
 summary {
   cursor: pointer;
