@@ -6,4 +6,4 @@ export PORT="${PORT:-3000}"
 : "${ORIGIN:?Set ORIGIN to the canonical HTTPS origin for Bookmarkable}"
 export ORIGIN
 export BODY_SIZE_LIMIT="${BODY_SIZE_LIMIT:-5M}"
-exec node --permission --allow-net --allow-worker --allow-fs-read=build --allow-fs-read=node_modules --allow-fs-read=package.json build/index.js
+exec node --permission --allow-net --allow-worker --allow-fs-read=build --allow-fs-read=node_modules --allow-fs-read=package.json build/start-server.ts

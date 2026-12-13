@@ -147,8 +147,14 @@ export const handle: Handle = async ({ event, resolve }) => {
   const standalonePage = contactPage ||
     (readingPage && (event.route.id === "/legal/[[document]]" ||
       event.route.id === "/share/[token]"));
+  const mcpEndpoint = [
+    "/mcp",
+    "/oauth/token",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/oauth-protected-resource/mcp",
+  ].includes(event.route.id ?? "");
   let account;
-  if (!standalonePage) {
+  if (!standalonePage && !mcpEndpoint) {
     let session;
     try {
       session = await accountFromSession(
@@ -184,7 +190,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
   event.locals.account = account;
   const path = event.url.pathname;
-  const publicPage = standalonePage || path === "/login" || path === "/auth" ||
+  const publicPage = mcpEndpoint || standalonePage || path === "/login" ||
+    path === "/auth" ||
     (path === "/capture" && event.request.method === "GET");
   let response: Response;
   if (account) {

@@ -175,6 +175,7 @@ export function registerSetupInvite() {
 export async function expireAuthData() {
   await database().query(
     `DELETE FROM app_auth_challenges WHERE expires_at <= now();
+     DELETE FROM mcp_grants WHERE expires_at <= now();
      DELETE FROM app_sessions WHERE expires_at <= now();
      DELETE FROM app_auth_limits WHERE resets_at <= now()`,
   );

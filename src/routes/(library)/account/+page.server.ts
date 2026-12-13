@@ -1,3 +1,4 @@
+import { connections, revokeConnection } from "#lib/server/mcp-auth.ts";
 import { dev } from "$app/env";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
@@ -19,7 +20,7 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
   depends("app:library", "app:feeds");
   const account = locals.account;
   if (!account) error(401, "Sign in to Bookmarkable.");
-  const [usage, { rows }, sessions, passkeys] = await Promise.all([
+  const [usage, { rows }, sessions, passkeys, assistants] = await Promise.all([
     ownStorageUsage(),
     database().query<{ bytes: number }>(
       `SELECT coalesce((SELECT bytes FROM capture_storage WHERE owner_id = $1), 0)::float8 AS bytes`,
@@ -27,6 +28,7 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
     ),
     activeSessions(account),
     account.sessionId ? listPasskeys(account.id) : [],
+    account.sessionId ? connections(account.id) : [],
   ]);
   return {
     account,
@@ -35,6 +37,7 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
     usage,
     captureBytes: rows[0].bytes,
     sessions,
+    assistants,
   };
 };
 
@@ -52,6 +55,17 @@ export const actions: Actions = {
     redirect(303, "/account");
   },
 
+  disconnect: async ({ locals, request, url }) => {
+    if (
+      !locals.account?.sessionId || request.headers.get("origin") !== url.origin
+    ) error(403, "Sign in first.");
+    const target = bookmarkId.safeParse(
+      (await request.formData()).get("connection"),
+    );
+    if (!target.success) error(400, "Invalid connection.");
+    await revokeConnection(locals.account.id, target.data);
+    redirect(303, "/account");
+  },
   revokeSession: async ({ locals, request }) => {
     const account = locals.account;
     if (!account?.sessionId) error(404, "Page not found.");

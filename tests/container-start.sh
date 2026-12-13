@@ -11,6 +11,8 @@ unset BOOKMARKABLE_DEV_USER BOOKMARKABLE_DEPLOYED_AT MIGRATION_STATUS SHUTDOWN_T
 
 mkdir "$test_dir/scripts" "$test_dir/build"
 cp scripts/start-container.ts "$test_dir/scripts/"
+cp scripts/start-server.ts "$test_dir/build/"
+unset MCP_CLIENTS
 cd "$test_dir"
 start_container() {
   exec node --permission --allow-net --allow-worker --allow-fs-read=build --allow-fs-read=node_modules --allow-fs-read=package.json --allow-child-process --allow-fs-read="$test_dir/bookmarkable-deployed-at" --allow-fs-write="$test_dir/bookmarkable-deployed-at" scripts/start-container.ts >> startup.log

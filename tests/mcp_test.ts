@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { env } from "node:process";
+import { authorization, mcpClients } from "../src/lib/server/mcp-auth.ts";
+import { handleMcp } from "../src/lib/server/mcp.ts";
+
+test("MCP requires configured clients, exact redirect, audience and S256", () => {
+  const before = env.MCP_CLIENTS;
+  try {
+    delete env.MCP_CLIENTS;
+    assert.equal(mcpClients(), undefined);
+    const callback = "https://app.example/callback";
+    env.MCP_CLIENTS = JSON.stringify({ demo: callback });
+    const url = new URL("https://library.example/oauth/authorize");
+    url.search = new URLSearchParams({
+      client_id: "demo",
+      redirect_uri: callback,
+      resource: "https://library.example/mcp",
+      response_type: "code",
+      code_challenge_method: "S256",
+      code_challenge: "x".repeat(43),
+    }).toString();
+    assert.deepEqual(authorization(url)?.requested, ["read"]);
+    for (
+      const [key, value] of Object.entries({
+        scope: "read delete",
+        client_id: "unknown",
+        redirect_uri: callback + "/other",
+        resource: "https://other.example/mcp",
+        code_challenge_method: "plain",
+        code_challenge: "short",
+        response_type: "token",
+      })
+    ) {
+      const invalid = new URL(url);
+      invalid.searchParams.set(key, value);
+      assert.equal(authorization(invalid), undefined, key);
+    }
+    url.searchParams.append("scope", "read");
+    url.searchParams.append("scope", "cleanup");
+    assert.equal(authorization(url), undefined);
+  } finally {
+    if (before === undefined) delete env.MCP_CLIENTS;
+    else env.MCP_CLIENTS = before;
+  }
+});
+
+async function rpc(method: string, permissions: string[], params: object = {}) {
+  const request = new Request("https://library.example/mcp", {
+    method: "POST",
+    headers: {
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const response = await handleMcp(request, "test", permissions);
+  assert.equal(response.status, 200);
+  return response.text();
+}
+
+test("tools are scoped per request and cannot be called by guessing their names", async () => {
+  const readonly = await rpc("tools/list", ["read"]);
+  assert.match(readonly, /review_broken_links/);
+  assert.doesNotMatch(
+    readonly,
+    /save_bookmark|trash_broken_links|restore_bookmark/,
+  );
+  const save = await rpc("tools/list", ["read", "save"]);
+  assert.match(save, /save_bookmark/);
+  assert.doesNotMatch(save, /trash_broken_links/);
+  const cleanup = await rpc("tools/list", ["read", "cleanup"]);
+  assert.match(cleanup, /trash_broken_links/);
+  assert.match(cleanup, /restore_bookmark/);
+  assert.doesNotMatch(cleanup, /save_bookmark|empty_trash/);
+  assert.match(
+    await rpc("tools/call", ["read"], {
+      name: "save_bookmark",
+      arguments: { url: "https://example.org" },
+    }),
+    /not found/i,
+  );
+  assert.match(
+    await rpc("tools/call", ["read", "cleanup"], {
+      name: "trash_broken_links",
+      arguments: { reviews: [] },
+    }),
+    /invalid/i,
+  );
+});

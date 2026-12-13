@@ -51,4 +51,4 @@ process.env.BOOKMARKABLE_DEPLOYED_AT = deploymentTimestamp(stampPath);
 process.permission.drop("child");
 process.permission.drop("fs.write");
 process.permission.drop("fs.read", stampPath);
-await import(new URL("../build/index.js", import.meta.url).href);
+await import(new URL("../build/start-server.ts", import.meta.url).href);

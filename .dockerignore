@@ -17,3 +17,4 @@
 !scripts/bundle-domain-feeds.ts
 !scripts/HaGeZi-LICENSE.txt
 !scripts/start-container.ts
+!scripts/start-server.ts

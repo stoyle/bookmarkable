@@ -14,6 +14,7 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 
 FROM dependencies AS build
 COPY tsconfig.json vite.config.ts ./
+COPY scripts/start-server.ts ./scripts/
 COPY src ./src
 COPY static ./static
 RUN pnpm run build
