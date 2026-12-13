@@ -175,7 +175,7 @@ export async function connections(user: string) {
   >(
     `
  SELECT g.id,g.client_id,g.scope,g.expires_at FROM mcp_grants g JOIN app_sessions s ON s.id=g.session_id
- WHERE s.user_id=$1 AND g.expires_at>now() AND s.expires_at>now() ORDER BY g.expires_at DESC`,
+ WHERE s.user_id=$1 AND g.access_hash IS NOT NULL AND g.expires_at>now() AND s.expires_at>now() ORDER BY g.expires_at DESC`,
     [user],
   )).rows;
 }

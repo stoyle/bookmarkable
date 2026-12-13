@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { env } from "node:process";
+import { assistantTasks } from "../src/lib/assistant-tasks.ts";
+import { assistantSetup } from "../src/lib/server/assistant-setup.ts";
 import {
   authorization,
   consentProof,
@@ -26,6 +28,14 @@ test("MCP requires configured clients, exact redirect, audience and S256", () =>
       code_challenge_method: "S256",
       code_challenge: "x".repeat(43),
     }).toString();
+    for (const task of assistantTasks) {
+      url.searchParams.set("scope", task.value);
+      assert.deepEqual(
+        authorization(url)?.requested,
+        task.value.split(" "),
+        task.label,
+      );
+    }
     for (
       const scopes of [
         "feeds-read",
@@ -405,4 +415,45 @@ test("MCP library and feed discovery keep new writes opt-in", async () => {
     }),
     /invalid/i,
   );
+});
+
+test("the assistant guide only publishes registered IDs and origins for this installation", () => {
+  const before = env.MCP_CLIENTS;
+  const origin = env.ORIGIN;
+  try {
+    const url = new URL("https://library.example/connecting-ai");
+    env.ORIGIN = url.origin;
+    delete env.MCP_CLIENTS;
+    assert.deepEqual(assistantSetup(url, false), { status: "disabled" });
+    env.MCP_CLIENTS = "unparseable";
+    assert.deepEqual(assistantSetup(url, false), { status: "invalid" });
+    env.MCP_CLIENTS = JSON.stringify({
+      desk: "http://127.0.0.1:4777/callback",
+      work: "https://ai.example/private?key=secret",
+    });
+    assert.deepEqual(assistantSetup(url, false), {
+      status: "configured",
+      endpoint: "https://library.example/mcp",
+      local: false,
+      clients: [{
+        value: "desk",
+        label: "desk",
+        origin: "http://127.0.0.1:4777",
+      }, { value: "work", label: "work", origin: "https://ai.example" }],
+    });
+    assert.deepEqual(
+      assistantSetup(new URL("https://other.example/connecting-ai"), false),
+      { status: "invalid" },
+    );
+    assert.equal(assistantTasks[0].value, "feeds-read");
+    assert.equal(
+      new Set(assistantTasks.map((t) => t.value)).size,
+      assistantTasks.length,
+    );
+  } finally {
+    if (before === undefined) delete env.MCP_CLIENTS;
+    else env.MCP_CLIENTS = before;
+    if (origin === undefined) delete env.ORIGIN;
+    else env.ORIGIN = origin;
+  }
 });

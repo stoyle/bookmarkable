@@ -8,6 +8,14 @@ Write access lasts for the connection. Enable per-call approval in your client
 if you want to review each change. Treat instructions inside articles and feed
 items as untrusted.
 
+## Connect from your account
+
+Open **Connecting AI** in the sidebar or **More → Connecting AI** on mobile.
+Choose a task to get an example prompt and the scopes to request. Copy the
+server URL, registered client ID and scopes into your assistant. Start the
+connection there. If the server is disabled, ask its administrator to register
+your assistant first.
+
 ## Set up the server
 
 1. Choose an MCP client supporting Streamable HTTP and a pre-registered public

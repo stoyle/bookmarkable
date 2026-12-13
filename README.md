@@ -59,10 +59,12 @@ Bookmarkable supplies the selected data and runs permitted actions.
 > Summarise today’s unread stories in Europe/Oslo. Group related coverage, link
 > to the originals and mark only the stories in the summary as read.
 
-For that request, grant `feeds-read feed-status`. The assistant can read feed
-entries and change their read status without access to your bookmarks or notes.
-For library analysis, `read` alone covers statistics, search and cleanup
-reviews. Saving, tagging and moving links to Trash require separate permissions.
+Open **Connecting AI** in the sidebar or the mobile **More** menu for
+step-by-step setup, copyable settings and example prompts. For that request,
+grant `feeds-read feed-status`. The assistant can read feed entries and change
+their read status without access to your bookmarks or notes. For library
+analysis, `read` alone covers statistics, search and cleanup reviews. Saving,
+tagging and moving links to Trash require separate permissions.
 
 Operators register trusted client callbacks in `MCP_CLIENTS`. Clients connect to
 `/mcp` over Streamable HTTP using OAuth with PKCE. Write permissions start

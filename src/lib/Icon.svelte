@@ -4,6 +4,7 @@ import ArrowLeft from "@lucide/svelte/icons/arrow-left";
 import ArrowRight from "@lucide/svelte/icons/arrow-right";
 import ArrowRightLeft from "@lucide/svelte/icons/arrow-right-left";
 import ArrowUp from "@lucide/svelte/icons/arrow-up";
+import Bot from "@lucide/svelte/icons/bot";
 import BookOpen from "@lucide/svelte/icons/book-open";
 import Bookmark from "@lucide/svelte/icons/bookmark";
 import BookmarkPlus from "@lucide/svelte/icons/bookmark-plus";
@@ -36,6 +37,7 @@ import User from "@lucide/svelte/icons/user";
 import X from "@lucide/svelte/icons/x";
 
 const icons = {
+  bot: Bot,
   bookmark: Bookmark,
   "bookmark-plus": BookmarkPlus,
   star: Star,

@@ -36,6 +36,11 @@ const destinations = [
   { label: "Library health", href: "/health", terms: "links problems" },
   { label: "Import", href: "/import", terms: "upload bookmarks feeds opml" },
   { label: "Export library", href: "/export", terms: "download opml backup" },
+  {
+    label: "Connecting AI",
+    href: "/connecting-ai",
+    terms: "mcp assistants setup permissions oauth",
+  },
   { label: "Account", href: "/account", terms: "settings sessions passkeys" },
 ];
 

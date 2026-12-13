@@ -53,6 +53,7 @@ try {
   selection.set("save", "on");
   selection.set("feed-status", "on");
   const code = await issueCode(session.id, grant, selection);
+  assert.deepEqual(await connections(first), []);
   const params = new URLSearchParams({
     ...client,
     code,

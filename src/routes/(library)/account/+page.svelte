@@ -59,6 +59,26 @@ async function addPasskey() {
     <h2>Getting started</h2>
     <a class="button quiet" href={tourPath("welcome", true)}>Restart the tour</a>
   </section>
+  <section class="account-section" id="assistants">
+    <h2>Connected assistants</h2>
+    <p>See <a href="/connecting-ai">Connecting AI</a> for setup instructions, permissions and example prompts.</p>
+    {#if data.assistants.length}
+      <ul class="account-list">
+        {#each data.assistants as assistant (assistant.id)}
+          <li>
+            <div><strong>{assistant.client_id}</strong> · {assistant.scope}<br>
+              <small>Expires {sessionDate.format(assistant.expires_at)} UTC</small>
+            </div>
+            <form method="POST" action="?/disconnect">
+              <button class="button quiet" name="connection" value={assistant.id}>Revoke access</button>
+            </form>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p>No assistants connected.</p>
+    {/if}
+  </section>
   {#if data.account.development}
     {#if data.developmentRole}
       <section class="account-section">
@@ -74,23 +94,6 @@ async function addPasskey() {
       <p>This is a local development session.</p>
     {/if}
   {:else}
-    {#if data.assistants.length}
-      <section class="account-section">
-        <h2>Connected assistants</h2>
-        <ul class="account-list">
-          {#each data.assistants as assistant (assistant.id)}
-            <li>
-              <div><strong>{assistant.client_id}</strong> · {assistant.scope}<br>
-                <small>Expires {sessionDate.format(assistant.expires_at)} UTC</small>
-              </div>
-              <form method="POST" action="?/disconnect">
-                <button class="button quiet" name="connection" value={assistant.id}>Revoke access</button>
-              </form>
-            </li>
-          {/each}
-        </ul>
-      </section>
-    {/if}
     <section class="account-section">
       <h2>Sessions</h2>
       <p>{data.sessions.length} active {data.sessions.length === 1 ? "session" : "sessions"}. Times are in UTC.</p>

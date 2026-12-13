@@ -12,6 +12,8 @@ test("palette keeps matching destinations ahead of the library search", () => {
   );
   assert.equal(paletteCommands("import bookmarks", false)[0].label, "Import");
   assert.equal(paletteCommands("rss folders", false)[0].href, "/feeds/manage");
+  assert.equal(paletteCommands("mcp", false)[0].href, "/connecting-ai");
+  assert.equal(paletteCommands("ai setup", true)[0].label, "Connecting AI");
   assert.equal(paletteCommands("starred", false)[0].href, "/starred");
 });
 
