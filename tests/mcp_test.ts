@@ -5,6 +5,7 @@ import { assistantTasks } from "../src/lib/assistant-tasks.ts";
 import { assistantSetup } from "../src/lib/server/assistant-setup.ts";
 import {
   authorization,
+  callbackDetails,
   consentProof,
   matchesConsent,
   mcpClients,
@@ -12,6 +13,21 @@ import {
 } from "../src/lib/server/mcp-auth.ts";
 import { classifyPrivateLink } from "../src/lib/server/private-links.ts";
 import { handleMcp } from "../src/lib/server/mcp.ts";
+
+test("MCP consent identifies local callbacks by hostname, regardless of port", () => {
+  for (const host of ["127.0.0.1", "localhost", "[::1]"]) {
+    const origin = `http://${host}:63489`;
+    assert.deepEqual(callbackDetails(origin + "/callback"), {
+      origin,
+      local: true,
+    });
+  }
+  const origin = "https://localhost.example";
+  assert.deepEqual(callbackDetails(origin + "/callback?next=127.0.0.1"), {
+    origin,
+    local: false,
+  });
+});
 
 test("MCP requires configured clients, exact redirect, audience and S256", () => {
   const before = env.MCP_CLIENTS;

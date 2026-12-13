@@ -8,14 +8,22 @@ let { data }: PageProps = $props();
 </svelte:head>
 <main class="reader">
   <header class="reader-heading">
-    <h1>Connect {data.origin}?</h1>
+    <h1>{data.local ? "Connect a local application?" : `Connect ${data.origin}?`}</h1>
   </header>
-  {#if data.client.startsWith("dcr:")}
-    <p>Bookmarkable hasn’t verified this assistant. Check the domain carefully.</p>
+  <p>Signed in as <strong>{data.name}</strong>.</p>
+  {#if data.local}
+    <p>If you allow access, your browser will send a one-time code to an app on this device. Bookmarkable can’t verify which app will receive it.</p>
+    <p>Only continue if you started this connection in an app you trust on this device.</p>
+    <p>Callback address <code dir="ltr">{data.uri}</code></p>
   {:else}
+    {#if data.client.startsWith("dcr:")}
+      <p>Bookmarkable hasn’t verified this assistant. Check the domain carefully.</p>
+    {/if}
+    <p>Only continue if you started this request and trust the app at <strong dir="ltr">{data.uri}</strong>.</p>
+  {/if}
+  {#if !data.client.startsWith("dcr:")}
     <p>Client ID <strong>{data.client}</strong></p>
   {/if}
-  <p>Signed in as {data.name}. Only continue if you started this request and trust the app at <strong>{data.uri}</strong>.</p>
   {#if data.requested.includes("read")}
     <p>This app can read your library, saved article text, notes and highlights.</p>
   {/if}
@@ -23,11 +31,11 @@ let { data }: PageProps = $props();
     <p>This app can read your feed entries and their stored text.</p>
   {/if}
   <p>Your AI provider may receive this content.</p>
-  <p>Access lasts up to 24 hours. You can revoke it in Account or by signing out of this session.</p>
+  <p>Access lasts up to 24 hours. Reconnect to add permissions. Revoke access in Account or sign out of this session.</p>
   <form method="POST" class="save-form">
     <input type="hidden" name="consent" value={data.proof}>
     {#if data.requested.some(scope => scope !== "read" && scope !== "feeds-read")}
-      <p>Selected permissions let this app make changes without another prompt. Leave them unchecked for read-only access.</p>
+      <p>Leave all boxes unchecked for read-only access. For any changes you allow, Bookmarkable won’t ask again during this connection.</p>
     {/if}
     {#if data.requested.includes("save")}
       <label><input type="checkbox" name="save"> Also allow saving new links to Read later</label>
@@ -55,6 +63,7 @@ let { data }: PageProps = $props();
 </main>
 <style>
 h1,
+code,
 strong {
   overflow-wrap: anywhere;
 }

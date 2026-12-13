@@ -4,6 +4,7 @@ import { type Cookies, error, redirect } from "@sveltejs/kit";
 import { mcpOrigin } from "#lib/server/mcp-origin.ts";
 import {
   authorization,
+  callbackDetails,
   consentProof,
   issueCode,
   matchesConsent,
@@ -36,7 +37,7 @@ export const load: PageServerLoad = ({ url, locals, cookies }) => {
   const { grant, name, proof } = consent(url, locals.account, cookies);
   return {
     client: grant.client,
-    origin: new URL(grant.uri).origin,
+    ...callbackDetails(grant.uri),
     uri: grant.uri,
     requested: grant.requested,
     name,

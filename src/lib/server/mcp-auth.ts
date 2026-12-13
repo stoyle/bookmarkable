@@ -42,6 +42,11 @@ export function userChoiceEnabled() {
   return env.MCP_ENABLED === "true";
 }
 
+export function callbackDetails(uri: string) {
+  const url = new URL(uri);
+  return { origin: url.origin, local: loopbackHosts.includes(url.hostname) };
+}
+
 function validCallback(uri: string) {
   if (uri.length > 2048 || !URL.canParse(uri)) return false;
   const url = new URL(uri);
