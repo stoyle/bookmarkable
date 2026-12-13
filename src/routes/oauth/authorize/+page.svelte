@@ -17,6 +17,9 @@ let { data }: PageProps = $props();
     {#if data.requested.includes("save")}
       <label><input type="checkbox" name="save"> Also allow saving new links to Read later</label>
     {/if}
+    {#if data.requested.includes("feed-status")}
+      <label><input type="checkbox" name="feed-status"> Also allow marking feed entries read or unread. Read entries expire after 30 days.</label>
+    {/if}
     {#if data.requested.includes("cleanup")}
       <label><input type="checkbox" name="cleanup"> Also allow moving links with recorded 404 or 410 errors to Trash and restoring any recoverable bookmark. Trash expires after 24 hours. The app can act without another prompt.</label>
     {/if}

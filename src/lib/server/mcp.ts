@@ -1,9 +1,13 @@
 import type { LibraryFilters } from "../library-url.ts";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {
+  createMcpHandler,
+  isLegacyRequest,
+  McpServer,
+  WebStandardStreamableHTTPServerTransport,
+} from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { bookmarkId, saveInput } from "../bookmark-input.ts";
-import { feedStatuses } from "../feed-view.ts";
+import { feedDates, feedStatuses } from "../feed-view.ts";
 import { libraryQuery, withLibrary } from "./library-db.ts";
 import {
   changeBookmarkLifecycle,
@@ -11,7 +15,8 @@ import {
   listBookmarks,
   saveBookmark,
 } from "./bookmarks.ts";
-import { feedInbox } from "./feeds.ts";
+import { feedDateRange } from "./feed-day.ts";
+import { feedInbox, findFeedReadingText, markFeedItems } from "./feeds.ts";
 import { reviewGone, trashReviewed } from "./mcp-cleanup.ts";
 import { requestSlots } from "./request-slots.ts";
 import { bookmarkCapMessage, isBookmarkCapError } from "./bookmark-cap.ts";
@@ -146,21 +151,37 @@ function tools(permissions: string[]) {
       ),
   );
   server.registerTool("list_feed_items", {
-    description: "List visible feed entries without changing read status.",
+    description:
+      "List visible feed entries without changing read status. For today use date=today and the user’s IANA timeZone. Collect all pages before updating read status.",
     annotations: read,
     inputSchema: {
       feed: bookmarkId.optional(),
+      date: z.enum(feedDates).default("any"),
+      timeZone: z.string().max(100).optional(),
       status: z.enum(feedStatuses).default("unread"),
       page,
     },
-  }, async ({ feed, status, page }) => {
+  }, async ({ feed, status, page, date, timeZone }) => {
+    if (date !== "any") {
+      if (!timeZone) {
+        return result("Provide a timeZone such as Europe/Oslo.", true);
+      }
+      try {
+        new Intl.DateTimeFormat("en", { timeZone });
+      } catch {
+        return result("Invalid time zone.", true);
+      }
+    }
+    const day = feedDateRange(date, timeZone ?? null);
     const { items, hasNext, subscriptions } = await feedInbox(
       feed ?? null,
       status,
       page,
+      day,
     );
     const names = new Map(subscriptions.map((s) => [s.id, s.title]));
     return result({
+      day,
       hasNext,
       items: items.map((
         { id, feed_id, title, url, summary, displayed_at, read_at },
@@ -176,6 +197,48 @@ function tools(permissions: string[]) {
       })),
     });
   });
+  server.registerTool("get_feed_item", {
+    description:
+      "Read stored feed text, falling back to the feed summary. Follow nextOffset for long entries. Does not fetch the publisher or change read status.",
+    annotations: read,
+    inputSchema: {
+      id: bookmarkId,
+      offset: z.int().min(0).max(10000000).default(0),
+    },
+  }, async ({ id, offset }) => {
+    const stored = await findFeedReadingText(id);
+    if (stored === undefined) return result("Feed item unavailable.", true);
+    const text = Array.from(stored ?? "").slice(offset, offset + 12001);
+    return result({
+      id,
+      text: text.slice(0, 12000).join(""),
+      nextOffset: text.length > 12000 ? offset + 12000 : null,
+    });
+  });
+  if (permissions.includes("feed-status")) {
+    server.registerTool("set_feed_items_read", {
+      description:
+        "Set read=true or false for explicit feed item IDs. For a digest, update only items actually summarised, after finishing the digest. Read entries expire after 30 days.",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      inputSchema: {
+        ids: z.array(bookmarkId).min(1).max(100),
+        read: z.boolean(),
+      },
+    }, async ({ ids, read }) => {
+      const selected = [...new Set(ids)];
+      const updated = await markFeedItems(selected, read);
+      return result({
+        read,
+        ids: updated.map((item) => item.id),
+        skipped: selected.length - updated.length,
+      });
+    });
+  }
   server.registerTool(
     "review_broken_links",
     {
@@ -262,11 +325,19 @@ export async function handleMcp(
   if (!release) return new Response(null, { status: 429 });
   try {
     return await withLibrary(user, async () => {
+      const maxRequestBodySize = 32768;
+      // Preserve JSON responses on the legacy path. The default fallback streams SSE.
+      if (!await isLegacyRequest(request, undefined, { maxRequestBodySize })) {
+        return createMcpHandler(() => tools(permissions), {
+          legacy: "reject",
+          maxRequestBodySize,
+        }).fetch(request);
+      }
       const server = tools(permissions);
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
-        maxRequestBodySize: 32768,
+        maxRequestBodySize,
       });
       try {
         await server.connect(transport);

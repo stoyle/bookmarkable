@@ -7,7 +7,7 @@
     "#lib/*": "./src/lib/*"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/server": "2.5.0",
     "@mozilla/readability": "^0.6.0",
     "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.2.0",

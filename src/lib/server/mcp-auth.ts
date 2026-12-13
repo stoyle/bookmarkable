@@ -9,7 +9,7 @@ import {
 } from "./accounts.ts";
 import { database } from "./db.ts";
 
-export const scopes = ["read", "save", "cleanup"];
+export const scopes = ["read", "save", "cleanup", "feed-status"];
 const clients = z.record(
   z.string().regex(/^[\w.-]{1,100}$/),
   z.string().max(2048).url(),

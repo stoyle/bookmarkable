@@ -21,19 +21,22 @@ connecting. Start with read access and grant only the writes you need.
    `/.well-known/` endpoints. Keep tokens, authorization codes and request
    bodies out of logs.
 4. Configure the client with the matching ID and callback, endpoint
-   `https://your-host.example/mcp`, and scopes `read`, `read cleanup` or
-   `read save cleanup`. The resource parameter must be the exact endpoint URL in
-   both the authorization and token requests. Use the authorization code flow
-   with token endpoint authentication method `none`.
+   `https://your-host.example/mcp`, and scope `read` plus any combination of
+   `save`, `cleanup` and `feed-status`. The resource parameter must be the exact
+   endpoint URL in both the authorization and token requests. Use the
+   authorization code flow with token endpoint authentication method `none`.
 5. Sign in with a passkey when prompted. Verify the displayed account, client ID
-   and callback. Both optional write permissions start unchecked. Select the
-   ones to allow and choose **Allow access**.
+   and callback. All optional write permissions start unchecked. Select the ones
+   to allow and choose **Allow access**.
 
 The authorization server metadata is at
 `/.well-known/oauth-authorization-server`. The protected resource metadata is at
 `/.well-known/oauth-protected-resource/mcp`. An unauthenticated JSON POST to
 `/mcp` returns 401 with a discovery challenge when configured, or 404 when off.
-The endpoint uses stateless JSON responses. Send both `application/json` and
+The endpoint supports MCP 2026-07-28 with per-request metadata and
+`server/discover`. Older clients can still use the 2025-11-25 initialization
+handshake. Forward the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
+headers through your reverse proxy. Send both `application/json` and
 `text/event-stream` in Accept. Server-to-server requests use bearer tokens.
 
 Access expires after 24 hours or when the authorizing session ends, whichever
@@ -41,6 +44,30 @@ comes first. Reconnect to renew. Use **Account → Connected assistants → Revo
 access** to remove a grant. Removing a callback from the configuration blocks it
 while absent. Revoke outstanding grants before reusing a client ID. Revoking
 access cannot erase data already sent to another service.
+
+## Summarise today’s feed
+
+> Summarise today’s unread stories in Europe/Oslo. Group related coverage, link
+> to the originals and mark only the stories you included as read.
+
+Request `read feed-status` and select **Also allow marking feed entries read or
+unread** on the consent page. Existing connections need to reconnect to add this
+permission. Leave it unchecked for summaries without updates.
+
+Use `list_feed_items` with `date: "today"`, `timeZone: "Europe/Oslo"` and
+`status: "unread"`. Use the reader’s own time zone. Today and earlier use the
+same local midnight boundary as the inbox, based on publication time or
+discovery time when missing. Without a date filter, all dates are included.
+
+Collect the pages before marking anything read. Use `get_feed_item` for the
+stored feed text, following `nextOffset` until null. If the feed only provides a
+summary, that is all the assistant receives. No publisher fetch is made.
+
+After summarising, call `set_feed_items_read` with `read: true` and up to 100
+explicit entry IDs per call. The client chooses the IDs. The server cannot
+verify what the assistant included in its summary. Entries arriving later remain
+unread unless specifically selected. Use `read: false` with the same IDs to undo
+the update before the entries expire.
 
 ## Review imported links
 

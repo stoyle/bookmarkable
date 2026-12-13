@@ -1,3 +1,7 @@
+import { handleMcp } from "../src/lib/server/mcp.ts";
+import { subscribeToFeed } from "../src/lib/server/feeds.ts";
+import { feedDay } from "../src/lib/server/feed-day.ts";
+import { z } from "zod";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { env } from "node:process";
@@ -67,6 +71,81 @@ try {
   });
   await revokeConnection(first, connection.id);
   assert.equal(await authenticateMcp(header, resource), undefined);
+
+  const feedTool = async (user: string, name: string, args: object) => {
+    const version = "2026-07-28";
+    const response = await handleMcp(
+      new Request(resource, {
+        method: "POST",
+        headers: {
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json",
+          "MCP-Protocol-Version": version,
+          "Mcp-Method": "tools/call",
+          "Mcp-Name": name,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name,
+            arguments: args,
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": version,
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        }),
+      }),
+      user,
+      ["read", "feed-status"],
+    );
+    const reply = z.object({
+      result: z.object({
+        content: z.array(z.object({ text: z.string() })),
+        isError: z.boolean().optional(),
+      }),
+    }).parse(await response.json());
+    assert.ok(!reply.result.isError, reply.result.content[0].text);
+    return reply.result.content[0].text;
+  };
+  const feed = await withLibrary(
+    first,
+    () => subscribeToFeed("https://example.org/news.xml"),
+  );
+  const timeZone = "Europe/Oslo";
+  const { start } = feedDay(timeZone);
+  const insert = async (title: string, when: Date) => {
+    const { rows } = await db.query<{ id: string }>(
+      `INSERT INTO feed_items(feed_id,title,summary,item_key,url_digest,url,published_at,reader_text)
+    VALUES($1,$2,'short',decode(md5($2),'hex'),decode(md5($2),'hex'),'https://example.org/'||md5($2),$3,'full text') RETURNING id`,
+      [feed, title, when],
+    );
+    return rows[0].id;
+  };
+  const yesterday = await insert("Yesterday", new Date(start.getTime() - 1));
+  const story = await insert("Midnight", start);
+  const today = { date: "today", timeZone };
+  const digest = await feedTool(first, "list_feed_items", today);
+  assert.ok(digest.includes(story) && !digest.includes(yesterday));
+  assert.match(
+    await feedTool(first, "get_feed_item", { id: story }),
+    /full text/,
+  );
+  const later = await insert("Later", start);
+  const mark = { ids: [story], read: true };
+  assert.match(
+    await feedTool(second, "set_feed_items_read", mark),
+    /"skipped":1/,
+  );
+  assert.ok(
+    (await feedTool(first, "set_feed_items_read", mark)).includes(story),
+  );
+  const unread = await feedTool(first, "list_feed_items", today);
+  assert.ok(unread.includes(later) && !unread.includes(story));
+  await feedTool(first, "set_feed_items_read", { ...mark, read: false });
+  assert.ok((await feedTool(first, "list_feed_items", today)).includes(story));
 
   await withLibrary(first, async () => {
     async function failure(code: string) {

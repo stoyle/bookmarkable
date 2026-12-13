@@ -88,3 +88,75 @@ test("tools are scoped per request and cannot be called by guessing their names"
     /invalid/i,
   );
 });
+
+test("modern discovery and tools work without initialization, legacy clients can still initialize", async () => {
+  const version = "2026-07-28";
+  for (const method of ["server/discover", "tools/list", "tools/call"]) {
+    const name = "list_feed_items";
+    const response = await handleMcp(
+      new Request("https://library.example/mcp", {
+        method: "POST",
+        headers: {
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json",
+          "MCP-Protocol-Version": version,
+          "Mcp-Method": method,
+          ...(method === "tools/call" ? { "Mcp-Name": name } : {}),
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method,
+          params: {
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": version,
+              "io.modelcontextprotocol/clientCapabilities": {},
+              "io.modelcontextprotocol/clientInfo": {
+                name: "test",
+                version: "1",
+              },
+            },
+            ...(method === "tools/call"
+              ? { name, arguments: { date: "today", timeZone: "invalid" } }
+              : {}),
+          },
+        }),
+      }),
+      "test",
+      ["read", "feed-status"],
+    );
+    const text = await response.text();
+    assert.equal(response.status, 200, text);
+    assert.match(
+      text,
+      method === "server/discover"
+        ? /2026-07-28/
+        : method === "tools/list"
+        ? /set_feed_items_read/
+        : /Invalid time zone/,
+    );
+  }
+  assert.match(
+    await rpc("initialize", ["read"], {
+      protocolVersion: "2025-11-25",
+      clientInfo: { name: "test", version: "1" },
+      capabilities: {},
+    }),
+    /2025-11-25/,
+  );
+});
+
+test("feed status permission is independent of other writes", async () => {
+  const previous = ["read", "save", "cleanup"];
+  assert.doesNotMatch(await rpc("tools/list", previous), /set_feed_items_read/);
+  assert.match(
+    await rpc("tools/call", previous, {
+      name: "set_feed_items_read",
+      arguments: { ids: ["00000000-0000-4000-8000-000000000001"], read: true },
+    }),
+    /not found/i,
+  );
+  const scoped = await rpc("tools/list", ["read", "feed-status"]);
+  assert.match(scoped, /get_feed_item/);
+  assert.doesNotMatch(scoped, /save_bookmark|trash_broken_links/);
+});
