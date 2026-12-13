@@ -333,6 +333,73 @@ try {
       );
     }
   });
+
+  await withLibrary(first, async () => {
+    env.MCP_PRIVATE_DOMAINS = "corp.example";
+    const add = async (path: string) => {
+      const { id } = await saveBookmark({
+        url: "https://work.corp.example/" + path,
+      });
+      await libraryQuery(
+        "UPDATE bookmarks SET added_via='import' WHERE id=$1",
+        [id],
+      );
+      await libraryQuery(
+        "UPDATE jobs SET state='failed',finished_at=now(),error_code='timeout' WHERE bookmark_id=$1",
+        [id],
+      );
+      return id;
+    };
+    const chosen = await add("sensitive?access_token=SECRET");
+    const other = await add("other");
+    const protectedId = await add("protected");
+    await setStarred(protectedId, true);
+    const permissions = ["read", "private-cleanup"];
+    const review = async (cursor?: object) => {
+      const raw = await callTool(first, "review_private_links", {
+        importsOnly: true,
+        cursor,
+      }, ["read"]);
+      assert.doesNotMatch(raw, /SECRET|access_token|sensitive/);
+      return z.object({
+        items: z.array(z.object({ review: z.string(), id: z.uuid() })),
+        nextCursor: z.object({ at: z.string(), id: z.uuid() }).nullable(),
+      }).parse(JSON.parse(raw));
+    };
+    const move = async (user: string, review: string) =>
+      JSON.parse(
+        await callTool(user, "trash_private_link", { review }, permissions),
+      );
+    const batch = await review();
+    assert.equal(batch.items.length, 2);
+    const selected = batch.items.find((i) => i.id === chosen);
+    const changed = batch.items.find((i) => i.id === other);
+    assert.ok(selected && changed);
+    assert.deepEqual(await move(second, selected.review), { moved: false });
+    const moved = await move(first, selected.review);
+    assert.equal(moved.id, chosen);
+    assert.doesNotMatch(JSON.stringify(moved), /SECRET/);
+    assert.deepEqual(await move(first, selected.review), { moved: false });
+    assert.deepEqual((await review()).items.map((i) => i.id), [other]);
+    await libraryQuery("UPDATE bookmarks SET title='Changed' WHERE id=$1", [
+      other,
+    ]);
+    assert.deepEqual(await move(first, changed.review), { moved: false });
+    assert.ok(await changeBookmarkLifecycle(chosen, "restore"));
+    assert.deepEqual(await move(first, selected.review), { moved: false });
+    for (let i = 0; i < 25; i++) await add("more" + i);
+    const front = await review();
+    assert.equal(front.items.length, 25);
+    assert.ok(front.nextCursor);
+    const back = await review(front.nextCursor);
+    assert.equal(back.items.length, 2);
+    assert.equal(back.nextCursor, null);
+    assert.equal(
+      new Set([...front.items, ...back.items].map((i) => i.id)).size,
+      27,
+    );
+    delete env.MCP_PRIVATE_DOMAINS;
+  });
 } finally {
   await db.query("DELETE FROM app_users WHERE id IN ($1,$2)", [first, second]);
   await db.end();

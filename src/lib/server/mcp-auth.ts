@@ -10,14 +10,23 @@ import {
 } from "./accounts.ts";
 import { database } from "./db.ts";
 
-export const scopes = ["read", "feeds-read", "save", "cleanup", "feed-status"];
+export const scopes = [
+  "read",
+  "feeds-read",
+  "save",
+  "cleanup",
+  "private-cleanup",
+  "feed-status",
+];
 
 function validScopes(values: string[]) {
   const library = values.includes("read");
   const feeds = values.includes("feeds-read");
   return (library || feeds) && values.every((s) => scopes.includes(s)) &&
     new Set(values).size === values.length &&
-    (library || (!values.includes("cleanup") && !values.includes("save"))) &&
+    (library ||
+      (!values.includes("cleanup") && !values.includes("private-cleanup") &&
+        !values.includes("save"))) &&
     (feeds || !values.includes("feed-status"));
 }
 
@@ -152,9 +161,7 @@ export async function authenticateMcp(header: string | null, resource: string) {
   const grant = rows[0];
   if (grant && mcpClients()?.get(grant.client_id) === grant.redirect_uri) {
     const permissions = grant.scope.split(" ");
-    if (
-      !validScopes(permissions)
-    ) return;
+    if (!validScopes(permissions)) return;
     return { user: grant.user_id, permissions };
   }
 }

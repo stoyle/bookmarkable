@@ -20,7 +20,12 @@ import {
   listFeedEntries,
   markFeedItems,
 } from "./feeds.ts";
-import { reviewGone, trashReviewed } from "./mcp-cleanup.ts";
+import {
+  reviewGone,
+  reviewPrivateLinks,
+  trashPrivateLink,
+  trashReviewed,
+} from "./mcp-cleanup.ts";
 import { requestSlots } from "./request-slots.ts";
 import { bookmarkCapMessage, isBookmarkCapError } from "./bookmark-cap.ts";
 
@@ -159,6 +164,33 @@ function tools(permissions: string[]) {
       async ({ importsOnly, page, cursor }) =>
         result(await reviewGone(importsOnly, page, cursor)),
     );
+    server.registerTool(
+      "review_private_links",
+      {
+        description:
+          "Find possible private or project links using local evidence only. Public links can match. Show individual candidates with host, title, saved date, confidence and reasons. Never follow a link or fetch its full URL to verify. Repeat with nextCursor until null, even after an empty page. Ask which individual links to move.",
+        annotations: read,
+        inputSchema: { importsOnly: z.boolean().default(false), cursor },
+      },
+      async ({ importsOnly, cursor }) =>
+        result(await reviewPrivateLinks(importsOnly, cursor)),
+    );
+    if (permissions.includes("private-cleanup")) {
+      server.registerTool("trash_private_link", {
+        description:
+          "Only after the user confirms this specific link, move one review_private_links result to Trash using its review value. Changed or protected links are skipped. Trash expires after 24 hours.",
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          openWorldHint: false,
+        },
+        inputSchema: {
+          review: z.string().regex(
+            /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}:[a-f0-9]{64}$/,
+          ),
+        },
+      }, async ({ review }) => result(await trashPrivateLink(review)));
+    }
     if (permissions.includes("save")) {
       server.registerTool("save_bookmark", {
         description:

@@ -7,6 +7,7 @@ import {
   matchesConsent,
   mcpClients,
 } from "../src/lib/server/mcp-auth.ts";
+import { classifyPrivateLink } from "../src/lib/server/private-links.ts";
 import { handleMcp } from "../src/lib/server/mcp.ts";
 
 test("MCP requires configured clients, exact redirect, audience and S256", () => {
@@ -29,6 +30,7 @@ test("MCP requires configured clients, exact redirect, audience and S256", () =>
       const scopes of [
         "feeds-read",
         "feeds-read feed-status",
+        "read private-cleanup",
         "read feeds-read cleanup feed-status",
       ]
     ) {
@@ -40,6 +42,7 @@ test("MCP requires configured clients, exact redirect, audience and S256", () =>
         "read feed-status",
         "feeds-read save",
         "feeds-read cleanup",
+        "feeds-read private-cleanup",
         "feed-status",
       ]
     ) {
@@ -131,6 +134,27 @@ test("tools are scoped per request and cannot be called by guessing their names"
   assert.doesNotMatch(save, /trash_broken_links/);
   const cleanup = await rpc("tools/list", ["read", "cleanup"]);
   assert.match(cleanup, /trash_broken_links/);
+  assert.match(readonly, /review_private_links/);
+  assert.doesNotMatch(readonly, /trash_private_link/);
+  assert.doesNotMatch(cleanup, /trash_private_link/);
+  assert.doesNotMatch(await rpc("tools/list", ["feeds-read"]), /private_link/);
+  assert.match(
+    await rpc("tools/call", ["read", "cleanup"], {
+      name: "trash_private_link",
+      arguments: { review: "test" },
+    }),
+    /not found/i,
+  );
+  const privateTools = await rpc("tools/list", ["read", "private-cleanup"]);
+  assert.match(privateTools, /trash_private_link/);
+  assert.doesNotMatch(privateTools, /trash_broken_links|restore_bookmark/);
+  assert.match(
+    await rpc("tools/call", ["read", "private-cleanup"], {
+      name: "trash_private_link",
+      arguments: { domain: "example.org" },
+    }),
+    /invalid/i,
+  );
   assert.match(cleanup, /restore_bookmark/);
   assert.doesNotMatch(cleanup, /save_bookmark|empty_trash/);
   assert.match(
@@ -247,4 +271,77 @@ test("feed and library reads are independently enforced", async () => {
     }),
     /not found/i,
   );
+});
+
+test("private link signals are local, conservative and redact access values", () => {
+  const classify = (url: string, error: string | null = null) =>
+    classifyPrivateLink(url, "Design notes", error, ["company.example"]);
+  for (
+    const host of [
+      "localhost",
+      "service",
+      "wiki.local",
+      "foo.internal",
+      "[::1]",
+      "[fd00::1]",
+      "192.168.0.1",
+      "172.16.1.1",
+      "10.1.1.1",
+      "company.example",
+      "wiki.company.example.",
+    ]
+  ) {
+    assert.equal(classify("https://" + host)?.confidence, "high", host);
+  }
+  for (
+    const host of [
+      "notcompany.example",
+      "company.example.net",
+      "linear.app.example",
+      "8.8.8.8",
+      "github.com",
+    ]
+  ) {
+    assert.equal(classify("https://" + host), undefined, host);
+  }
+  for (
+    const url of [
+      "https://org.atlassian.net",
+      "https://linear.app",
+      "https://www.notion.so",
+      "https://github.com/org/repo",
+    ]
+  ) {
+    assert.equal(classify(url)?.confidence, "low");
+  }
+  for (
+    const host of [
+      "eu-west-1.console.aws.amazon.com",
+      "portal.azure.com",
+      "console.cloud.google.com",
+    ]
+  ) {
+    assert.equal(classify("https://" + host)?.confidence, "medium");
+  }
+  assert.equal(
+    classify("https://example.org", "http_401")?.confidence,
+    "medium",
+  );
+  assert.equal(classify("https://example.org", "http_403")?.confidence, "low");
+  assert.equal(classify("https://example.org", "http_429"), undefined);
+  for (
+    const raw of [
+      "https://user:SECRET@example.org",
+      "https://example.org/?access_token=SECRET",
+      "https://example.org/#id_token=SECRET",
+      "https://example.org/?X-Amz-Signature=SECRET",
+      "https://example.org/invite/SECRET",
+      "https://wiki.local/?foo=SECRET",
+    ]
+  ) {
+    const result = classifyPrivateLink(raw, raw, null, []);
+    assert.ok(result);
+    assert.equal(result.title, null);
+    assert.ok(!JSON.stringify(result).includes("SECRET"));
+  }
 });

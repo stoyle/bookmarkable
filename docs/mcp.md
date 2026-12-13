@@ -41,6 +41,7 @@ items as untrusted.
 | Summarise news and mark it read                        | `feeds-read feed-status` |
 | Read the library, notes, highlights and saved articles | `read`                   |
 | Review and move broken links to Trash                  | `read cleanup`           |
+| Review and move individual suspected private links     | `read private-cleanup`   |
 | Save links to Read later                               | `read save`              |
 | Read both the library and feeds                        | `read feeds-read`        |
 
@@ -123,6 +124,37 @@ write confirmation in the client if you want enforcement per call.
 Use `restore_bookmark` with the returned ID or restore manually in **Trash**.
 Cleanup access can restore any recoverable bookmark. Items expire after 24 hours
 and emptying Trash removes them sooner. MCP has no permanent delete tool.
+
+## Review private project links
+
+> Find potentially private links from old projects. Group candidates by host,
+> show each title, saved date and reason, and wait for me to choose individual
+> bookmarks. Leave uncertain matches alone.
+
+With `read`, `review_private_links` considers internal addresses, configured
+company domains, cloud consoles, project sites, possible credentials and the
+latest recorded 401 or 403. It makes no network requests. Confidence describes
+the signal. Public repositories, shared pages and sites blocking automated
+requests can match. A missing match does not prove a link is public.
+
+Optionally set `MCP_PRIVATE_DOMAINS=company.example,client.example` and restart.
+Use bare hostnames. Each entry includes subdomains and applies to all accounts.
+The assistant cannot add domains through this tool.
+
+The review returns the host, a title when available and safe to display, saved
+date, bookmark ID, reasons and confidence. It omits URL paths, query strings,
+fragments and credentials. Other library tools granted by `read` can still
+return full URLs. Use `importsOnly: true` to restrict the scan to known imports.
+Follow `nextCursor` until null, even after an empty batch. Each call examines up
+to 250 eligible bookmarks and returns up to 25 matches.
+
+To move a link, request `read private-cleanup` and select the separate checkbox.
+The existing `cleanup` scope does not grant this action. `trash_private_link`
+accepts one review value, rechecks the bookmark and skips changes. Both tools
+exclude stars, saved versions, notes, highlights and pending jobs. Require
+per-call confirmation in the client to enforce individual approval. The
+connection otherwise permits repeated calls. Restore manually in **Trash**
+within 24 hours, before emptying it.
 
 ## Other tools
 

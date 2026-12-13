@@ -30,6 +30,9 @@ let { data }: PageProps = $props();
     {#if data.requested.includes("feed-status")}
       <label><input type="checkbox" name="feed-status"> Also allow marking feed entries read or unread. Read entries expire after 30 days.</label>
     {/if}
+    {#if data.requested.includes("private-cleanup")}
+      <label><input type="checkbox" name="private-cleanup"> Also allow moving suspected private links to Trash one at a time. Public links can match. Trash expires after 24 hours.</label>
+    {/if}
     {#if data.requested.includes("cleanup")}
       <label><input type="checkbox" name="cleanup"> Also allow moving links with recorded 404 or 410 errors to Trash and restoring any recoverable bookmark. Trash expires after 24 hours.</label>
     {/if}
