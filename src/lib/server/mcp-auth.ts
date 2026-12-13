@@ -14,6 +14,8 @@ export const scopes = [
   "read",
   "feeds-read",
   "save",
+  "organize",
+  "feed-save",
   "cleanup",
   "private-cleanup",
   "feed-status",
@@ -26,8 +28,9 @@ function validScopes(values: string[]) {
     new Set(values).size === values.length &&
     (library ||
       (!values.includes("cleanup") && !values.includes("private-cleanup") &&
-        !values.includes("save"))) &&
-    (feeds || !values.includes("feed-status"));
+        !values.includes("save") && !values.includes("organize"))) &&
+    (feeds ||
+      (!values.includes("feed-status") && !values.includes("feed-save")));
 }
 
 const clients = z.record(

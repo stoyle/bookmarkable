@@ -4,8 +4,8 @@ import {
   bookmarkCapMessage,
   isBookmarkCapError,
 } from "#lib/server/bookmark-cap.ts";
-import { bookmarkDevice, saveBookmark } from "#lib/server/bookmarks.ts";
-import { findFeedItem, markFeedItem } from "./feeds.ts";
+import { bookmarkDevice } from "#lib/server/bookmarks.ts";
+import { markFeedItem, saveFeedEntry } from "./feeds.ts";
 
 export const feedItemActions = {
   mark: async ({ request }: RequestEvent) => {
@@ -27,19 +27,13 @@ export const feedItemActions = {
     if (!id.success || (destination !== "queue" && destination !== "library")) {
       return fail(400, { error: "Choose where to save the feed item." });
     }
-    const item = await findFeedItem(id.data);
-    if (!item) return fail(404, { error: "Feed item not found." });
     try {
-      const bookmark = await saveBookmark({
-        url: item.url,
-        title: item.title,
-        readLater: destination === "queue",
-        device: bookmarkDevice(request.headers),
-        origin: {
-          kind: "feed",
-          title: item.feed_title || new URL(item.feed_url).hostname,
-        },
-      });
+      const bookmark = await saveFeedEntry(
+        id.data,
+        destination === "queue",
+        bookmarkDevice(request.headers),
+      );
+      if (!bookmark) return fail(404, { error: "Feed item not found." });
       return { message: bookmark.message };
     } catch (error) {
       if (isBookmarkCapError(error)) {

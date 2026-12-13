@@ -11,7 +11,11 @@ import {
   readingPreviewLimit,
 } from "../feed-reading.ts";
 import type { FeedDateRange } from "./feed-day.ts";
-import { bookmarkDigest } from "./bookmarks.ts";
+import {
+  type BookmarkDevice,
+  bookmarkDigest,
+  saveBookmark,
+} from "./bookmarks.ts";
 import { requestSlots } from "./request-slots.ts";
 import type { NewFeedSubscription } from "./feed-subscriptions.ts";
 import {
@@ -119,6 +123,7 @@ export async function listFeedEntries(
   page: number,
   day: FeedDateRange | undefined,
   cursor?: { at: string; id: string },
+  query = "",
 ) {
   const { rows } = await libraryQuery<
     & Pick<
@@ -131,16 +136,19 @@ export async function listFeedEntries(
       | "displayed_at"
       | "read_at"
     >
-    & { source: string; position: { at: string; id: string } }
+    & { source: string; topics: string[]; position: { at: string; id: string } }
   >(
     `WITH ${activeFeedHideRules}
-    SELECT i.id,i.feed_id,f.title AS source,i.title,i.url,left(i.summary,800) AS summary,
+    SELECT i.id,i.feed_id,f.title AS source,i.title,i.url,i.topics,left(i.summary,800) AS summary,
       coalesce(i.published_at,i.discovered_at) AS displayed_at,i.read_at,
       json_build_object('at',coalesce(i.published_at,i.discovered_at),'id',i.id) AS position
     FROM feed_items i JOIN feed_subscriptions f ON f.id=i.feed_id
     WHERE ${feedItemScope} AND NOT ${feedItemHidden("i", "f")}
       AND ($6::text='all' OR (i.read_at IS NULL)=($6='unread'))
       AND ($7::timestamptz IS NULL OR (coalesce(i.published_at,i.discovered_at),i.id)<($7,$8::uuid))
+      AND ($11::text='' OR i.hide_text @@ plainto_tsquery('simple',feed_hide_words($11))
+        OR (cardinality(i.topics)>0 AND to_tsvector('simple',feed_hide_words(array_to_string(i.topics,' ')))
+          @@ plainto_tsquery('simple',feed_hide_words($11))))
     ORDER BY displayed_at DESC,i.id DESC LIMIT $9 OFFSET $10`,
     [
       ...feedItemScopeParams(feed, day, null, null),
@@ -149,6 +157,7 @@ export async function listFeedEntries(
       cursor?.id ?? null,
       pageSize + 1,
       cursor ? 0 : (page - 1) * pageSize,
+      query,
     ],
   );
   const hasNext = rows.length > pageSize;
@@ -354,6 +363,25 @@ export async function findFeedItem(id: string) {
      WHERE i.id = $1`,
     [id],
   )).rows[0];
+}
+
+export async function saveFeedEntry(
+  id: string,
+  readLater: boolean,
+  device?: BookmarkDevice | null,
+) {
+  const item = await findFeedItem(id);
+  if (!item) return;
+  return saveBookmark({
+    url: item.url,
+    title: item.title,
+    readLater,
+    device,
+    origin: {
+      kind: "feed",
+      title: item.feed_title || new URL(item.feed_url).hostname,
+    },
+  });
 }
 
 export async function findFeedThumbnailUrl(id: string) {

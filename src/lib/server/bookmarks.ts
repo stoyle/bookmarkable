@@ -72,7 +72,7 @@ type BookmarkOrigin =
   | { kind: "link" | "bookmarklet" | "iphone" }
   | { kind: "feed"; title: string };
 
-type BookmarkDevice = "desktop" | "mobile";
+export type BookmarkDevice = "desktop" | "mobile";
 
 export function bookmarkDevice(headers: Headers): BookmarkDevice | null {
   const agent = headers.get("user-agent") ?? "";

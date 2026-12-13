@@ -37,11 +37,13 @@ items as untrusted.
 
 | Purpose                                                | Requested scopes         |
 | ------------------------------------------------------ | ------------------------ |
+| Save stories to Read later without library access      | `feeds-read feed-save`   |
 | Read feeds only                                        | `feeds-read`             |
 | Summarise news and mark it read                        | `feeds-read feed-status` |
 | Read the library, notes, highlights and saved articles | `read`                   |
 | Review and move broken links to Trash                  | `read cleanup`           |
 | Review and move individual suspected private links     | `read private-cleanup`   |
+| Add or remove bookmark tags                            | `read organize`          |
 | Save links to Read later                               | `read save`              |
 | Read both the library and feeds                        | `read feeds-read`        |
 
@@ -101,6 +103,46 @@ explicit entry IDs per call. The client chooses the IDs. The server cannot
 verify what the assistant included in its summary. Entries arriving later remain
 unread unless specifically selected. Use `read: false` with the same IDs to undo
 the update before the entries expire.
+
+## Find and save stories
+
+> Search my feeds for Norwegian energy news, including stories I’ve already
+> read. Show me the most relevant articles and save the ones I pick.
+
+Use `list_feeds` to find subscription IDs, folders and visible counts. Raw
+subscription URLs are omitted. `search_feed_items` matches words in stored
+titles and summaries or publisher topics. It includes read and unread entries by
+default, respects hide rules and uses the same `feed`, `status`, `date`,
+`timeZone` and `cursor` filters as `list_feed_items`.
+
+With `feeds-read feed-save`, `save_feed_item` accepts one feed entry ID and adds
+a new link to Read later with its source. Normal metadata processing applies.
+Existing bookmarks (including Trash) and feed read status stay unchanged.
+Without `read`, the response omits bookmark IDs and whether the link already
+existed. Add `feed-status` to also mark selected stories read.
+
+## Review and organise the library
+
+> Summarise my library and suggest tags for the bookmarks I select. Show likely
+> duplicates among my imports before changing anything.
+
+- `library_statistics` counts active bookmarks, including unread, starred,
+  imported, untagged, saved copies and unavailable captures. It includes the ten
+  most common domains and tags. Recent counts use current save and read
+  timestamps over 30 days. They do not track individual reading sessions.
+- `review_duplicate_links` returns 25 candidate pairs per page, with details
+  keyed by bookmark IDs. Use `importsOnly: true` to compare imports only. It
+  checks saved URLs plus previously recorded capture destinations and publisher
+  canonical URLs. Tracking parameters, HTTP versus HTTPS and a trailing slash
+  can match. Other query parameters and fragments are kept. Public redirects and
+  publisher hints can be misleading. No live checks, automatic merges or
+  deletions occur.
+- With `read organize`, `update_bookmark_tags` takes up to 100 explicit bookmark
+  `ids`, an `action` of `add` or `remove`, and comma-separated `tags`. It
+  preserves unrelated tags and skips trashed, unchanged and over-limit
+  bookmarks. Each bookmark can have up to 20 tags of 40 characters each.
+
+The new write permissions are unchecked by default. Reconnect to grant them.
 
 ## Review imported links
 

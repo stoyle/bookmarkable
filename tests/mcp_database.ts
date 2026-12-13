@@ -115,6 +115,18 @@ try {
       ?.permissions,
     ["feeds-read", "feed-status"],
   );
+  url.searchParams.set("scope", "read feeds-read organize feed-save");
+  const expanded = authorization(url);
+  assert.ok(expanded);
+  for (
+    const expected of ["read feeds-read", "read feeds-read organize feed-save"]
+  ) {
+    params.set("code", await issueCode(session.id, expanded, selection));
+    const exchanged = await exchangeCode(params, resource);
+    assert.equal(exchanged?.scope, expected);
+    selection.set("organize", "on");
+    selection.set("feed-save", "on");
+  }
   const signedOut = await connect();
   await db.query("DELETE FROM app_sessions WHERE id=$1", [session.id]);
   assert.equal(await authenticateMcp(signedOut, resource), undefined);
@@ -124,6 +136,7 @@ try {
     name: string,
     args: object,
     permissions = ["feeds-read", "feed-status"],
+    expectError = false,
   ) => {
     const version = "2026-07-28";
     const response = await handleMcp(
@@ -159,7 +172,11 @@ try {
         isError: z.boolean().optional(),
       }),
     }).parse(await response.json());
-    assert.ok(!reply.result.isError, reply.result.content[0].text);
+    assert.equal(
+      Boolean(reply.result.isError),
+      expectError,
+      reply.result.content[0].text,
+    );
     return reply.result.content[0].text;
   };
   const feed = await withLibrary(
@@ -399,6 +416,167 @@ try {
       27,
     );
     delete env.MCP_PRIVATE_DOMAINS;
+  });
+
+  const feedAccess = ["feeds-read", "feed-save"];
+  const organize = ["read", "organize"];
+  const library = ["read"];
+  const discovery = await callTool(first, "list_feeds", {}, feedAccess);
+  assert.ok(discovery.includes(feed));
+  assert.doesNotMatch(discovery, /news\.xml/);
+  assert.deepEqual(
+    JSON.parse(await callTool(second, "list_feeds", {}, feedAccess)),
+    { folders: [], feeds: [] },
+  );
+  await withLibrary(first, async () => {
+    await libraryQuery(
+      "UPDATE feed_items SET topics=ARRAY['Project news'],summary='Raspberry pie',read_at=now() WHERE id=$1",
+      [story],
+    );
+    await libraryQuery(
+      "INSERT INTO feed_hide_rules(name,terms) VALUES ('test',ARRAY['yesterday'])",
+    );
+  });
+  for (const query of ["midnight", "project NEWS", "raspberry"]) {
+    const args = { query, feed, ...today };
+    const search = await list("search_feed_items", args);
+    assert.deepEqual(search.items.map((i) => i.id), [story]);
+    assert.deepEqual(
+      (await list("search_feed_items", { ...args, status: "unread" })).items,
+      [],
+    );
+    assert.doesNotMatch(
+      await callTool(second, "search_feed_items", args, feedAccess),
+      new RegExp(story),
+    );
+  }
+  assert.deepEqual(
+    (await list("search_feed_items", { query: "Yesterday" })).items,
+    [],
+  );
+  assert.match(
+    await callTool(second, "save_feed_item", { id: story }, feedAccess, true),
+    /unavailable/i,
+  );
+  const saved = await callTool(
+    first,
+    "save_feed_item",
+    { id: story },
+    feedAccess,
+  );
+  assert.equal(
+    saved,
+    await callTool(first, "save_feed_item", { id: story }, feedAccess),
+  );
+  assert.doesNotMatch(saved, /"id"|trashed|created/);
+  await withLibrary(first, async () => {
+    const { rows } = await libraryQuery(
+      `SELECT b.read_at,b.added_via,b.added_feed_title,i.read_at AS feed_read
+      FROM bookmarks b JOIN feed_items i ON i.url=b.url WHERE i.id=$1`,
+      [story],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].read_at, null);
+    assert.ok(rows[0].feed_read);
+    assert.equal(rows[0].added_via, "feed");
+    assert.equal(rows[0].added_feed_title, "example.org");
+  });
+
+  await withLibrary(second, async () => {
+    const stats = async () =>
+      JSON.parse(await callTool(second, "library_statistics", {}, library));
+    assert.equal((await stats()).total, 0);
+    const a = await saveBookmark({
+      url: "https://example.org/story?id=1",
+      tags: ["keep"],
+      readLater: false,
+    });
+    const b = await saveBookmark({
+      url: "http://example.org/story/?id=1&utm_medium=mail",
+    });
+    const c = await saveBookmark({ url: "https://example.org/story?id=2" });
+    const d = await saveBookmark({ url: "https://short.example/abc" });
+    const trashed = await saveBookmark({
+      url: "https://example.org/story?id=1&gclid=test",
+    });
+    assert.ok(await changeBookmarkLifecycle(trashed.id, "trash"));
+    await libraryQuery(
+      "UPDATE bookmarks SET added_via='import' WHERE id=ANY($1::uuid[])",
+      [[a.id, b.id]],
+    );
+    await libraryQuery(
+      `INSERT INTO bookmark_versions(bookmark_id,version,title,article_html,metadata)
+      VALUES($1,1,'Saved','<p>Saved</p>','{"capturedUrl":"https://example.org/story?id=2"}')`,
+      [d.id],
+    );
+    await libraryQuery(
+      "UPDATE bookmarks SET latest_version=1,capture_state='ready' WHERE id=$1",
+      [d.id],
+    );
+    const duplicates = JSON.parse(
+      await callTool(second, "review_duplicate_links", {}, library),
+    );
+    assert.deepEqual(
+      duplicates.pairs.map((
+        pair: { first: string; second: string },
+      ) => [pair.first, pair.second]),
+      [[a.id, b.id], [c.id, d.id]],
+    );
+    assert.equal(duplicates.bookmarks.length, 4);
+    assert.deepEqual(
+      JSON.parse(
+        await callTool(
+          second,
+          "review_duplicate_links",
+          { importsOnly: true },
+          library,
+        ),
+      ).pairs,
+      [duplicates.pairs[0]],
+    );
+    const tags = {
+      ids: [a.id, a.id, trashed.id],
+      action: "add",
+      tags: "Tech, Tech",
+    };
+    assert.deepEqual(
+      JSON.parse(await callTool(first, "update_bookmark_tags", tags, organize)),
+      { updated: 0, skipped: 2 },
+    );
+    assert.deepEqual(
+      JSON.parse(
+        await callTool(second, "update_bookmark_tags", tags, organize),
+      ),
+      { updated: 1, skipped: 1 },
+    );
+    const tooMany = Array.from({ length: 20 }, (_, i) => "t" + i).join(",");
+    assert.deepEqual(
+      JSON.parse(
+        await callTool(second, "update_bookmark_tags", {
+          ...tags,
+          tags: tooMany,
+        }, organize),
+      ),
+      { updated: 0, skipped: 2 },
+    );
+    const report = await stats();
+    assert.equal(report.total, 4);
+    assert.equal(report.unread, 3);
+    assert.equal(report.imported, 2);
+    assert.equal(report.saved_copies, 1);
+    assert.deepEqual(report.top_domains[0], {
+      domain: "example.org",
+      count: 3,
+    });
+    assert.deepEqual(report.top_tags, [{ tag: "keep", count: 1 }, {
+      tag: "tech",
+      count: 1,
+    }]);
+    await callTool(second, "update_bookmark_tags", {
+      ...tags,
+      action: "remove",
+    }, organize);
+    assert.deepEqual((await stats()).top_tags, [{ tag: "keep", count: 1 }]);
   });
 } finally {
   await db.query("DELETE FROM app_users WHERE id IN ($1,$2)", [first, second]);

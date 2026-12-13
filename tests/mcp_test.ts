@@ -30,6 +30,8 @@ test("MCP requires configured clients, exact redirect, audience and S256", () =>
       const scopes of [
         "feeds-read",
         "feeds-read feed-status",
+        "feeds-read feed-save",
+        "read organize",
         "read private-cleanup",
         "read feeds-read cleanup feed-status",
       ]
@@ -41,6 +43,8 @@ test("MCP requires configured clients, exact redirect, audience and S256", () =>
       const scopes of [
         "read feed-status",
         "feeds-read save",
+        "feeds-read organize",
+        "read feed-save",
         "feeds-read cleanup",
         "feeds-read private-cleanup",
         "feed-status",
@@ -344,4 +348,61 @@ test("private link signals are local, conservative and redact access values", ()
     assert.equal(result.title, null);
     assert.ok(!JSON.stringify(result).includes("SECRET"));
   }
+});
+
+test("MCP library and feed discovery keep new writes opt-in", async () => {
+  const library = await rpc("tools/list", ["read"]);
+  const feeds = await rpc("tools/list", ["feeds-read"]);
+  for (const name of ["library_statistics", "review_duplicate_links"]) {
+    assert.ok(library.includes(name) && !feeds.includes(name));
+  }
+  for (const name of ["list_feeds", "search_feed_items"]) {
+    assert.ok(feeds.includes(name) && !library.includes(name));
+  }
+  const previous = [
+    "read",
+    "feeds-read",
+    "save",
+    "feed-status",
+    "cleanup",
+    "private-cleanup",
+  ];
+  const old = await rpc("tools/list", previous);
+  for (const name of ["update_bookmark_tags", "save_feed_item"]) {
+    assert.ok(!old.includes(name));
+    assert.match(
+      await rpc("tools/call", previous, { name, arguments: {} }),
+      /not found/i,
+    );
+  }
+  const save = await rpc("tools/list", ["feeds-read", "feed-save"]);
+  assert.match(save, /save_feed_item/);
+  assert.doesNotMatch(
+    save,
+    /save_bookmark|search_bookmarks|set_feed_items_read|update_bookmark_tags/,
+  );
+  const organize = ["read", "organize"];
+  assert.match(await rpc("tools/list", organize), /update_bookmark_tags/);
+  const ids = ["00000000-0000-4000-8000-000000000001"];
+  assert.match(
+    await rpc("tools/call", organize, {
+      name: "update_bookmark_tags",
+      arguments: { action: "trash", ids, tags: "x" },
+    }),
+    /invalid/i,
+  );
+  assert.match(
+    await rpc("tools/call", organize, {
+      name: "update_bookmark_tags",
+      arguments: { action: "add", ids, tags: ", " },
+    }),
+    /Provide/,
+  );
+  assert.match(
+    await rpc("tools/call", ["feeds-read"], {
+      name: "search_feed_items",
+      arguments: { query: "  " },
+    }),
+    /invalid/i,
+  );
 });
