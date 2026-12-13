@@ -38,34 +38,80 @@ const clients = z.record(
   z.string().max(2048).url(),
 );
 
+export function userChoiceEnabled() {
+  return env.MCP_ENABLED === "true";
+}
+
+function validCallback(uri: string) {
+  if (uri.length > 2048 || !URL.canParse(uri)) return false;
+  const url = new URL(uri);
+  return !url.username && !url.password && !uri.includes("#") &&
+    !["code", "state", "iss", "error"].some((key) =>
+      url.searchParams.has(key)
+    ) &&
+    (url.protocol === "https:" ||
+      (url.protocol === "http:" && loopbackHosts.includes(url.hostname)));
+}
+
 export function mcpClients() {
-  if (!env.MCP_CLIENTS) return;
-  const entries = Object.entries(clients.parse(JSON.parse(env.MCP_CLIENTS)));
+  const entries = env.MCP_CLIENTS
+    ? Object.entries(clients.parse(JSON.parse(env.MCP_CLIENTS)))
+    : [];
   for (const [, uri] of entries) {
-    const url = new URL(uri);
-    if (
-      url.username || url.password || uri.includes("#") ||
-      ["code", "state", "iss", "error"].some((key) =>
-        url.searchParams.has(key)
-      ) ||
-      (url.protocol !== "https:" &&
-        !(url.protocol === "http:" && loopbackHosts.includes(url.hostname)))
-    ) throw new Error("Invalid MCP client callback.");
+    if (!validCallback(uri)) throw new Error("Invalid MCP client callback.");
   }
-  return entries.length ? new Map(entries) : undefined;
+  return entries.length || userChoiceEnabled() ? new Map(entries) : undefined;
+}
+
+// Public identifiers bind exactly one callback. Registration conveys no trust,
+// stores no data and never fetches client-supplied URLs.
+function publicClientId(uri: string) {
+  if (
+    !userChoiceEnabled() || !validCallback(uri) || new URL(uri).href !== uri
+  ) return;
+  return "dcr:" + createHash("sha256").update(uri).digest("base64url");
+}
+
+const registration = z.object({
+  redirect_uris: z.tuple([z.string()]),
+  token_endpoint_auth_method: z.literal("none").optional(),
+  grant_types: z.array(z.string()).refine((values) =>
+    values.includes("authorization_code")
+  ).optional(),
+  response_types: z.tuple([z.literal("code")]).optional(),
+});
+
+export function registerMcpClient(input: unknown) {
+  const parsed = registration.safeParse(input);
+  if (!parsed.success) return;
+  const client_id = publicClientId(parsed.data.redirect_uris[0]);
+  if (!client_id) return;
+  return {
+    client_id,
+    redirect_uris: parsed.data.redirect_uris,
+    token_endpoint_auth_method: "none",
+    grant_types: ["authorization_code"],
+    response_types: ["code"],
+  };
+}
+
+function matchesClient(client: string, uri: string) {
+  return client.startsWith("dcr:")
+    ? publicClientId(uri) === client
+    : mcpClients()?.get(client) === uri;
 }
 
 export function authorization(url: URL) {
   if (url.search.length > 8192) return;
   const p = url.searchParams;
   const client = p.get("client_id") ?? "";
-  const uri = mcpClients()?.get(client);
+  const uri = p.get("redirect_uri") ?? "";
   const challenge = p.get("code_challenge") ?? "";
   const resource = url.origin + "/mcp";
   const requested = (p.get("scope") || "read").split(" ");
   const state = p.get("state");
   if (
-    !uri || uri !== p.get("redirect_uri") ||
+    !uri || !matchesClient(client, uri) ||
     p.get("response_type") !== "code" ||
     p.get("code_challenge_method") !== "S256" ||
     !/^[\w-]{43}$/.test(challenge) ||
@@ -119,11 +165,11 @@ export async function issueCode(
 
 export async function exchangeCode(p: URLSearchParams, resource: string) {
   const client = p.get("client_id") ?? "";
-  const uri = mcpClients()?.get(client);
+  const uri = p.get("redirect_uri") ?? "";
   const verifier = p.get("code_verifier") ?? "";
   const code = p.get("code") ?? "";
   if (
-    !uri || p.get("redirect_uri") !== uri || p.get("resource") !== resource ||
+    !uri || !matchesClient(client, uri) || p.get("resource") !== resource ||
     p.get("grant_type") !== "authorization_code" || !tokenPattern.test(code) ||
     !/^[a-zA-Z0-9._~-]{43,128}$/.test(verifier) ||
     new Set(p.keys()).size !== p.size
@@ -162,7 +208,7 @@ export async function authenticateMcp(header: string | null, resource: string) {
     [tokenHash(token), resource],
   );
   const grant = rows[0];
-  if (grant && mcpClients()?.get(grant.client_id) === grant.redirect_uri) {
+  if (grant && matchesClient(grant.client_id, grant.redirect_uri)) {
     const permissions = grant.scope.split(" ");
     if (!validScopes(permissions)) return;
     return { user: grant.user_id, permissions };
@@ -171,13 +217,22 @@ export async function authenticateMcp(header: string | null, resource: string) {
 
 export async function connections(user: string) {
   return (await database().query<
-    { id: string; client_id: string; scope: string; expires_at: Date }
+    {
+      id: string;
+      client_id: string;
+      redirect_uri: string;
+      scope: string;
+      expires_at: Date;
+    }
   >(
     `
- SELECT g.id,g.client_id,g.scope,g.expires_at FROM mcp_grants g JOIN app_sessions s ON s.id=g.session_id
+ SELECT g.id,g.client_id,g.redirect_uri,g.scope,g.expires_at FROM mcp_grants g JOIN app_sessions s ON s.id=g.session_id
  WHERE s.user_id=$1 AND g.access_hash IS NOT NULL AND g.expires_at>now() AND s.expires_at>now() ORDER BY g.expires_at DESC`,
     [user],
-  )).rows;
+  )).rows.map(({ redirect_uri, ...grant }) => ({
+    ...grant,
+    origin: new URL(redirect_uri).origin,
+  }));
 }
 
 export async function revokeConnection(user: string, id: string) {

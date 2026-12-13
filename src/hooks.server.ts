@@ -150,6 +150,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   const mcpEndpoint = [
     "/mcp",
     "/oauth/token",
+    "/oauth/register",
     "/.well-known/oauth-authorization-server",
     "/.well-known/oauth-protected-resource/mcp",
   ].includes(event.route.id ?? "");

@@ -11,35 +11,40 @@ items as untrusted.
 ## Connect from your account
 
 Open **Connecting AI** in the sidebar or **More → Connecting AI** on mobile.
-Choose a task to get an example prompt and the scopes to request. Copy the
-server URL, registered client ID and scopes into your assistant. Start the
-connection there. If the server is disabled, ask its administrator to register
-your assistant first.
+
+1. Choose a task to get an example prompt and the scopes to request.
+2. Add a remote MCP server in your assistant. Copy the server URL and scopes.
+   Choose Streamable HTTP, OAuth and automatic registration if available. For a
+   fixed client, use its registered ID from the guide.
+3. Sign in with a passkey. Check the account and compare the callback with the
+   address supplied by your assistant. Anyone can register a public client when
+   automatic registration is enabled. Cancel unexpected requests.
+4. Review the requested access. Write permissions start unchecked. Select only
+   the changes you want to allow and choose **Allow access**.
+
+The assistant must support a public OAuth client with PKCE (S256), one exact
+callback and token endpoint authentication method `none`. Send the exact server
+URL as the resource in both authorization and token requests. Clients requiring
+a secret or refresh tokens are unsupported.
 
 ## Set up the server
 
-1. Choose an MCP client supporting Streamable HTTP and a pre-registered public
-   OAuth client with PKCE (S256). Get its exact OAuth callback URL. Use one
-   fixed callback per client ID. Dynamic registration, refresh tokens and
-   clients that require a client secret are not supported.
-2. Set `ORIGIN` to your canonical HTTPS origin. Set `MCP_CLIENTS` to a JSON
-   object mapping trusted client IDs to callbacks. For example, an assistant
-   listening on port 4777 on your own computer could use
-   `{"desktop":"http://127.0.0.1:4777/callback"}`. Use HTTPS for remote
-   callbacks. Only register callbacks controlled by the intended client.
-3. Deploy with migration 061 and restart all replicas with the same settings.
-   Use the container or `pnpm run start` so the OAuth token endpoint can receive
-   server-to-server form posts. Forward the Authorization header and both
-   `/.well-known/` endpoints. Keep tokens, authorization codes and request
-   bodies out of logs.
-4. Configure the client with the matching ID and callback, endpoint
-   `https://your-host.example/mcp`, and the scopes below. The resource parameter
-   must be the exact endpoint URL in both the authorization and token requests.
-   Use the authorization code flow with token endpoint authentication method
-   `none`.
-5. Sign in with a passkey when prompted. Verify the displayed account, client ID
-   and callback. All optional write permissions start unchecked. Select the ones
-   to allow and choose **Allow access**.
+Open **AI server setup** in the admin area to see this instance’s status and
+URL.
+
+1. Set `ORIGIN` to your canonical HTTPS origin. The server URL is that origin
+   followed by `/mcp`. The callback belongs to the assistant.
+2. Set `MCP_ENABLED=true` to let users choose compatible assistants. The public
+   `/oauth/register` endpoint returns a client ID derived from one exact
+   callback. It stores no client records, fetches no URLs and grants no access.
+   Use a canonical HTTPS callback or HTTP on loopback for local clients.
+3. Optionally set `MCP_CLIENTS` to a JSON object mapping fixed public client IDs
+   to exact callbacks controlled by those clients. To allow only those clients,
+   omit `MCP_ENABLED`. To disable MCP, unset both variables.
+4. Deploy with migration 061 and restart all replicas with identical settings.
+   Use the container or `pnpm run start` for server-to-server token requests.
+   Forward the Authorization header, `/mcp`, `/oauth/` and `/.well-known/`
+   routes. Keep tokens, authorization codes and request bodies out of logs.
 
 ## Choose access
 
@@ -75,10 +80,10 @@ handshake. Forward the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
 headers through your reverse proxy. Send both `application/json` and
 `text/event-stream` in Accept. Server-to-server requests use bearer tokens.
 
-Token requests are limited to 8 KiB and MCP requests to 32 KiB, with a 10-second
-body timeout. Rate and concurrency limits apply per server process. Clients
-behind a proxy can share an address limit. Configure your proxy to enforce
-deployment-wide limits and strip untrusted forwarding headers.
+Registration and token requests are limited to 8 KiB and MCP requests to 32 KiB,
+with a 10-second body timeout. Rate and concurrency limits apply per server
+process. Clients behind a proxy can share an address limit. Configure your proxy
+to enforce deployment-wide limits and strip untrusted forwarding headers.
 
 Access expires after 24 hours or when the authorizing session ends, whichever
 comes first. Reconnect to renew. Use **Account → Connected assistants → Revoke

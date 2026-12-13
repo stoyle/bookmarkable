@@ -64,7 +64,8 @@ and available code locations.
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `ORIGIN`                   | The canonical public HTTPS origin. Passkeys are tied to its hostname.                                                       |
 | `DATABASE_URL`             | A private connection string for a dedicated PostgreSQL database. Use TLS as required by your database and network.          |
-| `MCP_CLIENTS`              | Optional [MCP client IDs and callback URLs](mcp.md). Leave unset to disable assistant access.                               |
+| `MCP_ENABLED`              | Set to `true` to let users connect compatible assistants via [dynamic registration](mcp.md). Off by default.                |
+| `MCP_CLIENTS`              | Optional fixed client IDs and callback URLs. Leave both this and `MCP_ENABLED` unset to disable assistant access.           |
 | `MCP_PRIVATE_DOMAINS`      | Optional comma-separated company hostnames for [private link review](mcp.md#review-private-project-links).                  |
 | `BOOKMARKABLE_SETUP_TOKEN` | A 64-character lowercase hex secret for initial owner enrollment. Remove it after use.                                      |
 | `HOST`, `PORT`             | The app’s bind address and port. The container defaults to `0.0.0.0:3000`. Keep the port private behind your HTTPS ingress. |

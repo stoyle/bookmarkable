@@ -66,7 +66,7 @@ async function addPasskey() {
       <ul class="account-list">
         {#each data.assistants as assistant (assistant.id)}
           <li>
-            <div><strong>{assistant.client_id}</strong> · {assistant.scope}<br>
+            <div><strong>{assistant.client_id.startsWith("dcr:") ? assistant.origin : assistant.client_id}</strong> · {assistant.scope}<br>
               <small>Expires {sessionDate.format(assistant.expires_at)} UTC</small>
             </div>
             <form method="POST" action="?/disconnect">

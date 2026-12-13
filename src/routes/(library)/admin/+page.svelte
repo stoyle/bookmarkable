@@ -31,6 +31,7 @@ async function copyInvitation(link: string) {
 <main class="reader account-page">
   <header class="reader-heading">
     <h1>Invitations</h1>
+    <a href="/admin/connecting-ai" class="button quiet">AI server setup</a>
     <a href="/admin/inbox" class="button quiet">Contact inbox{data.unreadContacts ? ` (${data.unreadContacts} unread)` : ""}</a>
   </header>
   {#if !data.recent}

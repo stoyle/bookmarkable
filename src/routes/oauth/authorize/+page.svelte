@@ -8,8 +8,13 @@ let { data }: PageProps = $props();
 </svelte:head>
 <main class="reader">
   <header class="reader-heading">
-    <h1>Connect {data.client}?</h1>
+    <h1>Connect {data.origin}?</h1>
   </header>
+  {#if data.client.startsWith("dcr:")}
+    <p>Bookmarkable hasn’t verified this assistant. Check the domain carefully.</p>
+  {:else}
+    <p>Client ID <strong>{data.client}</strong></p>
+  {/if}
   <p>Signed in as {data.name}. Only continue if you started this request and trust the app at <strong>{data.uri}</strong>.</p>
   {#if data.requested.includes("read")}
     <p>This app can read your library, saved article text, notes and highlights.</p>
@@ -49,6 +54,7 @@ let { data }: PageProps = $props();
   </form>
 </main>
 <style>
+h1,
 strong {
   overflow-wrap: anywhere;
 }

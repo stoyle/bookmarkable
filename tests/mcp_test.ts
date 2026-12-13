@@ -8,6 +8,7 @@ import {
   consentProof,
   matchesConsent,
   mcpClients,
+  registerMcpClient,
 } from "../src/lib/server/mcp-auth.ts";
 import { classifyPrivateLink } from "../src/lib/server/private-links.ts";
 import { handleMcp } from "../src/lib/server/mcp.ts";
@@ -424,7 +425,10 @@ test("the assistant guide only publishes registered IDs and origins for this ins
     const url = new URL("https://library.example/connecting-ai");
     env.ORIGIN = url.origin;
     delete env.MCP_CLIENTS;
-    assert.deepEqual(assistantSetup(url, false), { status: "disabled" });
+    assert.deepEqual(assistantSetup(url, false), {
+      status: "disabled",
+      origin: url.origin,
+    });
     env.MCP_CLIENTS = "unparseable";
     assert.deepEqual(assistantSetup(url, false), { status: "invalid" });
     env.MCP_CLIENTS = JSON.stringify({
@@ -433,6 +437,8 @@ test("the assistant guide only publishes registered IDs and origins for this ins
     });
     assert.deepEqual(assistantSetup(url, false), {
       status: "configured",
+      automatic: false,
+      origin: url.origin,
       endpoint: "https://library.example/mcp",
       local: false,
       clients: [{
@@ -453,6 +459,74 @@ test("the assistant guide only publishes registered IDs and origins for this ins
   } finally {
     if (before === undefined) delete env.MCP_CLIENTS;
     else env.MCP_CLIENTS = before;
+    if (origin === undefined) delete env.ORIGIN;
+    else env.ORIGIN = origin;
+  }
+});
+
+test("user choice binds public client IDs to one exact callback and requires opt-in", () => {
+  const before = env.MCP_ENABLED;
+  const clients = env.MCP_CLIENTS;
+  const origin = env.ORIGIN;
+  try {
+    delete env.MCP_CLIENTS;
+    env.ORIGIN = "https://library.example";
+    const uri = "https://assistant.example/return";
+    const input = {
+      redirect_uris: [uri],
+      client_name: "Unverified",
+      logo_uri: "https://example.com/logo",
+    };
+    delete env.MCP_ENABLED;
+    assert.equal(registerMcpClient(input), undefined);
+    env.MCP_ENABLED = "true";
+    const registered = registerMcpClient(input);
+    assert.ok(registered);
+    assert.equal("client_name" in registered, false);
+    assert.equal(
+      registerMcpClient({
+        ...input,
+        token_endpoint_auth_method: "client_secret_basic",
+      }),
+      undefined,
+    );
+    for (
+      const redirect_uris of [
+        [],
+        [uri, uri],
+        ["http://example.com/"],
+        ["javascript:alert(1)"],
+        [uri + "#a"],
+        [uri + "?code=x"],
+        ["https://good.example@bad.example/"],
+      ]
+    ) {
+      assert.equal(registerMcpClient({ redirect_uris }), undefined);
+    }
+    const url = new URL(env.ORIGIN + "/oauth/authorize");
+    const setup = assistantSetup(url, false);
+    assert.ok(setup.status === "configured" && setup.automatic);
+    assert.deepEqual(setup.clients, []);
+    url.search = new URLSearchParams({
+      client_id: registered.client_id,
+      redirect_uri: uri,
+      resource: setup.endpoint,
+      response_type: "code",
+      code_challenge_method: "S256",
+      code_challenge: "x".repeat(43),
+    }).toString();
+    assert.ok(authorization(url));
+    url.searchParams.set("redirect_uri", uri + "/other");
+    assert.equal(authorization(url), undefined);
+    url.searchParams.set("redirect_uri", uri);
+    env.MCP_ENABLED = "false";
+    env.MCP_CLIENTS = JSON.stringify({ fixed: uri });
+    assert.equal(authorization(url), undefined);
+  } finally {
+    if (before === undefined) delete env.MCP_ENABLED;
+    else env.MCP_ENABLED = before;
+    if (clients === undefined) delete env.MCP_CLIENTS;
+    else env.MCP_CLIENTS = clients;
     if (origin === undefined) delete env.ORIGIN;
     else env.ORIGIN = origin;
   }

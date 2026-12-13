@@ -62,20 +62,13 @@ async function copy(value: string) {
   <h1>Connecting AI</h1>
   <p class="information-intro">Catch up on news, find saved articles or tidy your library with an assistant that supports the Model Context Protocol (MCP).</p>
 
+  {#if data.isAdmin}
+    <p><a href="/admin/connecting-ai">Server setup for administrators</a></p>
+  {/if}
   {#if setup.status !== "configured"}
     <aside>
-      <strong>{setup.status === "disabled" ? "AI connections are off on this server" : "AI connections need attention"}</strong>
-      {#if data.isAdmin}
-        <p>Register a trusted assistant before anyone can connect. You can still explore the examples below.</p>
-        <details>
-          <summary>Server setup</summary>
-          <p>Get the exact OAuth callback URL from the assistant. Choose a public client ID and set <code>MCP_CLIENTS</code> on the server. Replace both example values.</p>
-          <code>{'{"desktop":"http://127.0.0.1:4777/callback"}'}</code>
-          <p>Use HTTPS for remote callbacks. Set <code>ORIGIN</code> to your public HTTPS address, restart all replicas and reload this page. Use the production start script or container.</p>
-        </details>
-      {:else}
-        <p>Ask your Bookmarkable administrator to enable MCP and register your assistant’s OAuth callback URL. You can still explore the examples below.</p>
-      {/if}
+      <strong>AI connections are unavailable</strong>
+      <p>Ask your administrator to {setup.status === "disabled" ? "enable" : "check"} AI connections. Explore the examples below while you wait.</p>
     </aside>
   {/if}
 
@@ -99,36 +92,43 @@ async function copy(value: string) {
 
   <section>
     <h2>2. Add Bookmarkable to your assistant</h2>
-    <p>In your assistant’s settings, add a remote MCP server. Name it <strong>Bookmarkable</strong>. Choose <strong>Streamable HTTP</strong> and <strong>OAuth</strong>. Copy the settings below into the matching fields.</p>
-    {#if setup.status === "configured" && client}
+    <p>Choose an assistant you trust. You can check the connector guides for <a href="https://developers.openai.com/plugins/build/auth" rel="noreferrer">ChatGPT (OpenAI)</a>, <a href="https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities" rel="noreferrer">Claude (Anthropic)</a> or <a href="https://docs.mistral.ai/studio/connectors/management" rel="noreferrer">Mistral</a>. Support varies by app and plan. Bookmarkable doesn’t verify or preapprove providers.</p>
+    {#if setup.status === "configured"}
+      <p>Add a remote MCP server in your assistant’s settings. Name it <strong>Bookmarkable</strong>. Choose <strong>Streamable HTTP</strong> and <strong>OAuth</strong>.</p>
       {#if setup.local || data.developmentSession}
         <p class="hint">Local setup requires an assistant that can reach this server and a real passkey sign-in. A development session cannot approve access.</p>
       {/if}
-      {#if setup.clients.length > 1}
-        <p>Choose the client ID registered for your assistant. If you’re unsure, ask your administrator.</p>
-        <ChoicePicker name="client" label="Registered client" options={setup.clients} value={client.value}
-          onchange={(value) => { clientId = value; resetCopy(); }} />
+      {#if setup.automatic}
+        <p>Choose automatic client registration. Paste the server URL and enter the scopes if prompted. Your assistant supplies its own callback URL.</p>
       {/if}
       <div class="settings">
         {@render setting("Server URL", setup.endpoint)}
-        {@render setting("Client ID", client.value)}
         {@render setting("Scopes", task.value)}
       </div>
-      <p>Check that your assistant’s callback uses <strong>{client.origin}</strong>. Its full callback URL must match the one your administrator registered.</p>
+      {#if client}
+        <details open={!setup.automatic}>
+          <summary>Use a registered client ID</summary>
+          {#if setup.clients.length > 1}
+            <ChoicePicker name="client" label="Registered client" options={setup.clients} value={client.value}
+              onchange={(value) => { clientId = value; resetCopy(); }} />
+          {/if}
+          {@render setting("Client ID", client.value)}
+          <p>Check that your assistant’s callback uses <strong>{client.origin}</strong> and matches the registered address exactly.</p>
+        </details>
+      {/if}
     {:else}
-      <p>Wait for your administrator to enable the connection. The server URL and client ID will appear here.</p>
       {@render setting("Scopes", task.value)}
     {/if}
     <details>
       <summary>What if my assistant asks for more settings?</summary>
       <p>Choose a public client with PKCE (S256). Leave the client secret blank. Use the server URL as the OAuth resource. Enter scopes separated by spaces.</p>
-      <p>Clients that require a secret or automatic registration won’t work. If your assistant sends no scopes, Bookmarkable defaults to library access. Cancel if you only want feeds.</p>
+      <p>Clients that require a secret, multiple callback URLs or refresh tokens won’t work. If your assistant sends no scopes, Bookmarkable defaults to library access. Cancel if you only want feeds.</p>
     </details>
   </section>
 
   <section>
     <h2>3. Confirm access and try the prompt</h2>
-    <p>Choose <strong>Connect</strong> in your assistant. Sign in to Bookmarkable with your passkey. Check the account, client ID, callback and requested access. Cancel if anything looks unfamiliar.</p>
+    <p>Choose <strong>Connect</strong> in your assistant. Sign in to Bookmarkable with your passkey. Check the account and requested access. Compare the callback address with your assistant’s instructions. Cancel if anything looks unfamiliar.</p>
     <p>Leave the boxes unchecked for read-only access. Select only the changes you want to allow, then choose <strong>Allow access</strong>. Paste the example prompt into your assistant.</p>
     <p>Permission to make changes lasts for the whole connection. Turn on approval for each action in your assistant if you want to confirm changes individually.</p>
     <p>Access lasts up to 24 hours and ends if you sign out of that session. Reconnect to renew or change permissions. To disconnect sooner, open <a href="/account#assistants">Account → Connected assistants</a> and choose <strong>Revoke access</strong>.</p>
@@ -192,8 +192,7 @@ code {
   overflow-wrap: anywhere;
   font-size: .94em;
 }
-.setting code,
-aside > details > code {
+.setting code {
   display: block;
   user-select: all;
   margin-top: .28rem;

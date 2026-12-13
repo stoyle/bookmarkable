@@ -20,6 +20,7 @@ import {
   connections,
   exchangeCode,
   issueCode,
+  registerMcpClient,
   revokeConnection,
 } from "../src/lib/server/mcp-auth.ts";
 
@@ -36,6 +37,7 @@ try {
   );
   const uri = "https://client.example/callback",
     resource = "https://library.example/mcp";
+  delete env.MCP_ENABLED;
   env.MCP_CLIENTS = JSON.stringify({ demo: uri });
   const verifier = secretToken();
   const url = new URL("https://library.example/oauth/authorize");
@@ -80,6 +82,29 @@ try {
   });
   await revokeConnection(first, connection.id);
   assert.equal(await authenticateMcp(header, resource), undefined);
+
+  env.MCP_ENABLED = "true";
+  const registration = registerMcpClient({ redirect_uris: [uri] });
+  assert.ok(registration);
+  const dynamic = new URL(url);
+  dynamic.searchParams.set("client_id", registration.client_id);
+  const request = authorization(dynamic);
+  assert.ok(request);
+  const exchange = new URLSearchParams(params);
+  exchange.set("client_id", registration.client_id);
+  exchange.set("code", await issueCode(session.id, request, selection));
+  delete env.MCP_ENABLED;
+  assert.equal(await exchangeCode(exchange, resource), undefined);
+  env.MCP_ENABLED = "true";
+  const dynamicToken = await exchangeCode(exchange, resource);
+  assert.ok(dynamicToken);
+  const bearer = "Bearer " + dynamicToken.access_token;
+  assert.equal((await authenticateMcp(bearer, resource))?.user, first);
+  assert.equal((await connections(first))[0].origin, new URL(uri).origin);
+  assert.deepEqual(await connections(second), []);
+  delete env.MCP_ENABLED;
+  assert.equal(await authenticateMcp(bearer, resource), undefined);
+  await revokeConnection(first, (await connections(first))[0].id);
 
   selection.set("cleanup", "on");
   const connect = async () => {

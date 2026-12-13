@@ -2,7 +2,7 @@ import type { IncomingMessage } from "node:http";
 import process from "node:process";
 
 const { server } = await import(new URL("./index.js", import.meta.url).href);
-if (process.env.MCP_CLIENTS) {
+if (process.env.MCP_CLIENTS || process.env.MCP_ENABLED === "true") {
   // SvelteKit rejects originless form POSTs before routing. OAuth exchanges
   // use form encoding without browser credentials. Isolate this one endpoint
   // without changing CSRF protection on any browser route.

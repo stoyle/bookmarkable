@@ -36,6 +36,7 @@ export const load: PageServerLoad = ({ url, locals, cookies }) => {
   const { grant, name, proof } = consent(url, locals.account, cookies);
   return {
     client: grant.client,
+    origin: new URL(grant.uri).origin,
     uri: grant.uri,
     requested: grant.requested,
     name,
@@ -55,6 +56,10 @@ export const actions: Actions = {
     const form = await request.formData();
     if (!matchesConsent(form.get("consent"), proof)) {
       error(403, "The account or connection request changed. Start again.");
+    }
+    // Never send a user who declined to an unverified website.
+    if (grant.client.startsWith("dcr:") && form.get("decision") !== "allow") {
+      redirect(303, "/connecting-ai");
     }
     const target = new URL(grant.uri);
     if (grant.state !== null) target.searchParams.set("state", grant.state);

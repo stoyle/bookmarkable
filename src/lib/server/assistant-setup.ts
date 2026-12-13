@@ -1,13 +1,15 @@
 import { authOrigin, loopbackHosts } from "./accounts.ts";
-import { mcpClients } from "./mcp-auth.ts";
+import { mcpClients, userChoiceEnabled } from "./mcp-auth.ts";
 
 export function assistantSetup(url: URL, development: boolean) {
   try {
     const clients = mcpClients();
-    if (!clients) return { status: "disabled" as const };
     const origin = authOrigin(development, url);
     if (origin === url.origin) {
+      if (!clients) return { status: "disabled" as const, origin };
       return {
+        automatic: userChoiceEnabled(),
+        origin,
         status: "configured" as const,
         endpoint: origin + "/mcp",
         local: loopbackHosts.includes(url.hostname),
