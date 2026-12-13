@@ -214,6 +214,66 @@ const bookmarkReadingMinutes = `coalesce(
   END, (link_metadata->>'readingMinutes')::int
 )`;
 
+// Keep the full timestamp precision in the cursor, even for rows saved together.
+export async function searchBookmarkPage(
+  filters: Omit<LibraryFilters, "status" | "sort">,
+  cursor?: { rank: number; at: string; id: string },
+  includeCount = false,
+) {
+  const params = bookmarkMatchParams(
+    { ...filters, status: "", sort: "" },
+    null,
+  );
+  const { rows } = await libraryQuery<
+    & Pick<
+      BookmarkSummary,
+      | "id"
+      | "url"
+      | "title"
+      | "tags"
+      | "starred"
+      | "saved_at"
+      | "read_at"
+      | "has_reader"
+      | "passage_count"
+    >
+    & { position: { rank: number; at: string; id: string } }
+  >(
+    `${bookmarkMatches}
+    SELECT m.id,url,${bookmarkDisplayTitle} AS title,tags,starred,saved_at,read_at,
+      EXISTS(SELECT FROM bookmark_versions v WHERE v.bookmark_id=m.id AND v.version=m.latest_version AND v.article_html IS NOT NULL) AS has_reader,
+      (SELECT count(*)::int FROM bookmark_highlights h WHERE h.bookmark_id=m.id) AS passage_count,
+      json_build_object('rank',m.rank,'at',m.sort_date,'id',m.id) AS position
+    FROM matches m
+    WHERE $9::real IS NULL OR m.rank<$9 OR (m.rank=$9 AND
+      (m.sort_date<$10::timestamptz OR (m.sort_date=$10 AND m.id>$11::uuid)))
+    ORDER BY ${bookmarkOrder("")} LIMIT $12 OFFSET $13`,
+    [
+      ...params,
+      cursor?.rank ?? null,
+      cursor?.at ?? null,
+      cursor?.id ?? null,
+      pageSize + 1,
+      cursor ? 0 : (filters.page - 1) * pageSize,
+    ],
+  );
+  const hasNext = rows.length > pageSize;
+  const matchingCount = includeCount
+    ? (await libraryQuery<{ count: number }>(
+      `${bookmarkMatches} SELECT count(*)::int AS count FROM matches`,
+      params,
+    )).rows[0].count
+    : undefined;
+  return {
+    matchingCount,
+    hasNext,
+    nextCursor: hasNext ? rows[pageSize - 1].position : null,
+    items: rows.slice(0, pageSize).map(({ position: _position, ...item }) =>
+      item
+    ),
+  };
+}
+
 export async function listBookmarks(filters: LibraryFilters) {
   const offset = (filters.page - 1) * pageSize;
   const params = bookmarkMatchParams(filters, null);

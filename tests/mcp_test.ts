@@ -25,6 +25,28 @@ test("MCP requires configured clients, exact redirect, audience and S256", () =>
       code_challenge_method: "S256",
       code_challenge: "x".repeat(43),
     }).toString();
+    for (
+      const scopes of [
+        "feeds-read",
+        "feeds-read feed-status",
+        "read feeds-read cleanup feed-status",
+      ]
+    ) {
+      url.searchParams.set("scope", scopes);
+      assert.deepEqual(authorization(url)?.requested, scopes.split(" "));
+    }
+    for (
+      const scopes of [
+        "read feed-status",
+        "feeds-read save",
+        "feeds-read cleanup",
+        "feed-status",
+      ]
+    ) {
+      url.searchParams.set("scope", scopes);
+      assert.equal(authorization(url), undefined);
+    }
+    url.searchParams.delete("scope");
     const grant = authorization(url);
     assert.ok(grant);
     assert.deepEqual(grant.requested, ["read"]);
@@ -161,7 +183,7 @@ test("modern discovery and tools work without initialization, legacy clients can
         }),
       }),
       "test",
-      ["read", "feed-status"],
+      ["feeds-read", "feed-status"],
     );
     const text = await response.text();
     assert.equal(response.status, 200, text);
@@ -194,7 +216,35 @@ test("feed status permission is independent of other writes", async () => {
     }),
     /not found/i,
   );
-  const scoped = await rpc("tools/list", ["read", "feed-status"]);
+  const scoped = await rpc("tools/list", ["feeds-read", "feed-status"]);
   assert.match(scoped, /get_feed_item/);
   assert.doesNotMatch(scoped, /save_bookmark|trash_broken_links/);
+});
+
+test("feed and library reads are independently enforced", async () => {
+  const feeds = await rpc("tools/list", ["feeds-read"]);
+  assert.match(feeds, /list_feed_items/);
+  assert.match(feeds, /get_feed_item/);
+  assert.doesNotMatch(
+    feeds,
+    /bookmark|list_tags|list_highlights|list_read_later|broken_links|set_feed_items_read/,
+  );
+  assert.doesNotMatch(await rpc("tools/list", ["read"]), /feed_item/);
+  const both = await rpc("tools/list", ["read", "feeds-read"]);
+  assert.match(both, /get_feed_item/);
+  assert.match(both, /get_bookmark/);
+  assert.match(
+    await rpc("tools/call", ["feeds-read"], {
+      name: "search_bookmarks",
+      arguments: {},
+    }),
+    /not found/i,
+  );
+  assert.match(
+    await rpc("tools/call", ["read"], {
+      name: "list_feed_items",
+      arguments: {},
+    }),
+    /not found/i,
+  );
 });

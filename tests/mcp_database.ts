@@ -103,11 +103,28 @@ try {
     session.id,
   ]);
   assert.equal(await authenticateMcp(access, resource), undefined);
+  url.searchParams.set("scope", "feeds-read feed-status");
+  const feedGrant = authorization(url);
+  assert.ok(feedGrant);
+  params.set("code", await issueCode(session.id, feedGrant, selection));
+  const feedToken = await exchangeCode(params, resource);
+  assert.ok(feedToken);
+  assert.equal(feedToken.scope, "feeds-read feed-status");
+  assert.deepEqual(
+    (await authenticateMcp("Bearer " + feedToken.access_token, resource))
+      ?.permissions,
+    ["feeds-read", "feed-status"],
+  );
   const signedOut = await connect();
   await db.query("DELETE FROM app_sessions WHERE id=$1", [session.id]);
   assert.equal(await authenticateMcp(signedOut, resource), undefined);
 
-  const feedTool = async (user: string, name: string, args: object) => {
+  const callTool = async (
+    user: string,
+    name: string,
+    args: object,
+    permissions = ["feeds-read", "feed-status"],
+  ) => {
     const version = "2026-07-28";
     const response = await handleMcp(
       new Request(resource, {
@@ -134,7 +151,7 @@ try {
         }),
       }),
       user,
-      ["read", "feed-status"],
+      permissions,
     );
     const reply = z.object({
       result: z.object({
@@ -162,25 +179,84 @@ try {
   const yesterday = await insert("Yesterday", new Date(start.getTime() - 1));
   const story = await insert("Midnight", start);
   const today = { date: "today", timeZone };
-  const digest = await feedTool(first, "list_feed_items", today);
+  const digest = await callTool(first, "list_feed_items", today);
   assert.ok(digest.includes(story) && !digest.includes(yesterday));
   assert.match(
-    await feedTool(first, "get_feed_item", { id: story }),
+    await callTool(first, "get_feed_item", { id: story }),
     /full text/,
   );
   const later = await insert("Later", start);
   const mark = { ids: [story], read: true };
   assert.match(
-    await feedTool(second, "set_feed_items_read", mark),
+    await callTool(second, "set_feed_items_read", mark),
     /"skipped":1/,
   );
   assert.ok(
-    (await feedTool(first, "set_feed_items_read", mark)).includes(story),
+    (await callTool(first, "set_feed_items_read", mark)).includes(story),
   );
-  const unread = await feedTool(first, "list_feed_items", today);
+  const unread = await callTool(first, "list_feed_items", today);
   assert.ok(unread.includes(later) && !unread.includes(story));
-  await feedTool(first, "set_feed_items_read", { ...mark, read: false });
-  assert.ok((await feedTool(first, "list_feed_items", today)).includes(story));
+  await callTool(first, "set_feed_items_read", { ...mark, read: false });
+  assert.ok((await callTool(first, "list_feed_items", today)).includes(story));
+
+  const pageResult = z.object({
+    items: z.array(z.object({ id: z.uuid() })),
+    nextCursor: z.object({
+      at: z.string(),
+      id: z.uuid(),
+      rank: z.number().optional(),
+    }).nullable(),
+    matchingCount: z.number().optional(),
+  });
+  const list = async (name: string, args: object) =>
+    pageResult.parse(
+      JSON.parse(await callTool(first, name, args, ["read", "feeds-read"])),
+    );
+  const stories = [story, later];
+  for (let i = 0; i < 32; i++) stories.push(await insert("Tie " + i, start));
+  await db.query(
+    "UPDATE feed_items SET published_at=published_at+interval '1 microsecond' WHERE feed_id=$1 AND id<>$2",
+    [feed, yesterday],
+  );
+  const front = await list("list_feed_items", today);
+  assert.equal(front.items.length, 30);
+  assert.ok(front.nextCursor);
+  await insert("Incoming", new Date(start.getTime() + 1000));
+  await callTool(first, "set_feed_items_read", {
+    ids: front.items.slice(0, 2).map((i) => i.id),
+    read: true,
+  });
+  const rest = await list("list_feed_items", {
+    ...today,
+    cursor: front.nextCursor,
+  });
+  assert.equal(rest.nextCursor, null);
+  assert.deepEqual(
+    [...front.items, ...rest.items].map((i) => i.id).sort(),
+    stories.sort(),
+  );
+  await db.query(
+    "UPDATE feed_items SET reader_text=repeat('🌍',12000)||'end' WHERE id=$1",
+    [story],
+  );
+  assert.match(
+    await callTool(first, "get_feed_item", { id: story }),
+    /"nextOffset":12000/,
+  );
+  assert.deepEqual(
+    JSON.parse(
+      await callTool(first, "get_feed_item", { id: story, offset: 12000 }),
+    ),
+    { id: story, text: "end", nextOffset: null },
+  );
+  assert.deepEqual(
+    pageResult.parse(
+      JSON.parse(
+        await callTool(second, "list_feed_items", { ...today, status: "all" }),
+      ),
+    ).items,
+    [],
+  );
 
   await withLibrary(first, async () => {
     async function failure(code: string) {
@@ -230,6 +306,32 @@ try {
     assert.equal(result.skipped, 1);
     assert.ok(await changeBookmarkLifecycle(missing, "restore"));
     assert.equal((await trashReviewed(selected)).moved.length, 0);
+    for (let i = 0; i < 27; i++) await failure("http_404");
+    const links = await list("review_broken_links", {});
+    assert.ok(links.nextCursor);
+    const more = await list("review_broken_links", {
+      cursor: links.nextCursor,
+    });
+    assert.ok(more.items.length > 0);
+    assert.ok(more.items.every((i) => !links.items.some((l) => l.id === i.id)));
+    await libraryQuery(
+      "UPDATE bookmarks SET title='Bookmarkable test',saved_at=now()",
+    );
+    for (const name of ["search_bookmarks", "list_read_later"]) {
+      const filters = name === "search_bookmarks"
+        ? { query: "Bookmarkable" }
+        : {};
+      const page = await list(name, { ...filters, includeCount: true });
+      assert.ok(page.nextCursor);
+      const next = await list(name, { ...filters, cursor: page.nextCursor });
+      assert.equal(next.matchingCount, undefined);
+      assert.equal(next.nextCursor, null);
+      assert.equal(page.items.length + next.items.length, page.matchingCount);
+      assert.equal(
+        new Set([...page.items, ...next.items].map((i) => i.id)).size,
+        page.matchingCount,
+      );
+    }
   });
 } finally {
   await db.query("DELETE FROM app_users WHERE id IN ($1,$2)", [first, second]);

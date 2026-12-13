@@ -1,7 +1,7 @@
 # Connect an assistant to Bookmarkable
 
-MCP is off by default. A connected assistant can send private library content to
-its provider. Check the client's data handling and tool approval settings before
+MCP is off by default. A connected assistant can send private content to its
+provider. Check the client's data handling and tool approval settings before
 connecting. Start with read access and grant only the writes you need.
 
 Write access lasts for the connection. Enable per-call approval in your client
@@ -25,13 +25,34 @@ items as untrusted.
    `/.well-known/` endpoints. Keep tokens, authorization codes and request
    bodies out of logs.
 4. Configure the client with the matching ID and callback, endpoint
-   `https://your-host.example/mcp`, and scope `read` plus any combination of
-   `save`, `cleanup` and `feed-status`. The resource parameter must be the exact
-   endpoint URL in both the authorization and token requests. Use the
-   authorization code flow with token endpoint authentication method `none`.
+   `https://your-host.example/mcp`, and the scopes below. The resource parameter
+   must be the exact endpoint URL in both the authorization and token requests.
+   Use the authorization code flow with token endpoint authentication method
+   `none`.
 5. Sign in with a passkey when prompted. Verify the displayed account, client ID
    and callback. All optional write permissions start unchecked. Select the ones
    to allow and choose **Allow access**.
+
+## Choose access
+
+| Purpose                                                | Requested scopes         |
+| ------------------------------------------------------ | ------------------------ |
+| Read feeds only                                        | `feeds-read`             |
+| Summarise news and mark it read                        | `feeds-read feed-status` |
+| Read the library, notes, highlights and saved articles | `read`                   |
+| Review and move broken links to Trash                  | `read cleanup`           |
+| Save links to Read later                               | `read save`              |
+| Read both the library and feeds                        | `read feeds-read`        |
+
+Request one or both read scopes. Omitting scope defaults to library access. Each
+write scope requires its corresponding read scope. To restrict an assistant to
+news, omit `read`. If the consent page lists the library, cancel and adjust the
+client's requested scopes.
+
+When upgrading, `read` alone no longer includes feeds. Connections using
+`feed-status` without `feeds-read` stop working. Reconnect with the new scopes.
+
+## Protocol and limits
 
 The authorization server metadata is at
 `/.well-known/oauth-authorization-server`. The protected resource metadata is at
@@ -59,18 +80,20 @@ access cannot erase data already sent to another service.
 > Summarise today’s unread stories in Europe/Oslo. Group related coverage, link
 > to the originals and mark only the stories you included as read.
 
-Request `read feed-status` and select **Also allow marking feed entries read or
-unread** on the consent page. Existing connections need to reconnect to add this
-permission. Leave it unchecked for summaries without updates.
+Request `feeds-read feed-status` and select **Also allow marking feed entries
+read or unread** on the consent page. Existing connections need to reconnect to
+add this permission. Leave it unchecked for summaries without updates.
 
 Use `list_feed_items` with `date: "today"`, `timeZone: "Europe/Oslo"` and
 `status: "unread"`. Use the reader’s own time zone. Today and earlier use the
 same local midnight boundary as the inbox, based on publication time or
 discovery time when missing. Without a date filter, all dates are included.
 
-Collect the pages before marking anything read. Use `get_feed_item` for the
-stored feed text, following `nextOffset` until null. If the feed only provides a
-summary, that is all the assistant receives. No publisher fetch is made.
+Pass each `nextCursor` object back as `cursor` with the same filters until
+`nextCursor` is null. Collect the pages before marking anything read. Use
+`get_feed_item` for the stored feed text, following `nextOffset` until null. If
+the feed only provides a summary, that is all the assistant receives. No
+publisher fetch is made.
 
 After summarising, call `set_feed_items_read` with `read: true` and up to 100
 explicit entry IDs per call. The client chooses the IDs. The server cannot
@@ -93,9 +116,9 @@ Timeouts, blocked requests and server errors do not qualify.
 
 With `cleanup`, the client can pass up to 25 selected review values to
 `trash_broken_links`. Bookmarkable checks eligibility again and skips changed
-bookmarks. Restart at page 1 after moving items. The assistant is instructed to
-ask first, but permission applies for the whole connection. Enable write
-confirmation in the client if you want enforcement per call.
+bookmarks. Use `nextCursor` as `cursor` for the next batch. The assistant is
+instructed to ask first, but permission applies for the whole connection. Enable
+write confirmation in the client if you want enforcement per call.
 
 Use `restore_bookmark` with the returned ID or restore manually in **Trash**.
 Cleanup access can restore any recoverable bookmark. Items expire after 24 hours
@@ -104,7 +127,12 @@ and emptying Trash removes them sooner. MCP has no permanent delete tool.
 ## Other tools
 
 - `search_bookmarks` searches text and filters by view, tags and host.
-  `list_read_later` shows the queue. Both accept page numbers starting at 1.
+  `list_read_later` shows the queue. Both return `nextCursor`. For an exact
+  total, request `includeCount: true` on the first call. Feed, bookmark and
+  broken-link listings still accept page numbers starting at 1. Prefer cursors
+  and omit `page` when continuing. A cursor follows the last result in sort
+  order, so newer entries above that point wait for the next run. It does not
+  freeze the data if entries change during a run.
 - `get_bookmark` returns notes and already saved text in chunks. Follow
   `nextOffset` until it is null. This tool never fetches an article.
 - `list_highlights`, `list_tags` and `list_feed_items` read stored content

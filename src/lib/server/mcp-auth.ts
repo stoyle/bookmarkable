@@ -10,7 +10,17 @@ import {
 } from "./accounts.ts";
 import { database } from "./db.ts";
 
-export const scopes = ["read", "save", "cleanup", "feed-status"];
+export const scopes = ["read", "feeds-read", "save", "cleanup", "feed-status"];
+
+function validScopes(values: string[]) {
+  const library = values.includes("read");
+  const feeds = values.includes("feeds-read");
+  return (library || feeds) && values.every((s) => scopes.includes(s)) &&
+    new Set(values).size === values.length &&
+    (library || (!values.includes("cleanup") && !values.includes("save"))) &&
+    (feeds || !values.includes("feed-status"));
+}
+
 const clients = z.record(
   z.string().regex(/^[\w.-]{1,100}$/),
   z.string().max(2048).url(),
@@ -47,9 +57,7 @@ export function authorization(url: URL) {
     p.get("response_type") !== "code" ||
     p.get("code_challenge_method") !== "S256" ||
     !/^[\w-]{43}$/.test(challenge) ||
-    p.get("resource") !== resource || !requested.includes("read") ||
-    requested.some((s) => !scopes.includes(s)) ||
-    new Set(requested).size !== requested.length ||
+    p.get("resource") !== resource || !validScopes(requested) ||
     (state && state.length > 2048) ||
     new Set(p.keys()).size !== p.size
   ) return;
@@ -78,7 +86,7 @@ export async function issueCode(
   selected: FormData,
 ) {
   const scope = grant.requested.filter((s) =>
-    s === "read" || selected.get(s) === "on"
+    s === "read" || s === "feeds-read" || selected.get(s) === "on"
   ).join(" ");
   const code = secretToken();
   await database().query(
@@ -119,7 +127,7 @@ export async function exchangeCode(p: URLSearchParams, resource: string) {
  RETURNING g.scope, floor(extract(epoch from g.expires_at-now()))::int AS seconds`,
     [tokenHash(access), tokenHash(code), challenge, client, uri, resource],
   );
-  if (rows[0]) {
+  if (rows[0] && validScopes(rows[0].scope.split(" "))) {
     return {
       access_token: access,
       token_type: "Bearer",
@@ -145,8 +153,7 @@ export async function authenticateMcp(header: string | null, resource: string) {
   if (grant && mcpClients()?.get(grant.client_id) === grant.redirect_uri) {
     const permissions = grant.scope.split(" ");
     if (
-      !permissions.includes("read") ||
-      permissions.some((s) => !scopes.includes(s))
+      !validScopes(permissions)
     ) return;
     return { user: grant.user_id, permissions };
   }

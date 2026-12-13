@@ -113,6 +113,55 @@ export async function listFeedSubscriptions(
   return rows;
 }
 
+export async function listFeedEntries(
+  feed: string | null,
+  status: FeedStatus,
+  page: number,
+  day: FeedDateRange | undefined,
+  cursor?: { at: string; id: string },
+) {
+  const { rows } = await libraryQuery<
+    & Pick<
+      Item,
+      | "id"
+      | "feed_id"
+      | "title"
+      | "url"
+      | "summary"
+      | "displayed_at"
+      | "read_at"
+    >
+    & { source: string; position: { at: string; id: string } }
+  >(
+    `WITH ${activeFeedHideRules}
+    SELECT i.id,i.feed_id,f.title AS source,i.title,i.url,left(i.summary,800) AS summary,
+      coalesce(i.published_at,i.discovered_at) AS displayed_at,i.read_at,
+      json_build_object('at',coalesce(i.published_at,i.discovered_at),'id',i.id) AS position
+    FROM feed_items i JOIN feed_subscriptions f ON f.id=i.feed_id
+    WHERE ${feedItemScope} AND NOT ${feedItemHidden("i", "f")}
+      AND ($6::text='all' OR (i.read_at IS NULL)=($6='unread'))
+      AND ($7::timestamptz IS NULL OR (coalesce(i.published_at,i.discovered_at),i.id)<($7,$8::uuid))
+    ORDER BY displayed_at DESC,i.id DESC LIMIT $9 OFFSET $10`,
+    [
+      ...feedItemScopeParams(feed, day, null, null),
+      status,
+      cursor?.at ?? null,
+      cursor?.id ?? null,
+      pageSize + 1,
+      cursor ? 0 : (page - 1) * pageSize,
+    ],
+  );
+  const hasNext = rows.length > pageSize;
+  return {
+    day,
+    hasNext,
+    nextCursor: hasNext ? rows[pageSize - 1].position : null,
+    items: rows.slice(0, pageSize).map(({ position: _position, ...item }) =>
+      item
+    ),
+  };
+}
+
 export function feedInbox(
   feed: string | null,
   status: FeedStatus,
@@ -315,10 +364,16 @@ export async function findFeedThumbnailUrl(id: string) {
   return rows[0]?.thumbnail_url ?? null;
 }
 
-export async function findFeedReadingText(id: string) {
+export async function findFeedReadingText(
+  id: string,
+  offset = 0,
+  length?: number,
+) {
   const { rows } = await libraryQuery<{ text: string }>(
-    "SELECT coalesce(nullif(reader_text, ''), summary) AS text FROM feed_items WHERE id = $1",
-    [id],
+    `SELECT CASE WHEN $3::int IS NULL THEN coalesce(nullif(reader_text, ''), summary)
+      ELSE substring(coalesce(nullif(reader_text, ''), summary) FROM $2::int FOR $3) END AS text
+      FROM feed_items WHERE id = $1`,
+    [id, offset + 1, length ?? null],
   );
   return rows[0]?.text;
 }

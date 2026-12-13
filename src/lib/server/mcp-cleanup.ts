@@ -15,7 +15,11 @@ const eligible = `
  AND j.state='failed' AND j.finished_at IS NOT NULL AND j.error_code=ANY($1::text[])
  AND (b.last_checked_at IS NULL OR b.last_checked_at<=j.finished_at)`;
 
-export async function reviewGone(importsOnly: boolean, page: number) {
+export async function reviewGone(
+  importsOnly: boolean,
+  page: number,
+  cursor?: { at: string; id: string },
+) {
   const result = await libraryQuery<{
     id: string;
     title: string;
@@ -26,16 +30,31 @@ export async function reviewGone(importsOnly: boolean, page: number) {
     checked_at: Date;
     type: string;
     review: string;
+    position: { at: string; id: string };
   }>(
     `SELECT b.id,coalesce(b.title_override,b.title) AS title,b.url,b.tags,b.added_via,
  j.error_code,j.finished_at AS checked_at,j.type,
- j.id::text || ':' || b.xmin::text AS review
+ j.id::text || ':' || b.xmin::text AS review, json_build_object('at',j.finished_at,'id',b.id) AS position
  FROM bookmarks b JOIN jobs j ON j.bookmark_id=b.id
  WHERE ${eligible} AND (NOT $2 OR b.added_via='import')
+ AND ($4::timestamptz IS NULL OR j.finished_at<$4 OR (j.finished_at=$4 AND b.id>$5::uuid))
  ORDER BY j.finished_at DESC,b.id LIMIT 26 OFFSET $3`,
-    [goneCaptureCodes, importsOnly, 25 * (page - 1)],
+    [
+      goneCaptureCodes,
+      importsOnly,
+      cursor ? 0 : 25 * (page - 1),
+      cursor?.at ?? null,
+      cursor?.id ?? null,
+    ],
   );
-  return { items: result.rows.slice(0, 25), hasNext: result.rows.length > 25 };
+  const hasNext = result.rows.length > 25;
+  return {
+    items: result.rows.slice(0, 25).map(({ position: _position, ...item }) =>
+      item
+    ),
+    hasNext,
+    nextCursor: hasNext ? result.rows[24].position : null,
+  };
 }
 
 // Bind each review to the exact job and bookmark revision shown. PostgreSQL

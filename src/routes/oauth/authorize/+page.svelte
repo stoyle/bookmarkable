@@ -11,11 +11,17 @@ let { data }: PageProps = $props();
     <h1>Connect {data.client}?</h1>
   </header>
   <p>Signed in as {data.name}. Only continue if you started this request and trust the app at <strong>{data.uri}</strong>.</p>
-  <p>This app can read your library, saved article text, notes, highlights, and feed entries. Your AI provider may receive that content.</p>
+  {#if data.requested.includes("read")}
+    <p>This app can read your library, saved article text, notes and highlights.</p>
+  {/if}
+  {#if data.requested.includes("feeds-read")}
+    <p>This app can read your feed entries and their stored text.</p>
+  {/if}
+  <p>Your AI provider may receive this content.</p>
   <p>Access lasts up to 24 hours. You can revoke it in Account or by signing out of this session.</p>
   <form method="POST" class="save-form">
     <input type="hidden" name="consent" value={data.proof}>
-    {#if data.requested.some(scope => scope !== "read")}
+    {#if data.requested.some(scope => scope !== "read" && scope !== "feeds-read")}
       <p>Selected permissions let this app make changes without another prompt. Leave them unchecked for read-only access.</p>
     {/if}
     {#if data.requested.includes("save")}
