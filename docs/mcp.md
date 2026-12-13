@@ -75,9 +75,9 @@ The authorization server metadata is at
 `/.well-known/oauth-protected-resource/mcp`. An unauthenticated JSON POST to
 `/mcp` returns 401 with a discovery challenge when configured, or 404 when off.
 The endpoint supports MCP 2026-07-28 with per-request metadata and
-`server/discover`. Older clients can still use the 2025-11-25 initialization
-handshake. Forward the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
-headers through your reverse proxy. Send both `application/json` and
+`server/discover`. Older clients can still use the 2025-06-18 or 2025-11-25
+initialization handshake. Forward the `MCP-Protocol-Version`, `Mcp-Method` and
+`Mcp-Name` headers through your reverse proxy. Send both `application/json` and
 `text/event-stream` in Accept. Server-to-server requests use bearer tokens.
 
 Registration and token requests are limited to 8 KiB and MCP requests to 32 KiB,
@@ -90,6 +90,49 @@ comes first. Reconnect to renew. Use **Account → Connected assistants → Revo
 access** to remove a grant. Removing a callback from the configuration blocks it
 while absent. Revoke outstanding grants before reusing a client ID. Revoking
 access cannot erase data already sent to another service.
+
+## Troubleshoot desktop connections
+
+In ChatGPT desktop, **Settings → MCP servers** configures the local Codex host.
+After saving, select **Restart**. Use `/mcp` in the local Codex composer to
+check that host’s connected servers. The ChatGPT `@` picker lists installed
+plugins. A direct MCP connection doesn’t install a plugin or guarantee that a
+particular Work session has the same tools. See OpenAI’s
+[MCP setup](https://developers.openai.com/codex/mcp/) and
+[custom server availability](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
+
+1. **Check the grant.** In Bookmarkable, open **Account → Connected
+   assistants**. An unexpired entry means a client exchanged the code. Check the
+   scopes and expiry for the corresponding connection. A different session can
+   still have a missing or stale token.
+2. **Check the tools.** Look for `list_feeds` in the connected server’s tool
+   list. It needs `feeds-read`. If only library tools appear, check the grant
+   before reconnecting. If the client lists the tool but a chat cannot use it,
+   check the chat’s host and available tools.
+3. **Check the request.** Codex can request all scopes advertised by
+   Bookmarkable when no scopes are configured. This differs from an OAuth
+   request that omits the scope parameter, which defaults to `read`. Both
+   requested read scopes are granted on approval. The checkboxes control writes
+   only. For feeds alone, set `scopes = ["feeds-read"]` in the existing
+   `[mcp_servers.bookmarkable]` section of the local Codex configuration (use
+   your server name) and reconnect. Verify the consent screen lists only feeds.
+
+### Interpreting diagnostics
+
+| Observation                                                      | Meaning                                                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Initial unauthenticated POST returns 401                         | Expected OAuth discovery challenge.                                                               |
+| Token exchange succeeds, then an authenticated POST returns 401  | The presented token is invalid, expired or revoked. Check the grant and reconnect if necessary.   |
+| `initialize` returns a protocol version and the tools capability | The handshake succeeded. The initialized notification can return 202 with no body.                |
+| GET returns 405 or resource probes return JSON-RPC -32601        | Bookmarkable offers no standalone event stream or MCP resources. Check tool discovery separately. |
+| `tools/list` returns a result with tools                         | The client reached the server and received the catalog for that grant.                            |
+
+If collecting diagnostics, record only the stage from a fixed list, status,
+whether authentication succeeded, negotiated protocol version, JSON-RPC result
+or numeric error code, and tool count. HTTP 200 alone can hide a JSON-RPC error.
+Avoid recording request or response bodies, headers, query strings, callback
+addresses, credentials, user identifiers, tool arguments or results. Use a
+disposable account for expiry and revocation tests.
 
 ## Summarise today’s feed
 

@@ -1,4 +1,5 @@
 import { JSDOM } from "jsdom";
+import { z } from "zod";
 import { render } from "svelte/server";
 import { loadComponent } from "./svelte-component.ts";
 import assert from "node:assert/strict";
@@ -262,6 +263,70 @@ test("modern discovery and tools work without initialization, legacy clients can
     }),
     /2025-11-25/,
   );
+});
+
+test("desktop MCP handshake discovers feed tools even after optional resource probes", async () => {
+  const version = "2025-06-18";
+  function post(method: string, id?: number, params: object = {}) {
+    return handleMcp(
+      new Request("https://library.example/mcp", {
+        method: "POST",
+        headers: {
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json",
+          ...(method === "initialize"
+            ? {}
+            : { "mcp-protocol-version": version }),
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+      }),
+      "test",
+      ["read", "feeds-read"],
+    );
+  }
+  async function request(method: string, id: number, params?: object) {
+    const response = await post(method, id, params);
+    assert.equal(response.status, 200);
+    assert.match(
+      response.headers.get("content-type") ?? "",
+      /^application\/json\b/,
+    );
+    return z.object({
+      jsonrpc: z.literal("2.0"),
+      id: z.literal(id),
+      result: z.unknown().optional(),
+      error: z.unknown().optional(),
+    }).parse(await response.json());
+  }
+  const init = await request("initialize", 1, {
+    protocolVersion: version,
+    capabilities: {},
+    clientInfo: { name: "desktop", version: "1" },
+  });
+  z.object({
+    protocolVersion: z.literal(version),
+    capabilities: z.object({
+      tools: z.object({}),
+      resources: z.undefined().optional(),
+    }),
+  }).parse(init.result);
+  const ready = await post("notifications/initialized");
+  assert.equal(ready.status, 202);
+  assert.equal(await ready.text(), "");
+  for (const method of ["resources/list", "resources/templates/list"]) {
+    const probe = await request(method, 2);
+    z.object({ code: z.literal(-32601) }).parse(probe.error);
+  }
+  const discovery = await request("tools/list", 3);
+  const { tools } = z.object({
+    tools: z.array(z.object({
+      name: z.string(),
+      inputSchema: z.object({ type: z.literal("object") }),
+      annotations: z.object({ readOnlyHint: z.literal(true) }),
+    })),
+  }).parse(discovery.result);
+  assert.ok(tools.some((tool) => tool.name === "list_feeds"));
+  assert.ok(tools.some((tool) => tool.name === "library_statistics"));
 });
 
 test("feed status permission is independent of other writes", async () => {
