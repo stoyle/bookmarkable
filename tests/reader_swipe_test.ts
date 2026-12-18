@@ -171,7 +171,12 @@ test("a rightward thumb arc previews immediately and commits on release", () => 
     fire(paragraph, "touchstart", [finger(26)]);
     const move = fire(paragraph, "touchmove", [finger(36, 157)]);
     assert.ok(move.defaultPrevented);
-    assert.ok(animation.currentTime > 0);
+    const initial = animation.currentTime;
+    assert.ok(initial > 0);
+    fire(paragraph, "touchmove", [finger(46, 160)]);
+    assert.equal(animation.currentTime, initial * 2);
+    fire(paragraph, "touchmove", [finger(136, 218)]);
+    assert.equal(animation.currentTime, 160);
     assert.deepEqual(actions, []);
     fire(paragraph, "touchend", [], [finger(136, 218)], 850);
     assert.deepEqual(actions, ["previous"]);

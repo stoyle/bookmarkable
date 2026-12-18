@@ -20,6 +20,7 @@ export function readerSwipe(
   const view = document.defaultView!;
   // Leave Safari's native history gesture available at either screen edge.
   const edge = 20;
+  const maxDrag = 16;
   let preview: Animation | undefined;
   let fallback: number | undefined;
 
@@ -39,16 +40,16 @@ export function readerSwipe(
       // A paused animation lets the finger drive the position without
       // overwriting styles in the publisher's document.
       preview = node.animate(
-        [{ translate: "0px" }, { translate: `${sign * 12}vw` }],
+        [{ translate: "0px" }, { translate: `${sign * maxDrag}px` }],
         { duration: 160, fill: "both" },
       );
       preview.pause();
     }
     const distance = Math.max(0, sign * dx);
-    preview.currentTime = 160 * distance / (distance + 60);
+    preview.currentTime = 160 * Math.min(distance / (maxDrag * 6), 1);
   }
 
-  function rebound() {
+  function returnToRest() {
     if (!preview) return;
     if (!preview.currentTime) return clearPreview();
     preview.onfinish = clearPreview;
@@ -139,8 +140,8 @@ export function readerSwipe(
       event.preventDefault();
       // Hold the outgoing article until navigation replaces it. Recover if
       // the frame message is ignored or navigation fails.
-      if (preview) fallback = view.setTimeout(rebound, 900);
-    } else rebound();
+      if (preview) fallback = view.setTimeout(returnToRest, 900);
+    } else returnToRest();
   }
 
   function commit(event: TouchEvent, start: Swipe | undefined) {
@@ -167,7 +168,7 @@ export function readerSwipe(
   }
 
   function cancel() {
-    rebound();
+    returnToRest();
     swipe = undefined;
   }
 
