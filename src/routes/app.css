@@ -1165,8 +1165,9 @@ mark {
     margin-block-end: 0;
   }
   @media (prefers-reduced-motion: no-preference) {
+    .reader-chrome,
     .article-reader-bottom {
-      transition: transform 180ms ease;
+      transition: transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
     }
   }
   .reader-neighbors-mobile {
@@ -2497,10 +2498,10 @@ mark {
   }
   :root[data-reader-turn] {
     view-transition-name: none;
-    --reader-turn-offset: 10px;
+    --reader-turn-offset: 10vw;
   }
   :root[data-reader-turn="previous"] {
-    --reader-turn-offset: -10px;
+    --reader-turn-offset: -10vw;
   }
   .app-content {
     view-transition-name: library-tab-content;
@@ -2527,10 +2528,10 @@ mark {
     animation: 150ms ease-out both library-tab-in;
   }
   ::view-transition-old(reader-content) {
-    animation: 140ms ease-out both reader-turn-out;
+    animation: 230ms cubic-bezier(0.25, 0.8, 0.35, 1) both reader-turn-out;
   }
   ::view-transition-new(reader-content) {
-    animation: 140ms ease-out both reader-turn-in;
+    animation: 230ms cubic-bezier(0.25, 0.8, 0.35, 1) both reader-turn-in;
   }
 }
 
