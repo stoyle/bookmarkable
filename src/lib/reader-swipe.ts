@@ -19,7 +19,42 @@ export function readerSwipe(
   const document = node.ownerDocument;
   const view = document.defaultView!;
   // Leave Safari's native history gesture available at either screen edge.
-  const edge = 32;
+  const edge = 20;
+  let preview: Animation | undefined;
+  let fallback: number | undefined;
+
+  function clearPreview() {
+    view.clearTimeout(fallback);
+    preview?.cancel();
+    preview = undefined;
+  }
+
+  function drag(dx: number) {
+    if (!swipe?.direction || !node.animate) return;
+    const sign = swipe.direction === "next" ? -1 : 1;
+    if (!preview) {
+      if (!view.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+        return;
+      }
+      // A paused animation lets the finger drive the position without
+      // overwriting styles in the publisher's document.
+      preview = node.animate(
+        [{ translate: "0px" }, { translate: `${sign * 12}vw` }],
+        { duration: 160, fill: "both" },
+      );
+      preview.pause();
+    }
+    const distance = Math.max(0, sign * dx);
+    preview.currentTime = 160 * distance / (distance + 60);
+  }
+
+  function rebound() {
+    if (!preview) return;
+    if (!preview.currentTime) return clearPreview();
+    preview.onfinish = clearPreview;
+    preview.reverse();
+  }
+
   let swipe: Swipe | undefined;
 
   function scrolled(start: Swipe) {
@@ -51,6 +86,7 @@ export function readerSwipe(
   }
 
   function start(event: TouchEvent) {
+    clearPreview();
     swipe = undefined;
     const touch = event.touches[0];
     if (
@@ -74,18 +110,18 @@ export function readerSwipe(
     if (!swipe) return;
     const touch = event.touches[0];
     if (event.touches.length !== 1 || touch.identifier !== swipe.identifier) {
-      swipe = undefined;
+      cancel();
       return;
     }
     const dx = touch.clientX - swipe.x;
     const horizontal = Math.abs(dx);
     const vertical = Math.abs(touch.clientY - swipe.y);
     if (!swipe.direction) {
-      if (vertical >= 18 && horizontal < 1.5 * vertical) {
+      if (vertical >= 12 && horizontal < 1.3 * vertical) {
         swipe = undefined;
         return;
       }
-      if (!event.cancelable || horizontal < 14 || horizontal < 1.5 * vertical) {
+      if (!event.cancelable || horizontal < 8 || horizontal < 1.3 * vertical) {
         return;
       }
       swipe.direction = dx < 0 ? "next" : "previous";
@@ -93,15 +129,26 @@ export function readerSwipe(
     // Claim a horizontal gesture during the drag, before native scrolling can
     // take over. Wait for release to decide whether to change articles.
     if (event.cancelable) event.preventDefault();
+    drag(dx);
   }
 
   function end(event: TouchEvent) {
     const start = swipe;
     swipe = undefined;
+    if (commit(event, start)) {
+      event.preventDefault();
+      // Hold the outgoing article until navigation replaces it. Recover if
+      // the frame message is ignored or navigation fails.
+      if (preview) fallback = view.setTimeout(rebound, 900);
+    } else rebound();
+  }
+
+  function commit(event: TouchEvent, start: Swipe | undefined) {
     // Residual scrolling from an earlier gesture can continue after a new
     // horizontal drag has been claimed.
     if (
-      !start || event.touches.length || event.timeStamp - start.started > 650 ||
+      !start || event.touches.length ||
+      (!start.direction && event.timeStamp - start.started > 650) ||
       (!start.direction && scrolled(start)) || textSelected()
     ) return;
     const touch = Array.from(event.changedTouches).find(({ identifier }) =>
@@ -112,17 +159,19 @@ export function readerSwipe(
     const dy = touch.clientY - start.y;
     const direction = dx < 0 ? "next" : "previous";
     if (
-      Math.abs(dx) < 40 || Math.abs(dy) > 44 ||
-      Math.abs(dx) < 1.5 * Math.abs(dy) ||
+      Math.abs(dx) < (start.direction ? 32 : 40) ||
+      Math.abs(dx) < 1.3 * Math.abs(dy) ||
       (start.direction && start.direction !== direction)
     ) return;
-    if (navigate(direction)) event.preventDefault();
+    return navigate(direction);
   }
 
   function cancel() {
+    rebound();
     swipe = undefined;
   }
 
+  document.addEventListener("bookmarkable-reader-arrived", clearPreview);
   node.addEventListener("touchstart", start, { passive: true });
   node.addEventListener("touchmove", move, { passive: false });
   node.addEventListener("touchend", end, { passive: false });
@@ -133,6 +182,8 @@ export function readerSwipe(
       cancel();
     },
     destroy() {
+      clearPreview();
+      document.removeEventListener("bookmarkable-reader-arrived", clearPreview);
       node.removeEventListener("touchstart", start);
       node.removeEventListener("touchmove", move);
       node.removeEventListener("touchend", end);

@@ -154,3 +154,46 @@ test("reader swipes yield to edges, scrolling, selection, links, and extra touch
     window.close();
   }
 });
+
+test("a rightward thumb arc previews immediately and commits on release", () => {
+  const { window, main, paragraph, actions, finger, fire } = fixture();
+  try {
+    let cancelled = false;
+    const animation = {
+      currentTime: 0,
+      pause() {},
+      cancel() {
+        cancelled = true;
+      },
+    };
+    Object.assign(window, { matchMedia: () => ({ matches: true }) });
+    Object.assign(main, { animate: () => animation });
+    fire(paragraph, "touchstart", [finger(26)]);
+    const move = fire(paragraph, "touchmove", [finger(36, 157)]);
+    assert.ok(move.defaultPrevented);
+    assert.ok(animation.currentTime > 0);
+    assert.deepEqual(actions, []);
+    fire(paragraph, "touchend", [], [finger(136, 218)], 850);
+    assert.deepEqual(actions, ["previous"]);
+    window.document.dispatchEvent(
+      new window.Event("bookmarkable-reader-arrived"),
+    );
+    assert.ok(cancelled);
+  } finally {
+    window.close();
+  }
+});
+
+test("short claimed swipes work in both directions", () => {
+  const { window, paragraph, actions, finger, fire } = fixture();
+  try {
+    for (const dx of [34, -34]) {
+      fire(paragraph, "touchstart", [finger(180)]);
+      fire(paragraph, "touchmove", [finger(180 + dx)]);
+      fire(paragraph, "touchend", [], [finger(180 + dx)]);
+    }
+    assert.deepEqual(actions, ["previous", "next"]);
+  } finally {
+    window.close();
+  }
+});

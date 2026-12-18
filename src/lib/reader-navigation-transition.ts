@@ -1,4 +1,4 @@
-import { onNavigate } from "$app/navigation";
+import { afterNavigate, onNavigate } from "$app/navigation";
 import {
   mobileNavigationMotion,
   readerDirection,
@@ -8,6 +8,9 @@ import {
 export function animateReaderNeighbors(
   neighbors: () => { previous: string | null; next: string | null } | undefined,
 ) {
+  afterNavigate(() => {
+    document.dispatchEvent(new Event("bookmarkable-reader-arrived"));
+  });
   let turn = 0;
   onNavigate(({ from, to, complete }) => {
     if (
