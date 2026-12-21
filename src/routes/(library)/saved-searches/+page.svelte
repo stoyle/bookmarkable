@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import type { PageProps } from "./$types";
 
@@ -19,7 +20,7 @@ let { data, form }: PageProps = $props();
         <h2><a href={search.path}>{search.name}</a></h2>
         <details>
           <summary>Edit search</summary>
-          <form class="utility-nav" action="?/rename" method="POST" use:enhance={() => ({update}) => update({reset:false})}>
+          <form class="utility-nav" action="?/rename" method="POST" {@attach fromAction(enhance, () => () => ({update}) => update({reset:false}))}>
             <input name="id" type="hidden" value={search.id}>
             <label>
               <span class="visually-hidden">New name for {search.name}</span>
@@ -27,7 +28,7 @@ let { data, form }: PageProps = $props();
             </label>
             <button class="button quiet">Rename</button>
           </form>
-          <form action="?/remove" method="POST" use:enhance>
+          <form action="?/remove" method="POST" {@attach fromAction(enhance)}>
             <input name="id" type="hidden" value={search.id}>
             <button class="button quiet">Remove saved search</button>
           </form>

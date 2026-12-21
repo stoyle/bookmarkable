@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { getFeedRefresh } from "#lib/feed-refresh-context.ts";
 import Icon from "#lib/Icon.svelte";
@@ -27,8 +28,8 @@ $effect(() => {
 
   <nav class="utility-nav feed-topics" aria-label="Feed topics">
     {#each popularFeedTopics as topic (topic.id)}
-      {@const selected = topic.id === data.topic.id}
-      <a class="button" class:primary={selected} class:quiet={!selected}
+      {const selected = $derived(topic.id === data.topic.id)}
+      <a class={["button", { primary: selected, quiet: !selected }]}
         href={topic.id === "news" ? "/feeds/popular" : `?topic=${topic.id}`}
         aria-current={selected ? "page" : undefined}>{topic.label}</a>
     {/each}
@@ -50,7 +51,7 @@ $effect(() => {
             <Icon name="check" size={16} /> Following
           </span>
         {:else}
-          <form method="POST" action={`?/follow&topic=${data.topic.id}`} use:enhance={follow.submit}>
+          <form method="POST" action={`?/follow&topic=${data.topic.id}`} {@attach fromAction(enhance, () => follow.submit)}>
             <button class="button quiet" name="url" value={feed.url}
               disabled={data.limitReached || follow.pending.has(feed.url)}
               aria-label={`Follow ${feed.name}`}>

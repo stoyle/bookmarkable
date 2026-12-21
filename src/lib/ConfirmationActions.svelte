@@ -23,7 +23,7 @@ function cancel(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
 <div class="utility-nav">
   <button type="button" class="button quiet" {disabled}
     onclick={cancel}>Cancel</button>
-  <button type="submit" class="button quiet" class:destructive {name} {value}
+  <button type="submit" class={["button quiet", { destructive }]} {name} {value}
     {disabled}>{label}</button>
 </div>
 

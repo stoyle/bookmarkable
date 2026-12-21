@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { onMount } from "svelte";
 import Icon from "./Icon.svelte";
 import ShortcutHelpControls from "./ShortcutHelpControls.svelte";
@@ -229,7 +230,7 @@ function handleFrame(event: MessageEvent) {
 {/if}
 
 <dialog class="app-dialog" aria-labelledby="shortcuts-heading"
-  bind:this={dialog} use:dismissibleDialog>
+  bind:this={dialog} {@attach fromAction(dismissibleDialog)}>
   <header class="dialog-heading">
     <h2 id="shortcuts-heading">Keyboard shortcuts</h2>
     <button class="button icon-only" type="button" aria-label="Close"

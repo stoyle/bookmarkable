@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance, type SubmitFunction } from "$app/forms";
 import {
   acceptsImportFile,
@@ -137,8 +138,8 @@ async function run(operation: "preview" | "import") {
         </label>
         <button class="button quiet" disabled={busy || !file}>Preview import</button>
       </form>
-      <p role="alert" class="failure" class:visually-hidden={!error}>{error}</p>
-      <p role="status" class:visually-hidden={!busy}>{busy ? "Working…" : ""}</p>
+      <p role="alert" class={["failure", { "visually-hidden": !error }]}>{error}</p>
+      <p role="status" class={{ "visually-hidden": !busy }}>{busy ? "Working…" : ""}</p>
 
       {#if preview}
         <section class="import-preview" aria-labelledby="preview-title">
@@ -180,7 +181,7 @@ async function run(operation: "preview" | "import") {
     <section class="import-section" aria-labelledby="feed-import-title">
       <h2 id="feed-import-title">Feed subscriptions</h2>
       <p>Use an OPML export from another feed reader to import feeds and their folders.</p>
-      <form method="POST" enctype="multipart/form-data" action="?/importOpml" use:enhance={importFeeds}>
+      <form method="POST" enctype="multipart/form-data" action="?/importOpml" {@attach fromAction(enhance, () => importFeeds)}>
         <label class="import-file" for="opml-file">
           <span>OPML file <small id="opml-file-hint">.opml or .xml, up to 512 KiB</small></span>
           <input id="opml-file" name="file" type="file" accept={opmlFileAccept} required disabled={importingFeeds}

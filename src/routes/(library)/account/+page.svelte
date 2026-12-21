@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
@@ -108,7 +109,7 @@ async function addPasskey() {
               <small>Signed in {sessionDate.format(session.authenticated_at)}. Expires {sessionDate.format(session.expires_at)}.</small>
             </div>
             {#if !session.current}
-              <form method="POST" action="?/revokeSession" use:enhance>
+              <form method="POST" action="?/revokeSession" {@attach fromAction(enhance)}>
                 <button class="button quiet" name="session" value={session.id}>Sign out</button>
               </form>
             {/if}
@@ -116,7 +117,7 @@ async function addPasskey() {
         {/each}
       </ul>
       {#if data.sessions.length > 1}
-        <form method="POST" action="?/revokeSession" use:enhance>
+        <form method="POST" action="?/revokeSession" {@attach fromAction(enhance)}>
           <button class="button quiet" name="session" value="other">Sign out all other sessions</button>
         </form>
       {/if}
@@ -135,7 +136,7 @@ async function addPasskey() {
             {#if data.account.recent && data.passkeys.length > 1}
               <details>
                 <summary class="button quiet">Remove passkey</summary>
-                <form class="save-form" method="POST" action="?/removePasskey" use:enhance>
+                <form class="save-form" method="POST" action="?/removePasskey" {@attach fromAction(enhance)}>
                   <input type="hidden" name="key" value={key.management_id}>
                   <label class="confirm-passkey">
                     <input type="checkbox" name="confirm" value="yes" required>

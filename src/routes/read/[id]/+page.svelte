@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance, type SubmitFunction } from "$app/forms";
 import {
   afterNavigate,
@@ -1146,9 +1147,9 @@ $effect(() => {
 </svelte:head>
 
 <a class="skip-link" href="#article">Skip to article</a>
-<div class="reading-layout" class:original-view={originalView}
+<div class={["reading-layout", { "original-view": originalView }]}
   bind:this={readerLayout}>
-<div class="reader-chrome" use:mobileReaderToolbar={originalView ? frame : undefined}>
+<div class="reader-chrome" {@attach fromAction(mobileReaderToolbar, () => originalView ? frame : undefined)}>
 <div class="reader-bar article-reader-bar">
   <a class="reader-back" href={data.back} bind:this={backLink} aria-label={`Back to ${backLabel}`}>
     <Icon name="arrow-left" size={18} />
@@ -1166,16 +1167,16 @@ $effect(() => {
       onToggle={() => { copyMenuOpen = false; toolsOpen = false; passagesOpen = false; }} />
     {/if}
     {#if !bookmark.trashed_at && bookmark.latest_version}
-      <details class="reader-popover" bind:this={copyMenu} bind:open={copyMenuOpen} use:dismissiblePopup>
+      <details class="reader-popover" bind:this={copyMenu} bind:open={copyMenuOpen} {@attach fromAction(dismissiblePopup)}>
         <summary class="button quiet" title="Private copy saved" aria-label="Private copy saved" aria-keyshortcuts="C"
           onclick={() => { passagesOpen = false; layoutMenuOpen = false; toolsOpen = false; }}>
           <Icon name="bookmark" size={17} /><span class="private-copy-label">Private copy saved</span>
         </summary>
         <div class="reader-tools-panel private-copy-panel">
-          <form method="POST" action={`?/capture&${viewParams}`} use:enhance={copyAction}>
+          <form method="POST" action={`?/capture&${viewParams}`} {@attach fromAction(enhance, () => copyAction)}>
             <button class="button quiet" disabled={working || changingCopy}>{working ? "Refreshing private copy…" : "Refresh private copy"}</button>
           </form>
-          <form method="POST" action={`?/deleteCopy&${viewParams}`} use:enhance={copyAction}>
+          <form method="POST" action={`?/deleteCopy&${viewParams}`} {@attach fromAction(enhance, () => copyAction)}>
             <p>Removing the private copy deletes all saved versions and their reading positions.</p>
             {#if savedHighlights.length}
               <p><strong>{savedHighlights.length} {savedHighlights.length === 1 ? "highlight" : "highlights"}{savedNoteCount ? ` and ${savedNoteCount} ${savedNoteCount === 1 ? "passage note" : "passage notes"}` : ""} will be permanently deleted.</strong></p>
@@ -1191,14 +1192,14 @@ $effect(() => {
     {:else if bookmark.latest_version}
       <span class="bookmark-meta">Private copy saved</span>
     {:else if data.liveArticle && liveArticle?.html && !liveNotice}
-      <form method="POST" action={`?/capture&${viewParams}`} use:enhance={copyAction}>
+      <form method="POST" action={`?/capture&${viewParams}`} {@attach fromAction(enhance, () => copyAction)}>
         <button class="button quiet" bind:this={saveCopyButton} title="Save private copy" aria-label="Save private copy" aria-keyshortcuts="C" disabled={working || changingCopy}>
           <Icon name="bookmark-plus" size={17} /><span class="private-copy-label">{working || changingCopy ? "Saving private copy…" : "Save private copy"}</span>
         </button>
       </form>
     {/if}
     {#if data.highlights.length || article.has_reader || (data.privateReader && liveArticle?.revision)}
-    <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen} use:dismissiblePopup>
+    <details class="reader-popover" bind:this={passagesMenu} bind:open={passagesOpen} {@attach fromAction(dismissiblePopup)}>
       <summary class="button quiet passage-toggle" title="Passages" aria-label={`Passages (${data.highlights.length})`} aria-keyshortcuts="H"
         onclick={() => { copyMenuOpen = false; toolsOpen = false; layoutMenuOpen = false; }}>
         <Icon name="quote" size={16} />
@@ -1210,7 +1211,7 @@ $effect(() => {
       </div>
     </details>
     {/if}
-    <details class="reader-tools reader-popover" bind:this={toolsMenu} bind:open={toolsOpen} use:dismissiblePopup>
+    <details class="reader-tools reader-popover" bind:this={toolsMenu} bind:open={toolsOpen} {@attach fromAction(dismissiblePopup)}>
       <summary class="button icon-only" title="Article options" aria-label="Article options" aria-keyshortcuts="A"
         onclick={() => { copyMenuOpen = false; passagesOpen = false; layoutMenuOpen = false; }}>
         <Icon name="more" size={18} />
@@ -1237,7 +1238,7 @@ $effect(() => {
               </button>
             {/if}
           </div>
-          <p role="status" class:visually-hidden={!offlineMessage}>{offlineMessage}</p>
+          <p role="status" class={{ "visually-hidden": !offlineMessage }}>{offlineMessage}</p>
         {/if}
         <label class="auto-read-setting">
           <input type="checkbox" checked={showProgress}
@@ -1276,7 +1277,7 @@ $effect(() => {
             <BookmarkStar id={bookmark.id} starred={bookmark.starred}
               action={`?/star&${viewParams}`} bind:button={starButton} />
             <form class="reading-state" method="POST" action={`?/state&${viewParams}`}
-              use:enhance={() => {
+              {@attach fromAction(enhance, () => () => {
                 changingState = true;
                 return async ({ update }) => {
                   try {
@@ -1285,7 +1286,7 @@ $effect(() => {
                     changingState = false;
                   }
                 };
-              }}>
+              })}>
               <button name="state" value={bookmark.read_at ? "unread" : "read"}
                 class="button primary" bind:this={stateButton} disabled={changingState}
                 aria-label={action} title={action} aria-keyshortcuts="M">
@@ -1345,12 +1346,12 @@ $effect(() => {
     {data.copyFailure}
   </p>
 {/if}
-<p class="reader-notice" class:visually-hidden={!notice} class:failure={notice?.error} role="status">
+<p class={["reader-notice", { "visually-hidden": !notice, failure: notice?.error }]} role="status">
   {notice?.text ?? ""}
 </p>
 
 <div class="passage-feedback">
-  <p role="status" class:visually-hidden={!passageMessage}>{passageMessage}</p>
+  <p role="status" class={{ "visually-hidden": !passageMessage }}>{passageMessage}</p>
 </div>
 
 {#if working}
@@ -1374,7 +1375,7 @@ $effect(() => {
     {/if}
   </main>
 {:else if originalView}
-  <main class="original-page" id="article" use:readerSwipe={swipeArticle}>
+  <main class="original-page" id="article" {@attach fromAction(readerSwipe, () => swipeArticle)}>
     <h1 class="visually-hidden">{displayTitle}</h1>
     {#if !frame || loadedFrame !== frame}
       <div class="reader-asset-loading">
@@ -1401,7 +1402,7 @@ $effect(() => {
     {/key}
   </main>
 {:else}
-<main class="reader" id="article" use:readerSwipe={swipeArticle}>
+<main class="reader" id="article" {@attach fromAction(readerSwipe, () => swipeArticle)}>
   <header class="reader-heading">
     <p class="bookmark-meta">
       <span>{data.youtubeVideo ? "YouTube" : bookmark.domain}</span>
@@ -1427,7 +1428,7 @@ $effect(() => {
       <!-- Article HTML is sanitized on the server. -->
       <div bind:this={passageRoot} tabindex="-1" lang={articleLanguage}>{@html articleHtml}</div>
       {#if selection && selectionAnchor && !selectingWithPointer && selectionMatchesView(selection) && !bookmark.trashed_at}
-        <button type="button" class="button primary passage-capture" class:below={selectionAnchor.below}
+        <button type="button" class={["button primary passage-capture", { below: selectionAnchor.below }]}
           style:--selection-x={`${selectionAnchor.x}px`} style:top={`${selectionAnchor.y}px`}
           disabled={passageBusy} onmousedown={(event) => event.preventDefault()}
           onclick={() => updatePassage()}>Highlight selection</button>
@@ -1604,7 +1605,7 @@ $effect(() => {
   <details class="bookmark-details" bind:open={detailsOpen}>
   <summary aria-keyshortcuts="T">Title, tags and notes</summary>
   <form method="POST" action={`?/details&${viewParams}`}
-    use:enhance={() => async ({ result, update }) => {
+    {@attach fromAction(enhance, () => () => async ({ result, update }) => {
         await update({ reset: false });
         if (result.type === "success") {
           tagOverride = undefined;
@@ -1612,7 +1613,7 @@ $effect(() => {
           detailsOpen = false;
           toolsMenu.querySelector("summary")?.focus();
         }
-      }}
+      })}
   >
       {#if form?.error}
         <p class="status failure" role="alert">{form.error}</p>
@@ -1710,7 +1711,8 @@ $effect(() => {
     <details>
   <summary>Delete version {data.selected}</summary>
   <p>This permanently removes this version and its Reader highlights, notes, and reading position. The bookmark and its other versions stay in your library.</p>
-  <form method="POST" action={`?/deleteVersion&${viewParams}`} use:enhance>
+  <form method="POST" action={`?/deleteVersion&${viewParams}`}
+    {@attach fromAction(enhance)}>
     <input type="hidden" name="version" value={data.selected}>
     <button class="button quiet" name="confirm"
       value="yes">Delete this version</button>

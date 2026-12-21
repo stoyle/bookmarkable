@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { afterNavigate } from "$app/navigation";
 import { page } from "$app/state";
 import { onMount, tick } from "svelte";
@@ -65,7 +66,7 @@ async function select(event: KeyboardEvent) {
 
 <dialog class="app-dialog command-palette"
   aria-labelledby="command-palette-title"
-  bind:this={dialog} use:dismissibleDialog>
+  bind:this={dialog} {@attach fromAction(dismissibleDialog)}>
   <header class="dialog-heading">
     <h2 id="command-palette-title">Go to</h2>
     <button type="button" class="button quiet"

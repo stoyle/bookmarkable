@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import FeedUnsubscribe from "#lib/FeedUnsubscribe.svelte";
 import { enhance, type SubmitFunction } from "$app/forms";
@@ -93,7 +94,7 @@ const move: SubmitFunction = ({ cancel }) => {
           <span class="visually-hidden">Search subscriptions</span>
           <input type="search" placeholder="Find a feed or folder" bind:value={query} />
         </label>
-        <form id="move-feeds" method="POST" action="?/move" class="move-bar" use:enhance={move}>
+        <form id="move-feeds" method="POST" action="?/move" class="move-bar" {@attach fromAction(enhance, () => move)}>
           <span class="selection-status" role="status">
             {selectedCount ? `${selectedCount} selected` : "Select feeds to move"}
             {#if selectedCount}
@@ -121,8 +122,8 @@ const move: SubmitFunction = ({ cancel }) => {
         {/if}
         <ul class="feed-list">
           {#each subscriptions as feed (feed.id)}
-            {@const lastCheck = feed.last_checked_at ?? feed.refreshed_at}
-            <li class:selected={selection.includes(feed.id)} hidden={!visibleIds.has(feed.id)}>
+            {const lastCheck = $derived(feed.last_checked_at ?? feed.refreshed_at)}
+            <li class={{ selected: selection.includes(feed.id) }} hidden={!visibleIds.has(feed.id)}>
               <label class="feed-select">
                 <input type="checkbox" form="move-feeds" name="feed" value={feed.id}
                   bind:group={selection} aria-label={`Select ${feed.title} to move`}>
@@ -132,11 +133,11 @@ const move: SubmitFunction = ({ cancel }) => {
                 <div class="feed-meta">
                   <span>{feed.folder}</span>
                   <span>{feed.items} {feed.items === 1 ? "item" : "items"}</span>
-                  <span class:has-unread={feed.unread > 0}>{feed.unread} unread</span>
+                  <span class={{ "has-unread": feed.unread > 0 }}>{feed.unread} unread</span>
                   {#if feed.refresh_error}<span class="feed-failure">Refresh failed</span>{/if}
                 </div>
               </div>
-              <details class="feed-details" use:dismissiblePopup>
+              <details class="feed-details" {@attach fromAction(dismissiblePopup)}>
                 <summary class="button quiet icon-only" aria-label={`Feed details for ${feed.title}`} title="Feed details">
                   <Icon name="more" size={18} />
                 </summary>
@@ -184,7 +185,7 @@ const move: SubmitFunction = ({ cancel }) => {
 
     <section id="feed-folders" class="folders" aria-labelledby="folders-heading" tabindex="-1">
       <h2 id="folders-heading">Folders</h2>
-      <form method="POST" action="?/create" class="folder-form" use:enhance>
+      <form method="POST" action="?/create" class="folder-form" {@attach fromAction(enhance)}>
         <label class="visually-hidden" for="folder-name">New folder name</label>
         <input id="folder-name" name="name" placeholder="New folder name" required maxlength="160" />
         <button class="button quiet"><Icon name="plus" size={15} /> Create folder</button>
@@ -192,7 +193,7 @@ const move: SubmitFunction = ({ cancel }) => {
       {#if data.folders.length}
         <ul class="folder-list">
           {#each data.folders as folder (folder.id)}
-            {@const count = folderSizes.get(folder.id) ?? 0}
+            {const count = $derived(folderSizes.get(folder.id) ?? 0)}
             <li>
               <div class="folder-identity">
                 <a href={`/feeds?folder=${folder.id}`}>{folder.name}</a>
@@ -201,7 +202,7 @@ const move: SubmitFunction = ({ cancel }) => {
               <details class="folder-edit">
                 <summary class="button quiet" aria-label={`Edit folder ${folder.name}`}>Edit</summary>
                 <div class="folder-edit-panel">
-                  <form method="POST" action="?/rename" class="folder-form" use:enhance>
+                  <form method="POST" action="?/rename" class="folder-form" {@attach fromAction(enhance)}>
                     <input type="hidden" name="folder" value={folder.id} />
                     <label class="visually-hidden" for={`name-${folder.id}`}>Folder name</label>
                     <input id={`name-${folder.id}`} name="name" value={folder.name} required maxlength="160" />
@@ -209,7 +210,7 @@ const move: SubmitFunction = ({ cancel }) => {
                   </form>
                   <details>
                     <summary class="button quiet">Remove folder</summary>
-                    <form method="POST" action="?/remove" use:enhance>
+                    <form method="POST" action="?/remove" {@attach fromAction(enhance)}>
                       <input type="hidden" name="folder" value={folder.id} />
                       <p>Removing this folder moves its feeds to Unfiled.</p>
                       <ConfirmationActions label="Remove folder" />

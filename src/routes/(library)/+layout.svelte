@@ -185,13 +185,12 @@ function closeMenuOnEscape(event: KeyboardEvent) {
 <svelte:document onpointerdown={dismissMenu} onkeydown={closeMenuOnEscape} />
 
 <a class="skip-link" href="#main-content">Skip to content</a>
-<div class="app-shell" class:sidebar-collapsed={sidebarCollapsed}>
+<div class={["app-shell", { "sidebar-collapsed": sidebarCollapsed }]}>
   <aside class="sidebar">
     <div class="sidebar-heading">
       <a class="brand" href="/" title="Bookmarkable">
         <BrandMark />
-        <span class="brand-name"
-          class:desktop-sidebar-label-hidden={sidebarCollapsed}>Bookmarkable</span>
+        <span class={["brand-name", { "desktop-sidebar-label-hidden": sidebarCollapsed }]}>Bookmarkable</span>
       </a>
       {#if page.url.pathname !== "/onboarding"}
         <button type="button" class="button icon-only sidebar-palette" aria-label="Open command palette" title="Go to (⌘K or Ctrl+K)"
@@ -209,8 +208,7 @@ function closeMenuOnEscape(event: KeyboardEvent) {
       {#each navigation as item (item.view)}
         {@render destination(item, item.view === "trash")}
       {/each}
-      <button type="button" class="mobile-menu-toggle"
-        class:active={mobileMenuOpen || activeDestination === "trash" || activeDestination === "more"}
+      <button type="button" class={["mobile-menu-toggle", { active: mobileMenuOpen || activeDestination === "trash" || activeDestination === "more" }]}
         bind:this={mobileMenuToggle}
         aria-expanded={mobileMenuOpen} aria-controls="sidebar-secondary"
         onclick={toggleMobileMenu}>
@@ -219,8 +217,9 @@ function closeMenuOnEscape(event: KeyboardEvent) {
       </button>
     </nav>
 
-      <div id="sidebar-secondary" class="sidebar-secondary"
-        class:mobile-open={mobileMenuOpen} bind:this={mobileMenu}>
+      <div id="sidebar-secondary"
+        class={["sidebar-secondary", { "mobile-open": mobileMenuOpen }]}
+        bind:this={mobileMenu}>
     <nav class="nav sidebar-group mobile-library-secondary" aria-label="More library views">
       {#each navigation.filter(({ view }) => view === "trash") as item (item.view)}
         {@render destination(item)}
@@ -229,11 +228,11 @@ function closeMenuOnEscape(event: KeyboardEvent) {
     {#each sidebarGroups as group (group.label)}
       <nav class="nav sidebar-group" aria-label={group.label}>
         {#each group.items as item (item.href)}
-          <a href={item.href} class:active={page.url.pathname === item.href}
+          <a href={item.href} class={{ active: page.url.pathname === item.href }}
             aria-current={page.url.pathname === item.href ? "page" : undefined} title={sidebarCollapsed ? item.label : undefined}
             data-sveltekit-preload-data={item.href === "/export" ? "tap" : undefined}>
             <Icon name={item.icon} size={17} />
-            <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
+            <span class={{ "desktop-sidebar-label-hidden": sidebarCollapsed }}>{item.label}</span>
           </a>
         {/each}
       </nav>
@@ -256,22 +255,22 @@ function closeMenuOnEscape(event: KeyboardEvent) {
     </div>
     <div class="sidebar-appearance">
       <nav class="nav" aria-label="Account">
-        <a href="/account" class:active={page.url.pathname === "/account"}
+        <a href="/account" class={{ active: page.url.pathname === "/account" }}
           aria-current={page.url.pathname === "/account" ? "page" : undefined} title={sidebarCollapsed ? "Account" : undefined}>
           <Icon name="account" size={17} />
-          <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Account</span>
+          <span class={{ "desktop-sidebar-label-hidden": sidebarCollapsed }}>Account</span>
         </a>
         {#if data.isAdmin}
-          <a href="/admin" class:active={page.url.pathname === "/admin"}
+          <a href="/admin" class={{ active: page.url.pathname === "/admin" }}
           aria-current={page.url.pathname === "/admin" ? "page" : undefined} title={sidebarCollapsed ? "Invitations" : undefined}>
             <Icon name="invite" size={17} />
-            <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Invitations</span>
+            <span class={{ "desktop-sidebar-label-hidden": sidebarCollapsed }}>Invitations</span>
           </a>
-          <a href="/admin/inbox" class:active={page.url.pathname === "/admin/inbox"}
+          <a href="/admin/inbox" class={{ active: page.url.pathname === "/admin/inbox" }}
             aria-current={page.url.pathname === "/admin/inbox" ? "page" : undefined}
             title={sidebarCollapsed ? "Contact inbox" : undefined}>
             <Icon name="note" size={17} />
-            <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>Contact inbox</span>
+            <span class={{ "desktop-sidebar-label-hidden": sidebarCollapsed }}>Contact inbox</span>
             {#if data.unreadContacts}
               <span class="unread-badge" title={`${data.unreadContacts} unread messages`}>{data.unreadContacts}</span>
             {/if}
@@ -301,17 +300,17 @@ function closeMenuOnEscape(event: KeyboardEvent) {
 </div>
 
 {#snippet destination(item: typeof navigation[number], desktopOnly = false)}
-        {@const active = item.view === activeDestination}
-        <a class:active class:desktop-library-link={desktopOnly}
+        {const active = $derived(item.view === activeDestination)}
+        <a class={{ active, "desktop-library-link": desktopOnly }}
   aria-current={active ? "page" : undefined}
   title={sidebarCollapsed ? item.label : undefined}
   href={item.view === "feeds" ? "/feeds" : libraryUrl(libraryPage && (item.view === "library" || item.view === "queue")
             ? { ...filters, view: item.view, page: 1 }
             : { view: item.view })}>
           <Icon name={item.icon} size={17} />
-          <span class:desktop-sidebar-label-hidden={sidebarCollapsed}>{item.label}</span>
+          <span class={{ "desktop-sidebar-label-hidden": sidebarCollapsed }}>{item.label}</span>
           {#if item.view === "queue"}
-            <span class="unread-badge" class:empty-unread-badge={!data.unread}>
+            <span class={["unread-badge", { "empty-unread-badge": !data.unread }]}>
               <span class="desktop-unread-count" aria-hidden="true">{data.unread}</span>
               <span class="mobile-unread-count" aria-hidden="true">{data.unread > 99 ? "99+" : data.unread}</span>
               <span class="visually-hidden">{data.unread} unread</span>

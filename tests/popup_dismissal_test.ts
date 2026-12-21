@@ -25,8 +25,12 @@ function unguardedDialogs(source: string, filename: string) {
       if (
         typeof tag === "string" && tag.toLowerCase() === "dialog" &&
         !element.attributes.some((attribute) =>
-          attribute.type === "UseDirective" &&
-          attribute.name === "dismissibleDialog"
+          attribute.type === "AttachTag" &&
+          attribute.expression.type === "CallExpression" &&
+          attribute.expression.callee.type === "Identifier" &&
+          attribute.expression.callee.name === "fromAction" &&
+          attribute.expression.arguments[0]?.type === "Identifier" &&
+          attribute.expression.arguments[0].name === "dismissibleDialog"
         )
       ) lines.push(source.slice(0, element.start).split("\n").length);
     }
@@ -38,10 +42,10 @@ function unguardedDialogs(source: string, filename: string) {
 
 test("dialog guard finds nested and static dynamic dialogs without the shared action", () => {
   const source = [
-    "<dialog use:dismissibleDialog />",
+    "<dialog {@attach fromAction(dismissibleDialog)} />",
     "{#if show}<dialog><input type='search'></dialog>{/if}",
     '<svelte:element this={"dialog"} />',
-    '<svelte:element this={"dialog"} use:dismissibleDialog />',
+    '<svelte:element this={"dialog"} {@attach fromAction(dismissibleDialog)} />',
     "<!-- <dialog> -->",
     '<div role="dialog">Nonmodal popover</div>',
   ].join("\n");
@@ -63,7 +67,7 @@ test("application dialogs use the shared Escape and backdrop dismissal action", 
   assert.deepEqual(
     violations,
     [],
-    "Add use:dismissibleDialog to these <dialog> elements",
+    "Add {@attach fromAction(dismissibleDialog)} to these <dialog> elements",
   );
 });
 

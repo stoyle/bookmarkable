@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { page } from "$app/state";
@@ -106,7 +107,7 @@ const saveForm: SubmitFunction = ({ cancel }) => {
     <section class="rule-section" aria-labelledby="rule-editor">
       <h2 id="rule-editor">{data.editing ? "Edit hide rule" : "New hide rule"}</h2>
       {#if data.example}<p>Creating a rule from <strong>{data.example}</strong>.</p>{/if}
-      <form method="POST" action={action("preview")} use:enhance={previewForm} oninput={() => previewStale = true}>
+      <form method="POST" action={action("preview")} {@attach fromAction(enhance, () => previewForm)} oninput={() => previewStale = true}>
         <fieldset class="rule-fields" disabled={previewing || saving}>
           <label>Rule name
             <input name="name" value={draft.name} maxlength="100" required>
@@ -151,8 +152,8 @@ const saveForm: SubmitFunction = ({ cancel }) => {
         </fieldset>
       </form>
       {#if form?.preview && form.draft && !previewStale}
-        {@const preview = form.preview}
-        {@const reviewed = form.draft}
+        {const preview = $derived(form.preview)}
+        {const reviewed = $derived(form.draft)}
         <div class="rule-preview">
           <p role="status">
             {preview.count} matching {preview.count === 1 ? "item" : "items"} in your feeds, {preview.unread} unread.
@@ -167,7 +168,7 @@ const saveForm: SubmitFunction = ({ cancel }) => {
               {/each}
             </ul>
           {/if}
-          <form method="POST" action={action("save")} use:enhance={saveForm}>
+          <form method="POST" action={action("save")} {@attach fromAction(enhance, () => saveForm)}>
             <input type="hidden" name="name" value={reviewed.name}>
             <input type="hidden" name="terms" value={reviewed.terms}>
             {#each reviewed.scopes as scope (scope)}
@@ -187,10 +188,10 @@ const saveForm: SubmitFunction = ({ cancel }) => {
   {#if !data.creating && !form?.draft && data.rules.length}
     <ul class="rule-list" aria-label="Saved hide rules">
       {#each data.rules as rule (rule.id)}
-        {@const scope = rule.feed_ids === null ? "All feeds" : [
+        {const scope = $derived(rule.feed_ids === null ? "All feeds" : [
           ...rule.feed_ids.map((id) => feedNames.get(id) ?? "Unavailable feed"),
           ...(rule.folder_ids ?? []).map((id) => folderNames.get(id) ? `Folder: ${folderNames.get(id)}` : "Unavailable folder"),
-        ].join(", ")}
+        ].join(", "))}
         <li>
           <div>
             <strong>{rule.name}</strong>
@@ -202,17 +203,17 @@ const saveForm: SubmitFunction = ({ cancel }) => {
           <div class="utility-nav">
             <a class="button quiet" href={`/feeds/rules?rule=${rule.id}`} aria-label={`Edit ${rule.name}`}>Edit</a>
             {#if !rule.expired}
-              <form method="POST" action="?/toggle" use:enhance>
+              <form method="POST" action="?/toggle" {@attach fromAction(enhance)}>
                 <input type="hidden" name="id" value={rule.id}>
                 <button class="button quiet" name="enabled" value={rule.enabled ? "off" : "on"}
                   aria-label={`${rule.enabled ? "Pause" : "Enable"} ${rule.name}`}>{rule.enabled ? "Pause" : "Enable"}</button>
               </form>
             {/if}
-            <details class="remove-rule" use:dismissiblePopup ontoggle={({ currentTarget }) => {
+            <details class="remove-rule" {@attach fromAction(dismissiblePopup)} ontoggle={({ currentTarget }) => {
               if (currentTarget.open) currentTarget.querySelector("button")?.focus();
             }}>
               <summary class="button quiet" aria-label={`Remove ${rule.name}`}>Remove</summary>
-              <form method="POST" action="?/remove" use:enhance>
+              <form method="POST" action="?/remove" {@attach fromAction(enhance)}>
                 <input type="hidden" name="id" value={rule.id}>
                 <ConfirmationActions label="Remove rule" />
               </form>

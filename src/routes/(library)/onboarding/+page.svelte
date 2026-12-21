@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { tick } from "svelte";
 import Icon from "#lib/Icon.svelte";
@@ -147,7 +148,7 @@ let matches = $derived(
               <button type="button" class="button quiet" aria-pressed={sampleLayout === "original"} onclick={() => sampleLayout = "original"}>Original layout</button>
             </div>
           </div>
-          <article class="demo-article" class:publisher={sampleLayout === "original"}>
+          <article class={["demo-article", { publisher: sampleLayout === "original" }]}>
             {#if sampleLayout === "original"}<span>The Weekend Journal</span>{/if}
             <h2>{samples[0].title}</h2>
             <p>
@@ -213,7 +214,7 @@ let matches = $derived(
       {#if stepIndex > 0}
         <a class="button quiet" href={tourPath(tourSteps[stepIndex - 1], data.replay)}><Icon name="arrow-left" size={15} /> Back</a>
       {/if}
-      <form method="POST" use:enhance={() => {
+      <form method="POST" {@attach fromAction(enhance, () => () => {
         closing = true;
         return async ({ result, update }) => {
           try {
@@ -232,7 +233,7 @@ let matches = $derived(
             closing = false;
           }
         };
-      }}>
+      })}>
         {#if stepIndex === tourSteps.length - 1}
           <button class="button primary" disabled={closing}>Finish tour <Icon name="check" size={16} /></button>
         {:else}

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { invalidate } from "$app/navigation";
 import { capturePolling } from "#lib/background-invalidation.ts";
@@ -29,7 +30,7 @@ $effect(() => {
     <header class="queue-heading">
       <h1>Capture queue</h1>
       <form method="POST" action={queue.paused ? "?/resume" : "?/pause"}
-        use:enhance={({ cancel }) => {
+        {@attach fromAction(enhance, () => ({ cancel }) => {
           if (updating) {
             cancel();
             return;
@@ -43,7 +44,7 @@ $effect(() => {
               updating = false;
             }
           };
-        }}>
+        })}>
         <button class="button quiet queue-toggle" aria-disabled={updating || undefined}>
           {queue.paused ? "Resume queue" : "Pause queue"}
         </button>

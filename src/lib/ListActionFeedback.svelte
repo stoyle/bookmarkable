@@ -15,8 +15,7 @@ $effect(() => {
 </script>
 
 {#if result?.error || result?.message}
-  <p class="status list-action-feedback" class:recent
-  class:failure={result.error}
+  <p class={["status list-action-feedback", { recent, failure: result.error }]}
   role={result.error ? "alert" : "status"}>
     {result.error ?? result.message}
     {#if href && !result.error}<a href={href}>View bookmark</a>{/if}

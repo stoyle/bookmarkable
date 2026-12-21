@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import Icon from "./Icon.svelte";
 import { type Choice, searchChoices } from "./choice-picker.ts";
 import { dismissiblePopup } from "./popup-dismissal.ts";
@@ -37,7 +38,8 @@ function choose(id: string, checked: boolean) {
 {#each value as selected (selected)}
   <input type="hidden" {name} value={selected}>
 {/each}
-<details class="multi-picker" use:dismissiblePopup ontoggle={(event) => {
+<details class="multi-picker" {@attach fromAction(dismissiblePopup)}
+  ontoggle={(event) => {
   if (event.currentTarget.open) search.focus();
   else query = "";
 }}>

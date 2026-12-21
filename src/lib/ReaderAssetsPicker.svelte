@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance, type SubmitFunction } from "$app/forms";
 import Icon from "./Icon.svelte";
 import { focusAdjacent } from "./shortcuts.ts";
@@ -88,18 +89,18 @@ $effect(() => {
 
 <svelte:window onresize={alignPanel} />
 
-<details class="asset-picker" class:toolbar bind:this={element}
-  bind:open use:dismissiblePopup ontoggle={alignPanel}>
+<details class={["asset-picker", { toolbar }]} bind:this={element}
+  bind:open {@attach fromAction(dismissiblePopup)} ontoggle={alignPanel}>
   <summary class="button quiet" title={menuLabel}
     aria-label={`${menuLabel}: ${current}`} onclick={onToggle}>
     {#if toolbar}
       <span class="reader-layout-icon"><Icon name={mode === "private" ? "book" : "sidebar"} size={17} /></span>
     {/if}
-    <span class:reader-layout-label={toolbar}>{current}</span>
-    <span class:reader-mode-chevron={toolbar}><Icon name="chevron-down" size={14} /></span>
+    <span class={{ "reader-layout-label": toolbar }}>{current}</span>
+    <span class={{ "reader-mode-chevron": toolbar }}><Icon name="chevron-down" size={14} /></span>
   </summary>
   <div class="asset-panel" bind:this={panel}>
-    <form method="POST" {action} aria-label="Publisher assets" use:enhance={changeAssets}>
+    <form method="POST" {action} aria-label="Publisher assets" {@attach fromAction(enhance, () => changeAssets)}>
     {#each assetModes as option (option.value)}
       <button type="submit" name="mode" value={option.value} aria-pressed={option.value === mode} aria-keyshortcuts={option.shortcut} disabled={changingAssets}>
         <span><strong>{option.label}</strong><small>{option.detail}</small></span>

@@ -8,7 +8,7 @@ let { src, fallback, compact = false }: {
 } = $props();
 </script>
 
-<div class="thumbnail-slot" class:compact aria-hidden="true">
+<div class={["thumbnail-slot", { compact }]} aria-hidden="true">
   <Icon name={fallback} size={18} />
   {#if src}
     {#key src}

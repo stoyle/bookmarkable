@@ -20,6 +20,7 @@ let parked: {
 </script>
 
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { afterNavigate, beforeNavigate } from "$app/navigation";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { tick, untrack } from "svelte";
@@ -304,11 +305,11 @@ let exit: HTMLAnchorElement;
   {/if}
   <div bind:this={cards}>
     {#each items as item (item.id)}
-      {@const bookmark = item.id in bookmarks ? bookmarks[item.id] : item.bookmark}
-      {@const text = expandedText[item.id]}
-      {@const live = liveArticles[item.id]}
-      {@const expanded = Boolean(text?.open || live?.open)}
-      {@const samePreview = text?.text.startsWith(item.text) ?? true}
+      {const bookmark = $derived(item.id in bookmarks ? bookmarks[item.id] : item.bookmark)}
+      {const text = $derived(expandedText[item.id])}
+      {const live = $derived(liveArticles[item.id])}
+      {const expanded = $derived(Boolean(text?.open || live?.open))}
+      {const samePreview = $derived(text?.text.startsWith(item.text) ?? true)}
       <article id={`item-${item.id}`} class="reading-item">
         <header>
           <p class="bookmark-meta">
@@ -355,7 +356,7 @@ let exit: HTMLAnchorElement;
                 <span>{bookmarkLabels[bookmark.location]}</span>
               </a>
             {:else}
-              <form method="POST" action={`?/save&${data.context}`} use:enhance={saveBookmark}>
+              <form method="POST" action={`?/save&${data.context}`} {@attach fromAction(enhance, () => saveBookmark)}>
                 <input type="hidden" name="item" value={item.id}>
                 <button class="button quiet" name="destination" value="queue" disabled={savingBookmarks[item.id]}
                   aria-label={`Save to Read later: ${item.title}`} title="Save to Read later">
@@ -374,7 +375,7 @@ let exit: HTMLAnchorElement;
             {#if text?.open}
               <div class="article-body stream-text">{samePreview ? text.text.slice(item.text.length).trimStart() : text.text}</div>
             {:else if live?.open}
-              {@const notice = publisherLiveNotice(live.archiveRestriction)}
+              {const notice = $derived(publisherLiveNotice(live.archiveRestriction))}
               {#if notice}<PublisherCaptureNotice {notice} originalUrl={item.url} />{/if}
               <div class="article-body" lang={live.language}>{@html live.html}</div>
             {:else if expansionErrors[item.id]}

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { onMount, untrack } from "svelte";
 import { goto, invalidate } from "$app/navigation";
@@ -257,9 +258,9 @@ $effect(() => {
 </svelte:head>
 <svelte:window bind:scrollY onmessage={receiveOriginalStatus} />
 
-<div class="reading-layout feed-reading-layout"
-  class:original-feed-reader={originalLayout}>
-<div class="reader-chrome" use:mobileReaderToolbar={originalLayout ? frame : undefined}>
+<div
+  class={["reading-layout feed-reading-layout", { "original-feed-reader": originalLayout }]}>
+<div class="reader-chrome" {@attach fromAction(mobileReaderToolbar, () => originalLayout ? frame : undefined)}>
 <nav class="reader-bar" aria-label="Feed reader navigation">
   <a class="reader-back" href={data.back} bind:this={backLink}
     data-sveltekit-reload={!data.reading} aria-keyshortcuts="Escape"
@@ -286,7 +287,7 @@ $effect(() => {
 </div>
 
 {#if originalLayout}
-  <main class="original-page" use:readerSwipe={swipeItem}>
+  <main class="original-page" {@attach fromAction(readerSwipe, () => swipeItem)}>
     <h1 class="visually-hidden">{data.item.title}</h1>
     {#if !frame || loadedFrame !== frame}
       <div class="reader-asset-loading">
@@ -311,7 +312,7 @@ $effect(() => {
     {/if}
   </main>
 {:else}
-<main class="reader" use:readerSwipe={swipeItem}>
+<main class="reader" {@attach fromAction(readerSwipe, () => swipeItem)}>
   <header class="reader-heading">
     <p class="bookmark-meta">
       <span>{data.item.feed_title || new URL(data.item.feed_url).hostname}</span>
@@ -332,11 +333,11 @@ $effect(() => {
     <a class="button primary" href={articleUrl} bind:this={loadArticleLink}
       aria-keyshortcuts={feedLoadArticleKey.toUpperCase()}>Load full article</a>
   {:else if article?.html}
-    {@const notice = publisherLiveNotice(article.archiveRestriction)}
+    {const notice = $derived(publisherLiveNotice(article.archiveRestriction))}
     {#if notice}<PublisherCaptureNotice {notice} originalUrl={data.item.url} />{/if}
     <article class="article-body" lang={article.language}>{@html article.html}</article>
   {:else if failure}
-    {@const restriction = publisherCaptureNotice(failure.publisherRestriction)}
+    {const restriction = $derived(publisherCaptureNotice(failure.publisherRestriction))}
     <div role="status">
       <PublisherCaptureNotice notice={restriction ?? {
         title: "Live article unavailable",
@@ -373,7 +374,7 @@ $effect(() => {
 {/snippet}
 
 {#snippet articleActions()}
-  {@const stateLabel = data.item.read_at ? "Mark unread" : "Mark read"}
+  {const stateLabel = $derived(data.item.read_at ? "Mark unread" : "Mark read")}
 <div class="feed-reader-actions">
       {#if fullArticle}
         <a class="button quiet" href={feedUrl} aria-label="Show feed text" title="Show feed text">
@@ -394,13 +395,13 @@ $effect(() => {
         </a>
       {/if}
       {#if data.item.bookmark_id}
-        {@const savedLabel = data.item.bookmark_trashed_at ? "In Trash" : data.item.bookmark_read_at ? "In Library" : "In Read later"}
+        {const savedLabel = $derived(data.item.bookmark_trashed_at ? "In Trash" : data.item.bookmark_read_at ? "In Library" : "In Read later")}
         <a class="button quiet" href={readerUrl(data.item.bookmark_id, itemUrl(itemId, querySuffix(viewQuery(fullArticle))))} data-sveltekit-reload aria-label={savedLabel} title={savedLabel}>
           <Icon name={data.item.bookmark_trashed_at ? "trash" : data.item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
           <span>{savedLabel}</span>
         </a>
       {:else}
-        <form method="POST" action={`?/save${actionContext}`} use:enhance={({ cancel }) => {
+        <form method="POST" action={`?/save${actionContext}`} {@attach fromAction(enhance, () => ({ cancel }) => {
           if (saving) return cancel();
           saving = true;
           return async ({ update }) => {
@@ -410,7 +411,7 @@ $effect(() => {
               saving = false;
             }
           };
-        }}>
+        })}>
           <input type="hidden" name="item" value={data.item.id}>
           <button class="button quiet" name="destination" value="queue" bind:this={saveForLater}
             disabled={saving} aria-keyshortcuts={feedBookmarkKeys.queue.toUpperCase()} aria-label="Save to Read later" title="Save to Read later">
@@ -423,7 +424,7 @@ $effect(() => {
         </form>
       {/if}
       {#if !data.reading}
-        <form method="POST" action={`?/mark${actionContext}`} use:enhance>
+        <form method="POST" action={`?/mark${actionContext}`} {@attach fromAction(enhance)}>
           <input type="hidden" name="item" value={data.item.id}>
           <button class="button quiet" name="state" value={data.item.read_at ? "unread" : "read"} disabled={!article && openedItem !== itemId} bind:this={stateButton} aria-keyshortcuts="M" aria-label={stateLabel} title={stateLabel}>
             <Icon name={data.item.read_at ? "select" : "check"} size={17} /><span>{stateLabel}</span>

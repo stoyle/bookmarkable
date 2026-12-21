@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import type { PageProps } from "./$types";
@@ -44,7 +45,7 @@ function pageUrl(page: number) {
             </p>
             <p class="body">{contact.message}</p>
             <div class="message-actions">
-              <form method="POST" use:enhance>
+              <form method="POST" {@attach fromAction(enhance)}>
                 <input type="hidden" name="id" value={contact.id}>
                 <button class="button quiet" name="operation" value={contact.read_at ? "unread" : "read"}>
                   {contact.read_at ? "Mark unread" : "Mark read"}
@@ -52,7 +53,7 @@ function pageUrl(page: number) {
               </form>
               <details>
                 <summary class="button quiet">Delete…</summary>
-                <form method="POST" use:enhance>
+                <form method="POST" {@attach fromAction(enhance)}>
                   <input type="hidden" name="id" value={contact.id}>
                   <ConfirmationActions label="Delete message" name="operation" value="delete" />
                 </form>

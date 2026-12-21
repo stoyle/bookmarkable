@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import { libraryUrl } from "#lib/library-url.ts";
@@ -31,7 +32,7 @@ let removing = $state(false);
         </div>
         {#if confirming === item.tag}
           <form method="POST" action="?/remove" class="tag-removal"
-            use:enhance={() => {
+            {@attach fromAction(enhance, () => () => {
               removing = true;
               return async ({result, update}) => {
                 try {
@@ -41,7 +42,7 @@ let removing = $state(false);
                   removing = false;
                 }
               };
-            }}>
+            })}>
             <input type="hidden" name="tag" value={item.tag}>
             <p>Remove this tag from all bookmarks? The bookmarks will stay in your library.</p>
             <ConfirmationActions label="Remove tag" disabled={removing} oncancel={() => confirming = undefined} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import {
   afterNavigate,
@@ -426,7 +427,7 @@ function actionUrl(name: string) {
       </div>
       {#if filters.view === "trash"}
         <p>Items are permanently deleted 24 hours after they’re moved to Trash.</p>
-        <form method="POST" action="?/emptyTrash" use:enhance>
+        <form method="POST" action="?/emptyTrash" {@attach fromAction(enhance)}>
           <button class="button quiet">Empty trash</button>
         </form>
       {/if}
@@ -434,7 +435,7 @@ function actionUrl(name: string) {
 
     <SaveLinkDialog bind:this={saveDialog} action={actionUrl("save")} existingTags={data.tags} />
     <dialog class="app-dialog" bind:this={tagDialog} aria-labelledby="list-tags-heading"
-      use:dismissibleDialog={() => !savingTags} onclose={restoreTagFocus}>
+      {@attach fromAction(dismissibleDialog, () => () => !savingTags)} onclose={restoreTagFocus}>
       <header class="dialog-heading">
         <h2 id="list-tags-heading">Edit tags</h2>
         <button type="button" class="button icon-only" aria-label="Close"
@@ -443,7 +444,7 @@ function actionUrl(name: string) {
       {#if tagTarget}
         <p>{tagTarget.label}</p>
         <form method="POST" action={actionUrl("tags")} class="save-form"
-          use:enhance={({ cancel }) => {
+          {@attach fromAction(enhance, () => ({ cancel }) => {
             if (savingTags) return cancel();
             savingTags = true;
             tagError = "";
@@ -460,7 +461,7 @@ function actionUrl(name: string) {
                 savingTags = false;
               }
             };
-          }}>
+          })}>
           <input type="hidden" name="id" value={tagTarget.id}>
           <label for="list-bookmark-tags">Tags</label>
           <TagInput id="list-bookmark-tags" tags={data.tags} bind:value={tagDraft}
@@ -512,7 +513,7 @@ function actionUrl(name: string) {
       </div>
       <button class="button quiet search-submit">Search</button>
       {#if activeSearch}
-        <details class="save-search" bind:open={saveSearchOpen} use:dismissiblePopup>
+        <details class="save-search" bind:open={saveSearchOpen} {@attach fromAction(dismissiblePopup)}>
           <summary class="button icon-only" aria-label="Save search" title="Save search" bind:this={saveSearchToggle}>
             <Icon name="bookmark-plus" size={18} />
           </summary>
@@ -530,7 +531,7 @@ function actionUrl(name: string) {
             value={searchOptions.sort} onchange={(sort) => changeFilter({ sort })} />
         </div>
       {/if}
-      <details class="search-filters" bind:this={filterPanel} use:dismissiblePopup
+      <details class="search-filters" bind:this={filterPanel} {@attach fromAction(dismissiblePopup)}
         ontoggle={() => { if (!filterPanel.open) tagLookup = ""; }}>
         <summary class="button quiet">Filters{filters.host || filters.tags.length || filters.status ? " •" : ""}</summary>
         <div class="search-filter-options">
@@ -585,13 +586,13 @@ function actionUrl(name: string) {
 
     {#if activeSearch}
       <form id="save-library-search" action={actionUrl("saveSearch")} method="POST"
-        use:enhance={() => async ({ result, update }) => {
+        {@attach fromAction(enhance, () => () => async ({ result, update }) => {
           await update();
           if (result.type === "success") {
             saveSearchOpen = false;
             saveSearchToggle?.focus();
           }
-        }}></form>
+        })}></form>
     {/if}
     {#if data.savedSearches.length}
       <div class="saved-search-bar">
@@ -624,7 +625,7 @@ function actionUrl(name: string) {
     {#if data.bookmarks.length}
       {#if selecting && filters.view !== "trash"}
         <form id="bulk-bookmarks" class="bulk-form" method="POST" action={actionUrl("bulk")}
-          use:enhance={() => {
+          {@attach fromAction(enhance, () => () => {
             applyingBulk = true;
             return async ({ result, update }) => {
               try {
@@ -637,7 +638,7 @@ function actionUrl(name: string) {
                 applyingBulk = false;
               }
             };
-          }}>
+          })}>
           <label class="select-all">
             <input type="checkbox" checked={allSelected} disabled={applyingBulk}
               onchange={(event) => selection = event.currentTarget.checked
@@ -660,11 +661,11 @@ function actionUrl(name: string) {
           </button>
         </form>
       {/if}
-      <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList} use:focusListItem
-        use:listSwipe={swipeEnabled}>
+      <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList} {@attach fromAction(focusListItem)}
+        {@attach fromAction(listSwipe, () => swipeEnabled)}>
         {#each data.bookmarks as bookmark (bookmark.id)}
-          {@const label = bookmarkTitle(bookmark.title, bookmark.url)}
-          <li class:swipe-item={swipeEnabled}>
+          {const label = $derived(bookmarkTitle(bookmark.title, bookmark.url))}
+          <li class={{ "swipe-item": swipeEnabled }}>
             {#if swipeEnabled}
               {#if filters.view === "queue" || bookmark.read_at}
                 <button type="button" class="swipe-action" data-swipe-action="state" disabled={readingAction.pending.has(bookmark.id)}>
@@ -746,7 +747,7 @@ function actionUrl(name: string) {
               <BookmarkStar id={bookmark.id} {label} starred={bookmark.starred}
                 action={actionUrl("star")} beforeSave={() => restoreFocusAfterUnstar(bookmark.id)} />
               <form method="POST" action={actionUrl("state")} aria-busy={readingAction.pending.has(bookmark.id)}
-                use:enhance={readingAction.submit}>
+                {@attach fromAction(enhance, () => readingAction.submit)}>
                 <input type="hidden" name="id" value={bookmark.id}>
                 <input type="hidden" name="state" value={bookmark.read_at ? "unread" : "read"}>
                 <input type="hidden" name="from" value={activeUrl}>

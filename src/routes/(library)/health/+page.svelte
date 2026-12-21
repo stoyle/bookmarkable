@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
@@ -65,13 +66,13 @@ const descriptions = {
   {#if data.view === "gone" && data.counts.gone}
     <details class="bulk-trash">
       <summary class="button quiet">Move all to Trash</summary>
-      <form method="POST" action={actionUrl("trashGone")} use:enhance={submit}>
+      <form method="POST" action={actionUrl("trashGone")} {@attach fromAction(enhance, () => submit)}>
         <p>This moves all {data.counts.gone} gone bookmarks, including any saved copies, to Trash. You can restore them within 24 hours.</p>
         <ConfirmationActions label="Move all to Trash" disabled={submitting} />
       </form>
     </details>
   {:else if data.view === "timeout" && data.counts.timeout}
-    <form class="health-actions" method="POST" action={actionUrl("retryTimeouts")} use:enhance={submit}>
+    <form class="health-actions" method="POST" action={actionUrl("retryTimeouts")} {@attach fromAction(enhance, () => submit)}>
       <button class="button quiet" disabled={submitting}>Retry all timed-out captures</button>
     </form>
   {/if}
@@ -126,7 +127,7 @@ const descriptions = {
 {/snippet}
 
 {#snippet issue(item: (typeof data.issues)[number])}
-  {@const restriction = publisherCaptureNotice(item.error_code)}
+  {const restriction = $derived(publisherCaptureNotice(item.error_code))}
   {#if restriction}
     <PublisherCaptureNotice notice={restriction} />
     {#if item.unavailable && !item.has_copy && allowsLiveArticle(item.error_code)}
@@ -144,8 +145,9 @@ const descriptions = {
 {/snippet}
 
 {#snippet actions(item: { id: string; title: string; url: string; busy: boolean })}
-  {@const title = bookmarkTitle(item.title, item.url)}
-  <form class="health-actions" method="POST" use:enhance={submit}>
+  {const title = $derived(bookmarkTitle(item.title, item.url))}
+  <form class="health-actions" method="POST"
+  {@attach fromAction(enhance, () => submit)}>
     <input type="hidden" name="id" value={item.id}>
     {#if item.busy}
       <small>Capture in progress</small>

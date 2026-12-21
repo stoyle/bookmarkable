@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { onDestroy } from "svelte";
 import { saveInput } from "./bookmark-input.ts";
@@ -107,8 +108,8 @@ async function loadPreview() {
 <dialog class="app-dialog save-link-dialog" bind:this={dialog}
   data-keyboard={keyboard ? "" : undefined}
   aria-labelledby="save-heading"
-  use:fitKeyboard
-  use:dismissibleDialog={() => !saving}
+  {@attach fromAction(fitKeyboard)}
+  {@attach fromAction(dismissibleDialog, () => () => !saving)}
   onclose={resetPreview}>
   <header class="dialog-heading">
     <h2 id="save-heading">Save link</h2>
@@ -118,7 +119,7 @@ async function loadPreview() {
     </button>
   </header>
   <form method="POST" {action} class="save-form"
-    use:enhance={({ formData, cancel }) => {
+    {@attach fromAction(enhance, () => ({ formData, cancel }) => {
       saveError = "";
       const parsed = saveInput.safeParse(Object.fromEntries(formData));
       if (!parsed.success || saving) {
@@ -147,7 +148,7 @@ async function loadPreview() {
           saving = false;
         }
       };
-    }}
+    })}
   >
     <label for="save-url">Article URL</label>
     <div class="input-group">

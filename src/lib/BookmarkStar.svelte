@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import Icon from "./Icon.svelte";
 
@@ -20,7 +21,8 @@ let {
 let saving = $state(false);
 </script>
 
-<form method="POST" {action} use:enhance={({ cancel }) => {
+<form method="POST" {action}
+  {@attach fromAction(enhance, () => ({ cancel }) => {
   if (saving) return cancel();
   saving = true;
   const restoreFocus = beforeSave?.();
@@ -32,7 +34,7 @@ let saving = $state(false);
       saving = false;
     }
   };
-}}>
+})}>
   <input type="hidden" name="id" value={id}>
   <input type="hidden" name="starred" value={String(!starred)}>
   <button type="submit" class="button icon-only" data-bookmark-star

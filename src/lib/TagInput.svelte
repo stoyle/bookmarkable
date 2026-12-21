@@ -107,7 +107,7 @@ function handleKey(event: KeyboardEvent) {
 }
 </script>
 
-<div class="tag-entry" class:inline>
+<div class={["tag-entry", { inline }]}>
   <input {id} name="tags" type="text" maxlength={bookmarkTagsTextLimit} bind:this={input} {value} {placeholder}
     {readonly} {required} autocomplete="off" role="combobox" aria-autocomplete="list"
     aria-expanded={open} aria-controls={open ? listId : undefined}

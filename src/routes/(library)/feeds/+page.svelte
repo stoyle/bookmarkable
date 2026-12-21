@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import FeedUnsubscribe from "#lib/FeedUnsubscribe.svelte";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { onMount, tick } from "svelte";
@@ -290,7 +291,7 @@ function rememberPosition(
           data-sveltekit-preload-data="false"><Icon name="book" size={16} /> Reading view</a>
       {/if}
       <ShortcutHelp actions={shortcuts} feedList />
-      <details class="feed-menu" bind:this={feedMenu} use:dismissiblePopup>
+      <details class="feed-menu" bind:this={feedMenu} {@attach fromAction(dismissiblePopup)}>
         <summary class="button quiet"><Icon name="more" size={16} /> Feed options</summary>
         <div class="feed-menu-panel">
           <button type="button" class="button quiet" aria-expanded={adding} aria-controls="feed-subscribe"
@@ -302,7 +303,7 @@ function rememberPosition(
           {#if !data.hidden}
             <a class="button quiet" href={filtersUrl({ ...filters, status: "all" }, 1, data.feed, data.folder, data.topic, true)}>Hidden items</a>
           {/if}
-          <form method="POST" action={action("unreadBadge")} use:enhance>
+          <form method="POST" action={action("unreadBadge")} {@attach fromAction(enhance)}>
             <button class="button quiet" name="badge" value={data.showUnreadBadge ? "off" : "on"}
               aria-pressed={data.showUnreadBadge}>
               <span>Show unread feed count in navigation</span>
@@ -310,16 +311,16 @@ function rememberPosition(
             </button>
           </form>
           {#if data.matchingUnread}
-            <details class="feed-bulk" bind:this={bulkMenu} use:dismissiblePopup>
+            <details class="feed-bulk" bind:this={bulkMenu} {@attach fromAction(dismissiblePopup)}>
               <summary class="button quiet">Mark all read</summary>
               <form class="feed-confirmation" method="POST" action={action("markAll")}
-                use:enhance={() => async ({ result, update }) => {
+                {@attach fromAction(enhance, () => () => async ({ result, update }) => {
                   await update();
                   if (result.type === "success" || result.type === "redirect") {
                     if (bulkMenu) bulkMenu.open = false;
                     closeFeedOptions();
                   }
-                }}>
+                })}>
                 <p>Mark {data.matchingUnread} unread {data.matchingUnread === 1 ? "item" : "items"}{data.date === "today" ? " from today" : data.date === "earlier" ? " from before today" : ""}
                   {source ? ` in ${sources.get(source.id)}` : folderName ? ` in ${folderName}` : " across all feeds"}{data.topic ? ` under ${data.topic}` : ""} as read?</p>
                 <ConfirmationActions label="Mark all read" destructive={false} />
@@ -374,14 +375,14 @@ function rememberPosition(
       </div>
       <ReaderAssetsPicker action={action("readerAssets")} mode={data.assetMode} filtering={data.trackerFiltering} />
       <nav aria-label="Feed filters" class="feed-filters">
-        <a class="button quiet" class:active={data.status !== "all"}
+        <a class={["button quiet", { active: data.status !== "all" }]}
           href={filtersUrl({ ...filters, status: nextStatus }, 1)}
           aria-label={`Reading status: ${statusLabels[data.status]}, ${data.matchingCount} ${data.matchingCount === 1 ? "item" : "items"}. Change to ${statusLabels[nextStatus]}`}
           title={`Change to ${statusLabels[nextStatus]}`}>
           <span>{statusLabels[data.status]}</span><span class="unread-badge" aria-hidden="true">{data.matchingCount}</span>
           <Icon name="compare" size={14} />
         </a>
-        <a class="button quiet" class:active={data.date !== "any"}
+        <a class={["button quiet", { active: data.date !== "any" }]}
           href={filtersUrl({ ...filters, date: nextDate }, 1)}
           aria-label={`Date: ${dateLabels[data.date]}. Change to ${dateLabels[nextDate]}`}
           title={`Change to ${dateLabels[nextDate]}`}>
@@ -415,7 +416,7 @@ function rememberPosition(
             {/if}
           </p>
           {#if !source?.refresh_error}
-            <form method="POST" action={action("refresh")} use:enhance={refreshForm}>
+            <form method="POST" action={action("refresh")} {@attach fromAction(enhance, () => refreshForm)}>
               <button class="button quiet" disabled={checking}>{source ? "Refresh feed" : "Check feeds"}</button>
             </form>
           {/if}
@@ -430,7 +431,7 @@ function rememberPosition(
                     <small>Last successful check <time datetime={feed.refreshed_at.toISOString()}>{feedRefresh.formatDate(feed.refreshed_at)}</time></small>
                   {/if}
                 </div>
-                <form method="POST" action={action("refresh")} use:enhance={refreshForm}>
+                <form method="POST" action={action("refresh")} {@attach fromAction(enhance, () => refreshForm)}>
                   <button class="button quiet" name="feed" value={feed.id}
                     aria-label={`Retry ${sources.get(feed.id)}`} disabled={checking}>Retry</button>
                 </form>
@@ -443,11 +444,11 @@ function rememberPosition(
     {/if}
 
     {#if data.items.length}
-      <ul class="feed-items" aria-label="Feed items" bind:this={items} use:focusListItem use:listSwipe={true}>
+      <ul class="feed-items" aria-label="Feed items" bind:this={items} {@attach fromAction(focusListItem)} {@attach fromAction(listSwipe, () => true)}>
         {#each data.items as item (item.id)}
-          {@const thumbnail = item.thumbnail_key && data.assetMode !== "private"
-            ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}` : undefined}
-          <li class:feed-unread={!item.read_at} class:swipe-item={!item.read_at} data-swipe-immediate>
+          {const thumbnail = $derived(item.thumbnail_key && data.assetMode !== "private"
+            ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}` : undefined)}
+          <li class={{ "feed-unread": !item.read_at, "swipe-item": !item.read_at }} data-swipe-immediate>
             {#if !item.read_at}
               <span class="swipe-action" data-swipe-action="state" aria-hidden="true">
                 <Icon name="check" size={23} />Mark read
@@ -491,12 +492,12 @@ function rememberPosition(
                   </a>
                 {/if}
                 {#if item.bookmark_id}
-                  {@const savedLabel = item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later"}
+                  {const savedLabel = $derived(item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later")}
                   <a class="button icon-only" href={readerUrl(item.bookmark_id, filtersUrl(filters, data.page))} data-item-id={item.id} onclick={rememberPosition} aria-label={`${savedLabel}: ${item.title}`} title={savedLabel}>
                     <Icon name={item.bookmark_trashed_at ? "trash" : item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
                   </a>
                 {:else}
-                  <form method="POST" action={action("save")} use:enhance={itemAction.submit}>
+                  <form method="POST" action={action("save")} {@attach fromAction(enhance, () => itemAction.submit)}>
                     <input type="hidden" name="item" value={item.id}>
                     <button class="button icon-only" name="destination" value="queue" aria-label={`Save to Read later: ${item.title}`} title="Save to Read later"
                       disabled={itemAction.pending.has(item.id)}>
@@ -508,7 +509,7 @@ function rememberPosition(
                     </button>
                   </form>
                 {/if}
-                <form method="POST" action={action("mark")} use:enhance={itemAction.submit}>
+                <form method="POST" action={action("mark")} {@attach fromAction(enhance, () => itemAction.submit)}>
                   <input type="hidden" name="item" value={item.id}>
                   <button class="button icon-only" data-swipe-state={!item.read_at ? "" : undefined} name="state" value={item.read_at ? "unread" : "read"}
                     disabled={itemAction.pending.has(item.id)}
@@ -517,13 +518,13 @@ function rememberPosition(
                   </button>
                 </form>
                 {#if data.hidden}
-                  <form method="POST" action={action("visibility")} use:enhance={itemAction.submit}>
+                  <form method="POST" action={action("visibility")} {@attach fromAction(enhance, () => itemAction.submit)}>
                     <input type="hidden" name="item" value={item.id}>
                     <button class="button quiet" name="visible" value="yes"
                       aria-label={`Show this item: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Show this item</button>
                   </form>
                 {:else if item.keep_visible}
-                  <form method="POST" action={action("visibility")} use:enhance={itemAction.submit}>
+                  <form method="POST" action={action("visibility")} {@attach fromAction(enhance, () => itemAction.submit)}>
                     <input type="hidden" name="item" value={item.id}>
                     <button class="button quiet" name="visible" value="rules"
                       aria-label={`Apply hide rules again: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Apply hide rules again</button>

@@ -1,4 +1,5 @@
 <script lang="ts" generics="Value extends string">
+import { fromAction } from "svelte/attachments";
 import Icon from "./Icon.svelte";
 import { type Choice, searchChoices } from "./choice-picker.ts";
 import { focusAdjacent } from "./shortcuts.ts";
@@ -129,8 +130,8 @@ function handleKey(event: KeyboardEvent) {
 }
 </script>
 
-<details class="choice-picker" class:inline bind:this={picker}
-  use:dismissiblePopup
+<details class={["choice-picker", { inline }]} bind:this={picker}
+  {@attach fromAction(dismissiblePopup)}
   ontoggle={() => {
     if (!picker.open) search("");
     else if (!hrefFor) searchField?.focus();

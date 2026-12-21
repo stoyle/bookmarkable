@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { onDestroy } from "svelte";
 import Icon from "./Icon.svelte";
 import { dismissibleDialog } from "./popup-dismissal.ts";
@@ -47,18 +48,18 @@ onDestroy(restoreTheme);
 
 <button
   type="button"
-  class="button quiet theme-toggle"
-  class:theme-compact={compact}
+  class={["button quiet theme-toggle", { "theme-compact": compact }]}
   title="Choose theme"
   aria-haspopup="dialog"
   onclick={open}
 >
   <Icon name="palette" size={17} />
-  <span class:visually-hidden={compact}>Choose theme</span>
+  <span class={{ "visually-hidden": compact }}>Choose theme</span>
 </button>
 
 <dialog class="app-dialog theme-dialog" aria-labelledby="theme-heading"
-  bind:this={dialog} use:dismissibleDialog onclose={restoreTheme}>
+  bind:this={dialog} {@attach fromAction(dismissibleDialog)}
+  onclose={restoreTheme}>
   <header class="dialog-heading">
     <h2 id="theme-heading">Choose a theme</h2>
     <button class="button icon-only" type="button"

@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { dismissiblePopup } from "./popup-dismissal.ts";
 import ConfirmationActions from "./ConfirmationActions.svelte";
@@ -7,13 +8,13 @@ let { id, title, action }: { id: string; title: string; action: string } =
   $props();
 </script>
 
-<details class="remove-feed" use:dismissiblePopup
+<details class="remove-feed" {@attach fromAction(dismissiblePopup)}
   ontoggle={({ currentTarget }) => {
   if (currentTarget.open) currentTarget.querySelector("button")?.focus();
 }}>
   <summary class="button quiet"
     aria-label={`Unsubscribe from ${title}`}>Unsubscribe</summary>
-  <form method="POST" {action} use:enhance>
+  <form method="POST" {action} {@attach fromAction(enhance)}>
     <input type="hidden" name="feed" value={id}>
     <p>Unsubscribing removes this feed and its items from Feeds. Saved bookmarks stay in your library.</p>
     <ConfirmationActions label="Confirm unsubscribe" />

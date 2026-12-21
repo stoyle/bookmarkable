@@ -1,4 +1,5 @@
 <script lang="ts">
+import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import AccountUsageSummary from "#lib/AccountUsageSummary.svelte";
@@ -37,7 +38,7 @@ async function copyInvitation(link: string) {
   {#if !data.recent}
     <p><a href="/login?next=%2Fadmin">Sign in again to manage invitations, accounts, and sessions</a>.</p>
   {:else if data.ready}
-    <form class="save-form" method="POST" action="?/invite" use:enhance>
+    <form class="save-form" method="POST" action="?/invite" {@attach fromAction(enhance)}>
       <label for="invite-label">Invite label</label>
       <input id="invite-label" name="label" required maxlength="80" placeholder="Who is this for?">
       <button class="button primary">Create invite link</button>
@@ -63,7 +64,7 @@ async function copyInvitation(link: string) {
           <li>
             <span>{invite.label} · {invite.used_at ? "Used" : invite.revoked_at ? "Revoked" : invite.expires_at <= data.now ? "Expired" : "Pending"}</span>
             {#if data.recent && !invite.used_at && !invite.revoked_at && invite.expires_at > data.now}
-              <form method="POST" action="?/revoke" use:enhance>
+              <form method="POST" action="?/revoke" {@attach fromAction(enhance)}>
                 <button class="button quiet" name="key" value={invite.token_hash}>Revoke</button>
               </form>
             {/if}
@@ -78,7 +79,7 @@ async function copyInvitation(link: string) {
     {#if data.recent && data.canRevokeSessions}
       <details>
         <summary class="button quiet">Sign out everyone</summary>
-        <form class="save-form" method="POST" action="?/revokeSessions" use:enhance>
+        <form class="save-form" method="POST" action="?/revokeSessions" {@attach fromAction(enhance)}>
           <input type="hidden" name="account" value="all">
           <label class="confirm-sign-out">
             <input type="checkbox" name="confirm" value="yes" required>
@@ -103,14 +104,14 @@ async function copyInvitation(link: string) {
           {#if data.recent && (data.canRevokeSessions || account.role === "member")}
             <div class="member-actions">
               {#if data.canRevokeSessions}
-                <form method="POST" action="?/revokeSessions" use:enhance>
+                <form method="POST" action="?/revokeSessions" {@attach fromAction(enhance)}>
                   <button class="button quiet" name="account" value={account.id}>
                     {account.role === "admin" ? `Sign out all sessions for ${account.name}` : "Sign out all sessions"}
                   </button>
                 </form>
               {/if}
               {#if account.role === "member"}
-                <form method="POST" action="?/access" use:enhance>
+                <form method="POST" action="?/access" {@attach fromAction(enhance)}>
                   <input type="hidden" name="id" value={account.id}>
                   <button class="button quiet" name="access" value={account.disabled_at ? "enable" : "disable"}>
                     {account.disabled_at ? "Restore access" : "Suspend account"}
@@ -118,14 +119,14 @@ async function copyInvitation(link: string) {
                   {#if account.deletion_scheduled_at}<small>Restoring access cancels deletion.</small>{/if}
                 </form>
                 {#if account.deletion_scheduled_at}
-                  <form method="POST" action="?/deletionSchedule" use:enhance>
+                  <form method="POST" action="?/deletionSchedule" {@attach fromAction(enhance)}>
                     <input type="hidden" name="id" value={account.id}>
                     <button class="button quiet" name="operation" value="cancel">Cancel deletion</button>
                   </form>
                 {:else if account.disabled_at}
                   <details>
                     <summary class="button quiet">Schedule deletion</summary>
-                    <form class="save-form" method="POST" action="?/deletionSchedule" use:enhance>
+                    <form class="save-form" method="POST" action="?/deletionSchedule" {@attach fromAction(enhance)}>
                       <input type="hidden" name="id" value={account.id}>
                       <label for={`deletion-${account.id}`}>Deletion date (UTC)</label>
                       <input id={`deletion-${account.id}`} type="date" name="date" min={earliestDeletion} required>

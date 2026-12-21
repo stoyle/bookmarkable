@@ -26,11 +26,11 @@ const nextLabel = $derived(
 </script>
 
 {#if previous || next || position}
-  <nav class="reader-neighbors" class:reader-neighbors-mobile={mobile}
-  class:with-list-position={position}
+  <nav
+  class={["reader-neighbors", { "reader-neighbors-mobile": mobile, "with-list-position": position }]}
   aria-label={feed ? "Browse feed items" : "Browse articles"}>
     {#if previous}
-      <a class="button reader-neighbor-previous" class:icon-only={!mobile} class:quiet={mobile} href={previous}
+      <a class={["button reader-neighbor-previous", { "icon-only": !mobile, quiet: mobile }]} href={previous}
         aria-label={previousLabel} title={previousLabel} aria-keyshortcuts="P ArrowLeft"
         data-sveltekit-preload-data="tap">
         <span class="reader-chevron previous" aria-hidden="true"></span>
@@ -44,7 +44,7 @@ const nextLabel = $derived(
       </span>
     {/if}
     {#if next}
-      <a class="button reader-neighbor-next" class:icon-only={!mobile} class:quiet={mobile} href={next}
+      <a class={["button reader-neighbor-next", { "icon-only": !mobile, quiet: mobile }]} href={next}
         aria-label={nextLabel} title={nextLabel} aria-keyshortcuts="N ArrowRight"
         data-sveltekit-preload-data="tap">
         {#if mobile}<span>{feed && nextUnread ? "Next unread" : "Next"}</span>{/if}
