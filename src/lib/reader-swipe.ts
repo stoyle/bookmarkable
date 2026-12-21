@@ -20,42 +20,6 @@ export function readerSwipe(
   const view = document.defaultView!;
   // Leave Safari's native history gesture available at either screen edge.
   const edge = 20;
-  const maxDrag = 16;
-  let preview: Animation | undefined;
-  let fallback: number | undefined;
-
-  function clearPreview() {
-    view.clearTimeout(fallback);
-    preview?.cancel();
-    preview = undefined;
-  }
-
-  function drag(dx: number) {
-    if (!swipe?.direction || !node.animate) return;
-    const sign = swipe.direction === "next" ? -1 : 1;
-    if (!preview) {
-      if (!view.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
-        return;
-      }
-      // A paused animation lets the finger drive the position without
-      // overwriting styles in the publisher's document.
-      preview = node.animate(
-        [{ translate: "0px" }, { translate: `${sign * maxDrag}px` }],
-        { duration: 160, fill: "both" },
-      );
-      preview.pause();
-    }
-    const distance = Math.max(0, sign * dx);
-    preview.currentTime = 160 * Math.min(distance / (maxDrag * 6), 1);
-  }
-
-  function returnToRest() {
-    if (!preview) return;
-    if (!preview.currentTime) return clearPreview();
-    preview.onfinish = clearPreview;
-    preview.reverse();
-  }
-
   let swipe: Swipe | undefined;
 
   function scrolled(start: Swipe) {
@@ -87,7 +51,6 @@ export function readerSwipe(
   }
 
   function start(event: TouchEvent) {
-    clearPreview();
     swipe = undefined;
     const touch = event.touches[0];
     if (
@@ -130,21 +93,11 @@ export function readerSwipe(
     // Claim a horizontal gesture during the drag, before native scrolling can
     // take over. Wait for release to decide whether to change articles.
     if (event.cancelable) event.preventDefault();
-    drag(dx);
   }
 
   function end(event: TouchEvent) {
     const start = swipe;
     swipe = undefined;
-    if (commit(event, start)) {
-      event.preventDefault();
-      // Hold the outgoing article until navigation replaces it. Recover if
-      // the frame message is ignored or navigation fails.
-      if (preview) fallback = view.setTimeout(returnToRest, 900);
-    } else returnToRest();
-  }
-
-  function commit(event: TouchEvent, start: Swipe | undefined) {
     // Residual scrolling from an earlier gesture can continue after a new
     // horizontal drag has been claimed.
     if (
@@ -164,15 +117,13 @@ export function readerSwipe(
       Math.abs(dx) < 1.3 * Math.abs(dy) ||
       (start.direction && start.direction !== direction)
     ) return;
-    return navigate(direction);
+    if (navigate(direction)) event.preventDefault();
   }
 
   function cancel() {
-    returnToRest();
     swipe = undefined;
   }
 
-  document.addEventListener("bookmarkable-reader-arrived", clearPreview);
   node.addEventListener("touchstart", start, { passive: true });
   node.addEventListener("touchmove", move, { passive: false });
   node.addEventListener("touchend", end, { passive: false });
@@ -183,8 +134,6 @@ export function readerSwipe(
       cancel();
     },
     destroy() {
-      clearPreview();
-      document.removeEventListener("bookmarkable-reader-arrived", clearPreview);
       node.removeEventListener("touchstart", start);
       node.removeEventListener("touchmove", move);
       node.removeEventListener("touchend", end);
