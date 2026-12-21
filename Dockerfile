@@ -1,12 +1,12 @@
 # Keep tool versions in sync with mise.toml.
-FROM node:26.14.0-trixie-slim AS node
+FROM node:26.15.1-trixie-slim AS node
 FROM ghcr.io/amacneil/dbmate:2.38.1 AS dbmate
 
 FROM node AS dependencies
 WORKDIR /app
 # Install the native binary directly so pnpm's wrapper needs no install hooks.
 RUN pnpm_package="@pnpm/exe.linux-$(node -p process.arch)" \
-    && npm install --global --ignore-scripts "${pnpm_package}@12.29.0" \
+    && npm install --global --ignore-scripts "${pnpm_package}@12.30.1" \
     && ln -s "$(npm root -g)/${pnpm_package}/pnpm" /usr/local/bin/pnpm \
     && pnpm --version
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
