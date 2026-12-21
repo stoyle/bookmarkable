@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
 import { parse } from "svelte/compiler";
-import ts from "typescript";
+import { stripTypeScriptTypes } from "node:module";
 
 test("background feed checks keep their indicator across batches and check newly followed feeds", async () => {
   const source = await readFile(
@@ -48,9 +48,8 @@ test("background feed checks keep their indicator across batches and check newly
       },
     },
   };
-  const { outputText } = ts.transpileModule(
+  const outputText = stripTypeScriptTypes(
     source.slice(effect.start, effect.end),
-    { compilerOptions: { target: ts.ScriptTarget.ESNext } },
   );
   runInNewContext(outputText, context);
 
