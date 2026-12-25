@@ -7,7 +7,7 @@ import type {
   ArticleWork,
 } from "./article-worker.ts";
 import { PdfArticleError } from "./pdf-article.ts";
-import { PublicDownloadError } from "./public-url.ts";
+import { maxArticleBytes, PublicDownloadError } from "./public-url.ts";
 
 type Parsed = ArticleResults[keyof ArticleResults];
 type Job = {
@@ -25,6 +25,19 @@ const resourceLimits = {
 };
 const foreground: Job[] = [];
 const background: Job[] = [];
+const maxQueuedBytes = 32 * 1024 * 1024;
+const maxQueuedJobs = 24;
+
+function hasQueueSpace(request: ArticleWork, lowPriority: boolean) {
+  // Leave room for one full-size reader request during a feed refresh or import.
+  const limit = lowPriority ? maxQueuedJobs - 1 : maxQueuedJobs;
+  if (foreground.length + background.length >= limit) return false;
+  let bytes = request.page.source.byteLength;
+  for (const job of foreground) bytes += job.request.page.source.byteLength;
+  for (const job of background) bytes += job.request.page.source.byteLength;
+  return bytes <= maxQueuedBytes - (lowPriority ? maxArticleBytes : 0);
+}
+
 let working = false;
 let worker: Worker | undefined;
 
@@ -41,7 +54,7 @@ export async function parseArticle(
   const timeout = AbortSignal.timeout(12_000);
   const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
   deadline.throwIfAborted();
-  if (foreground.length + background.length >= 24) {
+  if (!hasQueueSpace(request, lowPriority)) {
     throw new PublicDownloadError("reader_busy", "The reader is busy.");
   }
   const queue = lowPriority ? background : foreground;

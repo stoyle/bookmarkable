@@ -39,9 +39,13 @@ export async function saveReadingProgress(
   extent: number | null = null,
   observedAt: number | null = null,
 ) {
+  // Explicit observations are ordered on the browser/application timeline.
+  // A separate database clock can lag behind a later, untimestamped save.
+  const timestamp = observedAt ??
+    Math.round((performance.timeOrigin + performance.now()) * 1000);
   await libraryQuery(
     `INSERT INTO reading_progress (bookmark_id, version, offset_px, layout, extent_px, observed_at)
-     SELECT b.id, $2, $3, $4, $5, coalesce($7, (extract(epoch FROM now()) * 1000000)::bigint)
+     SELECT b.id, $2, $3, $4, $5, $7
      FROM bookmarks AS b LEFT JOIN bookmark_versions AS v
        ON v.bookmark_id = b.id AND v.version = $2
      WHERE b.id = $1 AND b.read_at IS NULL AND b.trashed_at IS NULL
@@ -53,6 +57,6 @@ export async function saveReadingProgress(
        SET offset_px = excluded.offset_px, extent_px = excluded.extent_px, updated_at = now(),
            observed_at = excluded.observed_at
        WHERE reading_progress.observed_at IS NULL OR reading_progress.observed_at < excluded.observed_at`,
-    [id, version, offset, layout, extent, liveProgressVersion, observedAt],
+    [id, version, offset, layout, extent, liveProgressVersion, timestamp],
   );
 }

@@ -88,7 +88,23 @@ function feedItemScopeParams(
   ];
 }
 
-export async function listFeedSubscriptions(
+const subscriptionFields =
+  `f.id, f.title, f.url, f.folder_id, f.description, f.website_url,
+  md5(f.icon_url) AS icon_key, f.refreshed_at, f.last_checked_at, f.refresh_error`;
+
+type SubscriptionCounts = Subscription & {
+  topic_items: number;
+  topic_unread: number;
+};
+
+async function hasActiveHideRules() {
+  const { rowCount } = await libraryQuery(
+    `WITH ${activeFeedHideRules} SELECT 1 FROM active_hide_rules LIMIT 1`,
+  );
+  return Boolean(rowCount);
+}
+
+export function listFeedSubscriptions(
   { day, hidden = false, feed = null, topic = null }: {
     day?: FeedDateRange;
     hidden?: boolean;
@@ -96,25 +112,35 @@ export async function listFeedSubscriptions(
     topic?: string | null;
   } = {},
 ) {
-  const { rows } = await libraryQuery<
-    Subscription & { topic_items: number; topic_unread: number }
-  >(
-    `WITH ${activeFeedHideRules}
-       SELECT f.id, f.title, f.url, f.folder_id, f.description, f.website_url, md5(f.icon_url) AS icon_key,
-         f.refreshed_at, f.last_checked_at, f.refresh_error,
+  return withLibraryRead(async () => {
+    // The unfiltered inbox can count from the feed and unread indexes. The
+    // rule check and counts must use the same snapshot.
+    if (!day && !topic && !hidden && !await hasActiveHideRules()) {
+      return (await libraryQuery<SubscriptionCounts>(
+        `SELECT ${subscriptionFields},
+            (SELECT count(*)::int FROM feed_items WHERE feed_id = f.id) AS items,
+            (SELECT count(*)::int FROM feed_items WHERE feed_id = f.id AND read_at IS NULL) AS unread,
+            0 AS topic_items, 0 AS topic_unread
+           FROM feed_subscriptions f ORDER BY lower(f.title), f.id`,
+      )).rows;
+    }
+    const { rows } = await libraryQuery<SubscriptionCounts>(
+      `WITH ${activeFeedHideRules}
+       SELECT ${subscriptionFields},
          count(i.id)::int AS items,
          count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread,
          count(i.id) FILTER (WHERE f.id = $4 AND $5 = ANY(i.topics))::int AS topic_items,
          count(i.id) FILTER (WHERE f.id = $4 AND $5 = ANY(i.topics) AND i.read_at IS NULL)::int AS topic_unread
        FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id AND ${
-      feedItemHidden("i", "f")
-    } = $3::boolean
+        feedItemHidden("i", "f")
+      } = $3::boolean
          AND ($1::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $1)
          AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $2)
        GROUP BY f.id ORDER BY lower(f.title), f.id`,
-    [day?.start ?? null, day?.end ?? null, hidden, feed, topic],
-  );
-  return rows;
+      [day?.start ?? null, day?.end ?? null, hidden, feed, topic],
+    );
+    return rows;
+  });
 }
 
 export async function listFeedEntries(
@@ -181,6 +207,9 @@ export function feedInbox(
   hidden = false,
 ) {
   return withLibraryRead(async () => {
+    // Rule predicates can push even a small, indexed inbox past PostgreSQL's
+    // JIT threshold. Compilation then costs more than the page query itself.
+    await libraryQuery("SET LOCAL jit = off");
     const subscriptions = await listFeedSubscriptions({
       day,
       hidden,
@@ -191,22 +220,25 @@ export function feedInbox(
     const { rows } = await libraryQuery<
       Item & { thumbnail_key: string | null }
     >(
-      `WITH ${activeFeedHideRules}
+      `WITH ${activeFeedHideRules}, page AS MATERIALIZED (
+         SELECT i.id, coalesce(i.published_at, i.discovered_at) AS displayed_at
+         FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
+         WHERE ${feedItemScope} AND ${feedItemHidden("i", "f")} = $9::boolean
+           AND ($6::text = 'all' OR (i.read_at IS NULL) = ($6 = 'unread'))
+         ORDER BY displayed_at DESC, i.id DESC LIMIT $7 OFFSET $8
+       )
        SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count, i.byline,
          i.summary, i.read_at, md5(i.thumbnail_url) AS thumbnail_key, i.keep_visible,
          CASE WHEN $9::boolean THEN ARRAY(SELECT DISTINCT name FROM (${
         matchingFeedHideRules("i", "f")
       }) matches ORDER BY name)
            ELSE ARRAY[]::text[] END AS hidden_by,
-         coalesce(i.published_at, i.discovered_at) AS displayed_at,
-         b.id AS bookmark_id, b.read_at AS bookmark_read_at,
+         p.displayed_at, b.id AS bookmark_id, b.read_at AS bookmark_read_at,
          b.trashed_at AS bookmark_trashed_at
-       FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
+       FROM page p JOIN feed_items i ON i.id = p.id JOIN feed_subscriptions f ON f.id = i.feed_id
        LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
          AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
-       WHERE ${feedItemScope} AND ${feedItemHidden("i", "f")} = $9::boolean
-         AND ($6::text = 'all' OR (i.read_at IS NULL) = ($6 = 'unread'))
-       ORDER BY displayed_at DESC, i.id DESC LIMIT $7 OFFSET $8`,
+       ORDER BY p.displayed_at DESC, p.id DESC`,
       [...scope, status, pageSize + 1, (page - 1) * pageSize, hidden],
     );
     const countForStatus = (all: number, unread: number) =>
@@ -426,21 +458,30 @@ export async function markFeedItems(ids: string[], read: boolean) {
   )).rows;
 }
 
-export async function feedUnreadCount(
+export function feedUnreadCount(
   feed: string | null = null,
   day?: FeedDateRange,
   folder: string | null = null,
   topic: string | null = null,
 ) {
-  const { rows } = await libraryQuery<{ count: number }>(
-    `WITH ${activeFeedHideRules}
+  return withLibraryRead(async () => {
+    if (!feed && !day && !folder && !topic && !await hasActiveHideRules()) {
+      const { rows } = await libraryQuery<{ count: number }>(
+        `SELECT count(*)::int AS count FROM feed_subscriptions f
+         JOIN feed_items i ON i.feed_id = f.id WHERE i.read_at IS NULL`,
+      );
+      return rows[0].count;
+    }
+    const { rows } = await libraryQuery<{ count: number }>(
+      `WITH ${activeFeedHideRules}
      SELECT count(*)::int AS count FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
      WHERE i.read_at IS NULL AND ${feedItemScope} AND NOT ${
-      feedItemHidden("i", "f")
-    }`,
-    feedItemScopeParams(feed, day, folder, topic),
-  );
-  return rows[0].count;
+        feedItemHidden("i", "f")
+      }`,
+      feedItemScopeParams(feed, day, folder, topic),
+    );
+    return rows[0].count;
+  });
 }
 
 export async function markAllFeedItemsRead(
@@ -577,15 +618,16 @@ async function refreshFeed(
       : error instanceof PublicDownloadError
       ? error.code
       : "download_failed";
-    counts.failureReasons.set(
-      reason,
-      (counts.failureReasons.get(reason) ?? 0) + 1,
-    );
-    await libraryQuery(
+    const { rowCount } = await libraryQuery(
       `UPDATE feed_subscriptions SET refresh_error = $3, last_checked_at = now(),
          next_refresh_at = now() + interval '15 minutes'
        WHERE id = $1 AND next_refresh_at = $2::timestamptz`,
       [feed.id, feed.lease, message],
+    );
+    if (!rowCount) return false;
+    counts.failureReasons.set(
+      reason,
+      (counts.failureReasons.get(reason) ?? 0) + 1,
     );
     return "failed" as const;
   }
@@ -604,9 +646,11 @@ async function refreshFeed(
     thumbnail_url: entry.thumbnailUrl,
     published_at: entry.publishedAt,
   })) ?? [];
-  // Keep expired keys while the latest parsed feed still contains them.
-  await libraryQuery(
-    `WITH incoming AS (
+  // Keep the subscription lock through retention. A superseded download
+  // must neither prune a newer refresh nor report it as its own success.
+  return withLibraryWrite(async (client) => {
+    const { rowCount } = await client.query(
+      `WITH incoming AS (
        SELECT i.*, decode(i.item_key, 'hex') AS key_digest
        FROM jsonb_to_recordset($7::jsonb) AS i (
          item_key text, url text, url_digest text, discussion_url text, discussion_count integer,
@@ -624,7 +668,7 @@ async function refreshFeed(
          effective_url = $4, etag = $5, last_modified = $6, refreshed_at = now(), last_checked_at = now(),
          next_refresh_at = now() + interval '15 minutes', refresh_error = NULL
        WHERE id = $1 AND next_refresh_at = $2::timestamptz RETURNING id, expired_item_keys
-     )
+     ), upserted AS (
      INSERT INTO feed_items (feed_id, item_key, url, url_digest, discussion_url, discussion_count,
        byline, topics, title, summary, reader_text, thumbnail_url, published_at)
      SELECT f.id, i.key_digest, i.url, decode(i.url_digest, 'hex'),
@@ -642,33 +686,36 @@ async function refreshFeed(
          feed_items.reader_text, feed_items.thumbnail_url, feed_items.published_at)
        IS DISTINCT FROM (excluded.url, excluded.discussion_url, excluded.discussion_count,
          excluded.byline, excluded.topics, excluded.title, excluded.summary,
-         excluded.reader_text, excluded.thumbnail_url, excluded.published_at)`,
-    [
-      feed.id,
-      feed.lease,
-      parsed?.title ?? null,
-      response.url,
-      response.headers.etag?.slice(0, 1024) ??
-        (response.notModified ? feed.etag : null),
-      response.headers["last-modified"]?.slice(0, 128) ??
-        (response.notModified ? feed.last_modified : null),
-      JSON.stringify(entries),
-      Boolean(parsed),
-      parsed?.description ?? null,
-      parsed?.websiteUrl ?? null,
-      parsed?.iconUrl ?? null,
-    ],
-  );
-  if (entries.length) {
-    await libraryQuery(
-      `DELETE FROM feed_items WHERE id IN (
+         excluded.reader_text, excluded.thumbnail_url, excluded.published_at)
+     ) SELECT id FROM refreshed`,
+      [
+        feed.id,
+        feed.lease,
+        parsed?.title ?? null,
+        response.url,
+        response.headers.etag?.slice(0, 1024) ??
+          (response.notModified ? feed.etag : null),
+        response.headers["last-modified"]?.slice(0, 128) ??
+          (response.notModified ? feed.last_modified : null),
+        JSON.stringify(entries),
+        Boolean(parsed),
+        parsed?.description ?? null,
+        parsed?.websiteUrl ?? null,
+        parsed?.iconUrl ?? null,
+      ],
+    );
+    if (!rowCount) return false;
+    if (entries.length) {
+      await client.query(
+        `DELETE FROM feed_items WHERE id IN (
          SELECT id FROM feed_items WHERE feed_id = $1
          ORDER BY coalesce(published_at, discovered_at) DESC, id DESC OFFSET 500
        )`,
-      [feed.id],
-    );
-  }
-  return "checked" as const;
+        [feed.id],
+      );
+    }
+    return "checked" as const;
+  });
 }
 
 export async function refreshDueFeeds(
@@ -699,7 +746,7 @@ export async function refreshDueFeeds(
           counts,
           manual || Boolean(scope.feed),
         );
-        if (!result) break;
+        if (!result) continue;
         counts.checked++;
         if (result === "failed") counts.failed++;
       }

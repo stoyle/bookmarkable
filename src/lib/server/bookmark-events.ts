@@ -3,7 +3,7 @@ import pg from "pg";
 
 type Subscriber = (revision: string) => void;
 
-const subscribers = new Map<Subscriber, string>();
+const subscribers = new Map<string, Set<Subscriber>>();
 const revisions = new Map<string, string>();
 const eventSource = crypto.randomUUID();
 let nextRevision = 0;
@@ -22,13 +22,12 @@ function revisionFor(owner: string) {
   return revision;
 }
 
-function broadcast(owner?: string) {
-  if (owner !== undefined) revisions.delete(owner);
-  for (const [subscriber, userId] of subscribers) {
-    if (owner === undefined || owner === userId) {
-      subscriber(revisionFor(userId));
-    }
-  }
+function broadcast(owner: string) {
+  revisions.delete(owner);
+  const group = subscribers.get(owner);
+  if (!group) return;
+  const revision = revisionFor(owner);
+  for (const subscriber of group) subscriber(revision);
 }
 
 function closeListener() {
@@ -66,18 +65,21 @@ function listen() {
     .then(() => {
       if (listener !== client) return;
       ready = true;
-      broadcast();
+      for (const owner of subscribers.keys()) broadcast(owner);
     }, disconnected);
 }
 
 export function subscribeToBookmarks(userId: string, subscriber: Subscriber) {
   clearTimeout(idle);
-  subscribers.set(subscriber, userId);
+  const group = subscribers.get(userId) ?? new Set<Subscriber>();
+  group.add(subscriber);
+  subscribers.set(userId, group);
   if (ready) subscriber(revisionFor(userId));
   else listen();
 
   return () => {
-    subscribers.delete(subscriber);
+    if (!group.delete(subscriber) || group.size) return;
+    subscribers.delete(userId);
     if (subscribers.size !== 0) return;
     clearTimeout(retry);
     // Keep LISTEN active while the browser renews its authenticated stream.

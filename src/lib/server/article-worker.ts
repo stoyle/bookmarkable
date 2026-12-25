@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer";
+import { discoverFeedLinks, parseFeed } from "./feed-format.ts";
 import { parentPort } from "node:worker_threads";
 import {
   extractArticle,
@@ -14,12 +16,16 @@ export const articleWorkerUrl = import.meta.url;
 type Source = Parameters<typeof extractArticle>[0];
 type Pdf = Awaited<ReturnType<typeof extractPdfArticle>>;
 export type ArticleWork =
+  | { kind: "feed"; page: Source }
+  | { kind: "discover"; page: Source }
   | { kind: "original"; page: Source }
   | { kind: "live"; page: Source; includeImages: boolean }
   | { kind: "capture"; page: Source }
   | { kind: "preview"; page: Source }
   | { kind: "metadata"; page: Source };
 export type ArticleResults = {
+  feed: ReturnType<typeof parseFeed>;
+  discover: ReturnType<typeof discoverFeedLinks>;
   original: ReturnType<typeof extractLiveOriginalArticle>;
   live: ReturnType<typeof extractLiveArticle> | Pdf;
   capture: ReturnType<typeof extractArticle> | Pdf;
@@ -39,6 +45,19 @@ export type ArticleReply =
 parentPort?.on("message", async (request: ArticleWork) => {
   const { page } = request;
   try {
+    if (request.kind === "feed" || request.kind === "discover") {
+      // Worker messages turn a Buffer into a Uint8Array. Keep its exact bounds.
+      const source = Buffer.from(
+        page.source.buffer,
+        page.source.byteOffset,
+        page.source.byteLength,
+      );
+      const article = request.kind === "feed"
+        ? parseFeed(source, page.url)
+        : discoverFeedLinks(source, page.url, page.contentType);
+      parentPort?.postMessage({ article } satisfies ArticleReply);
+      return;
+    }
     const article = request.kind === "original"
       ? extractLiveOriginalArticle(page)
       : request.kind === "preview"

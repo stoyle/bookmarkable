@@ -53,3 +53,50 @@ test("the article worker prepares link previews and bookmark metadata", async ()
   assert.equal(metadata.publisher, "Example publisher");
   assert.ok(metadata.readingMinutes);
 });
+
+test("feed parsing uses only the supplied byte range across worker messages", async () => {
+  const data = new TextEncoder().encode(
+    "junk<rss><channel><title>News</title><item><title>Test</title>" +
+      "<link>https://example.test/story</link></item></channel></rss>junk",
+  );
+  const page = {
+    source: data.subarray(4, -4),
+    url: "https://example.test/feed",
+    contentType: "application/rss+xml",
+  };
+  const parsed = await parseArticle({ kind: "feed", page }, undefined, true);
+  assert.equal(parsed.title, "News");
+  assert.equal(parsed.entries[0].url, "https://example.test/story");
+  await assert.rejects(
+    parseArticle({ kind: "feed", page: { ...page, source: data } }),
+  );
+});
+
+test("queued source bytes are bounded with room for a reader during imports", async () => {
+  const page = {
+    source: new TextEncoder().encode("# Test title\n\nTest article text."),
+    url: "https://example.test/test.md",
+    contentType: "text/markdown",
+  };
+  const running = parseArticle({ kind: "capture", page });
+  const cancel = new AbortController();
+  const large = { ...page, source: new Uint8Array(3 * 1024 * 1024) };
+  const enqueue = (lowPriority: boolean) =>
+    parseArticle({ kind: "capture", page: large }, cancel.signal, lowPriority);
+  // Fill the queue synchronously, before the running job can finish.
+  const pending = Array.from(
+    { length: 9 },
+    () => assert.rejects(enqueue(true), { name: "AbortError" }),
+  );
+  pending.push(
+    assert.rejects(enqueue(true), { code: "reader_busy" }),
+    assert.rejects(enqueue(false), { name: "AbortError" }),
+    assert.rejects(enqueue(false), { code: "reader_busy" }),
+  );
+  cancel.abort();
+  await Promise.all([running, ...pending]);
+  assert.equal(
+    (await parseArticle({ kind: "capture", page })).title,
+    "Test title",
+  );
+});

@@ -1,4 +1,4 @@
-import { discoverFeedLinks, parseFeed } from "./feed-format.ts";
+import { parseArticle } from "./parse-article.ts";
 import type { NewFeedSubscription } from "./feed-subscriptions.ts";
 import { fetchPublicFeed, PublicDownloadError } from "./public-url.ts";
 import { requestSlots } from "./request-slots.ts";
@@ -6,6 +6,16 @@ import { requestSlots } from "./request-slots.ts";
 export const feedValidationSlot = requestSlots(2);
 
 const invalidFeed = "The source did not return a readable RSS or Atom feed.";
+
+function parseFailure(error: unknown, signal: AbortSignal) {
+  if (
+    signal.aborted || (error instanceof Error && error.name === "TimeoutError")
+  ) return "Feed verification timed out.";
+  if (error instanceof PublicDownloadError && error.code === "reader_busy") {
+    return "Feed verification is busy. Try again shortly.";
+  }
+  return invalidFeed;
+}
 
 type FeedValidation =
   | { feeds: NewFeedSubscription[]; error?: never }
@@ -75,27 +85,36 @@ export async function validateFeed(
       return { error: "The feed source could not be reached." };
     }
 
+    const page = {
+      source: response.source,
+      url: response.url,
+      contentType: response.contentType,
+    };
     const type = response.contentType.split(";")[0].trim().toLowerCase();
     const html = type === "text/html" || type === "application/xhtml+xml";
     if (!html) {
       try {
-        const parsed = parseFeed(response.source, response.url);
+        const parsed = await parseArticle(
+          { kind: "feed", page },
+          signal,
+          true,
+        );
         return { feeds: [{ url: target, title: title || parsed.title }] };
-      } catch {
-        return { error: invalidFeed };
+      } catch (error) {
+        return { error: parseFailure(error, signal) };
       }
     }
     if (!discover || depth === 2) return { error: invalidFeed };
 
     let candidates;
     try {
-      candidates = discoverFeedLinks(
-        response.source,
-        response.url,
-        response.contentType,
+      candidates = await parseArticle(
+        { kind: "discover", page },
+        signal,
+        true,
       );
-    } catch {
-      return { error: invalidFeed };
+    } catch (error) {
+      return { error: parseFailure(error, signal) };
     }
     const feeds = new Map<string, NewFeedSubscription>();
     let error = candidates.length
@@ -124,13 +143,15 @@ export async function validateOpmlFeeds(
 ) {
   const results: Awaited<ReturnType<typeof check>>[] = [];
   let next = 0;
-  let found = 0;
+  // Reserve a slot for every in-flight request. Failed checks release it.
+  let available = slots;
   await Promise.all(
     Array.from({ length: Math.min(feeds.length, slots, 4) }, async () => {
-      while (next < feeds.length && found < slots && !signal.aborted) {
+      while (next < feeds.length && available > 0 && !signal.aborted) {
+        available--;
         const index = next++;
         results[index] = await check(feeds[index].url, signal, false);
-        if (results[index].feeds) found++;
+        if (!results[index].feeds) available++;
       }
     }),
   );

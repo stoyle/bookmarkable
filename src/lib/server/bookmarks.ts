@@ -210,7 +210,7 @@ const bookmarkThumbnail =
   "coalesce(thumbnail_url, link_metadata->>'thumbnailUrl')";
 const bookmarkReadingMinutes = `coalesce(
   CASE WHEN article_text <> '' THEN
-    ceil(cardinality(regexp_split_to_array(article_text, '[[:space:]]+')) / 230.0)::int
+    (regexp_count(article_text, '[[:space:]]+') / 230) + 1
   END, (link_metadata->>'readingMinutes')::int
 )`;
 
@@ -277,6 +277,8 @@ export async function searchBookmarkPage(
 export async function listBookmarks(filters: LibraryFilters) {
   const offset = (filters.page - 1) * pageSize;
   const params = bookmarkMatchParams(filters, null);
+  // Paginate before computing excerpts, reading time and passage counts.
+  // Otherwise PostgreSQL evaluates those expressions for skipped rows too.
   const results = await libraryQuery<BookmarkSummary>(
     `${bookmarkMatches}
      SELECT m.id, url, domain, ${bookmarkDisplayTitle} AS title, ${bookmarkExcerpt} AS excerpt,
@@ -295,9 +297,12 @@ export async function listBookmarks(filters: LibraryFilters) {
          WHEN to_tsvector('simple', coalesce(article_text, '')) @@ search.terms
            THEN ts_headline('simple', article_text, search.terms, $9)
        END AS snippet
-     FROM matches AS m CROSS JOIN search
-     ORDER BY ${bookmarkOrder(filters.sort)}
-     LIMIT $10 OFFSET $11`,
+     FROM (
+       SELECT * FROM matches AS m
+       ORDER BY ${bookmarkOrder(filters.sort)}
+       LIMIT $10 OFFSET $11
+     ) AS m CROSS JOIN search
+     ORDER BY ${bookmarkOrder(filters.sort)}`,
     [
       ...params,
       `StartSel=${snippetStart}, StopSel=${snippetEnd}, MaxFragments=1, MinWords=12, MaxWords=28`,

@@ -1,27 +1,13 @@
-import { setTimeout } from "node:timers";
-import { publisherCache } from "./publisher-cache.ts";
+import { byteCache } from "./byte-cache.ts";
+import { publisherCache, publisherExpiry } from "./publisher-cache.ts";
 import type { fetchPublicReadingCopy } from "./public-url.ts";
 
 type Source = Awaited<ReturnType<typeof fetchPublicReadingCopy>>;
 const lifetime = 5 * 60_000;
-const byteLimit = 8 * 1024 * 1024;
-const entryLimit = 16;
-
-type Entry = {
-  page: Source;
-  expires: number;
-  timer: ReturnType<typeof setTimeout>;
-};
-const sources = new Map<string, Entry>();
-let bytes = 0;
-
-function remove(key: string) {
-  const entry = sources.get(key);
-  if (!entry) return;
-  clearTimeout(entry.timer);
-  bytes -= entry.page.source.byteLength;
-  sources.delete(key);
-}
+const sources = byteCache<Source>({
+  capacity: 8 * 1024 * 1024,
+  maximumEntries: 16,
+});
 
 export function rememberLiveArticleSource(
   account: string,
@@ -32,7 +18,7 @@ export function rememberLiveArticleSource(
   sameAccept = false,
 ) {
   const key = JSON.stringify([account, url, policyKey]);
-  remove(key);
+  sources.remove(key);
   // Live and capture send the same publisher headers, except that feed and
   // Original downloads can advertise a narrower set of formats in Accept.
   const vary = page.headers.vary?.toLowerCase().split(",").map((name) =>
@@ -41,24 +27,14 @@ export function rememberLiveArticleSource(
   if (
     archiveRestriction || page.archiveRestriction ||
     page.headers["set-cookie"] ||
-    vary?.includes("*") || (!sameAccept && vary?.includes("accept")) ||
-    page.source.byteLength > byteLimit
+    vary?.includes("*") || (!sameAccept && vary?.includes("accept"))
   ) return;
   const now = Date.now();
-  const cache = publisherCache(page.headers, now);
-  const expires = Math.min(cache.freshUntil ?? Infinity, now + lifetime);
-  if (!cache.shared || expires <= now) return;
-
-  for (const oldest of sources.keys()) {
-    if (
-      sources.size < entryLimit && bytes + page.source.byteLength <= byteLimit
-    ) break;
-    remove(oldest);
-  }
-  const timer = setTimeout(() => remove(key), expires - now);
-  timer.unref();
-  sources.set(key, { page, expires, timer });
-  bytes += page.source.byteLength;
+  const expires = publisherExpiry(
+    publisherCache(page.headers, now),
+    now + lifetime,
+  );
+  sources.set(key, page, page.source.byteLength, expires);
 }
 
 export function cachedLiveArticleSource(
@@ -67,11 +43,5 @@ export function cachedLiveArticleSource(
   policyKey: string,
 ) {
   const key = JSON.stringify([account, url, policyKey]);
-  const entry = sources.get(key);
-  if (!entry) return;
-  if (entry.expires <= Date.now()) {
-    remove(key);
-    return;
-  }
-  return entry.page;
+  return sources.get(key);
 }

@@ -1054,18 +1054,30 @@ try {
     const id = await subscribeToFeed(retentionUrl);
     assert.ok(id);
     const articleUrl = (key: string) => `https://retention.example.org/${key}`;
-    const check = async (keys: string[] | null) => {
+    const check = async (
+      keys: string[] | null,
+      superseded?: "success" | "failure",
+    ) => {
       await database().query(
         "UPDATE feed_subscriptions SET next_refresh_at = now() WHERE id = $1",
         [id],
       );
-      const result = await refreshDueFeeds(signal, (url) => {
+      const result = await refreshDueFeeds(signal, async (url) => {
+        if (superseded) {
+          await database().query(
+            "UPDATE feed_subscriptions SET next_refresh_at = now() + interval '1 hour' WHERE id = $1",
+            [id],
+          );
+          if (superseded === "failure") {
+            throw new Error("Stale download failed");
+          }
+        }
         const items = keys?.map((key) =>
           `<item><guid>${key}</guid><title>${key}</title><link>${
             articleUrl(key)
           }</link></item>`
         ).join("") ?? "";
-        return Promise.resolve({
+        return {
           url,
           source: Buffer.from(`<rss><channel>${items}</channel></rss>`),
           contentType: "application/rss+xml",
@@ -1073,9 +1085,9 @@ try {
           transferredBytes: 0,
           notModified: keys === null,
           headers: {},
-        });
+        };
       }, { feed: id });
-      assert.equal(result.checked, 1);
+      assert.equal(result.checked, superseded ? 0 : 1);
       assert.equal(result.failed, 0);
     };
     const keys = ["expired", "recently-read", "old-unread"];
@@ -1111,6 +1123,22 @@ try {
     assert.equal(await rememberedKeys(), 1);
     await check(["old-unread", "recently-read", "new"]);
     assert.equal(await rememberedKeys(), 0);
+
+    // Leave enough rows to trigger retention if a stale worker prunes the feed.
+    await database().query(
+      `INSERT INTO feed_items (feed_id, title, summary, item_key, url_digest, url)
+       SELECT $1, 'Fixture ' || n, '', decode(md5(n::text), 'hex'), decode(md5(n::text), 'hex'),
+         'https://retention.example.org/' || n FROM generate_series(1, 501) n`,
+      [id],
+    );
+    const count = async () => (await feedInbox(id, "all", 1)).matchingCount;
+    const before = await count();
+    assert.ok(before > 500);
+    await check(["stale"], "success");
+    await check(["stale"], "failure");
+    assert.equal(await count(), before);
+    await check(["fresh"]);
+    assert.equal(await count(), 500);
     assert.ok(await unsubscribeFromFeed(id));
   });
 

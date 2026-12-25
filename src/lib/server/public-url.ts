@@ -466,6 +466,8 @@ export function fetchLivePublicPage(
   return fetchArticlePage(input, "live", signal, undefined, formats);
 }
 
+export const maxArticleBytes = 3 * 1024 * 1024;
+
 export function fetchPublicReadingCopy(
   input: string,
   article: "capture" | "live",
@@ -492,7 +494,7 @@ function fetchArticlePage(
         /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(type) ||
         (formats !== "html" && textArticleFormat(type) !== null) ||
         (formats === "text-and-pdf" && isPdfContentType(type)),
-      maxBytes: 3 * 1024 * 1024,
+      maxBytes: maxArticleBytes,
       timeoutMs: 12_000,
       article,
     },
@@ -655,13 +657,13 @@ export async function fetchPublicFont(
 
 const rasterCache = cachePublisherAsset<
   Awaited<ReturnType<typeof fetchPublicRaster>>
->(32);
+>(32, 16 * 1024 * 1024);
 const stylesheetCache = cachePublisherAsset<
   Awaited<ReturnType<typeof fetchPublicStylesheet>>
->(24);
+>(24, 4 * 1024 * 1024);
 const fontCache = cachePublisherAsset<
   Awaited<ReturnType<typeof fetchPublicFont>>
->(16);
+>(16, 4 * 1024 * 1024);
 
 export const cachedPublicRaster: typeof fetchPublicRaster = (
   url,

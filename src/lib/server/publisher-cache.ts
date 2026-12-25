@@ -1,3 +1,4 @@
+import { byteCache } from "./byte-cache.ts";
 import { createHash } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 
@@ -68,23 +69,24 @@ export function publisherExpiry(
     : Math.min(cache?.freshUntil ?? fallback, fallback);
 }
 
-export function cachePublisherAsset<T extends { cache?: PublisherCache }>(
-  capacity: number,
+export function cachePublisherAsset<
+  T extends
+    & { cache?: PublisherCache }
+    & ({ source: Uint8Array } | { css: string; url: string }),
+>(
+  maximumEntries: number,
+  capacity = 16 * 1024 * 1024,
 ) {
-  const entries = new Map<string, { asset: T; expires: number }>();
+  const entries = byteCache<T>({ maximumEntries, capacity });
   return async (key: string, download: () => Promise<T>) => {
     const cached = entries.get(key);
-    if (cached && cached.expires > Date.now()) return cached.asset;
-    entries.delete(key);
+    if (cached) return cached;
     const asset = await download();
     const expires = publisherExpiry(asset.cache, Date.now() + 5 * 60_000);
-    if (expires > Date.now()) {
-      if (entries.size >= capacity) {
-        const oldest = entries.keys().next().value;
-        if (oldest !== undefined) entries.delete(oldest);
-      }
-      entries.set(key, { asset, expires });
-    }
+    const bytes = "source" in asset
+      ? asset.source.byteLength
+      : 2 * (asset.css.length + asset.url.length);
+    entries.set(key, asset, bytes, expires);
     return asset;
   };
 }

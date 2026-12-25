@@ -398,11 +398,21 @@ try {
       };
     });
   };
+  let stopOtherTab: (() => void) | undefined;
   try {
     await received(2);
+    const secondTab: string[] = [];
+    stopOtherTab = subscribeToBookmarks(
+      ownerId,
+      (revision) => secondTab.push(revision),
+    );
+    assert.deepEqual(secondTab, [ownerRevision]);
     notifications.length = 0;
     assert.equal(await withLibrary(ownerId, () => setRead(one.id, true)), true);
     await received(1);
+    assert.equal(secondTab.length, 2);
+    assert.equal(secondTab[1], ownerRevision);
+    stopOtherTab();
     assert.equal(
       await withLibrary(member.id, () => setRead(two.id, true)),
       true,
@@ -419,9 +429,11 @@ try {
     assert.equal(ownerRevision, revisionBeforeReconnect);
     await withLibrary(ownerId, () => setRead(one.id, false));
     await received(4);
+    assert.equal(secondTab.length, 2);
     assert.notEqual(ownerRevision, revisionBeforeReconnect);
   } finally {
     ownerStop();
+    stopOtherTab?.();
     memberStop();
   }
   await db.query("UPDATE app_users SET disabled_at = now() WHERE id = $1", [

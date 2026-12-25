@@ -94,14 +94,19 @@ export async function* libraryExport() {
         `DECLARE export_rows NO SCROLL CURSOR FOR ${rows} ${order}`,
       );
       yield `,\n"${section}":[`;
+      // A single version may contain several MiB of HTML and text. Avoid
+      // pinning a batch of those bodies while a slow client drains a chunk.
+      const batchSize = section === "versions" ? 1 : 32;
       let separator = "";
       for (;;) {
-        const { rows } = await client.query("FETCH FORWARD 8 FROM export_rows");
+        const { rows } = await client.query(
+          `FETCH FORWARD ${batchSize} FROM export_rows`,
+        );
         for (const row of rows) {
           yield separator + JSON.stringify(row);
           separator = ",\n";
         }
-        if (rows.length < 8) break;
+        if (rows.length < batchSize) break;
       }
       await client.query("CLOSE export_rows");
       yield "]";

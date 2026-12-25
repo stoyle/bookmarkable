@@ -443,3 +443,29 @@ test("OPML validation skips broken feeds and keeps the imported title and folder
     unchecked: 0,
   });
 });
+
+test("concurrent OPML validation reserves remaining slots before fetching", async () => {
+  const { validateOpmlFeeds } = await import(
+    "../src/lib/server/feed-validation.ts"
+  );
+  const feeds = ["one", "two", "three", "four"].map((title) => ({
+    title,
+    url: "https://publisher.test/" + title,
+  }));
+  const calls: string[] = [];
+  const result = await validateOpmlFeeds(
+    feeds,
+    new AbortController().signal,
+    2,
+    (url) => {
+      calls.push(url);
+      return Promise.resolve({ feeds: [{ url }] });
+    },
+  );
+  assert.deepEqual(calls, feeds.slice(0, 2).map(({ url }) => url));
+  assert.deepEqual(result, {
+    verified: feeds.slice(0, 2),
+    issues: [],
+    unchecked: 2,
+  });
+});

@@ -1,12 +1,14 @@
+import { parseArticle } from "./parse-article.ts";
 import { addAbortListener } from "node:events";
-import { parseFeed } from "./feed-format.ts";
+import { byteCache } from "./byte-cache.ts";
+import type { parseFeed } from "./feed-format.ts";
 import { publisherDomainPolicy } from "./publisher-domains.ts";
 import {
   cacheControlDirectives,
   publisherCache,
   publisherExpiry,
 } from "./publisher-cache.ts";
-import { fetchPublicFeed } from "./public-url.ts";
+import { type fetchPublicFeed, PublicDownloadError } from "./public-url.ts";
 
 type Download = typeof fetchPublicFeed;
 type Result = {
@@ -17,7 +19,27 @@ type Result = {
   parsed?: ReturnType<typeof parseFeed>;
 };
 
-const snapshots = new Map<string, { result: Result; expires: number }>();
+const snapshots = byteCache<Result>({
+  maximumEntries: 64,
+  capacity: 12 * 1024 * 1024,
+});
+
+// Count parsed strings, including expanded relative URLs and duplicate text
+// fields. Compressed response length is a poor estimate of retained memory.
+function snapshotBytes(parsed: NonNullable<Result["parsed"]>) {
+  let units = parsed.title.length + (parsed.description?.length ?? 0) +
+    (parsed.websiteUrl?.length ?? 0) + (parsed.iconUrl?.length ?? 0);
+  for (const item of parsed.entries) {
+    units += item.title.length + item.key.length + item.url.length +
+      item.summary.length + item.readerText.length +
+      (item.byline?.length ?? 0) +
+      (item.discussionUrl?.length ?? 0) + (item.thumbnailUrl?.length ?? 0) +
+      (item.publishedAt?.length ?? 0);
+    for (const topic of item.topics) units += topic.length;
+  }
+  return units * 2;
+}
+
 const pending = new Map<string, Promise<Result>>();
 
 export async function readFeedRefresh(
@@ -35,17 +57,31 @@ export async function readFeedRefresh(
     !address.password && policy.fetchAllowed &&
     !policy.block(address.hostname, false);
   const fetchAndParse = async (): Promise<Result> => {
-    const { source, url: fetchedUrl, headers, notModified } = await download(
-      url,
-      validators,
-      signal,
-    );
+    const { source, url: fetchedUrl, headers, notModified, contentType } =
+      await download(
+        url,
+        validators,
+        signal,
+      );
     const response = { url: fetchedUrl, headers, notModified };
     signal.throwIfAborted();
     if (response.notModified) return { response };
     try {
-      return { response, parsed: parseFeed(source, fetchedUrl) };
+      const parsed = await parseArticle(
+        {
+          kind: "feed",
+          page: { source, url: fetchedUrl, contentType },
+        },
+        signal,
+        true,
+      );
+      return { response, parsed };
     } catch (cause) {
+      signal.throwIfAborted();
+      if (
+        cause instanceof PublicDownloadError ||
+        (cause instanceof Error && cause.name === "TimeoutError")
+      ) throw cause;
       throw new InvalidFeedDocument(
         "The source did not return a readable RSS or Atom feed.",
         { cause },
@@ -71,8 +107,7 @@ export async function readFeedRefresh(
     signal.throwIfAborted();
   }
   const cached = snapshots.get(url);
-  if (cached && cached.expires > Date.now()) return cached.result;
-  snapshots.delete(url);
+  if (cached) return cached;
   if (active) return await fetchAndParse();
 
   const work = fetchAndParse();
@@ -95,11 +130,7 @@ export async function readFeedRefresh(
         Date.now() + 15 * 60_000,
       );
       if (expires > Date.now()) {
-        if (snapshots.size >= 64) {
-          const oldest = snapshots.keys().next().value;
-          if (oldest !== undefined) snapshots.delete(oldest);
-        }
-        snapshots.set(url, { result, expires });
+        snapshots.set(url, result, snapshotBytes(result.parsed), expires);
       }
     }
     return result;

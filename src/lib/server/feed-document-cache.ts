@@ -1,4 +1,4 @@
-import { setTimeout } from "node:timers";
+import { byteCache } from "./byte-cache.ts";
 import { rememberLiveArticleSource } from "./live-article-source.ts";
 import { publisherDomainPolicy } from "./publisher-domains.ts";
 import { parseArticle } from "./parse-article.ts";
@@ -78,42 +78,12 @@ export function createFeedDocumentCache(
   limits = { capacity, maximumEntries },
   now = Date.now,
 ) {
-  type Prepared = Awaited<ReturnType<typeof prepare>>;
-  const entries = new Map<
-    string,
-    Prepared & {
-      size: number;
-      timer: ReturnType<typeof setTimeout>;
-    }
-  >();
-  let bytes = 0;
+  const entries = byteCache<FeedDocument>(limits, now);
 
-  function remove(key: string) {
-    const entry = entries.get(key);
-    if (!entry) return;
-    clearTimeout(entry.timer);
-    bytes -= entry.size;
-    entries.delete(key);
-  }
-
-  function cached(key: string) {
-    const entry = entries.get(key);
-    if (!entry) return;
-    if (entry.expires <= now()) {
-      remove(key);
-      return;
-    }
-    entries.delete(key);
-    entries.set(key, entry);
-    return entry.document;
-  }
-
-  function store(key: string, result: Prepared) {
+  function store(key: string, result: Awaited<ReturnType<typeof prepare>>) {
     const { document } = result;
-    const time = now();
-    const expires = Math.min(result.expires, time + lifetime);
     const size = 2 * (
-      key.length + document.html.length + document.url.length +
+      document.html.length + document.url.length +
       (document.title?.length ?? 0) + (document.byline?.length ?? 0) +
       (document.language?.length ?? 0) +
       (document.readerImages?.reduce(
@@ -121,19 +91,12 @@ export function createFeedDocumentCache(
         0,
       ) ?? 0)
     );
-    if (
-      expires <= time || size > limits.capacity || limits.maximumEntries <= 0
-    ) return;
-    remove(key);
-    while (
-      bytes + size > limits.capacity || entries.size >= limits.maximumEntries
-    ) {
-      remove(entries.keys().next().value!);
-    }
-    const timer = setTimeout(() => remove(key), expires - time);
-    timer.unref();
-    entries.set(key, { ...result, expires, size, timer });
-    bytes += size;
+    entries.set(
+      key,
+      document,
+      size,
+      Math.min(result.expires, now() + lifetime),
+    );
   }
 
   return {
@@ -145,7 +108,7 @@ export function createFeedDocumentCache(
     ) {
       signal.throwIfAborted();
       const key = JSON.stringify([account, url, kind]);
-      const hit = cached(key);
+      const hit = entries.get(key);
       if (hit) return hit;
       const result = await load(url, kind, signal, account);
       signal.throwIfAborted();
