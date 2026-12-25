@@ -15,6 +15,7 @@ let {
   searchPlaceholder,
   pageSize,
   emptySelectionLabel,
+  count,
   inline = false,
   disabled = false,
 }: {
@@ -27,6 +28,7 @@ let {
   searchPlaceholder?: string;
   pageSize?: number;
   emptySelectionLabel?: string;
+  count?: number;
   inline?: boolean;
   disabled?: boolean;
 } = $props();
@@ -53,6 +55,13 @@ let current: Choice<Value> | undefined = $derived(
     ? { value, label: emptySelectionLabel }
     : selected,
 );
+
+const triggerLabel = $derived.by(() => {
+  const text = current ? `${label}: ${current.label}` : label;
+  return count === undefined
+    ? text
+    : `${text}, ${count} ${count === 1 ? "item" : "items"}`;
+});
 
 $effect(() => {
   const element = picker;
@@ -137,13 +146,14 @@ function handleKey(event: KeyboardEvent) {
     else if (!hrefFor) searchField?.focus();
   }}>
   <summary class="button quiet choice-trigger" bind:this={trigger}
-    aria-label={current ? `${label}: ${current.label}` : label}
+    aria-label={triggerLabel}
     aria-disabled={disabled}
     tabindex={disabled ? -1 : undefined} onclick={(event) => {
       if (disabled) event.preventDefault();
     }}>
     {#if current?.iconSrc}{@render choiceIcon(current.iconSrc)}{/if}
     <span>{current?.label ?? label}</span>
+    {#if count !== undefined}<span class="unread-badge" aria-hidden="true">{count}</span>{/if}
     <Icon name="chevron-down" size={14} />
   </summary>
   <fieldset class="choice-panel" {disabled}>
@@ -214,7 +224,7 @@ function handleKey(event: KeyboardEvent) {
 .choice-trigger::-webkit-details-marker {
   display: none;
 }
-.choice-trigger > span {
+.choice-trigger > span:first-of-type {
   flex: 1;
   text-align: start;
   overflow: hidden;

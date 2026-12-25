@@ -65,11 +65,12 @@ let summary = $state<HTMLElement>();
     <button type="button" class="button quiet" onclick={() => {
       open = false;
       if (summary) editTags?.(summary);
-    }}>Edit tags</button>
+    }}><Icon name="tag" size={16} /> Edit tags</button>
   {/if}
   <button name="action" value={trashed ? "restore" : "trash"} disabled={submitting}
     aria-keyshortcuts={trashed ? undefined : bookmarkTrashKey.toUpperCase()}
     class="button quiet">
+      {#if !inline}<Icon name={trashed ? "arrow-left" : "trash"} size={16} />{/if}
       {submitting ? (trashed ? "Restoring…" : "Moving to Trash…") : (trashed ? "Restore from Trash" : "Move to Trash")}
     </button>
 </form>

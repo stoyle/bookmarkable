@@ -133,7 +133,7 @@ let matches = $derived(
             <div class="demo-row">
               <strong>{samples[0].title}</strong>
               <button type="button" class="button quiet" onclick={() => sampleBookmark = sampleBookmark === "queue" ? "library" : "queue"}>
-                <Icon name={sampleBookmark === "unsaved" ? "plus" : sampleBookmark === "queue" ? "check" : "clock"} size={15} />
+                <Icon name={sampleBookmark === "unsaved" ? "plus" : sampleBookmark === "queue" ? "check" : "unread"} size={15} />
                 {sampleBookmark === "unsaved" ? "Save sample link" : sampleBookmark === "queue" ? "Mark read" : "Mark unread"}
               </button>
             </div>

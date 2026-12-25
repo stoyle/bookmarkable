@@ -1,9 +1,10 @@
 <script lang="ts">
+import PageHeader from "#lib/PageHeader.svelte";
 import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { getFeedRefresh } from "#lib/feed-refresh-context.ts";
 import Icon from "#lib/Icon.svelte";
-import ListActionFeedback from "#lib/ListActionFeedback.svelte";
+import ActionFeedback from "#lib/ActionFeedback.svelte";
 import { listAction } from "#lib/list-action.ts";
 import { popularFeedTopics } from "#lib/popular-feeds.ts";
 import type { PageProps } from "./$types";
@@ -22,8 +23,7 @@ $effect(() => {
 </svelte:head>
 
 <main class="library popular-feeds">
-  <a class="button quiet" href="/feeds"><Icon name="arrow-left" size={16} /> Back to Feeds</a>
-  <header class="library-title"><h1>Popular feeds</h1></header>
+  <PageHeader title="Popular feeds" back={{href: "/feeds", label: "Back to Feeds"}} />
   <p class="catalog-description">Curated suggestions by topic.</p>
 
   <nav class="utility-nav feed-topics" aria-label="Feed topics">
@@ -37,7 +37,7 @@ $effect(() => {
   {#if data.limitReached}
     <p class="status">You’re following the maximum of {data.limit} feeds.</p>
   {/if}
-  <ListActionFeedback result={form} />
+  <ActionFeedback toast result={form} />
 
   <ul class="catalog" aria-label={`${data.topic.label} feeds`}>
     {#each data.topic.feeds as feed (feed.url)}
@@ -65,9 +65,6 @@ $effect(() => {
 </main>
 
 <style>
-.library-title {
-  margin-block-start: 16px;
-}
 .catalog-description {
   margin-block: 6px 18px;
   color: var(--muted);

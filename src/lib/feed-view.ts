@@ -46,13 +46,6 @@ export function setFeedFilters(
   else query.set("date", date);
 }
 
-export function nextFeedFilter<T extends string>(
-  options: readonly T[],
-  value: T,
-) {
-  return options[(options.indexOf(value) + 1) % options.length];
-}
-
 export const feedFilterCookie = "bookmarkable-feed-filters";
 
 // Keep the picker selection and filter controls, but leave topics, hidden

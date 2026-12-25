@@ -7,7 +7,6 @@ import {
   feedDates,
   feedFilterQuery,
   feedStatuses,
-  nextFeedFilter,
   readFeedFilters,
   setFeedFilters,
   unreadDestinations,
@@ -26,7 +25,7 @@ test("feed links default to unread and keep old Today links working", () => {
   });
 });
 
-test("reading status and date filters cycle independently and round-trip", () => {
+test("reading status and date filters round-trip independently", () => {
   const query = new URLSearchParams({ feed: "subscription" });
   for (const status of feedStatuses) {
     for (const date of feedDates) {
@@ -35,15 +34,6 @@ test("reading status and date filters cycle independently and round-trip", () =>
       assert.equal(query.get("feed"), "subscription");
     }
   }
-  assert.deepEqual(
-    feedStatuses.map((status) => nextFeedFilter(feedStatuses, status)),
-    ["read", "all", "unread"],
-  );
-  assert.deepEqual(feedDates.map((date) => nextFeedFilter(feedDates, date)), [
-    "today",
-    "earlier",
-    "any",
-  ]);
 });
 
 test("Before today ends at the same local midnight where New today begins", () => {

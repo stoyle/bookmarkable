@@ -168,7 +168,10 @@ export const actions: Actions = {
     redirect(303, libraryReturn(form.get("from")));
   },
 
-  emptyTrash: async () => {
+  emptyTrash: async ({ request }) => {
+    if ((await request.formData()).get("confirm") !== "yes") {
+      return fail(400, { error: "Confirm before emptying Trash." });
+    }
     await emptyTrash();
     redirect(303, libraryUrl({ view: "trash" }));
   },

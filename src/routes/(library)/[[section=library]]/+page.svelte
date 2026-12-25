@@ -1,4 +1,7 @@
 <script lang="ts">
+import EmptyState from "#lib/EmptyState.svelte";
+import Pagination from "#lib/Pagination.svelte";
+import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import {
@@ -36,7 +39,7 @@ import {
 } from "#lib/library-return.ts";
 import Icon from "#lib/Icon.svelte";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
-import ListActionFeedback from "#lib/ListActionFeedback.svelte";
+import ActionFeedback from "#lib/ActionFeedback.svelte";
 import { listSwipe } from "#lib/list-swipe.ts";
 import { listAction } from "#lib/list-action.ts";
 import { dismissibleDialog, dismissiblePopup } from "#lib/popup-dismissal.ts";
@@ -427,9 +430,13 @@ function actionUrl(name: string) {
       </div>
       {#if filters.view === "trash"}
         <p>Items are permanently deleted 24 hours after they’re moved to Trash.</p>
-        <form method="POST" action="?/emptyTrash" {@attach fromAction(enhance)}>
-          <button class="button quiet">Empty trash</button>
-        </form>
+        <details {@attach fromAction(dismissiblePopup)}>
+          <summary class="button quiet"><Icon name="trash" size={16} /> Empty trash</summary>
+          <form method="POST" action="?/emptyTrash" {@attach fromAction(enhance)}>
+            <p>Permanently delete everything in Trash, including items outside the current filters? This cannot be undone.</p>
+            <ConfirmationActions label="Empty trash" name="confirm" value="yes" />
+          </form>
+        </details>
       {/if}
     </header>
 
@@ -482,7 +489,7 @@ function actionUrl(name: string) {
         <button class="button primary">Save link</button>
       </form>
     </noscript>
-    <ListActionFeedback result={form} href={form?.savedId ? readUrl(form.savedId) : undefined} />
+    <ActionFeedback toast result={form} href={form?.savedId ? readUrl(form.savedId) : undefined} />
 
     <form method="GET" action={libraryUrl({ view: filters.view })} class="search-form" role="search"
       onsubmit={(event) => {
@@ -515,7 +522,7 @@ function actionUrl(name: string) {
       {#if activeSearch}
         <details class="save-search" bind:open={saveSearchOpen} {@attach fromAction(dismissiblePopup)}>
           <summary class="button icon-only" aria-label="Save search" title="Save search" bind:this={saveSearchToggle}>
-            <Icon name="bookmark-plus" size={18} />
+            <Icon name="saved-search" size={18} />
           </summary>
           <div class="save-search-options">
             <input type="hidden" form="save-library-search" name="path" value={activeSearch}>
@@ -618,7 +625,7 @@ function actionUrl(name: string) {
         {number.format(data.matchingCount)} {data.matchingCount === 1 ? "bookmark" : "bookmarks"}{hasFilters ? ` · ${filterLabel}` : ""}
       </span>
       {#if hasFilters}
-        <a href={libraryUrl({ view: filters.view, sort: filters.sort })}>Clear filters</a>
+        <a href={libraryUrl({ view: filters.view, sort: filters.sort })} aria-label="Reset library filters">Reset</a>
       {/if}
     </div>
 
@@ -746,6 +753,12 @@ function actionUrl(name: string) {
               {#if !bookmark.trashed_at}
               <BookmarkStar id={bookmark.id} {label} starred={bookmark.starred}
                 action={actionUrl("star")} beforeSave={() => restoreFocusAfterUnstar(bookmark.id)} />
+              {/if}
+              <BookmarkActions id={bookmark.id} {label}
+                trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl}
+                beforeChange={() => restoreAfterTrash(bookmark.id)}
+                editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
+              {#if !bookmark.trashed_at}
               <form method="POST" action={actionUrl("state")} aria-busy={readingAction.pending.has(bookmark.id)}
                 {@attach fromAction(enhance, () => readingAction.submit)}>
                 <input type="hidden" name="id" value={bookmark.id}>
@@ -757,25 +770,17 @@ function actionUrl(name: string) {
                   disabled={readingAction.pending.has(bookmark.id)}
                   title={bookmark.read_at ? "Mark unread" : "Mark read"}
                   aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${label}`}
-                ><Icon name={bookmark.read_at ? "clock" : "check"} size={18} /></button>
+                ><Icon name={bookmark.read_at ? "unread" : "check"} size={18} /></button>
               </form>
               {/if}
-              <BookmarkActions id={bookmark.id} {label}
-                trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl}
-                beforeChange={() => restoreAfterTrash(bookmark.id)}
-                editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
               </div>
             </div>
           </li>
         {/each}
       </ul>
     {:else}
-      <section class="empty" aria-label="Library status">
-        <span class="empty-icon">
-          <Icon name={hasFilters ? "search" : filters.view === "queue" ? "clock" : filters.view === "starred" ? "star" : "bookmark"} size={24} />
-        </span>
-        <h2>
-          {data.matchingCount
+      <EmptyState icon={hasFilters ? "search" : filters.view === "queue" ? "clock" : filters.view === "starred" ? "star" : filters.view === "trash" ? "trash" : "bookmark"}
+        title={data.matchingCount
             ? "No bookmarks on this page"
             : hasFilters
             ? "No matching bookmarks"
@@ -785,12 +790,11 @@ function actionUrl(name: string) {
             ? "Trash is empty"
             : filters.view === "starred"
             ? "No starred bookmarks yet"
-            : "No bookmarks yet"}
-        </h2>
+            : "No bookmarks yet"}>
         {#if data.matchingCount}
           <a href={libraryUrl({ ...filters, page: 1 })}>Back to the first page <Icon name="arrow-right" size={15} /></a>
         {:else if hasFilters}
-          <p>Try a different search or clear your filters.</p>
+          <p>Try a different search or reset your filters.</p>
         {:else if filters.view === "queue"}
           <a href="/library">Browse the library <Icon name="arrow-right" size={15} /></a>
         {:else if filters.view === "library"}
@@ -798,21 +802,9 @@ function actionUrl(name: string) {
         {:else if filters.view === "starred"}
           <a href="/library">Browse the library <Icon name="arrow-right" size={15} /></a>
         {/if}
-      </section>
+      </EmptyState>
     {/if}
 
-    {#if filters.page > 1 || data.hasNext}
-      <nav class="pagination" aria-label="Pagination">
-        {#if filters.page > 1}
-          <a class="button quiet" href={libraryUrl({ ...filters, page: filters.page - 1 })}>
-            <Icon name="arrow-left" size={16} /> Previous
-          </a>
-        {/if}
-        {#if data.hasNext}
-          <a class="button quiet" href={libraryUrl({ ...filters, page: filters.page + 1 })}>
-            Next <Icon name="arrow-right" size={16} />
-          </a>
-        {/if}
-      </nav>
-    {/if}
+    <Pagination page={filters.page} hasNext={data.hasNext}
+      hrefFor={(page) => libraryUrl({ ...filters, page })} />
   </main>

@@ -1,4 +1,5 @@
 <script lang="ts">
+import PageHeader from "#lib/PageHeader.svelte";
 import Icon from "#lib/Icon.svelte";
 import type { PageProps } from "./$types";
 
@@ -18,7 +19,7 @@ function formatSize(bytes: number) {
 </svelte:head>
 
 <main class="utility-page">
-  <h1>Export library</h1>
+  <PageHeader title="Export library" />
   <p>Download a copy of your library as a JSON file. It includes bookmarks, tags, notes, saved searches, reading progress, highlights, and saved article versions.</p>
   <p>The export includes items still in Trash. It keeps links to publisher images and other assets.</p>
   <p><strong>Estimated download size</strong><br>

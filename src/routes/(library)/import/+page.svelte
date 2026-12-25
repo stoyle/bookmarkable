@@ -1,4 +1,6 @@
 <script lang="ts">
+import PageHeader from "#lib/PageHeader.svelte";
+import ActionFeedback from "#lib/ActionFeedback.svelte";
 import { fromAction } from "svelte/attachments";
 import { enhance, type SubmitFunction } from "$app/forms";
 import {
@@ -118,7 +120,7 @@ async function run(operation: "preview" | "import") {
 
 <main class="capture-shell import-shell">
   <div class="capture-card import-card">
-    <h1>Import</h1>
+    <PageHeader title="Import" />
     <section class="import-section" aria-labelledby="bookmark-import-title">
       <h2 id="bookmark-import-title">Bookmarks</h2>
       {#if !imported}<div class="capture-links"><a href="/capture/queue">Capture queue</a></div>{/if}
@@ -138,8 +140,7 @@ async function run(operation: "preview" | "import") {
         </label>
         <button class="button quiet" disabled={busy || !file}>Preview import</button>
       </form>
-      <p role="alert" class={["failure", { "visually-hidden": !error }]}>{error}</p>
-      <p role="status" class={{ "visually-hidden": !busy }}>{busy ? "Working…" : ""}</p>
+      <ActionFeedback result={{error, message: busy ? "Working…" : ""}} />
 
       {#if preview}
         <section class="import-preview" aria-labelledby="preview-title">
@@ -192,9 +193,8 @@ async function run(operation: "preview" | "import") {
         <button class="button quiet" disabled={importingFeeds}>{importingFeeds ? "Checking feeds…" : "Import feeds"}</button>
       </form>
       {#if opmlError}<p class="status failure" id="opml-file-error" role="alert">{opmlError}</p>{/if}
-      {#if form?.error}<p class="status failure" role="alert">{form.error}</p>{/if}
+      <ActionFeedback result={form} />
       {#if form?.message}
-        <p class="status" role="status">{form.message}</p>
         <div class="capture-links"><a href="/feeds">Open Feeds</a></div>
       {/if}
       {#if form?.issues?.length}

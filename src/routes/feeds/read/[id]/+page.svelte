@@ -427,7 +427,7 @@ $effect(() => {
         <form method="POST" action={`?/mark${actionContext}`} {@attach fromAction(enhance)}>
           <input type="hidden" name="item" value={data.item.id}>
           <button class="button quiet" name="state" value={data.item.read_at ? "unread" : "read"} disabled={!article && openedItem !== itemId} bind:this={stateButton} aria-keyshortcuts="M" aria-label={stateLabel} title={stateLabel}>
-            <Icon name={data.item.read_at ? "select" : "check"} size={17} /><span>{stateLabel}</span>
+            <Icon name={data.item.read_at ? "unread" : "check"} size={17} /><span>{stateLabel}</span>
           </button>
         </form>
       {/if}

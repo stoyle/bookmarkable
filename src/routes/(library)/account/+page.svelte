@@ -1,4 +1,7 @@
 <script lang="ts">
+import EmptyState from "#lib/EmptyState.svelte";
+import PageHeader from "#lib/PageHeader.svelte";
+import ActionFeedback from "#lib/ActionFeedback.svelte";
 import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
@@ -9,7 +12,7 @@ import { usePasskey } from "#lib/passkey-client.ts";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
-let notice = $state("");
+let notice = $state<{ message?: string; error?: string }>({});
 let busy = $state(false);
 const storage = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const sessionDate = new Intl.DateTimeFormat(undefined, {
@@ -20,15 +23,17 @@ const sessionDate = new Intl.DateTimeFormat(undefined, {
 
 async function addPasskey() {
   busy = true;
-  notice = "";
+  notice = {};
   try {
     await usePasskey({ action: "add" });
-    notice = "Passkey added.";
+    notice = { message: "Passkey added." };
     await invalidateAll();
   } catch (error) {
-    notice = error instanceof Error
-      ? error.message
-      : "Unable to add a passkey.";
+    notice = {
+      error: error instanceof Error
+        ? error.message
+        : "Unable to add a passkey.",
+    };
   } finally {
     busy = false;
   }
@@ -40,9 +45,7 @@ async function addPasskey() {
 </svelte:head>
 
 <main class="reader account-page">
-  <header class="reader-heading">
-    <h1>Account</h1>
-  </header>
+  <PageHeader title="Account" />
   <p>Signed in as {data.account.name}.</p>
   <section class="account-section">
     <h2>Library and feed usage</h2>
@@ -70,14 +73,18 @@ async function addPasskey() {
             <div><strong>{assistant.client_id.startsWith("dcr:") ? assistant.origin : assistant.client_id}</strong> · {assistant.scope}<br>
               <small>Expires {sessionDate.format(assistant.expires_at)} UTC</small>
             </div>
-            <form method="POST" action="?/disconnect">
-              <button class="button quiet" name="connection" value={assistant.id}>Revoke access</button>
-            </form>
+            <details>
+              <summary class="button quiet">Revoke access</summary>
+              <form method="POST" action="?/disconnect">
+                <p>This assistant will lose access to your library.</p>
+                <ConfirmationActions label="Revoke access" name="connection" value={assistant.id} />
+              </form>
+            </details>
           </li>
         {/each}
       </ul>
     {:else}
-      <p>No assistants connected.</p>
+      <EmptyState compact icon="bot" title="No assistants connected." />
     {/if}
   </section>
   {#if data.account.development}
@@ -98,8 +105,7 @@ async function addPasskey() {
     <section class="account-section">
       <h2>Sessions</h2>
       <p>{data.sessions.length} active {data.sessions.length === 1 ? "session" : "sessions"}. Times are in UTC.</p>
-      {#if form?.sessionError}<p role="alert">{form.sessionError}</p>{/if}
-      {#if form?.sessionMessage}<p role="status">{form.sessionMessage}</p>{/if}
+      <ActionFeedback result={{ error: form?.sessionError, message: form?.sessionMessage }} />
       <ul class="account-list">
         {#each data.sessions as session (session.id)}
           <li>
@@ -125,7 +131,7 @@ async function addPasskey() {
     <section class="account-section">
       <h2>Passkeys</h2>
       <p>{data.passkeys.length} {data.passkeys.length === 1 ? "passkey" : "passkeys"} registered. Times are in UTC.</p>
-      {#if form?.passkeyError}<p role="alert">{form.passkeyError}</p>{/if}
+      <ActionFeedback result={{ error: form?.passkeyError }} />
       <ul class="account-list">
         {#each data.passkeys as key (key.management_id)}
           <li>
@@ -154,19 +160,22 @@ async function addPasskey() {
       {:else}
         <a href="/login?next=%2Faccount">Sign in again to manage passkeys</a>
       {/if}
-      <p role="status">{notice}</p>
+      <ActionFeedback result={notice} />
     </section>
     {#if data.account.role === "member"}
-      <section class="account-section">
+      <section class="account-section account-delete">
         <h2>Delete account</h2>
         <p>Delete your account and saved library and sign out on every device. <a href="/export" data-sveltekit-preload-data="tap">Export your library</a> first if you want a copy.</p>
-        {#if form?.error}<p role="alert">{form.error}</p>{/if}
+        <ActionFeedback result={{ error: form?.error }} />
         {#if data.account.recent}
-          <form class="save-form" method="POST" action="?/delete">
-            <label for="confirm-delete">Type DELETE to confirm</label>
-            <input id="confirm-delete" name="confirmation" required autocomplete="off">
-            <button class="button quiet">Permanently delete account</button>
-          </form>
+          <details open={Boolean(form?.error)}>
+            <summary class="button quiet destructive">Delete account</summary>
+            <form class="save-form" method="POST" action="?/delete">
+              <label for="confirm-delete">Type DELETE to confirm</label>
+              <input id="confirm-delete" name="confirmation" required autocomplete="off">
+              <ConfirmationActions label="Permanently delete account" />
+            </form>
+          </details>
         {:else}
           <a href="/login?next=%2Faccount">Sign in again to delete your account</a>
         {/if}
@@ -186,6 +195,26 @@ async function addPasskey() {
 </main>
 
 <style>
+.account-delete {
+  padding: 16px;
+  margin-block-end: 20px;
+  border: 1px solid color-mix(in srgb, var(--error) 50%, var(--line));
+  border-radius: 10px;
+}
+.account-delete h2 {
+  color: var(--error);
+  margin-block-start: 0;
+}
+.account-delete :global(.button) {
+  white-space: normal;
+}
+.account-list li {
+  flex-wrap: wrap;
+}
+.account-list details[open] {
+  flex-basis: 100%;
+}
+
 .confirm-passkey {
   display: flex;
   align-items: center;

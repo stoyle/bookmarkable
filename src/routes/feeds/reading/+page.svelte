@@ -32,7 +32,7 @@ import {
 import { compactDiscussionCount, discussionLabel } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
 import ContinueFeeds from "#lib/ContinueFeeds.svelte";
-import ListActionFeedback from "#lib/ListActionFeedback.svelte";
+import ActionFeedback from "#lib/ActionFeedback.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import { publisherLiveNotice } from "#lib/publisher-capture-notice.ts";
 import { readerUrl } from "#lib/library-url.ts";
@@ -400,7 +400,7 @@ let exit: HTMLAnchorElement;
     </div>
   {/if}
 </main>
-<ListActionFeedback result={form} />
+<ActionFeedback toast result={form} />
 
 <style>
 :global(html:has(.reading-stream)) {

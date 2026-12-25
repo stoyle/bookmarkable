@@ -1,4 +1,7 @@
 <script lang="ts">
+import EmptyState from "#lib/EmptyState.svelte";
+import ActionFeedback from "#lib/ActionFeedback.svelte";
+import PageHeader from "#lib/PageHeader.svelte";
 import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance, type SubmitFunction } from "$app/forms";
@@ -89,19 +92,15 @@ const saveForm: SubmitFunction = ({ cancel }) => {
 </svelte:head>
 
 <main class="utility-page">
-  <header class="library-title">
-    <h1>Feed hide rules</h1>
+  <PageHeader title="Feed hide rules" back={{href: "/feeds", label: "Back to Feeds"}}>
     <nav class="utility-nav" aria-label="Feed hide rules navigation">
-      <a class="button quiet" href="/feeds">Back to Feeds</a>
       <a class="button quiet" href="/feeds?view=all&hidden=1">Hidden items</a>
       {#if !data.creating}
         <a class="button primary" href="/feeds/rules?new=1"><Icon name="plus" size={16} /> New rule</a>
       {/if}
     </nav>
-  </header>
-
-  {#if form?.message}<p class="status" role="status">{form.message}</p>{/if}
-  {#if form?.error}<p class="status failure" role="alert">{form.error}</p>{/if}
+  </PageHeader>
+  <ActionFeedback result={form} />
 
   {#if data.creating || form?.draft}
     <section class="rule-section" aria-labelledby="rule-editor">
@@ -223,7 +222,9 @@ const saveForm: SubmitFunction = ({ cancel }) => {
       {/each}
     </ul>
   {:else if !data.creating && !form?.draft}
-    <p>No feed hide rules yet.</p>
+    <EmptyState icon="rules" title="No hide rules yet">
+      <p>Create a rule to hide matching items from Feeds. You can still find them in Hidden items.</p>
+    </EmptyState>
   {/if}
 </main>
 

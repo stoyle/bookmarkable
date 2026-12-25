@@ -26,9 +26,3 @@ function cancel(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
   <button type="submit" class={["button quiet", { destructive }]} {name} {value}
     {disabled}>{label}</button>
 </div>
-
-<style>
-.button.destructive {
-  color: var(--error);
-}
-</style>

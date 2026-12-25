@@ -4,28 +4,36 @@ import ArrowLeft from "@lucide/svelte/icons/arrow-left";
 import ArrowRight from "@lucide/svelte/icons/arrow-right";
 import ArrowRightLeft from "@lucide/svelte/icons/arrow-right-left";
 import ArrowUp from "@lucide/svelte/icons/arrow-up";
-import Bot from "@lucide/svelte/icons/bot";
-import BookOpen from "@lucide/svelte/icons/book-open";
 import Bookmark from "@lucide/svelte/icons/bookmark";
 import BookmarkPlus from "@lucide/svelte/icons/bookmark-plus";
+import BookOpen from "@lucide/svelte/icons/book-open";
+import Bot from "@lucide/svelte/icons/bot";
 import Check from "@lucide/svelte/icons/check";
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import Clock from "@lucide/svelte/icons/clock";
 import Download from "@lucide/svelte/icons/download";
 import Ellipsis from "@lucide/svelte/icons/ellipsis";
 import ExternalLink from "@lucide/svelte/icons/external-link";
+import EyeOff from "@lucide/svelte/icons/eye-off";
+import FileSearch from "@lucide/svelte/icons/file-search";
+import Folder from "@lucide/svelte/icons/folder";
 import Info from "@lucide/svelte/icons/info";
 import Keyboard from "@lucide/svelte/icons/keyboard";
 import Link from "@lucide/svelte/icons/link";
+import ListFilter from "@lucide/svelte/icons/list-filter";
+import ListPlus from "@lucide/svelte/icons/list-plus";
 import Mail from "@lucide/svelte/icons/mail";
+import MailPlus from "@lucide/svelte/icons/mail-plus";
 import Menu from "@lucide/svelte/icons/menu";
 import MessageSquareText from "@lucide/svelte/icons/message-square-text";
 import Palette from "@lucide/svelte/icons/palette";
 import PanelLeft from "@lucide/svelte/icons/panel-left";
+import Pencil from "@lucide/svelte/icons/pencil";
 import Plus from "@lucide/svelte/icons/plus";
 import Quote from "@lucide/svelte/icons/quote";
 import Rss from "@lucide/svelte/icons/rss";
 import Search from "@lucide/svelte/icons/search";
+import Settings2 from "@lucide/svelte/icons/settings-2";
 import Smartphone from "@lucide/svelte/icons/smartphone";
 import SquareCheck from "@lucide/svelte/icons/square-check";
 import Star from "@lucide/svelte/icons/star";
@@ -37,6 +45,12 @@ import User from "@lucide/svelte/icons/user";
 import X from "@lucide/svelte/icons/x";
 
 const icons = {
+  "edit": Pencil,
+  "add-rule": ListPlus,
+  "rules": ListFilter,
+  "hide": EyeOff,
+  "settings": Settings2,
+  "saved-search": FileSearch,
   bot: Bot,
   bookmark: Bookmark,
   "bookmark-plus": BookmarkPlus,
@@ -62,9 +76,11 @@ const icons = {
   clock: Clock,
   book: BookOpen,
   link: Link,
+  folder: Folder,
   palette: Palette,
   account: User,
-  invite: Mail,
+  invite: MailPlus,
+  unread: Mail,
   menu: Menu,
   tag: Tag,
   health: Activity,

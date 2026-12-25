@@ -1,4 +1,5 @@
 <script lang="ts">
+import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { fromAction } from "svelte/attachments";
 import { enhance, type SubmitFunction } from "$app/forms";
 import {
@@ -1185,7 +1186,7 @@ $effect(() => {
             <input type="hidden" name="version" value={bookmark.latest_version}>
             <input type="hidden" name="highlights" value={savedHighlights.length}>
             <input type="hidden" name="notes" value={savedNoteCount}>
-            <button class="button quiet" name="confirm" value="yes" disabled={working || changingCopy}>Remove private copy</button>
+            <ConfirmationActions label="Remove private copy" name="confirm" value="yes" disabled={working || changingCopy} />
           </form>
         </div>
       </details>
@@ -1290,7 +1291,7 @@ $effect(() => {
               <button name="state" value={bookmark.read_at ? "unread" : "read"}
                 class="button primary" bind:this={stateButton} disabled={changingState}
                 aria-label={action} title={action} aria-keyshortcuts="M">
-                <Icon name={bookmark.read_at ? "clock" : "check"} size={16} /><span>{action}</span>
+                <Icon name={bookmark.read_at ? "unread" : "check"} size={16} /><span>{action}</span>
               </button>
               {#if fromQueue}
                 <button name="state" value="next" class="button quiet" disabled={changingState}
@@ -1714,8 +1715,8 @@ $effect(() => {
   <form method="POST" action={`?/deleteVersion&${viewParams}`}
     {@attach fromAction(enhance)}>
     <input type="hidden" name="version" value={data.selected}>
-    <button class="button quiet" name="confirm"
-      value="yes">Delete this version</button>
+    <ConfirmationActions label="Delete this version" name="confirm"
+      value="yes" />
   </form>
 </details>
   {/if}

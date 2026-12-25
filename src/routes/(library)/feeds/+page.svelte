@@ -1,4 +1,7 @@
 <script lang="ts">
+import PageHeader from "#lib/PageHeader.svelte";
+import EmptyState from "#lib/EmptyState.svelte";
+import Pagination from "#lib/Pagination.svelte";
 import { fromAction } from "svelte/attachments";
 import ContinueFeeds from "#lib/ContinueFeeds.svelte";
 import FeedUnsubscribe from "#lib/FeedUnsubscribe.svelte";
@@ -16,13 +19,12 @@ import {
   feedFilterQuery,
   type FeedStatus,
   feedStatuses,
-  nextFeedFilter,
   setFeedFilters,
 } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
 import { getFeedRefresh } from "#lib/feed-refresh-context.ts";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
-import ListActionFeedback from "#lib/ListActionFeedback.svelte";
+import ActionFeedback from "#lib/ActionFeedback.svelte";
 import { listSwipe } from "#lib/list-swipe.ts";
 import { listAction } from "#lib/list-action.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
@@ -115,8 +117,14 @@ $effect(() => {
   }
 });
 
-let nextStatus = $derived(nextFeedFilter(feedStatuses, data.status));
-let nextDate = $derived(nextFeedFilter(feedDates, data.date));
+const statusOptions = feedStatuses.map((value) => ({
+  value,
+  label: statusLabels[value],
+}));
+const dateOptions = feedDates.map((value) => ({
+  value,
+  label: dateLabels[value],
+}));
 let issues = $derived(
   (source ? [source] : scopedFeeds).filter((feed) => feed.refresh_error),
 );
@@ -245,6 +253,7 @@ function feedLinks() {
 
 afterNavigate(({ from, to }) => {
   if (!to) return;
+  if (from && feedMenu?.open) feedMenu.open = false;
   const previous = from?.url ?? URL.parse(document.referrer);
   if (
     previous?.origin !== to.url.origin ||
@@ -302,12 +311,10 @@ function rememberPosition(
 </svelte:head>
 
 <main class="library feed-page">
-  <header class="library-title">
-    <h1>{data.hidden ? "Hidden feed items" : "Feeds"}</h1>
+  <PageHeader title={data.hidden ? "Hidden feed items" : "Feeds"}
+    back={data.hidden ? { label: "Back to Feeds", href: filtersUrl({ ...filters, status: "unread" }, 1, data.feed, data.folder, data.topic, false) } : undefined}>
     <div class="utility-nav feed-title-actions">
-      {#if data.hidden}
-        <a class="button quiet" href={filtersUrl({ ...filters, status: "unread" }, 1, data.feed, data.folder, data.topic, false)}>Back to Feeds</a>
-      {:else if data.subscriptions.length}
+      {#if !data.hidden && data.subscriptions.length}
         <a class="button quiet" href={readingViewUrl}
           data-sveltekit-preload-data="false"><Icon name="book" size={16} /> Reading view</a>
       {/if}
@@ -318,22 +325,25 @@ function rememberPosition(
           <button type="button" class="button quiet" aria-expanded={adding} aria-controls="feed-subscribe"
             onclick={toggleSetup}><Icon name="plus" size={16} /> Add feed</button>
           <a class="button quiet" href="/feeds/popular"><Icon name="rss" size={16} /> Popular feeds</a>
-          <a class="button quiet" href="/feeds/manage">Manage feeds</a>
-          <a class="button quiet" href="/feeds/rules?new=1">Create hide rule</a>
-          <a class="button quiet" href="/feeds/rules">Manage hide rules</a>
+          <a class="button quiet" href="/feeds/manage"><Icon name="settings" size={16} /> Manage feeds</a>
+          <hr>
+          <a class="button quiet" href="/feeds/rules?new=1"><Icon name="add-rule" size={16} /> Create hide rule</a>
+          <a class="button quiet" href="/feeds/rules"><Icon name="rules" size={16} /> Manage hide rules</a>
           {#if !data.hidden}
-            <a class="button quiet" href={filtersUrl({ ...filters, status: "all" }, 1, data.feed, data.folder, data.topic, true)}>Hidden items</a>
+            <a class="button quiet" href={filtersUrl({ ...filters, status: "all" }, 1, data.feed, data.folder, data.topic, true)}><Icon name="hide" size={16} /> Hidden items</a>
           {/if}
+          <hr>
           <form method="POST" action={action("unreadBadge")} {@attach fromAction(enhance)}>
             <button class="button quiet" name="badge" value={data.showUnreadBadge ? "off" : "on"}
-              aria-pressed={data.showUnreadBadge}>
-              <span>Show unread feed count in navigation</span>
-              {#if data.showUnreadBadge}<Icon name="check" size={16} />{/if}
+              role="switch" aria-checked={data.showUnreadBadge}>
+              <span>Show unread count in navigation</span>
+              <span class="badge-switch" aria-hidden="true"></span>
             </button>
           </form>
+          {#if data.matchingUnread || source}<hr>{/if}
           {#if data.matchingUnread}
             <details class="feed-bulk" bind:this={bulkMenu} {@attach fromAction(dismissiblePopup)}>
-              <summary class="button quiet">Mark all read</summary>
+              <summary class="button quiet"><Icon name="check" size={16} /> Mark all read</summary>
               <form class="feed-confirmation" method="POST" action={action("markAll")}
                 {@attach fromAction(enhance, () => () => async ({ result, update }) => {
                   await update();
@@ -354,7 +364,7 @@ function rememberPosition(
         </div>
       </details>
     </div>
-  </header>
+  </PageHeader>
 
   {#if adding}
     <form id="feed-subscribe" class="feed-subscribe" method="POST" action={action("subscribe")} onsubmit={() => validating = true}>
@@ -382,7 +392,7 @@ function rememberPosition(
       </ul>
     {/if}
   {/if}
-  <ListActionFeedback result={form} />
+  <ActionFeedback toast result={form} />
 
   {#if data.subscriptions.length || data.folders.length}
     <div class="feed-controls utility-nav">
@@ -396,19 +406,11 @@ function rememberPosition(
       </div>
       <ReaderAssetsPicker action={action("readerAssets")} mode={data.assetMode} filtering={data.trackerFiltering} />
       <nav aria-label="Feed filters" class="feed-filters">
-        <a class={["button quiet", { active: data.status !== "all" }]}
-          href={filtersUrl({ ...filters, status: nextStatus }, 1)}
-          aria-label={`Reading status: ${statusLabels[data.status]}, ${data.matchingCount} ${data.matchingCount === 1 ? "item" : "items"}. Change to ${statusLabels[nextStatus]}`}
-          title={`Change to ${statusLabels[nextStatus]}`}>
-          <span>{statusLabels[data.status]}</span><span class="unread-badge" aria-hidden="true">{data.matchingCount}</span>
-          <Icon name="compare" size={14} />
-        </a>
-        <a class={["button quiet", { active: data.date !== "any" }]}
-          href={filtersUrl({ ...filters, date: nextDate }, 1)}
-          aria-label={`Date: ${dateLabels[data.date]}. Change to ${dateLabels[nextDate]}`}
-          title={`Change to ${dateLabels[nextDate]}`}>
-          <span>{dateLabels[data.date]}</span><Icon name="compare" size={14} />
-        </a>
+        <ChoicePicker name="view" label="Reading status" options={statusOptions}
+          value={data.status} count={data.matchingCount}
+          hrefFor={(status) => filtersUrl({ ...filters, status }, 1)} />
+        <ChoicePicker name="date" label="Date" options={dateOptions} value={data.date}
+          hrefFor={(date) => filtersUrl({ ...filters, date }, 1)} />
         {#if canReset}
           <a href="/feeds?view=unread" class="reset-filters" aria-label="Reset all feed filters">Reset</a>
         {/if}
@@ -538,7 +540,7 @@ function rememberPosition(
                   <button class="button icon-only" data-swipe-state={!item.read_at ? "" : undefined} name="state" value={item.read_at ? "unread" : "read"}
                     disabled={itemAction.pending.has(item.id)}
                     aria-label={`${item.read_at ? "Mark unread" : "Mark read"}: ${item.title}`} title={item.read_at ? "Mark unread" : "Mark read"}>
-                    <Icon name={item.read_at ? "clock" : "check"} size={18} />
+                    <Icon name={item.read_at ? "unread" : "check"} size={18} />
                   </button>
                 </form>
                 {#if data.hidden}
@@ -560,19 +562,16 @@ function rememberPosition(
         {/each}
       </ul>
     {:else}
-      <p class="feed-empty">
-        No {data.hidden ? "hidden " : ""}{data.status === "all" ? "" : `${data.status} `}items{data.date === "today" ? " today" : data.date === "earlier" ? " from before today" : ""}.
-      </p>
+      <EmptyState compact icon="rss" title={`No ${data.hidden ? "hidden " : ""}${data.status === "all" ? "" : data.status + " "}items${data.date === "today" ? " today" : data.date === "earlier" ? " from before today" : ""}.`} />
       <ContinueFeeds links={data.more} />
     {/if}
-    {#if data.page > 1 || data.hasNext}
-      <nav class="utility-nav" aria-label="Feed pages">
-        {#if data.page > 1}<a class="button quiet" href={filtersUrl(filters, data.page - 1)}>Previous</a>{/if}
-        {#if data.hasNext}<a class="button quiet" href={filtersUrl(filters, data.page + 1)}>Next</a>{/if}
-      </nav>
-    {/if}
+    <Pagination page={data.page} hasNext={data.hasNext} label="Feed pages"
+      hrefFor={(page) => filtersUrl(filters, page)} />
   {:else}
-    <p class="feed-empty">Follow a feed to see new items here. Only the articles you choose to save are added to your library.</p>
+    <EmptyState icon="rss" title="No feeds followed yet">
+      <p>Follow a feed to see new items here. Only articles you save are added to your library.</p>
+      <a href="/feeds/popular">Browse popular feeds <Icon name="arrow-right" size={15} /></a>
+    </EmptyState>
   {/if}
 </main>
 
@@ -603,12 +602,8 @@ function rememberPosition(
 .feed-menu {
   position: relative;
 }
-:is(.feed-menu, .feed-bulk) > summary {
-  cursor: pointer;
-  list-style: none;
-}
-:is(.feed-menu, .feed-bulk) > summary::-webkit-details-marker {
-  display: none;
+.feed-title-actions {
+  margin-inline-start: auto;
 }
 .feed-menu-panel {
   position: absolute;
@@ -616,8 +611,8 @@ function rememberPosition(
   inset-block-start: calc(100% + 5px);
   inset-inline-end: 0;
   display: grid;
-  gap: 5px;
-  width: min(270px, calc(100vw - 40px));
+  gap: 2px;
+  width: min(284px, calc(100vw - 40px));
   max-height: max(160px, calc(100dvh - 210px));
   overflow-y: auto;
   margin: 0;
@@ -638,8 +633,36 @@ function rememberPosition(
   font-size: .9rem;
   overflow-wrap: anywhere;
 }
-.feed-menu-panel > :global(.remove-feed > summary),
+.feed-menu-panel hr {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.badge-switch {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  width: 34px;
+  padding: 3px;
+  border-radius: 99px;
+  background: var(--muted);
+}
+.badge-switch::after {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: var(--surface);
+  border-radius: 50%;
+}
+[aria-checked="true"] .badge-switch {
+  background: var(--green);
+}
+[aria-checked="true"] .badge-switch::after {
+  margin-inline-start: auto;
+}
+.feed-menu-panel > :global(.remove-feed:not([open]) > summary),
 .feed-menu-panel .button {
+  border-color: transparent;
   justify-content: flex-start;
   width: 100%;
   text-align: start;
@@ -649,8 +672,7 @@ function rememberPosition(
   margin-block: 16px;
 }
 .feed-controls :global(.choice-trigger),
-.feed-controls :global(.asset-picker > summary),
-.feed-filters .button {
+.feed-controls :global(.asset-picker > summary) {
   min-height: 36px;
 }
 .reset-filters {
@@ -682,7 +704,7 @@ function rememberPosition(
   }
   .feed-controls :global(.choice-trigger),
   .feed-controls :global(.asset-picker > summary),
-  .feed-filters .button,
+  .feed-menu-panel :global(.button),
   .feed-title-actions :global(.button) {
     min-height: 44px;
   }
@@ -700,7 +722,8 @@ function rememberPosition(
   .topic-picker {
     grid-column: 1 / -1;
   }
-  .feed-filters .button {
+  .feed-filters :global(.choice-trigger) {
+    gap: 4px;
     padding-inline: 4px;
     font-size: 13px;
   }
@@ -718,13 +741,12 @@ function rememberPosition(
   color: var(--green);
   text-underline-offset: .15em;
 }
-.feed-filters .active {
-  background: var(--nav-active);
+.feed-filters :global(.choice-panel) {
+  inset-inline: 0 auto;
+  width: max(100%, 142px);
 }
-.feed-filters .unread-badge {
+.feed-filters :global(.unread-badge) {
   margin-inline-start: 0;
-  background: var(--green);
-  color: var(--primary-ink);
 }
 .feed-refresh {
   display: grid;

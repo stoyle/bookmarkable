@@ -1,4 +1,8 @@
 <script lang="ts">
+import EmptyState from "#lib/EmptyState.svelte";
+import Icon from "#lib/Icon.svelte";
+import PageHeader from "#lib/PageHeader.svelte";
+import ActionFeedback from "#lib/ActionFeedback.svelte";
 import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
@@ -15,19 +19,18 @@ let removing = $state(false);
 </svelte:head>
 
 <main class="utility-page">
-  <h1>Tags</h1>
-  <p class="status" role="status">{form?.message ?? ""}</p>
-  {#if form?.error}<p class="status failure" role="alert">{form.error}</p>{/if}
+  <PageHeader title="Tags" />
+  <ActionFeedback result={form} />
 
   <ul class="tag-management" aria-label="Library tags">
     {#each data.tags as item (item.tag)}
       <li class="utility-row">
         <div class="tag-management-row">
-          <a href={libraryUrl({ tags: [item.tag] })}>{item.tag}</a>
+          <a class="tag-chip" href={libraryUrl({ tags: [item.tag] })}>{item.tag}</a>
           <small>{item.count} {item.count === 1 ? "bookmark" : "bookmarks"}</small>
           {#if confirming !== item.tag}
             <button type="button" class="button quiet" aria-label={`Remove tag ${item.tag}`}
-              disabled={removing} onclick={() => confirming = item.tag}>Remove</button>
+              disabled={removing} onclick={() => confirming = item.tag}><Icon name="trash" size={16} /> Remove</button>
           {/if}
         </div>
         {#if confirming === item.tag}
@@ -50,7 +53,12 @@ let removing = $state(false);
         {/if}
       </li>
     {:else}
-      <li>No tags yet.</li>
+      <li>
+        <EmptyState icon="tag" title="No tags yet">
+          <p>Choose Edit tags from a bookmark’s menu to add your first tag.</p>
+          <a href="/library">Browse the library <Icon name="arrow-right" size={15} /></a>
+        </EmptyState>
+      </li>
     {/each}
   </ul>
 </main>

@@ -1,4 +1,8 @@
 <script lang="ts">
+import ActionFeedback from "#lib/ActionFeedback.svelte";
+import EmptyState from "#lib/EmptyState.svelte";
+import PageHeader from "#lib/PageHeader.svelte";
+import Pagination from "#lib/Pagination.svelte";
 import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
@@ -54,7 +58,7 @@ const descriptions = {
 </svelte:head>
 
 <main class="utility-page">
-  <h1>Library health</h1>
+  <PageHeader title="Library health" />
   <nav class="utility-nav" aria-label="Library health categories">
     {#each healthViews as item (item.id)}
       <a class="button {data.view === item.id ? 'primary' : 'quiet'}"
@@ -76,13 +80,7 @@ const descriptions = {
       <button class="button quiet" disabled={submitting}>Retry all timed-out captures</button>
     </form>
   {/if}
-  <div aria-live="polite">
-    {#if form?.error}
-      <p class="status failure">{form.error}</p>
-    {:else if form?.message}
-      <p class="status success">{form.message}</p>
-    {/if}
-  </div>
+  <ActionFeedback result={form} />
   {#if data.view === "duplicates"}
     {#each data.duplicates as group (group.url)}
       <section class="utility-row">
@@ -98,7 +96,7 @@ const descriptions = {
         </ul>
       </section>
     {:else}
-      <p>No likely duplicates found.</p>
+      <EmptyState compact icon="check" title="No likely duplicates found." />
     {/each}
   {:else}
     {#each data.issues as item (item.id)}
@@ -108,16 +106,10 @@ const descriptions = {
         {@render actions(item)}
       </div>
     {:else}
-      <p>No bookmarks in this category.</p>
+      <EmptyState compact icon="check" title="No bookmarks in this category." />
     {/each}
   {/if}
-  {#if data.pages > 1}
-    <nav class="utility-nav" aria-label="Pagination">
-      {#if data.page > 1}<a class="button quiet" href={`?view=${data.view}&page=${data.page - 1}`}>Previous</a>{/if}
-      <span>Page {data.page} of {data.pages}</span>
-      {#if data.page < data.pages}<a class="button quiet" href={`?view=${data.view}&page=${data.page + 1}`}>Next</a>{/if}
-    </nav>
-  {/if}
+  <Pagination page={data.page} pages={data.pages} hrefFor={(page) => `?view=${data.view}&page=${page}`} />
 </main>
 
 {#snippet entry(item: { id: string; title: string; url: string })}

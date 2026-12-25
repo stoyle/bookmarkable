@@ -1,4 +1,7 @@
 <script lang="ts">
+import EmptyState from "#lib/EmptyState.svelte";
+import ActionFeedback from "#lib/ActionFeedback.svelte";
+import PageHeader from "#lib/PageHeader.svelte";
 import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import FeedUnsubscribe from "#lib/FeedUnsubscribe.svelte";
@@ -73,14 +76,12 @@ const move: SubmitFunction = ({ cancel }) => {
 </svelte:head>
 
 <main class="library manage-feeds">
-  <a class="button quiet" href="/feeds"><Icon name="arrow-left" size={16} /> Back to Feeds</a>
-  <header class="library-title page-title">
-    <h1>Manage feeds</h1>
-    <a class="button quiet" href="/feeds/popular"><Icon name="rss" size={16} /> Browse popular feeds</a>
-  </header>
-
-  {#if form?.error}<p class="status failure" role="alert">{form.error}</p>
-  {:else if form?.message}<p class="status" role="status">{form.message}</p>{/if}
+  <PageHeader title="Manage feeds"
+    back={{href: "/feeds", label: "Back to Feeds"}}>
+    <a class="button quiet"
+      href="/feeds/popular"><Icon name="rss" size={16} /> Browse popular feeds</a>
+  </PageHeader>
+  <ActionFeedback result={form} />
 
   <div class="manage-layout">
     <section class="subscriptions" aria-labelledby="subscriptions-heading">
@@ -179,11 +180,12 @@ const move: SubmitFunction = ({ cancel }) => {
         </ul>
         <p class="feed-check-schedule"><Icon name="clock" size={15} /> Automatic checks run about every 15 minutes while a signed-in Bookmarkable tab is visible.</p>
       {:else}
-        <p class="empty-note">No feeds followed yet.</p>
+        <EmptyState compact icon="rss" title="No feeds followed yet." />
       {/if}
     </section>
 
-    <section id="feed-folders" class="folders" aria-labelledby="folders-heading" tabindex="-1">
+    <section id="feed-folders" class="folders" aria-labelledby="folders-heading"
+      tabindex="-1">
       <h2 id="folders-heading">Folders</h2>
       <form method="POST" action="?/create" class="folder-form" {@attach fromAction(enhance)}>
         <label class="visually-hidden" for="folder-name">New folder name</label>
@@ -222,7 +224,7 @@ const move: SubmitFunction = ({ cancel }) => {
           {/each}
         </ul>
       {:else}
-        <p class="empty-note">No folders yet.</p>
+        <EmptyState compact icon="folder" title="No folders yet." />
       {/if}
     </section>
   </div>
@@ -231,12 +233,6 @@ const move: SubmitFunction = ({ cancel }) => {
 <style>
 .manage-feeds {
   container-type: inline-size;
-}
-.page-title {
-  margin-block: 16px 24px;
-}
-.manage-feeds > .status {
-  margin-block: 0 14px;
 }
 .manage-layout {
   display: grid;
@@ -315,7 +311,6 @@ const move: SubmitFunction = ({ cancel }) => {
 .selection-status,
 .search-count,
 .feed-check-schedule,
-.empty-note,
 small {
   color: var(--muted);
   font-size: 13px;
@@ -493,9 +488,6 @@ summary::-webkit-details-marker {
 }
 .folder-edit-panel .folder-form {
   margin-block-start: 8px;
-}
-.empty-note {
-  margin-block: 12px 0;
 }
 @container (min-width: 680px) {
   .manage-layout {
