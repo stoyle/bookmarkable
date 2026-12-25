@@ -128,6 +128,10 @@ summary {
 summary::-webkit-details-marker {
   display: none;
 }
+.asset-picker:not(.toolbar) summary > span:last-child {
+  display: flex;
+  color: var(--muted);
+}
 .asset-panel {
   position: absolute;
   z-index: 4;

@@ -629,6 +629,10 @@ input[type="checkbox"]:disabled {
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
+.search-form > details > summary.button,
+.queue-sort .choice-trigger {
+  min-height: 36px;
+}
 .search-form .button.icon-only {
   width: 36px;
   min-height: 36px;
@@ -2862,7 +2866,8 @@ mark {
     grid-row: 1;
   }
   .search-form .input-group,
-  .search-filters > summary,
+  .search-form > details > summary.button,
+  .queue-sort .choice-trigger,
   .search-form .button.icon-only {
     min-height: 44px;
   }

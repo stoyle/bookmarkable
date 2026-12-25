@@ -230,6 +230,13 @@ function handleKey(event: KeyboardEvent) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.choice-trigger > span:has(+ .unread-badge) {
+  flex: 0 1 auto;
+}
+.choice-trigger > .unread-badge {
+  flex: none;
+  margin-inline: 0 auto;
+}
 .choice-icon {
   flex-shrink: 0;
   object-fit: contain;
@@ -307,8 +314,10 @@ label.choice-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  min-height: 32px;
   padding: 6px 8px;
+  line-height: 1.3;
   border-radius: 5px;
   color: var(--ink);
   font-size: 13px;
@@ -321,6 +330,7 @@ label.choice-option {
 }
 .choice-option a > span {
   flex: 1;
+  text-wrap: pretty;
 }
 .choice-option:hover > :is(span, a),
 .choice-option a[aria-current],
@@ -346,8 +356,11 @@ label.choice-option {
   .choice-trigger {
     min-height: 44px;
   }
+  .choice-options {
+    max-height: min(14rem, 32dvh);
+  }
   .choice-option > :is(span, a) {
-    min-height: 36px;
+    min-height: 40px;
   }
   .choice-search {
     font-size: 16px;

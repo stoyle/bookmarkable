@@ -670,6 +670,7 @@ function rememberPosition(
 }
 .feed-controls {
   margin-block: 16px;
+  gap: 8px;
 }
 .feed-controls :global(.choice-trigger),
 .feed-controls :global(.asset-picker > summary) {
@@ -685,7 +686,7 @@ function rememberPosition(
 }
 .feed-filters {
   display: flex;
-  gap: 5px;
+  gap: inherit;
 }
 @media (max-width: 700px) {
   .feed-title-actions {
@@ -695,7 +696,6 @@ function rememberPosition(
   .feed-controls {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px;
     align-items: stretch;
   }
   .feed-controls .feed-picker {
@@ -711,20 +711,26 @@ function rememberPosition(
   .feed-controls :global(.asset-picker .asset-panel) {
     inset-inline: auto 0;
   }
-  .feed-filters {
+  .feed-filters,
+  .feed-controls .topic-picker {
     grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: none;
   }
-  .feed-filters:has(.reset-filters) {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  }
-  .topic-picker {
-    grid-column: 1 / -1;
+  .feed-filters :global(.choice-picker) {
+    flex: auto;
+    min-width: min-content;
   }
   .feed-filters :global(.choice-trigger) {
-    gap: 4px;
-    padding-inline: 4px;
+    white-space: normal;
+  }
+}
+@media (max-width: 374px) {
+  .reset-filters {
+    padding-inline: 2px;
+  }
+  .feed-filters :global(.choice-trigger) {
+    gap: 5px;
+    padding-inline: 8px;
     font-size: 13px;
   }
 }
@@ -744,9 +750,6 @@ function rememberPosition(
 .feed-filters :global(.choice-panel) {
   inset-inline: 0 auto;
   width: max(100%, 142px);
-}
-.feed-filters :global(.unread-badge) {
-  margin-inline-start: 0;
 }
 .feed-refresh {
   display: grid;
