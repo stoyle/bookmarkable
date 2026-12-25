@@ -393,12 +393,12 @@ let exit: HTMLAnchorElement;
         {loading ? "Loading…" : loadFailed ? "Couldn’t load more. Retry" : "Load more"}
       </button>
     </div>
-  {:else if items.length}
-    <div class="stream-end end-of-queue"><p>End of this reading queue.</p></div>
   {:else}
-    <div class="stream-end"><p>No feed items match this view.</p></div>
+    <div class={["stream-end", { "end-of-queue": items.length > 0 }]}>
+      <p>{items.length ? "End of this reading queue." : "No feed items match this view."}</p>
+      <ContinueFeeds links={data.more} />
+    </div>
   {/if}
-  {#if next === null}<ContinueFeeds links={data.more} />{/if}
 </main>
 <ListActionFeedback result={form} />
 
@@ -507,6 +507,9 @@ footer {
   padding-block: 28px;
   text-align: center;
   color: var(--muted);
+}
+.stream-end :global(nav) {
+  margin-inline: auto;
 }
 .end-of-queue {
   min-height: 100svh;

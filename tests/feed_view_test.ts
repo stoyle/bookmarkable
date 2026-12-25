@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { render } from "svelte/server";
+import { loadComponent } from "./svelte-component.ts";
 import {
   feedDates,
   feedFilterQuery,
@@ -103,4 +106,27 @@ test("continue reading links skip the current selection and combine unread count
     }),
     [travel],
   );
+});
+
+test("unread destinations share one heading and keep each count in its link", async () => {
+  const component = await loadComponent("ContinueFeeds.svelte", "server");
+  const links = [
+    { label: "Travel", count: 12, href: "/feeds?folder=travel" },
+    { label: "Design", count: 3, href: "/feeds?folder=design" },
+  ];
+  const list = JSDOM.fragment(render(component, { props: { links } }).body);
+  assert.equal(list.textContent?.match(/Continue reading/g)?.length, 1);
+  assert.equal(list.querySelector("h2")?.textContent, "Continue reading");
+  assert.deepEqual(
+    [...list.querySelectorAll("a")].map((link) => [
+      link.getAttribute("href"),
+      link.textContent.trim().replace(/\s+/g, " "),
+    ]),
+    [["/feeds?folder=travel", "Travel 12 unread"], [
+      "/feeds?folder=design",
+      "Design 3 unread",
+    ]],
+  );
+  const empty = render(component, { props: { links: [] } });
+  assert.equal(JSDOM.fragment(empty.body).querySelector("nav"), null);
 });

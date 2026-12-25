@@ -92,7 +92,7 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     const count = await feedUnreadCount();
     if (count) {
       more.push({
-        label: "all feeds, any date",
+        label: "All feeds, any date",
         count,
         href: "/feeds?view=unread",
       });
