@@ -1622,7 +1622,7 @@ $effect(() => {
       <input id="bookmark-title" name="title" maxlength="500"
         placeholder={article.title === bookmark.url ? displayTitle : article.title}
         value={form && "title" in form ? form.title : bookmark.title_override ?? ""}>
-      <label for="tags">Tags <span>Separate tags with commas</span></label>
+      <label for="tags">Tags <span>Press Enter or type a comma to add a tag</span></label>
       <TagInput id="tags" tags={data.suggestedTags} value={tagDraft} inline
         onedit={(value) => tagOverride = { id: bookmark.id, value }} />
       <label for="notes">Notes</label>

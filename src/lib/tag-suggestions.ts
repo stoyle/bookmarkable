@@ -1,21 +1,11 @@
-function tagToken(value: string, cursor: number) {
-  const start = value.slice(0, cursor).lastIndexOf(",") + 1;
-  const next = value.indexOf(",", cursor);
-  return { start, end: next === -1 ? value.length : next };
-}
-
 export function suggestTags(
   tags: readonly string[],
-  value: string,
-  cursor: number,
+  draft: string,
+  selected: readonly string[],
 ) {
-  const { start, end } = tagToken(value, cursor);
-  const query = value.slice(start, end).trim().toLowerCase();
+  const query = draft.trim().toLowerCase();
   if (!query) return [];
-  const used = new Set(
-    `${value.slice(0, start)}${value.slice(end)}`
-      .split(",").map((tag) => tag.trim().toLowerCase()),
-  );
+  const used = new Set(selected.map((tag) => tag.toLowerCase()));
   const prefixes = [];
   const matches = [];
   for (const tag of tags) {
@@ -25,15 +15,4 @@ export function suggestTags(
     else if (label.includes(query)) matches.push(tag);
   }
   return [...prefixes, ...matches].slice(0, 8);
-}
-
-export function completeTag(value: string, cursor: number, tag: string) {
-  const { start, end } = tagToken(value, cursor);
-  const before = start ? value.slice(0, start) + " " : "";
-  const after = value.slice(end);
-  const completion = before + tag + (after || ", ");
-  return {
-    value: completion,
-    cursor: before.length + tag.length + (after ? 0 : 2),
-  };
 }

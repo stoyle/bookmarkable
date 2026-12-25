@@ -23,11 +23,14 @@ test("a tag tap commits after the input blurs, while a canceled swipe does not",
     const { flushSync, mount, unmount } = await loadSvelteClient();
     const instance = mount(Picker, {
       target,
-      props: { id: "tags", tags: ["database"], value: "rust, da" },
+      props: { id: "tags", tags: ["database"], value: "rust" },
     });
     try {
       flushSync();
-      const input = target.querySelector("input")!;
+      const input = target.querySelector<HTMLInputElement>("#tags")!;
+      input.value = "da";
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+      flushSync();
       const showOption = () => {
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
@@ -50,7 +53,7 @@ test("a tag tap commits after the input blurs, while a canceled swipe does not",
       assert.equal(option.isConnected, true);
       option.dispatchEvent(touch("pointercancel"));
       flushSync();
-      assert.equal(input.value, "rust, da");
+      assert.equal(input.value, "da");
       assert.equal(option.isConnected, false);
 
       option = showOption();
@@ -63,7 +66,27 @@ test("a tag tap commits after the input blurs, while a canceled swipe does not",
       option.dispatchEvent(touch("pointerup"));
       option.click();
       flushSync();
-      assert.equal(new window.FormData(target).get("tags"), "rust, database, ");
+      const savedTags = () => new window.FormData(target).get("tags");
+      assert.equal(savedTags(), "rust, database");
+      assert.equal(document.activeElement, input);
+      assert.equal(input.value, "");
+      input.value = "data science";
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+      input.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+      flushSync();
+      assert.equal(savedTags(), "rust, database, data science");
+      target.querySelector<HTMLButtonElement>(
+        '[aria-label="Remove tag database"]',
+      )!.click();
+      flushSync();
+      assert.equal(savedTags(), "rust, data science");
+      input.value = "news, travel";
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+      flushSync();
+      assert.equal(input.value, "travel");
+      assert.equal(savedTags(), "rust, data science, news, travel");
     } finally {
       await unmount(instance);
     }

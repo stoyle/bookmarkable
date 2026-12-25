@@ -1,7 +1,7 @@
 <script lang="ts">
-import { tick } from "svelte";
+import { onMount } from "svelte";
 import { bookmarkTagsTextLimit } from "./bookmark-input.ts";
-import { completeTag, suggestTags } from "./tag-suggestions.ts";
+import { suggestTags } from "./tag-suggestions.ts";
 
 let {
   id,
@@ -24,39 +24,64 @@ let {
 } = $props();
 
 let input: HTMLInputElement;
-let cursor = $state(0);
+// Until hydration, keep a normal comma-separated field for native submission.
+let enhanced = $state(false);
+onMount(() => {
+  enhanced = true;
+});
+let editing = $state<{ text: string; draft: string; chips: string[] }>();
+let draft = $derived(
+  !enhanced ? value : editing?.text === value ? editing.draft : "",
+);
+let selected = $derived(
+  enhanced
+    ? editing?.text === value
+      ? editing.chips
+      : value.split(",").map((tag) => tag.trim()).filter(Boolean)
+    : [],
+);
+let remaining = $derived(
+  Math.max(
+    0,
+    bookmarkTagsTextLimit - selected.join(", ").length -
+      (selected.length ? 2 : 0),
+  ),
+);
 let focused = $state(false);
 let dismissed = $state(false);
 let active = $state(-1);
 let touchPointer = $state<number | null>(null);
-let options = $derived(suggestTags(tags, value, cursor));
+let options = $derived(
+  suggestTags(tags, draft, selected).filter((tag) => tag.length <= remaining),
+);
 let open = $derived(
   (focused || touchPointer !== null) &&
     !dismissed && !readonly && options.length > 0,
 );
 let listId = $derived(`${id}-suggestions`);
 
-function trackCaret() {
-  const next = input.selectionStart ?? input.value.length;
-  if (cursor !== next) active = -1;
-  cursor = next;
-}
-
-function edit(next: string) {
-  value = next;
-  onedit?.(next);
-}
-
-async function choose(tag: string) {
-  if (dismissed || readonly) return;
-  const completed = completeTag(value, cursor, tag);
-  if (completed.value.length > input.maxLength) return;
-  edit(completed.value);
-  dismissed = true;
+function edit(chips: string[], pending: string) {
+  const unique = [
+    ...new Set(chips.map((tag) => tag.trim().toLowerCase()).filter(Boolean)),
+  ];
+  const text = (pending ? [...unique, pending] : unique).join(", ");
+  editing = { text, draft: pending, chips: unique };
+  value = text;
+  onedit?.(text);
   active = -1;
-  cursor = completed.cursor;
-  await tick();
-  input?.setSelectionRange(completed.cursor, completed.cursor);
+  dismissed = false;
+}
+
+function choose(tag: string) {
+  if (dismissed || readonly) return;
+  edit([...selected, tag], "");
+  input.focus();
+  dismissed = true;
+}
+
+function remove(index: number) {
+  edit(selected.filter((_, i) => i !== index), draft);
+  input.focus();
 }
 
 function pointerDown(event: PointerEvent) {
@@ -79,7 +104,7 @@ function pointerUp(event: PointerEvent, tag: string) {
     option.contains(
       option.ownerDocument.elementFromPoint(event.clientX, event.clientY),
     )
-  ) void choose(tag);
+  ) choose(tag);
 }
 
 function handleKey(event: KeyboardEvent) {
@@ -102,31 +127,45 @@ function handleKey(event: KeyboardEvent) {
     });
   } else if (event.key === "Enter" && open && options[active]) {
     event.preventDefault();
-    void choose(options[active]);
+    choose(options[active]);
+  } else if (event.key === "Enter" && draft.trim()) {
+    event.preventDefault();
+    edit([...selected, draft], "");
+  } else if (event.key === "Backspace" && !draft && selected.length) {
+    event.preventDefault();
+    remove(selected.length - 1);
   }
 }
 </script>
 
 <div class={["tag-entry", { inline }]}>
-  <input {id} name="tags" type="text" maxlength={bookmarkTagsTextLimit} bind:this={input} {value} {placeholder}
-    {readonly} {required} autocomplete="off" role="combobox" aria-autocomplete="list"
+  {#if enhanced}
+    <input type="hidden" name="tags" {value}>
+    {#if selected.length}
+      <div class="chips" role="group" aria-label="Selected tags">
+        {#each selected as tag, index}
+          <button type="button" disabled={readonly} aria-label={`Remove tag ${tag}`} onclick={() => remove(index)}>
+            {tag} <span aria-hidden="true">×</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+  {/if}
+  <input {id} name={enhanced ? undefined : "tags"} type="text" maxlength={remaining} bind:this={input} value={draft} {placeholder}
+    {readonly} required={required && !selected.length} autocomplete="off" role="combobox" aria-autocomplete="list"
     aria-expanded={open} aria-controls={open ? listId : undefined}
     aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
     oninput={() => {
-      edit(input.value);
-      trackCaret();
-      active = -1;
-      dismissed = false;
+      const parts = input.value.split(",");
+      const pending = parts.pop() ?? "";
+      edit([...selected, ...parts], parts.length ? pending.trimStart() : pending);
+      input.value = draft;
     }}
     onfocus={() => {
       focused = true;
       dismissed = false;
-      trackCaret();
     }}
     onblur={() => { focused = false; active = -1; }}
-    onselect={trackCaret}
-    onclick={trackCaret}
-    onkeyup={trackCaret}
     onkeydown={handleKey}>
   {#if open}
     <ul id={listId} role="listbox" aria-label="Existing tags">
@@ -135,7 +174,7 @@ function handleKey(event: KeyboardEvent) {
           onpointerdown={pointerDown} onpointerup={(event) => pointerUp(event, tag)}
           onpointercancel={pointerCanceled} onlostpointercapture={pointerCanceled}
           onclick={() => choose(tag)}
-          onkeydown={(event) => { if (event.key === "Enter") void choose(tag); }}>{tag}</li>
+          onkeydown={(event) => { if (event.key === "Enter") choose(tag); }}>{tag}</li>
       {/each}
     </ul>
   {/if}
@@ -146,6 +185,30 @@ function handleKey(event: KeyboardEvent) {
   position: relative;
   min-width: 0;
   width: 100%;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  background: var(--nav-active);
+  color: var(--green);
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 14px;
+  min-height: 34px;
+  cursor: pointer;
+}
+.chips span {
+  font-size: 18px;
 }
 input {
   width: 100%;
