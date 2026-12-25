@@ -1134,6 +1134,19 @@ try {
     const count = async () => (await feedInbox(id, "all", 1)).matchingCount;
     const before = await count();
     assert.ok(before > 500);
+    const window = (page: number) =>
+      feedInbox(id, "all", page, undefined, null, null, false, 3);
+    const first = await window(1);
+    const shifted = await window(2);
+    assert.equal(first.items.length, 90);
+    assert.equal(shifted.items.length, 90);
+    assert.equal(shifted.hasNext, true);
+    assert.equal(shifted.matchingCount, before);
+    assert.deepEqual(first.items.slice(30), shifted.items.slice(0, 60));
+    assert.equal(
+      new Set([...first.items, ...shifted.items].map((item) => item.id)).size,
+      120,
+    );
     await check(["stale"], "success");
     await check(["stale"], "failure");
     assert.equal(await count(), before);

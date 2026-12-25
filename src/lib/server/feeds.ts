@@ -205,7 +205,9 @@ export function feedInbox(
   folder: string | null = null,
   topic: string | null = null,
   hidden = false,
+  span = 1,
 ) {
+  const limit = pageSize * span;
   return withLibraryRead(async () => {
     // Rule predicates can push even a small, indexed inbox past PostgreSQL's
     // JIT threshold. Compilation then costs more than the page query itself.
@@ -239,7 +241,7 @@ export function feedInbox(
        LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
          AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
        ORDER BY p.displayed_at DESC, p.id DESC`,
-      [...scope, status, pageSize + 1, (page - 1) * pageSize, hidden],
+      [...scope, status, limit + 1, (page - 1) * pageSize, hidden],
     );
     const countForStatus = (all: number, unread: number) =>
       ({ all, unread, read: all - unread })[status];
@@ -273,8 +275,8 @@ export function feedInbox(
         ? await listFeedTopics(feed, status, day, folder, topic, hidden)
         : [],
       folders: await listFeedFolders(),
-      items: rows.slice(0, pageSize),
-      hasNext: rows.length > pageSize,
+      items: rows.slice(0, limit),
+      hasNext: rows.length > limit,
     };
   });
 }

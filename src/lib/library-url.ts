@@ -1,3 +1,4 @@
+import { listSpan, listWindowUrl } from "./list-window.ts";
 import type { ReaderStyle } from "./reader-style.ts";
 
 const libraryViews = ["library", "queue", "starred", "trash"] as const;
@@ -114,7 +115,10 @@ export function libraryReturnFilters(input: unknown) {
 }
 
 export function libraryReturn(input: unknown) {
-  return libraryUrl(libraryReturnFilters(input));
+  const filters = libraryReturnFilters(input);
+  if (!filters || typeof input !== "string") return libraryUrl();
+  const query = new URL(input, "https://bookmarkable.invalid").searchParams;
+  return listWindowUrl(libraryUrl(filters), listSpan(query));
 }
 
 export function readerReturn(input: string | null) {
@@ -146,6 +150,8 @@ export function readerReturn(input: string | null) {
         const value = url.searchParams.get(key);
         if (value !== null) query.set(key, value);
       }
+      const span = listSpan(url.searchParams);
+      if (span > 1) query.set("span", String(span));
       const anchor = url.pathname === "/feeds/reading" &&
           /^#item-[a-f0-9-]{36}$/i.test(url.hash)
         ? url.hash

@@ -969,6 +969,13 @@ https://example.net/still-paused`,
     ({ id }) => id,
   );
   assert.equal(new Set(rankedIds).size, 26);
+  const expanded = await listBookmarks(
+    filters("q=pagination&tag=count-fixture"),
+    2,
+  );
+  assert.deepEqual(expanded.bookmarks.map(({ id }) => id), rankedIds);
+  assert.equal(expanded.hasNext, false);
+  assert.equal(expanded.matchingCount, 26);
   const secondPage = await listBookmarks(filters("tag=count-fixture&page=2"));
   assert.equal(secondPage.bookmarks.length, 2);
   assert.equal(secondPage.hasNext, false);

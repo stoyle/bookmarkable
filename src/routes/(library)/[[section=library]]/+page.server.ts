@@ -1,3 +1,4 @@
+import { listSpan } from "#lib/list-window.ts";
 import {
   bookmarkCapMessage,
   isBookmarkCapError,
@@ -55,9 +56,10 @@ export const load: PageServerLoad = async (
   }
   if (url.pathname === "/") redirect(303, libraryUrl({ view: "queue" }));
   const filters = readLibraryFilters(url);
+  const span = listSpan(url.searchParams);
   depends("app:library");
   const { library, ...libraryDetails } = await withLibraryRead(async () => ({
-    library: await listBookmarks(filters),
+    library: await listBookmarks(filters, span),
     tags: await listTags(),
     hosts: await listHosts(filters.view),
     resume: filters.view === "queue" ? await findReadingProgress() : null,
@@ -67,6 +69,7 @@ export const load: PageServerLoad = async (
   return {
     ...library,
     ...libraryDetails,
+    span,
     filters,
     assetMode: preferredReaderAssets(cookies),
     trackerFiltering: preferredTrackerFiltering(cookies),

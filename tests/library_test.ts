@@ -1,3 +1,8 @@
+import {
+  listSpan,
+  listWindowUrl,
+  shiftListWindow,
+} from "../src/lib/list-window.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -128,4 +133,30 @@ test("saved readers return to filtered feeds, feed items and reading anchors", (
     assert.equal(readerReturn(path), "/library");
   }
   assert.equal(readerReturn("/feeds?/save&view=all#bad"), "/feeds?view=all");
+});
+
+test("infinite lists grow to three batches then move one batch in either direction", () => {
+  let current = { page: 1, span: 1 };
+  for (const [page, span] of [[1, 2], [1, 3], [2, 3], [3, 3]]) {
+    current = shiftListWindow(current.page, current.span, 1);
+    assert.deepEqual(current, { page, span });
+  }
+  assert.deepEqual(shiftListWindow(3, 3, -1), { page: 2, span: 3 });
+  assert.deepEqual(shiftListWindow(3, 1, -1), { page: 2, span: 2 });
+  for (const value of ["0", "-1", "1.5", "4", "100000", "bad"]) {
+    assert.equal(listSpan(new URLSearchParams({ span: value })), 1);
+  }
+});
+
+test("reader links retain bounded windows, while saved searches start at the beginning", () => {
+  const path = listWindowUrl("/read-later?tag=books&page=4", 3);
+  assert.equal(libraryReturn(path), "/read-later?tag=books&page=4&span=3");
+  assert.equal(savedSearchPath(path), "/read-later?tag=books");
+  assert.equal(libraryReturn("/library?span=900"), "/library");
+  assert.equal(
+    readerReturn("/feeds?view=all&page=3&span=2"),
+    "/feeds?view=all&page=3&span=2",
+  );
+  assert.equal(readerReturn("/feeds?span=400"), "/feeds");
+  assert.equal(listWindowUrl("/library", 2), "/library?span=2");
 });

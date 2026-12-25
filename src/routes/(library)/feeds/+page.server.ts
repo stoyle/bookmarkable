@@ -1,3 +1,4 @@
+import { listSpan } from "#lib/list-window.ts";
 import { keepFeedItemVisible } from "#lib/server/feed-hide-rules.ts";
 import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
@@ -61,7 +62,17 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
   const page = Number.isSafeInteger(requested)
     ? Math.min(Math.max(requested, 1), 1000)
     : 1;
-  const inbox = await feedInbox(feed, status, page, day, folder, topic, hidden);
+  const span = listSpan(url.searchParams);
+  const inbox = await feedInbox(
+    feed,
+    status,
+    page,
+    day,
+    folder,
+    topic,
+    hidden,
+    span,
+  );
   const missingFeed = feed &&
     !inbox.subscriptions.some(({ id }) => id === feed);
   const missingFolder = folder && folder !== "unfiled" &&
@@ -102,6 +113,7 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
   }
   return {
     ...inbox,
+    span,
     more,
     hidden,
     listedAt,
@@ -233,6 +245,7 @@ export const actions: Actions = {
     if (Number(url.searchParams.get("page")) > 1) {
       url.searchParams.delete("/markAll");
       url.searchParams.delete("page");
+      url.searchParams.delete("span");
       redirect(303, url.pathname + url.search);
     }
     return {

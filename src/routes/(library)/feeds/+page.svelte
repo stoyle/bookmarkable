@@ -1,7 +1,8 @@
 <script lang="ts">
 import PageHeader from "#lib/PageHeader.svelte";
 import EmptyState from "#lib/EmptyState.svelte";
-import Pagination from "#lib/Pagination.svelte";
+import InfiniteList from "#lib/InfiniteList.svelte";
+import { listWindowUrl } from "#lib/list-window.ts";
 import { fromAction } from "svelte/attachments";
 import ContinueFeeds from "#lib/ContinueFeeds.svelte";
 import FeedUnsubscribe from "#lib/FeedUnsubscribe.svelte";
@@ -211,6 +212,10 @@ function filtersUrl(
   return query ? `/feeds?${query}` : "/feeds?view=unread";
 }
 
+let currentList = $derived(
+  listWindowUrl(filtersUrl(filters, data.page), data.span),
+);
+
 function action(name: string) {
   const params = parameters();
   return `?/${name}${params ? `&${params}` : ""}`;
@@ -218,6 +223,7 @@ function action(name: string) {
 
 function feedReaderUrl(id: string) {
   const query = new URLSearchParams(parameters());
+  if (data.span > 1) query.set("span", String(data.span));
   query.set("listAt", String(data.listedAt));
   return `/feeds/read/${id}?${query}`;
 }
@@ -262,7 +268,7 @@ afterNavigate(({ from, to }) => {
   ) return;
   try {
     const saved = JSON.parse(sessionStorage.getItem(scrollKey) ?? "null");
-    const path = filtersUrl(filters, data.page);
+    const path = currentList;
     if (
       saved?.path === path && Number.isFinite(saved.offset) &&
       Array.isArray(saved.order)
@@ -270,7 +276,7 @@ afterNavigate(({ from, to }) => {
       sessionStorage.removeItem(scrollKey);
       void tick().then(() => {
         requestAnimationFrame(() => {
-          if (filtersUrl(filters, data.page) === path) {
+          if (currentList === path) {
             restoreListRow(saved, feedLinks());
           }
         });
@@ -291,7 +297,7 @@ function rememberPosition(
     sessionStorage.setItem(
       scrollKey,
       JSON.stringify({
-        path: filtersUrl(filters, data.page),
+        path: currentList,
         opened,
         order: links.map((link) => link.dataset.itemId ?? ""),
         offset: window.scrollY,
@@ -469,12 +475,14 @@ function rememberPosition(
       </section>
     {/if}
 
+    <InfiniteList page={data.page} span={data.span} hasNext={data.hasNext}
+      hrefFor={(page) => filtersUrl(filters, page)} paused={itemAction.pending.size > 0 || refreshing}>
     {#if data.items.length}
       <ul class="feed-items" aria-label="Feed items" bind:this={items} {@attach fromAction(focusListItem)} {@attach fromAction(listSwipe, () => true)}>
         {#each data.items as item (item.id)}
           {const thumbnail = $derived(item.thumbnail_key && data.assetMode !== "private"
             ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}` : undefined)}
-          <li class={{ "feed-unread": !item.read_at, "swipe-item": !item.read_at }} data-swipe-immediate>
+          <li data-list-row class={{ "feed-unread": !item.read_at, "swipe-item": !item.read_at }} data-swipe-immediate>
             {#if !item.read_at}
               <span class="swipe-action" data-swipe-action="state" aria-hidden="true">
                 <Icon name="check" size={23} />Mark read
@@ -519,7 +527,7 @@ function rememberPosition(
                 {/if}
                 {#if item.bookmark_id}
                   {const savedLabel = $derived(item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later")}
-                  <a class="button icon-only" href={readerUrl(item.bookmark_id, filtersUrl(filters, data.page))} data-item-id={item.id} onclick={rememberPosition} aria-label={`${savedLabel}: ${item.title}`} title={savedLabel}>
+                  <a class="button icon-only" href={readerUrl(item.bookmark_id, currentList)} data-item-id={item.id} onclick={rememberPosition} aria-label={`${savedLabel}: ${item.title}`} title={savedLabel}>
                     <Icon name={item.bookmark_trashed_at ? "trash" : item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
                   </a>
                 {:else}
@@ -565,8 +573,7 @@ function rememberPosition(
       <EmptyState compact icon="rss" title={`No ${data.hidden ? "hidden " : ""}${data.status === "all" ? "" : data.status + " "}items${data.date === "today" ? " today" : data.date === "earlier" ? " from before today" : ""}.`} />
       <ContinueFeeds links={data.more} />
     {/if}
-    <Pagination page={data.page} hasNext={data.hasNext} label="Feed pages"
-      hrefFor={(page) => filtersUrl(filters, page)} />
+    </InfiniteList>
   {:else}
     <EmptyState icon="rss" title="No feeds followed yet">
       <p>Follow a feed to see new items here. Only articles you save are added to your library.</p>

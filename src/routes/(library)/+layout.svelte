@@ -16,6 +16,7 @@ import { formatDeploymentTime } from "#lib/deployment-time.ts";
 import {
   changesPrimaryTab,
   primaryTabPositionKey,
+  tabWindowHref,
 } from "#lib/library-tab-transition.ts";
 import {
   mobileNavigationMotion,
@@ -31,6 +32,7 @@ let libraryPage = $derived(
 );
 let sidebarCollapsed = $state(false);
 let mobileMenuOpen = $state(false);
+let mobileWindows = $state<Record<string, URL>>({});
 let mobileMenu: HTMLDivElement;
 let mobileMenuToggle: HTMLButtonElement;
 let deploymentTimeZone = $state("UTC");
@@ -45,7 +47,10 @@ onMount(() => {
   }
   const mobile = matchMedia("(max-width: 700px)");
   const closeOnDesktop = () => {
-    if (!mobile.matches) mobileMenuOpen = false;
+    if (!mobile.matches) {
+      mobileMenuOpen = false;
+      mobileWindows = {};
+    }
   };
   mobile.addEventListener("change", closeOnDesktop);
   return () => mobile.removeEventListener("change", closeOnDesktop);
@@ -116,6 +121,7 @@ beforeNavigate(({ from, to }) => {
   ) return;
   const key = primaryTabPositionKey(from.url);
   if (!key) return;
+  mobileWindows[key.tab] = from.url;
   try {
     sessionStorage.setItem(
       `bookmarkable.tab-position.${key.tab}`,
@@ -304,9 +310,9 @@ function closeMenuOnEscape(event: KeyboardEvent) {
         <a class={{ active, "desktop-library-link": desktopOnly }}
   aria-current={active ? "page" : undefined}
   title={sidebarCollapsed ? item.label : undefined}
-  href={item.view === "feeds" ? "/feeds" : libraryUrl(libraryPage && (item.view === "library" || item.view === "queue")
+  href={tabWindowHref(item.view === "feeds" ? "/feeds" : libraryUrl(libraryPage && (item.view === "library" || item.view === "queue")
             ? { ...filters, view: item.view, page: 1 }
-            : { view: item.view })}>
+            : { view: item.view }), active ? undefined : mobileWindows[item.view])}>
           <Icon name={item.icon} size={17} />
           <span class={{ "desktop-sidebar-label-hidden": sidebarCollapsed }}>{item.label}</span>
           {#if item.view === "queue"}

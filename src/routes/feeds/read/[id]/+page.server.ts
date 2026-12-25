@@ -1,3 +1,4 @@
+import { listSpan } from "#lib/list-window.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
@@ -68,6 +69,8 @@ export const load: PageServerLoad = async (
   if (Number.isSafeInteger(page) && page > 1 && page <= 1000) {
     context.set("page", String(page));
   }
+  const span = listSpan(url.searchParams);
+  if (span > 1) context.set("span", String(span));
   const reading = bookmarkId.safeParse(url.searchParams.get("reading")).data;
   const backToFeeds = context.size ? `/feeds?${context}` : "/feeds";
   const position = item.list_position && item.list_total

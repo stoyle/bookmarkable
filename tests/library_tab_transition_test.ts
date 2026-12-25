@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   changesPrimaryTab,
   primaryTabPositionKey,
+  tabWindowHref,
 } from "../src/lib/library-tab-transition.ts";
 import {
   readerDirection,
@@ -115,4 +116,25 @@ test("a failed transition cannot block tab navigation", async () => {
       ready: Promise.reject(new Error("Could not capture the previous tab")),
       finished: Promise.reject(new Error("Could not finish the transition")),
     }) as ViewTransition, Promise.resolve());
+});
+
+test("mobile tab restoration retains the loaded window for matching filters only", () => {
+  const previous = url("/library?tag=books&page=3&span=3");
+  assert.equal(
+    tabWindowHref("/library?tag=books", previous),
+    "/library?tag=books&page=3&span=3",
+  );
+  assert.equal(tabWindowHref("/library", previous), "/library");
+  assert.notDeepEqual(
+    primaryTabPositionKey(url("/library?span=2")),
+    primaryTabPositionKey(url("/library")),
+  );
+  assert.equal(
+    tabWindowHref("/feeds", url("/feeds?feed=news&span=2")),
+    "/feeds?feed=news&span=2",
+  );
+  assert.equal(
+    tabWindowHref("/feeds", url("/feeds?hidden=1&span=2")),
+    "/feeds",
+  );
 });

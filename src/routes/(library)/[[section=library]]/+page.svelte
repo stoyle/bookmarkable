@@ -1,6 +1,7 @@
 <script lang="ts">
 import EmptyState from "#lib/EmptyState.svelte";
-import Pagination from "#lib/Pagination.svelte";
+import InfiniteList from "#lib/InfiniteList.svelte";
+import { listWindowUrl } from "#lib/list-window.ts";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
@@ -220,7 +221,7 @@ let title = $derived(
     trash: "Trash",
   }[filters.view],
 );
-let activeUrl = $derived(libraryUrl(filters));
+let activeUrl = $derived(listWindowUrl(libraryUrl(filters), data.span));
 let searchDraft = $state<string>();
 type SearchOptions = Pick<LibraryFilters, "tags" | "host" | "status" | "sort">;
 let filterDraft = $state<Partial<SearchOptions>>({});
@@ -629,6 +630,9 @@ function actionUrl(name: string) {
       {/if}
     </div>
 
+    <InfiniteList page={filters.page} span={data.span} hasNext={data.hasNext}
+      hrefFor={(page) => libraryUrl({ ...filters, page })}
+      paused={selecting || libraryQuery(searchValue) !== filters.query || Boolean(tagTarget) || readingAction.pending.size > 0}>
     {#if data.bookmarks.length}
       {#if selecting && filters.view !== "trash"}
         <form id="bulk-bookmarks" class="bulk-form" method="POST" action={actionUrl("bulk")}
@@ -651,7 +655,7 @@ function actionUrl(name: string) {
               onchange={(event) => selection = event.currentTarget.checked
                 ? data.bookmarks.map(({ id }) => id)
                 : []}>
-            <span>Select this page</span>
+            <span>Select loaded bookmarks</span>
           </label>
           <span role="status">{selectedIds.length} selected</span>
           <ChoicePicker name="action" label="Bulk action" options={bulkActions}
@@ -672,7 +676,7 @@ function actionUrl(name: string) {
         {@attach fromAction(listSwipe, () => swipeEnabled)}>
         {#each data.bookmarks as bookmark (bookmark.id)}
           {const label = $derived(bookmarkTitle(bookmark.title, bookmark.url))}
-          <li class={{ "swipe-item": swipeEnabled }}>
+          <li data-list-row class={{ "swipe-item": swipeEnabled }}>
             {#if swipeEnabled}
               {#if filters.view === "queue" || bookmark.read_at}
                 <button type="button" class="swipe-action" data-swipe-action="state" disabled={readingAction.pending.has(bookmark.id)}>
@@ -805,6 +809,5 @@ function actionUrl(name: string) {
       </EmptyState>
     {/if}
 
-    <Pagination page={filters.page} hasNext={data.hasNext}
-      hrefFor={(page) => libraryUrl({ ...filters, page })} />
+    </InfiniteList>
   </main>

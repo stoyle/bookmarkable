@@ -274,7 +274,8 @@ export async function searchBookmarkPage(
   };
 }
 
-export async function listBookmarks(filters: LibraryFilters) {
+export async function listBookmarks(filters: LibraryFilters, span = 1) {
+  const limit = pageSize * span;
   const offset = (filters.page - 1) * pageSize;
   const params = bookmarkMatchParams(filters, null);
   // Paginate before computing excerpts, reading time and passage counts.
@@ -306,12 +307,12 @@ export async function listBookmarks(filters: LibraryFilters) {
     [
       ...params,
       `StartSel=${snippetStart}, StopSel=${snippetEnd}, MaxFragments=1, MinWords=12, MaxWords=28`,
-      pageSize + 1,
+      limit + 1,
       offset,
     ],
   );
-  const bookmarks = results.rows.slice(0, pageSize);
-  const hasNext = results.rows.length > pageSize;
+  const bookmarks = results.rows.slice(0, limit);
+  const hasNext = results.rows.length > limit;
   const matchingCount = hasNext || (offset > 0 && !bookmarks.length)
     ? (await libraryQuery<{ count: number }>(
       `${bookmarkMatches} SELECT count(*)::int AS count FROM matches`,
