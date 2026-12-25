@@ -5,6 +5,7 @@ import InfiniteList from "#lib/InfiniteList.svelte";
 import { listWindowUrl } from "#lib/list-window.ts";
 import { fromAction } from "svelte/attachments";
 import ContinueFeeds from "#lib/ContinueFeeds.svelte";
+import FeedCheckStatus from "#lib/FeedCheckStatus.svelte";
 import FeedUnsubscribe from "#lib/FeedUnsubscribe.svelte";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { onMount, tick } from "svelte";
@@ -438,39 +439,16 @@ function rememberPosition(
     {#if scopedFeeds.length}
       <section class="feed-refresh" aria-label="Feed refresh">
         <div class="feed-refresh-summary">
-          <p>
-            {#if checking}
-              <span class="feed-checking" role="status"><span class="loading-spinner" aria-hidden="true"></span> Checking feeds…</span>
-            {:else if refreshTime}
-              Checked <time datetime={refreshTime.toISOString()}>{feedRefresh.formatDate(refreshTime)}</time>
-            {:else}
-              Waiting for the first check…
-            {/if}
-          </p>
           {#if !source?.refresh_error}
-            <form method="POST" action={action("refresh")} {@attach fromAction(enhance, () => refreshForm)}>
+            <form class="feed-check-action" method="POST" action={action("refresh")} {@attach fromAction(enhance, () => refreshForm)}>
               <button class="button quiet" disabled={checking}>{source ? "Refresh feed" : "Check feeds"}</button>
             </form>
           {/if}
+          {#key data.feed ?? data.folder}
+            <FeedCheckStatus {issues} {checking} {refreshTime} formatDate={feedRefresh.formatDate}
+              action={action("refresh")} enhanceForm={fromAction(enhance, () => refreshForm)} />
+          {/key}
         </div>
-        {#if issues.length}
-          <ul class="feed-refresh-list">
-            {#each issues as feed (feed.id)}
-              <li>
-                <div><strong>{sources.get(feed.id)}</strong>
-                  <small>{feed.refresh_error}</small>
-                  {#if feed.refreshed_at}
-                    <small>Last successful check <time datetime={feed.refreshed_at.toISOString()}>{feedRefresh.formatDate(feed.refreshed_at)}</time></small>
-                  {/if}
-                </div>
-                <form method="POST" action={action("refresh")} {@attach fromAction(enhance, () => refreshForm)}>
-                  <button class="button quiet" name="feed" value={feed.id}
-                    aria-label={`Retry ${sources.get(feed.id)}`} disabled={checking}>Retry</button>
-                </form>
-              </li>
-            {/each}
-          </ul>
-        {/if}
         {#if !checking && form?.refreshMessage}<p class="status" role="status">{form.refreshMessage}</p>{/if}
       </section>
     {/if}
@@ -766,37 +744,12 @@ function rememberPosition(
   font-size: 13px;
 }
 .feed-refresh-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
+  display: flow-root;
+  min-width: 0;
 }
-.feed-refresh-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 12px;
-}
-.feed-refresh-summary p {
-  margin: 0;
-}
-.feed-checking {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.feed-refresh small {
-  display: block;
-  font-size: inherit;
-  overflow-wrap: anywhere;
-}
-.feed-refresh-list {
-  display: grid;
-  gap: 8px;
-  padding: 0;
-  margin: 0;
-  list-style: none;
+.feed-check-action {
+  float: inline-end;
+  margin-inline-start: 12px;
 }
 @media (max-width: 700px) {
   .feed-refresh .button {

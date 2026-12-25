@@ -97,3 +97,69 @@ test("destructive confirmations submit consent only through the final button", a
     "Empty trash",
   );
 });
+
+test("feed issues start collapsed and keep individual retry actions", async () => {
+  const status = await loadComponent("FeedCheckStatus.svelte", "server");
+  const refreshTime = new Date("2026-03-10T12:00:00Z");
+  const issue = {
+    id: "a",
+    title: "Journal",
+    url: "https://journal.test/feed",
+    refresh_error: "Timed out",
+    refreshed_at: new Date("2026-03-09T10:00:00Z"),
+  };
+  const display = (count: number, checking = false) =>
+    JSDOM.fragment(
+      render(status, {
+        props: {
+          issues: [issue, {
+            ...issue,
+            id: "b",
+            title: "",
+            url: "https://daily.test/rss",
+            refreshed_at: null,
+          }].slice(0, count),
+          checking,
+          refreshTime,
+          formatDate: (date: Date) => date.toISOString(),
+          action: "/feeds?/refresh",
+          enhanceForm: () => {},
+        },
+      }).body,
+    );
+  const healthy = display(0);
+  assert.equal(healthy.querySelector("details"), null);
+  assert.equal(
+    healthy.querySelector("time")?.dateTime,
+    refreshTime.toISOString(),
+  );
+  assert.match(
+    display(1).querySelector("summary")!.textContent,
+    /1 feed issue\b/,
+  );
+  const details = display(2).querySelector("details")!;
+  assert.equal(details.open, false);
+  const summary = details.querySelector("summary")!;
+  assert.match(summary.textContent, /2 feed issues/);
+  assert.doesNotMatch(summary.textContent, /Timed out|Journal/);
+  summary.click();
+  assert.equal(details.open, true);
+  assert.match(details.querySelector("li")!.textContent, /Timed out/);
+  assert.equal(
+    details.querySelector("li time")?.getAttribute("datetime"),
+    issue.refreshed_at.toISOString(),
+  );
+  assert.deepEqual(
+    [...details.querySelectorAll("button[name=feed]")].map(
+      (button) => [
+        button.getAttribute("aria-label"),
+        button.getAttribute("value"),
+      ],
+    ),
+    [
+      ["Retry Journal", "a"],
+      ["Retry daily.test", "b"],
+    ],
+  );
+  assert.equal(display(2, true).querySelectorAll("button:disabled").length, 2);
+});
