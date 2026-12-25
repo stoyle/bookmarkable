@@ -1,4 +1,17 @@
 import type { Cookies } from "@sveltejs/kit";
+import { bookmarkId } from "../bookmark-input.ts";
+import { feedFolder } from "../feed-folder.ts";
+import { feedFilterQuery, readFeedFilters } from "../feed-view.ts";
+
+export function savedFeedFilters(saved?: string) {
+  const params = new URLSearchParams(saved);
+  return feedFilterQuery({
+    ...readFeedFilters(params),
+    feed: bookmarkId.safeParse(params.get("feed")).data,
+    folder: feedFolder(params.get("folder")),
+    timeZone: params.get("tz") ?? undefined,
+  });
+}
 
 const unreadBadgeCookie = "bookmarkable-feed-unread-badge";
 

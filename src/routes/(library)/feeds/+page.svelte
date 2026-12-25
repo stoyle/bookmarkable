@@ -104,7 +104,7 @@ let canReset = $derived(
 
 $effect(() => {
   if (data.hidden) return;
-  const query = feedFilterQuery(data.status, data.date, data.timeZone);
+  const query = feedFilterQuery(data);
   // Save only after display. Link preloading must not change preferences.
   try {
     document.cookie = `${feedFilterCookie}=${

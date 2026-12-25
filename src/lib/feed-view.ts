@@ -55,23 +55,25 @@ export function nextFeedFilter<T extends string>(
 
 export const feedFilterCookie = "bookmarkable-feed-filters";
 
-// Only remember the two filter controls. A feed, topic or page belongs to
-// the current link and should never narrow a fresh visit to Feeds.
+// Keep the picker selection and filter controls, but leave topics, hidden
+// items and pagination local to the current link.
 export function feedFilterQuery(
-  status: FeedStatus,
-  date: FeedDate,
-  zone?: string,
+  { feed, folder, status, date, timeZone }: {
+    feed?: string | null;
+    folder?: string | null;
+    status: FeedStatus;
+    date: FeedDate;
+    timeZone?: string;
+  },
 ) {
   const query = new URLSearchParams();
+  if (feed) query.set("feed", feed);
+  else if (folder) query.set("folder", folder);
   setFeedFilters(query, status, date);
-  if (date !== "any" && zone && zone !== "UTC") query.set("tz", zone);
+  if (date !== "any" && timeZone && timeZone !== "UTC") {
+    query.set("tz", timeZone);
+  }
   return query.toString();
-}
-
-export function savedFeedFilters(saved?: string) {
-  const params = new URLSearchParams(saved);
-  const { status, date } = readFeedFilters(params);
-  return feedFilterQuery(status, date, params.get("tz") ?? undefined);
 }
 
 export function unreadDestinations(
@@ -93,7 +95,11 @@ export function unreadDestinations(
   const current = feeds.find((item) => item.id === scope.feed);
   const groups = new Map<string, number>();
   const links: { label: string; count: number; href: string }[] = [];
-  const query = feedFilterQuery("unread", scope.date, scope.zone);
+  const query = feedFilterQuery({
+    status: "unread",
+    date: scope.date,
+    timeZone: scope.zone,
+  });
   function add(label: string, count: number, key: string, id: string) {
     const params = new URLSearchParams(query);
     params.set(key, id);

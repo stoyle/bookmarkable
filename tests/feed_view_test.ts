@@ -9,10 +9,10 @@ import {
   feedStatuses,
   nextFeedFilter,
   readFeedFilters,
-  savedFeedFilters,
   setFeedFilters,
   unreadDestinations,
 } from "../src/lib/feed-view.ts";
+import { savedFeedFilters } from "../src/lib/server/feed-preferences.ts";
 import { feedDateRange } from "../src/lib/server/feed-day.ts";
 
 test("feed links default to unread and keep old Today links working", () => {
@@ -59,15 +59,58 @@ test("Before today ends at the same local midnight where New today begins", () =
   assert.equal(feedDateRange("any", "Europe/Oslo", now), undefined);
 });
 
-test("saved feed filters retain status, date and local day, never a specific list", () => {
-  const query = feedFilterQuery("read", "today", "Europe/Oslo");
+test("saved feed filters keep the local day and ignore temporary or invalid selections", () => {
+  const query = feedFilterQuery({
+    status: "read",
+    date: "today",
+    timeZone: "Europe/Oslo",
+  });
   assert.equal(query, "view=read&date=today&tz=Europe%2FOslo");
   assert.equal(
     savedFeedFilters(query + "&page=2&hidden=1&feed=x&topic=News"),
     query,
   );
   assert.equal(savedFeedFilters("view=invalid&date=invalid&tz=UTC"), "");
-  assert.equal(feedFilterQuery("unread", "any", "Europe/Oslo"), "");
+  assert.equal(savedFeedFilters("folder=invalid"), "");
+});
+
+test("returning to Feeds restores a single picker choice with the filters", () => {
+  const id = "777509c6-1dc6-428c-a0f5-3a388b0ed22a";
+  for (const scope of [`feed=${id}`, `folder=${id}`, "folder=unfiled"]) {
+    const selection = new URLSearchParams(scope);
+    const query = feedFilterQuery({
+      feed: selection.get("feed"),
+      folder: selection.get("folder"),
+      status: "read",
+      date: "today",
+      timeZone: "Europe/Oslo",
+    });
+    assert.equal(query, `${scope}&view=read&date=today&tz=Europe%2FOslo`);
+    assert.equal(
+      savedFeedFilters(query + "&topic=News&page=2&hidden=1"),
+      query,
+    );
+  }
+  assert.equal(savedFeedFilters(`feed=${id}&folder=unfiled`), `feed=${id}`);
+});
+
+test("All feeds drops the picker selection and Reset clears the saved preference", () => {
+  assert.equal(savedFeedFilters("folder=unfiled"), "folder=unfiled");
+  assert.equal(
+    feedFilterQuery({ feed: null, folder: null, status: "read", date: "any" }),
+    "view=read",
+  );
+  assert.equal(
+    feedFilterQuery({
+      feed: null,
+      folder: null,
+      status: "unread",
+      date: "any",
+      timeZone: "Europe/Oslo",
+    }),
+    "",
+  );
+  assert.equal(savedFeedFilters(), "");
 });
 
 test("continue reading links skip the current selection and combine unread counts by folder", () => {

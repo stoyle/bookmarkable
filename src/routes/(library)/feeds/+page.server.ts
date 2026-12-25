@@ -6,12 +6,12 @@ import {
   feedFilterCookie,
   readFeedFilters,
   readFeedTopic,
-  savedFeedFilters,
   setFeedFilters,
   unreadDestinations,
 } from "#lib/feed-view.ts";
 import { feedDateRange } from "#lib/server/feed-day.ts";
 import {
+  savedFeedFilters,
   setFeedUnreadBadge,
   showFeedUnreadBadge,
 } from "#lib/server/feed-preferences.ts";
@@ -77,7 +77,9 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     setFeedFilters(context, status, date);
     if (hidden) context.set("hidden", "1");
     if (day && day.zone !== "UTC") context.set("tz", day.zone);
-    redirect(303, context.size ? `/feeds?${context}` : "/feeds");
+    // A bare /feeds would restore the same deleted feed or folder again.
+    if (!context.size) context.set("view", "unread");
+    redirect(303, `/feeds?${context}`);
   }
   const empty = !hidden && !inbox.items.length && !inbox.matchingCount;
   const more = empty && (feed || folder)
