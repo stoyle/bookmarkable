@@ -1,5 +1,6 @@
 <script lang="ts">
 import { fromAction } from "svelte/attachments";
+import ContinueFeeds from "#lib/ContinueFeeds.svelte";
 import FeedUnsubscribe from "#lib/FeedUnsubscribe.svelte";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { onMount, tick } from "svelte";
@@ -11,6 +12,8 @@ import {
   discussionLabel,
   type FeedDate,
   feedDates,
+  feedFilterCookie,
+  feedFilterQuery,
   type FeedStatus,
   feedStatuses,
   nextFeedFilter,
@@ -94,6 +97,24 @@ const dateLabels: Record<FeedDate, string> = {
   earlier: "Before today",
 };
 let filters = $derived({ status: data.status, date: data.date });
+let canReset = $derived(
+  data.feed || data.folder || data.hidden || data.status !== "unread" ||
+    data.date !== "any",
+);
+
+$effect(() => {
+  if (data.hidden) return;
+  const query = feedFilterQuery(data.status, data.date, data.timeZone);
+  // Save only after display. Link preloading must not change preferences.
+  try {
+    document.cookie = `${feedFilterCookie}=${
+      encodeURIComponent(query)
+    }; Path=/feeds; SameSite=Lax; Max-Age=${query ? 31536000 : 0}`;
+  } catch {
+    // Explicit filter URLs still work when cookies are blocked.
+  }
+});
+
 let nextStatus = $derived(nextFeedFilter(feedStatuses, data.status));
 let nextDate = $derived(nextFeedFilter(feedDates, data.date));
 let issues = $derived(
@@ -179,7 +200,7 @@ function filtersUrl(
   hidden = data.hidden,
 ) {
   const query = parameters(selection, page, feed, folder, topic, hidden);
-  return query ? `/feeds?${query}` : "/feeds";
+  return query ? `/feeds?${query}` : "/feeds?view=unread";
 }
 
 function action(name: string) {
@@ -388,6 +409,9 @@ function rememberPosition(
           title={`Change to ${dateLabels[nextDate]}`}>
           <span>{dateLabels[data.date]}</span><Icon name="compare" size={14} />
         </a>
+        {#if canReset}
+          <a href="/feeds?view=unread" class="reset-filters" aria-label="Reset all feed filters">Reset</a>
+        {/if}
       </nav>
       {#if topicOptions.length > 1 || emptyTopic}
         <div class="topic-picker">
@@ -539,6 +563,7 @@ function rememberPosition(
       <p class="feed-empty">
         No {data.hidden ? "hidden " : ""}{data.status === "all" ? "" : `${data.status} `}items{data.date === "today" ? " today" : data.date === "earlier" ? " from before today" : ""}.
       </p>
+      <ContinueFeeds links={data.more} />
     {/if}
     {#if data.page > 1 || data.hasNext}
       <nav class="utility-nav" aria-label="Feed pages">
@@ -628,6 +653,14 @@ function rememberPosition(
 .feed-filters .button {
   min-height: 36px;
 }
+.reset-filters {
+  display: flex;
+  align-items: center;
+  padding-inline: 6px;
+  color: var(--green);
+  font-size: 14px;
+  text-underline-offset: 3px;
+}
 .feed-filters {
   display: flex;
   gap: 5px;
@@ -660,6 +693,9 @@ function rememberPosition(
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .feed-filters:has(.reset-filters) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   }
   .topic-picker {
     grid-column: 1 / -1;

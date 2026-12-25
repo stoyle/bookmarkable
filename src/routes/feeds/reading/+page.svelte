@@ -31,6 +31,7 @@ import {
 } from "#lib/feed-reading.ts";
 import { compactDiscussionCount, discussionLabel } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
+import ContinueFeeds from "#lib/ContinueFeeds.svelte";
 import ListActionFeedback from "#lib/ListActionFeedback.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import { publisherLiveNotice } from "#lib/publisher-capture-notice.ts";
@@ -397,6 +398,7 @@ let exit: HTMLAnchorElement;
   {:else}
     <div class="stream-end"><p>No feed items match this view.</p></div>
   {/if}
+  {#if next === null}<ContinueFeeds links={data.more} />{/if}
 </main>
 <ListActionFeedback result={form} />
 

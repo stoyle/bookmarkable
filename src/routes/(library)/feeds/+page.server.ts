@@ -3,9 +3,12 @@ import { fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { feedFolder } from "#lib/feed-folder.ts";
 import {
+  feedFilterCookie,
   readFeedFilters,
   readFeedTopic,
+  savedFeedFilters,
   setFeedFilters,
+  unreadDestinations,
 } from "#lib/feed-view.ts";
 import { feedDateRange } from "#lib/server/feed-day.ts";
 import {
@@ -24,6 +27,7 @@ import {
   feedInbox,
   feedRefreshSlot,
   feedSubscriptionLimit,
+  feedUnreadCount,
   markAllFeedItemsRead,
   refreshDueFeeds,
   subscribeToFeeds,
@@ -46,6 +50,10 @@ function feedSelection(url: URL) {
 }
 
 export const load: PageServerLoad = async ({ url, depends, cookies }) => {
+  if (!url.search) {
+    const saved = savedFeedFilters(cookies.get(feedFilterCookie));
+    if (saved) redirect(307, `/feeds?${saved}`);
+  }
   const listedAt = Date.now();
   depends("app:feeds", "app:library");
   const { feed, status, date, day, folder, topic, hidden } = feedSelection(url);
@@ -71,8 +79,28 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     if (day && day.zone !== "UTC") context.set("tz", day.zone);
     redirect(303, context.size ? `/feeds?${context}` : "/feeds");
   }
+  const empty = !hidden && !inbox.items.length && !inbox.matchingCount;
+  const more = empty && (feed || folder)
+    ? unreadDestinations(inbox.subscriptions, inbox.folders, {
+      feed,
+      folder,
+      date,
+      zone: day?.zone,
+    })
+    : [];
+  if (empty && day && !more.length) {
+    const count = await feedUnreadCount();
+    if (count) {
+      more.push({
+        label: "all feeds, any date",
+        count,
+        href: "/feeds?view=unread",
+      });
+    }
+  }
   return {
     ...inbox,
+    more,
     hidden,
     listedAt,
     feed,
