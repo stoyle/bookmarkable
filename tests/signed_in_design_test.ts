@@ -134,3 +134,26 @@ test("input borders stand out against page and field backgrounds in every theme"
     }
   }
 });
+
+test("compact feed controls keep issue details and the options menu accessible on phones", async () => {
+  const [feed, status] = await Promise.all([
+    readFile(
+      new URL("../src/routes/(library)/feeds/+page.svelte", import.meta.url),
+      "utf8",
+    ),
+    readFile(
+      new URL("../src/lib/FeedCheckStatus.svelte", import.meta.url),
+      "utf8",
+    ),
+  ]);
+  assert.match(feed, /<summary [^>]*aria-label="Feed options"/);
+  const narrow = feed.split("@media (max-width: 399px) {")[1];
+  assert.match(narrow, /\.feed-menu > summary \{\s*min-width: 44px/);
+  assert.match(narrow, /\.feed-menu > summary > span \{\s*display: none/);
+  const mobile = status.split("@media (max-width: 700px) {")[1];
+  assert.match(
+    mobile,
+    /details:not\(\[open\]\) \.check-time \{\s*display: none/,
+  );
+  assert.match(mobile, /summary,\s*\.button \{\s*min-height: 44px/);
+});

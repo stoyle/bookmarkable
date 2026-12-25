@@ -23,11 +23,12 @@ let { issues, checking, refreshTime, formatDate, action, enhanceForm }: {
 {#snippet status()}
   {#if checking}
     <span class="checking"
-  role="status"><span class="loading-spinner" aria-hidden="true"></span> Checking feeds…</span>
+  role="status"><span class="loading-spinner" aria-hidden="true"></span><span class="checking-label">Checking feeds…</span></span>
   {:else if refreshTime}
-    <span>Checked <time datetime={refreshTime.toISOString()}>{formatDate(refreshTime)}</time></span>
+    <span
+  class="check-time">Checked <time datetime={refreshTime.toISOString()}>{formatDate(refreshTime)}</time></span>
   {:else}
-    <span>Waiting for the first check…</span>
+    <span class="check-time">Awaiting first check…</span>
   {/if}
 {/snippet}
 
@@ -45,7 +46,7 @@ let { issues, checking, refreshTime, formatDate, action, enhanceForm }: {
             <strong>{name}</strong>
             <div>{feed.refresh_error}</div>
             {#if feed.refreshed_at}
-              Last successful check <time datetime={feed.refreshed_at.toISOString()}>{formatDate(feed.refreshed_at)}</time>
+              Last success <time datetime={feed.refreshed_at.toISOString()}>{formatDate(feed.refreshed_at)}</time>
             {/if}
           </div>
           <form method="POST" {action} {@attach enhanceForm}>
@@ -119,6 +120,23 @@ strong {
   color: var(--ink);
 }
 @media (max-width: 700px) {
+  summary .count {
+    order: -1;
+  }
+  details:not([open]) .check-time {
+    display: none;
+  }
+  details:not([open]) .checking-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  li time {
+    display: inline-block;
+    max-width: 100%;
+  }
   p,
   summary,
   .button {

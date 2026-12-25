@@ -327,7 +327,9 @@ function rememberPosition(
       {/if}
       <ShortcutHelp actions={shortcuts} feedList />
       <details class="feed-menu" bind:this={feedMenu} {@attach fromAction(dismissiblePopup)}>
-        <summary class="button quiet"><Icon name="more" size={16} /> Feed options</summary>
+        <summary class="button quiet" aria-label="Feed options" title="Feed options">
+          <Icon name="more" size={16} /> <span>Feed options</span>
+        </summary>
         <div class="feed-menu-panel">
           <button type="button" class="button quiet" aria-expanded={adding} aria-controls="feed-subscribe"
             onclick={toggleSetup}><Icon name="plus" size={16} /> Add feed</button>
@@ -679,6 +681,7 @@ function rememberPosition(
     gap: 5px;
   }
   .feed-controls {
+    margin-block-end: 8px;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: stretch;
@@ -707,6 +710,14 @@ function rememberPosition(
   }
   .feed-filters :global(.choice-trigger) {
     white-space: normal;
+  }
+}
+@media (max-width: 399px) {
+  .feed-menu > summary {
+    min-width: 44px;
+  }
+  .feed-menu > summary > span {
+    display: none;
   }
 }
 @media (max-width: 374px) {
@@ -752,6 +763,12 @@ function rememberPosition(
   margin-inline-start: 12px;
 }
 @media (max-width: 700px) {
+  .feed-refresh {
+    margin-block-end: 0;
+  }
+  .feed-refresh .status {
+    margin: 0;
+  }
   .feed-refresh .button {
     min-height: 44px;
   }
