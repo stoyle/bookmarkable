@@ -137,7 +137,10 @@ strong {
     display: inline-block;
     max-width: 100%;
   }
-  p,
+  p {
+    min-height: 0;
+    padding-block-end: 6px;
+  }
   summary,
   .button {
     min-height: 44px;

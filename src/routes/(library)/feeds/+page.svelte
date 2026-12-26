@@ -1,4 +1,5 @@
 <script lang="ts">
+import { MediaQuery } from "svelte/reactivity";
 import PageHeader from "#lib/PageHeader.svelte";
 import EmptyState from "#lib/EmptyState.svelte";
 import InfiniteList from "#lib/InfiniteList.svelte";
@@ -137,6 +138,7 @@ let latestCheck = $derived(scopedFeeds.reduce<Date | null>((latest, feed) => {
 let refreshTime = $derived(
   source ? source.last_checked_at ?? source.refreshed_at : latestCheck,
 );
+const phone = new MediaQuery("(max-width: 700px)");
 const feedRefresh = getFeedRefresh();
 let refreshing = $state(false);
 let checking = $derived(refreshing || feedRefresh.checking);
@@ -317,6 +319,25 @@ function rememberPosition(
   <title>{data.hidden ? "Hidden feed items" : "Feeds"} · Bookmarkable</title>
 </svelte:head>
 
+{#snippet refreshControls()}
+    {#if scopedFeeds.length}
+      <section class="feed-refresh" aria-label="Feed refresh">
+        <div class="feed-refresh-summary">
+          {#if !source?.refresh_error}
+            <form class="feed-check-action" method="POST" action={action("refresh")} {@attach fromAction(enhance, () => refreshForm)}>
+              <button class="button quiet" disabled={checking}>{#if phone.current}<Icon name="refresh" size={16} />{/if}{source ? "Refresh feed" : "Check feeds"}</button>
+            </form>
+          {/if}
+          {#key data.feed ?? data.folder}
+            <FeedCheckStatus {issues} {checking} {refreshTime} formatDate={feedRefresh.formatDate}
+              action={action("refresh")} enhanceForm={fromAction(enhance, () => refreshForm)} />
+          {/key}
+        </div>
+        {#if !checking && form?.refreshMessage}<p class="status" role="status">{form.refreshMessage}</p>{/if}
+      </section>
+    {/if}
+{/snippet}
+
 <main class="library feed-page">
   <PageHeader title={data.hidden ? "Hidden feed items" : "Feeds"}
     back={data.hidden ? { label: "Back to Feeds", href: filtersUrl({ ...filters, status: "unread" }, 1, data.feed, data.folder, data.topic, false) } : undefined}>
@@ -331,6 +352,10 @@ function rememberPosition(
           <Icon name="more" size={16} /> <span>Feed options</span>
         </summary>
         <div class="feed-menu-panel">
+          {#if phone.current && scopedFeeds.length}
+            {@render refreshControls()}
+            <hr>
+          {/if}
           <button type="button" class="button quiet" aria-expanded={adding} aria-controls="feed-subscribe"
             onclick={toggleSetup}><Icon name="plus" size={16} /> Add feed</button>
           <a class="button quiet" href="/feeds/popular"><Icon name="rss" size={16} /> Popular feeds</a>
@@ -438,21 +463,8 @@ function rememberPosition(
       <p class="feed-empty">Private mode hides feed images.</p>
     {/if}
 
-    {#if scopedFeeds.length}
-      <section class="feed-refresh" aria-label="Feed refresh">
-        <div class="feed-refresh-summary">
-          {#if !source?.refresh_error}
-            <form class="feed-check-action" method="POST" action={action("refresh")} {@attach fromAction(enhance, () => refreshForm)}>
-              <button class="button quiet" disabled={checking}>{source ? "Refresh feed" : "Check feeds"}</button>
-            </form>
-          {/if}
-          {#key data.feed ?? data.folder}
-            <FeedCheckStatus {issues} {checking} {refreshTime} formatDate={feedRefresh.formatDate}
-              action={action("refresh")} enhanceForm={fromAction(enhance, () => refreshForm)} />
-          {/key}
-        </div>
-        {#if !checking && form?.refreshMessage}<p class="status" role="status">{form.refreshMessage}</p>{/if}
-      </section>
+    {#if !phone.current}
+      {@render refreshControls()}
     {/if}
 
     <InfiniteList page={data.page} span={data.span} hasNext={data.hasNext}
@@ -625,28 +637,6 @@ function rememberPosition(
   border: 0;
   border-top: 1px solid var(--line);
 }
-.badge-switch {
-  margin-inline-start: auto;
-  flex-shrink: 0;
-  width: 34px;
-  padding: 3px;
-  border-radius: 99px;
-  background: var(--muted);
-}
-.badge-switch::after {
-  content: "";
-  display: block;
-  width: 14px;
-  height: 14px;
-  background: var(--surface);
-  border-radius: 50%;
-}
-[aria-checked="true"] .badge-switch {
-  background: var(--green);
-}
-[aria-checked="true"] .badge-switch::after {
-  margin-inline-start: auto;
-}
 .feed-menu-panel > :global(.remove-feed:not([open]) > summary),
 .feed-menu-panel .button {
   border-color: transparent;
@@ -762,9 +752,22 @@ function rememberPosition(
   float: inline-end;
   margin-inline-start: 12px;
 }
+@media (max-width: 700px) and (scripting: enabled) {
+  .feed-page > .feed-refresh {
+    display: none;
+  }
+}
 @media (max-width: 700px) {
-  .feed-refresh {
-    margin-block-end: 0;
+  .feed-menu-panel .feed-refresh {
+    margin: 0;
+    padding-inline: 10px;
+  }
+  .feed-menu-panel .feed-check-action {
+    float: none;
+    margin: 0;
+  }
+  .feed-menu-panel .feed-check-action .button {
+    padding-inline: 0;
   }
   .feed-refresh .status {
     margin: 0;

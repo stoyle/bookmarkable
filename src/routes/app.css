@@ -883,6 +883,28 @@ summary.button::-webkit-details-marker {
   font-size: 13px;
   line-height: 1.45;
 }
+.badge-switch {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  width: 34px;
+  padding: 3px;
+  border-radius: 99px;
+  background: var(--muted);
+}
+.badge-switch::after {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: var(--surface);
+  border-radius: 50%;
+}
+[aria-checked="true"] .badge-switch {
+  background: var(--green);
+}
+[aria-checked="true"] .badge-switch::after {
+  margin-inline-start: auto;
+}
 .bookmark-passages {
   color: var(--green);
   font-weight: 600;

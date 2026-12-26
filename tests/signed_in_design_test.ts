@@ -147,6 +147,14 @@ test("compact feed controls keep issue details and the options menu accessible o
     ),
   ]);
   assert.match(feed, /<summary [^>]*aria-label="Feed options"/);
+  assert.match(
+    feed,
+    /class="feed-menu-panel">\s*\{#if phone\.current && scopedFeeds\.length\}\s*\{@render refreshControls\(\)\}/,
+  );
+  assert.match(
+    feed,
+    /\{#if !phone\.current\}\s*\{@render refreshControls\(\)\}/,
+  );
   const narrow = feed.split("@media (max-width: 399px) {")[1];
   assert.match(narrow, /\.feed-menu > summary \{\s*min-width: 44px/);
   assert.match(narrow, /\.feed-menu > summary > span \{\s*display: none/);

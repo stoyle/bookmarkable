@@ -31,6 +31,7 @@ import PanelLeft from "@lucide/svelte/icons/panel-left";
 import Pencil from "@lucide/svelte/icons/pencil";
 import Plus from "@lucide/svelte/icons/plus";
 import Quote from "@lucide/svelte/icons/quote";
+import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 import Rss from "@lucide/svelte/icons/rss";
 import Search from "@lucide/svelte/icons/search";
 import Settings2 from "@lucide/svelte/icons/settings-2";
@@ -57,6 +58,7 @@ const icons = {
   star: Star,
   "star-filled": Star,
   search: Search,
+  refresh: RefreshCw,
   rss: Rss,
   plus: Plus,
   close: X,
