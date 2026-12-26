@@ -164,8 +164,22 @@ export async function runArticleCapture(
     return;
   }
 
+  // Check both ends of a redirect, including cached live pages. Keep the
+  // shared lock until commit so a concurrent cleanup sees the saved version
+  // or the worker sees the new block.
+  const client = await db.connect();
   try {
-    await db.query(
+    await client.query("BEGIN");
+    await client.query("LOCK TABLE copy_blocks IN SHARE MODE");
+    const blocked = await client.query(
+      "SELECT FROM copy_blocks WHERE copy_matches($1, target) OR copy_matches($2, target) LIMIT 1",
+      [job.url, page.url],
+    );
+    if (blocked.rowCount) {
+      await client.query("ROLLBACK");
+      return failCapture(job, "copy_blocked");
+    }
+    await client.query(
       `WITH current_capture AS (
         SELECT id, latest_version, last_removed_version, title, byline, article_text
         FROM bookmarks WHERE id = $1 AND claim_id = $2 FOR UPDATE
@@ -220,11 +234,15 @@ export async function runArticleCapture(
         liveProgressVersion,
       ],
     );
+    await client.query("COMMIT");
   } catch (error) {
+    await client.query("ROLLBACK");
     if (
       !(error instanceof Error && "code" in error && error.code === "P1002")
     ) throw error;
-    await failCapture(job, "storage_limit");
+    return failCapture(job, "storage_limit");
+  } finally {
+    client.release();
   }
 }
 

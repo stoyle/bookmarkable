@@ -48,9 +48,9 @@ function navigationCommands(query: string, admin: boolean) {
   const terms = query.toLowerCase().trim().split(/\s+/u);
   const commands = admin
     ? [...destinations, {
-      label: "Invitations",
+      label: "Admin",
       href: "/admin",
-      terms: "admin users members",
+      terms: "admin invitations users members private copies blocks",
     }, {
       label: "Contact inbox",
       href: "/admin/inbox",

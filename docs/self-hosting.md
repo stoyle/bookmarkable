@@ -122,12 +122,20 @@ anyone’s private reading history.
   covers its subdomains and takes precedence over allowlist exceptions. Restart
   every app replica with the new setting. Existing bookmarks still work as
   links.
-- **Existing copies.** Blocking a hostname does not remove stored material.
-  Review the reported articles and feed entries separately. An account holder
-  can open **Private copy saved** in the reader and remove the copy. This
-  deletes all saved versions and their annotations but retains the bookmark and
-  live passages. Account for exports and backups in your removal process,
-  including how you handle restores.
+- **Private copies.** In **Admin → Private copies**, review a full article URL
+  or a domain. A URL matches the scheme, host, port, path and query, ignoring
+  fragments. A domain includes subdomains. Review the count before confirming. A
+  match on the saved URL or a recorded redirect destination clears all versions
+  of that bookmark, including Trash, and cancels pending copies. Links, tags,
+  notes and quoted passages stay in each library.
+- **Future private copies.** Check **Block future private copies for everyone**
+  when confirming, even if there are no copies yet. This rule takes effect
+  across workers sharing the database. It allows bookmarks and live reading. Use
+  **Blocked addresses** to remove a rule. This does not restore deleted versions
+  or override other restrictions.
+- **Other storage.** Review feed entries, exports and backups separately.
+  Account for previously downloaded files and backup restores in your removal
+  process.
 
 With the Compose example, add the settings you use under
 `services.app.environment` in `docs/compose.yaml`:

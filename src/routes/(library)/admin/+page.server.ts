@@ -1,3 +1,10 @@
+import {
+  clearPublisherCopies,
+  copyTarget,
+  listCopyBlocks,
+  previewPublisherCopies,
+  removeCopyBlock,
+} from "#lib/server/library-cleanup.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { dev } from "$app/env";
 import { z } from "zod";
@@ -33,25 +40,28 @@ function requireRecentAdmin(account?: Account) {
 export const load: PageServerLoad = async ({ locals }) => {
   const admin = requireAdmin(locals.account);
   const db = database();
-  const [invites, accounts, keys, unreadContacts] = await Promise.all([
-    db.query<
-      {
-        token_hash: string;
-        label: string;
-        expires_at: Date;
-        used_at: Date | null;
-        revoked_at: Date | null;
-      }
-    >(
-      `SELECT token_hash, label, expires_at, used_at, revoked_at FROM app_invites
+  const [invites, accounts, keys, unreadContacts, copyBlocks] = await Promise
+    .all([
+      db.query<
+        {
+          token_hash: string;
+          label: string;
+          expires_at: Date;
+          used_at: Date | null;
+          revoked_at: Date | null;
+        }
+      >(
+        `SELECT token_hash, label, expires_at, used_at, revoked_at FROM app_invites
        WHERE setup_user_id IS NULL ORDER BY expires_at DESC LIMIT 100`,
-    ),
-    accountUsage(),
-    db.query("SELECT id FROM app_passkeys WHERE user_id = $1", [admin.id]),
-    unreadContactCount(),
-  ]);
+      ),
+      accountUsage(),
+      db.query("SELECT id FROM app_passkeys WHERE user_id = $1", [admin.id]),
+      unreadContactCount(),
+      listCopyBlocks(admin),
+    ]);
   return {
     invitations: invites.rows,
+    copyBlocks,
     unreadContacts,
     accounts,
     ready: admin.development || keys.rows.length >= 2,
@@ -61,7 +71,72 @@ export const load: PageServerLoad = async ({ locals }) => {
   };
 };
 
+function copyAdmin(account: Account | undefined, request: Request, url: URL) {
+  const admin = requireRecentAdmin(account);
+  if (request.headers.get("origin") !== url.origin) {
+    error(403, "Invalid origin.");
+  }
+  return admin;
+}
 export const actions: Actions = {
+  previewCopies: async ({ locals, request, url }) => {
+    const admin = copyAdmin(locals.account, request, url);
+    const target = copyTarget.safeParse(
+      (await request.formData()).get("target"),
+    );
+    if (!target.success) {
+      return fail(400, {
+        copyError: "Enter a domain or a full HTTP or HTTPS article URL.",
+      });
+    }
+    const copyPreview = await previewPublisherCopies(admin, target.data);
+    if (!copyPreview) error(403, "Admin access required.");
+    return { copyPreview };
+  },
+  clearCopies: async ({ locals, request, url }) => {
+    const admin = copyAdmin(locals.account, request, url);
+    const form = await request.formData();
+    const target = copyTarget.safeParse(form.get("target"));
+    const stamp = form.get("stamp");
+    const block = form.get("block") === "yes";
+    if (
+      !target.success || typeof stamp !== "string" ||
+      form.get("confirm") !== "yes" || (!block && stamp === "0")
+    ) return fail(400, { copyError: "Review and confirm the cleanup first." });
+    const count = await clearPublisherCopies(admin, target.data, stamp, block);
+    if (count === null) {
+      return fail(409, {
+        copyError: "The selection changed. Review this address again.",
+      });
+    }
+    if (count) securityEvent("publisher_copies_cleared", { count });
+    if (block) securityEvent("copy_block_added");
+    return {
+      copyMessage: [
+        count
+          ? `Cleared copies for ${count} ${
+            count === 1 ? "bookmark" : "bookmarks"
+          }.`
+          : "",
+        block ? "Future copies blocked." : "",
+      ].join(" ").trim(),
+    };
+  },
+  unblockCopies: async ({ locals, request, url }) => {
+    const admin = copyAdmin(locals.account, request, url);
+    const form = await request.formData();
+    const id = bookmarkId.safeParse(form.get("id"));
+    if (!id.success || form.get("confirm") !== "yes") {
+      return fail(400, { copyError: "Confirm which block to remove." });
+    }
+    if (!await removeCopyBlock(admin, id.data)) {
+      return fail(409, { copyError: "This block is no longer available." });
+    }
+    securityEvent("copy_block_removed");
+    return {
+      copyMessage: "Block removed. Other copy restrictions still apply.",
+    };
+  },
   revokeSessions: async ({ locals, request, cookies, url }) => {
     const admin = requireRecentAdmin(locals.account);
     if (!admin.sessionId) error(404, "Page not found.");

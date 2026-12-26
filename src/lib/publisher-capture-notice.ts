@@ -24,6 +24,10 @@ const notices: Record<string, PublisherNotice> = {
       "The publisher restricts access to some or all of this article. Open the original to read it.",
     technical: { source: "Publisher metadata (isAccessibleForFree)" },
   },
+  copy_blocked: {
+    title: "Private copies disabled",
+    detail: "An administrator has disabled private copies for this address.",
+  },
   publisher_opt_out: {
     title: "Reading copy unavailable",
     detail: "The publisher has opted out of reading copies for this site.",

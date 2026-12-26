@@ -7,6 +7,8 @@ import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let copied = $state("");
+let preview = $derived(form?.copyPreview);
+let block = $state(false);
 const deletionDateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeZone: "UTC",
@@ -26,12 +28,12 @@ async function copyInvitation(link: string) {
 </script>
 
 <svelte:head>
-  <title>Invitations · Bookmarkable</title>
+  <title>Admin · Bookmarkable</title>
 </svelte:head>
 
 <main class="reader account-page">
   <header class="reader-heading">
-    <h1>Invitations</h1>
+    <h1>Admin</h1>
     <a href="/admin/connecting-ai" class="button quiet">AI server setup</a>
     <a href="/admin/inbox" class="button quiet">Contact inbox{data.unreadContacts ? ` (${data.unreadContacts} unread)` : ""}</a>
   </header>
@@ -72,6 +74,67 @@ async function copyInvitation(link: string) {
         {/each}
       </ul>
     {:else}<p>No invitations yet.</p>{/if}
+  </section>
+  <section class="account-section">
+    <h2>Private copies</h2>
+    {#if data.recent}
+      <p>Manage saved copies across all accounts. A domain includes its subdomains. An article URL includes its query string and ignores the #fragment.</p>
+      {#if form?.copyError}<p role="alert">{form.copyError}</p>{/if}
+      {#if form?.copyMessage}<p role="status">{form.copyMessage}</p>{/if}
+      {#if preview}
+        <form class="save-form copy-review" method="POST" action="?/clearCopies" {@attach fromAction(enhance)}>
+          <input type="hidden" name="target" value={preview.target}>
+          <input type="hidden" name="stamp" value={preview.stamp}>
+          <strong>{preview.target}</strong>
+          <span role="status">{preview.count} {preview.count === 1 ? "bookmark has" : "bookmarks have"} saved or pending copies across all accounts, including Trash.</span>
+          {#if preview.count}
+            <p>Clear all versions and reading positions for matching bookmarks, including matches after redirects. Pending copies are canceled. Links, notes, tags and highlighted passages stay.</p>
+          {/if}
+          {#if preview.blocked}
+            <p>This address is already on the block list.</p>
+          {:else}
+            <label class="confirm-sign-out">
+              <input type="checkbox" name="block" value="yes" bind:checked={block} required={!preview.count}>
+              Block future private copies for everyone
+            </label>
+            <small>People can still bookmark links and read live articles.</small>
+          {/if}
+          {#if !preview.count && preview.blocked}
+            <button class="button quiet" type="button" onclick={() => preview = undefined}>Done</button>
+          {:else}
+            <ConfirmationActions name="confirm" value="yes" label={!preview.count ? "Block copies" : block ? "Clear and block copies" : "Clear copies"} oncancel={() => preview = undefined} />
+          {/if}
+        </form>
+      {:else}
+        <form class="save-form" method="POST" action="?/previewCopies" onsubmit={() => block = false} {@attach fromAction(enhance)}>
+          <label for="copy-target">Article URL or domain</label>
+          <input id="copy-target" name="target" placeholder="example.com or https://example.com/story" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="4096" required>
+          <button class="button quiet">Review copies</button>
+        </form>
+      {/if}
+      {#if data.copyBlocks.length}
+        <details class="copy-blocks">
+          <summary>Blocked addresses ({data.copyBlocks.length})</summary>
+          <ul class="account-list">
+            {#each data.copyBlocks as entry (entry.id)}
+              <li>
+                <span>{entry.target}</span>
+                <details>
+                  <summary class="button quiet">Unblock</summary>
+                  <form method="POST" action="?/unblockCopies" {@attach fromAction(enhance)}>
+                    <input type="hidden" name="id" value={entry.id}>
+                    <p>Remove this rule for everyone? Cleared copies won’t be restored.</p>
+                    <ConfirmationActions name="confirm" value="yes" label="Remove block" />
+                  </form>
+                </details>
+              </li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
+    {:else}
+      <a href="/login?next=%2Fadmin">Sign in again to manage private copies</a>
+    {/if}
   </section>
   <section class="account-section">
     <h2>Accounts and storage</h2>
@@ -145,6 +208,29 @@ async function copyInvitation(link: string) {
 </main>
 
 <style>
+.copy-review,
+.copy-blocks {
+  overflow-wrap: anywhere;
+  margin-block-start: 1rem;
+}
+.copy-review {
+  grid-template-columns: minmax(0, 1fr);
+}
+.copy-review p {
+  margin: 0;
+}
+.copy-blocks summary {
+  cursor: pointer;
+}
+.copy-blocks li {
+  flex-wrap: wrap;
+}
+.copy-blocks details[open] {
+  flex-basis: 100%;
+}
+.copy-review :global(.button) {
+  white-space: normal;
+}
 .confirm-sign-out {
   display: flex;
   align-items: center;

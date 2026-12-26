@@ -1,3 +1,8 @@
+import {
+  clearLibraryCopies,
+  deleteSavedArticles,
+  libraryCleanupSummary,
+} from "#lib/server/library-cleanup.ts";
 import { connections, revokeConnection } from "#lib/server/mcp-auth.ts";
 import { dev } from "$app/env";
 import { error, fail, redirect } from "@sveltejs/kit";
@@ -24,18 +29,26 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
   depends("app:library", "app:feeds");
   const account = locals.account;
   if (!account) error(401, "Sign in to Bookmarkable.");
-  const [usage, { rows }, sessions, passkeys, assistants, automaticCopies] =
-    await Promise.all([
-      ownStorageUsage(),
-      database().query<{ bytes: number }>(
-        `SELECT coalesce((SELECT bytes FROM capture_storage WHERE owner_id = $1), 0)::float8 AS bytes`,
-        [account.id],
-      ),
-      activeSessions(account),
-      account.sessionId ? listPasskeys(account.id) : [],
-      account.sessionId ? connections(account.id) : [],
-      automaticCopiesEnabled(),
-    ]);
+  const [
+    usage,
+    { rows },
+    sessions,
+    passkeys,
+    assistants,
+    automaticCopies,
+    cleanup,
+  ] = await Promise.all([
+    ownStorageUsage(),
+    database().query<{ bytes: number }>(
+      `SELECT coalesce((SELECT bytes FROM capture_storage WHERE owner_id = $1), 0)::float8 AS bytes`,
+      [account.id],
+    ),
+    activeSessions(account),
+    account.sessionId ? listPasskeys(account.id) : [],
+    account.sessionId ? connections(account.id) : [],
+    automaticCopiesEnabled(),
+    libraryCleanupSummary(),
+  ]);
   return {
     account,
     developmentRole: locals.developmentRole,
@@ -45,10 +58,60 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
     sessions,
     assistants,
     automaticCopies,
+    cleanup,
   };
 };
 
+function requireCleanup(
+  account: App.Locals["account"],
+  request: Request,
+  url: URL,
+) {
+  if (!account || request.headers.get("origin") !== url.origin) {
+    error(403, "Sign in first.");
+  }
+  if (!account.recent) redirect(303, "/login?next=%2Faccount");
+}
+
 export const actions: Actions = {
+  clearCopies: async ({ locals, request, url }) => {
+    requireCleanup(locals.account, request, url);
+    const form = await request.formData();
+    const stamp = form.get("stamp");
+    if (form.get("confirm") !== "yes" || typeof stamp !== "string") {
+      return fail(400, {
+        copyError: "Confirm removal of your private copies.",
+      });
+    }
+    const count = await clearLibraryCopies(stamp);
+    if (!count) {
+      return fail(409, {
+        copyError: "Your copies changed. Reload and review them again.",
+      });
+    }
+    securityEvent("copies_cleared", { count });
+    return {
+      copyMessage:
+        "Private copies cleared. Your bookmarks and passages are still in your library.",
+    };
+  },
+  deleteArticles: async ({ locals, request, url }) => {
+    requireCleanup(locals.account, request, url);
+    const form = await request.formData();
+    const stamp = form.get("stamp");
+    if (
+      form.get("confirmation") !== "DELETE ARTICLES" ||
+      typeof stamp !== "string"
+    ) return fail(400, { libraryError: "Type DELETE ARTICLES to confirm." });
+    const count = await deleteSavedArticles(stamp);
+    if (!count) {
+      return fail(409, {
+        libraryError: "Your library changed. Reload and review it again.",
+      });
+    }
+    securityEvent("library_deleted", { count });
+    return { libraryMessage: "All saved articles permanently deleted." };
+  },
   automaticCopies: async ({ locals, request, url }) => {
     if (!locals.account || request.headers.get("origin") !== url.origin) {
       error(403, "Sign in first.");

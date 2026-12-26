@@ -210,6 +210,16 @@ Library and Read later means a private copy is stored on the server. It does not
 indicate a device download. Turning the setting off cancels unfinished automatic
 copies and keeps completed ones. Removed copies stay removed.
 
+**Account → Private copies → Clear private copies** removes all versions and
+their reading positions and cancels pending copies, including in Trash.
+Highlights stay as quoted passages with their notes. Administrators can also
+[clear or block copies for a URL or domain](docs/self-hosting.md#publisher-requests-and-removals)
+across accounts.
+
+To permanently empty your library, use **Account → Danger zone → Delete all
+saved articles** and type `DELETE ARTICLES`. This includes Trash, notes,
+passages and shared links. Your account, settings and feeds remain.
+
 Choose **Save private copy** in the reader toolbar to keep the full article.
 Open **Private copy saved** there to refresh or remove it. Removal deletes all
 saved versions and their annotations. The bookmark and its live passages remain
@@ -451,8 +461,8 @@ Generate a private setup token with `openssl rand -hex 32` and set it as
 `https://your-host/login#invite=<setup token>` within 24 hours. Creating a
 passkey assigns the session to the existing library's owner account and consumes
 the setup link. Remove the setup secret from the deployed config after
-enrollment. Add a passkey on a second device or security key, then use
-**Invitations** to create, copy, or revoke member invite links.
+enrollment. Add a passkey on a second device or security key, then use **Admin**
+to create, copy, or revoke member invite links.
 
 ### Instance policies
 

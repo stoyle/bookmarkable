@@ -268,9 +268,9 @@ function closeMenuOnEscape(event: KeyboardEvent) {
         </a>
         {#if data.isAdmin}
           <a href="/admin" class={{ active: page.url.pathname === "/admin" }}
-          aria-current={page.url.pathname === "/admin" ? "page" : undefined} title={sidebarCollapsed ? "Invitations" : undefined}>
+          aria-current={page.url.pathname === "/admin" ? "page" : undefined} title={sidebarCollapsed ? "Admin" : undefined}>
             <Icon name="invite" size={17} />
-            <span class={{ "desktop-sidebar-label-hidden": sidebarCollapsed }}>Invitations</span>
+            <span class={{ "desktop-sidebar-label-hidden": sidebarCollapsed }}>Admin</span>
           </a>
           <a href="/admin/inbox" class={{ active: page.url.pathname === "/admin/inbox" }}
             aria-current={page.url.pathname === "/admin/inbox" ? "page" : undefined}

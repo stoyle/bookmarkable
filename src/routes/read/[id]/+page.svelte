@@ -1206,6 +1206,8 @@ $effect(() => {
       </details>
     {:else if bookmark.latest_version}
       <span class="bookmark-meta">Private copy saved</span>
+    {:else if bookmark.copy_blocked && !bookmark.trashed_at}
+      <span class="bookmark-meta">Private copies disabled</span>
     {:else if data.liveArticle && liveArticle?.html && !liveNotice}
       <form method="POST" action={`?/capture&${viewParams}`} {@attach fromAction(enhance, () => copyAction)}>
         <button class="button quiet" bind:this={saveCopyButton} title="Save private copy" aria-label="Save private copy" aria-keyshortcuts="C" disabled={working || changingCopy}>

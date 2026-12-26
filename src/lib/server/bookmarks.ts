@@ -52,6 +52,7 @@ interface Bookmark extends
   imported_at: Date | null;
   latest_version: number | null;
   auto_copy_on_open: boolean;
+  copy_blocked: boolean;
   last_checked_at: Date | null;
   last_check_changed: boolean | null;
 }
@@ -405,7 +406,8 @@ export async function findBookmark(id: string) {
       saved_at, read_at, starred, capture_state, import_capture, trashed_at,
       added_via, added_feed_title, added_device, imported_at,
       latest_version, last_checked_at, last_check_changed,
-      capture_state = 'live' AND latest_version IS NULL AND last_removed_version IS NULL
+      copy_blocked(url) AS copy_blocked,
+      capture_state = 'live' AND latest_version IS NULL AND last_removed_version IS NULL AND NOT copy_blocked(url)
         AND trashed_at IS NULL AND EXISTS (SELECT FROM import_capture_control WHERE automatic_copies)
         AS auto_copy_on_open
      FROM bookmarks WHERE id = $1

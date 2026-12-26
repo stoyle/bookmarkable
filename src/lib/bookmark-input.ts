@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-const bookmarkUrl = z.string().trim().min(1, "Enter a link to save.").max(4096)
+export const bookmarkUrl = z.string().trim().min(1, "Enter a link to save.")
+  .max(4096)
   .transform((input, context) => {
     let url: URL;
     try {

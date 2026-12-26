@@ -59,6 +59,22 @@ async function addPasskey() {
     <p id="copy-description">For faster reading, save articles when you bookmark or import them and when you open older bookmarks.</p>
     <p id="copy-copyright"><strong>Respect copyright.</strong> Only save articles for personal reading when you have permission or the law allows it. Bookmarkable respects publisher restrictions but can’t detect them all. <a href="/legal/terms">Terms of service</a></p>
     <p>Turning this off keeps existing copies. Removed copies stay removed until you save them again.</p>
+    {#if data.cleanup.copies}
+      {#if data.account.recent}
+        {#key data.cleanup.copy_stamp}
+          <details>
+            <summary class="button quiet destructive">Clear private copies</summary>
+            <form class="save-form" method="POST" action="?/clearCopies" {@attach fromAction(enhance)}>
+              <p>Remove every saved version and its reading position, and cancel pending copies for <strong>{data.cleanup.copies} {data.cleanup.copies === 1 ? "bookmark" : "bookmarks"}</strong>, including Trash. Your links, tags, notes and highlighted passages stay.</p>
+              <input type="hidden" name="stamp" value={data.cleanup.copy_stamp}>
+              <ConfirmationActions label="Clear all copies" name="confirm" value="yes" />
+            </form>
+          </details>
+        {/key}
+      {:else}
+        <a href="/login?next=%2Faccount">Sign in again to clear private copies</a>
+      {/if}
+    {/if}
     <ActionFeedback result={{ error: form?.copyError, message: form?.copyMessage }} />
   </section>
   <section class="account-section">
@@ -176,27 +192,50 @@ async function addPasskey() {
       {/if}
       <ActionFeedback result={notice} />
     </section>
-    {#if data.account.role === "member"}
-      <section class="account-section account-delete">
-        <h2>Delete account</h2>
-        <p>Delete your account and saved library and sign out on every device. <a href="/export" data-sveltekit-preload-data="tap">Export your library</a> first if you want a copy.</p>
-        <ActionFeedback result={{ error: form?.error }} />
-        {#if data.account.recent}
-          <details open={Boolean(form?.error)}>
-            <summary class="button quiet destructive">Delete account</summary>
-            <form class="save-form" method="POST" action="?/delete">
-              <label for="confirm-delete">Type DELETE to confirm</label>
-              <input id="confirm-delete" name="confirmation" required autocomplete="off">
-              <ConfirmationActions label="Permanently delete account" />
-            </form>
-          </details>
-        {:else}
-          <a href="/login?next=%2Faccount">Sign in again to delete your account</a>
-        {/if}
-      </section>
-    {/if}
     <form action="/logout" method="POST"><button class="button quiet">Sign out</button></form>
   {/if}
+  <section class="account-section account-delete" id="danger-zone">
+    <h2>Danger zone</h2>
+    <ActionFeedback result={{ message: form?.libraryMessage, error: form?.libraryError }} />
+    {#if data.cleanup.count}
+      <p>Permanently delete all <strong>{data.cleanup.count} saved {data.cleanup.count === 1 ? "article" : "articles"}</strong>, including Trash. Your account, feeds and settings stay.</p>
+      <p><a href="/export" data-sveltekit-preload-data="tap">Export your library</a> first if you want a backup.</p>
+      {#if data.account.recent}
+        {#key data.cleanup.stamp}
+          <details open={Boolean(form?.libraryError)}>
+            <summary class="button quiet destructive">Delete all saved articles</summary>
+            <form class="save-form" method="POST" action="?/deleteArticles" {@attach fromAction(enhance)}>
+              <p>This deletes your bookmarks, private copies, tags, notes, passages, shared links and reading progress. You can’t undo this.</p>
+              <input type="hidden" name="stamp" value={data.cleanup.stamp}>
+              <label for="confirm-library">Type DELETE ARTICLES to confirm</label>
+              <input id="confirm-library" name="confirmation" required autocomplete="off" spellcheck="false">
+              <ConfirmationActions label="Permanently delete articles" />
+            </form>
+          </details>
+        {/key}
+      {:else}
+        <a href="/login?next=%2Faccount">Sign in again to delete all saved articles</a>
+      {/if}
+    {:else if !form?.libraryMessage}
+      <p>You have no saved articles.</p>
+    {/if}
+    {#if !data.account.development && data.account.role === "member"}
+      <p>Delete your account and saved library and sign out on every device.</p>
+      <ActionFeedback result={{ error: form?.error }} />
+      {#if data.account.recent}
+        <details open={Boolean(form?.error)}>
+          <summary class="button quiet destructive">Delete account</summary>
+          <form class="save-form" method="POST" action="?/delete">
+            <label for="confirm-delete">Type DELETE to confirm</label>
+            <input id="confirm-delete" name="confirmation" required autocomplete="off">
+            <ConfirmationActions label="Permanently delete account" />
+          </form>
+        </details>
+      {:else}
+        <a href="/login?next=%2Faccount">Sign in again to delete your account</a>
+      {/if}
+    {/if}
+  </section>
   <section class="account-section">
     <h2>Policies</h2>
     <ul>
@@ -214,6 +253,10 @@ async function addPasskey() {
   text-align: start;
   white-space: normal;
   gap: 16px;
+}
+.account-delete .save-form {
+  margin-block-start: 8px;
+  grid-template-columns: minmax(0, 1fr);
 }
 .account-delete {
   padding: 16px;

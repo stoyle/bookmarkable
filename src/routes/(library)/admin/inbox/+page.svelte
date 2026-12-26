@@ -23,7 +23,7 @@ function pageUrl(page: number) {
 
 <main class="reader account-page">
   <header class="reader-heading">
-    <p><a href="/admin">Invitations</a></p>
+    <p><a href="/admin">Admin</a></p>
     <h1>Contact inbox</h1>
   </header>
   {#if form?.error}<p role="alert">{form.error}</p>{/if}

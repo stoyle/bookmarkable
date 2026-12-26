@@ -8,6 +8,11 @@ type SecurityEvent =
   | "invite_revoked"
   | "account_suspended"
   | "account_restored"
+  | "copies_cleared"
+  | "publisher_copies_cleared"
+  | "copy_block_added"
+  | "copy_block_removed"
+  | "library_deleted"
   | "account_deleted"
   | "account_deletion_scheduled"
   | "account_deletion_canceled";
