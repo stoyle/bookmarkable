@@ -9,7 +9,7 @@ import { readerImageSources } from "./reader-images.ts";
 import { archiveBlockCode } from "../publisher-capture-notice.ts";
 import { githubItemTitle } from "../github-title.ts";
 import { archiveDirectiveInMeta } from "./archive-directives.ts";
-import { requireReadableDocument } from "./article-archive.ts";
+import { publicPageTitle, requireReadableDocument } from "./article-archive.ts";
 import { PublicDownloadError, textArticleFormat } from "./public-url.ts";
 
 const maxArticleText = 180_000;
@@ -168,6 +168,7 @@ function extractTextArticle(
       // Keep the URL-encoded filename if it cannot be decoded.
     }
     return {
+      pageTitle: undefined,
       title: compactText(heading || name.replaceAll("\0", ""))
         .slice(0, 500)
         .toWellFormed(),
@@ -202,6 +203,7 @@ function extractOriginal(
   try {
     requireReadableDocument(dom.window.document, url, live);
     const directive = live && archiveDirectiveInMeta(dom.window.document);
+    const pageTitle = live ? publicPageTitle(dom.window.document) : undefined;
     const html = originalArticle(
       dom.window.document,
       createDOMPurify(dom.window),
@@ -209,6 +211,7 @@ function extractOriginal(
     );
     return {
       html,
+      pageTitle,
       archiveRestriction: directive
         ? archiveBlockCode("meta", directive)
         : undefined,
@@ -239,17 +242,25 @@ export function extractLiveArticle(
   source: ArticleSource,
   includeImages = false,
 ) {
-  const { title, byline, html, archiveRestriction, readerImages, metadata } =
-    extract(
-      source,
-      {
-        temporary: true,
-        includeImages,
-      },
-      true,
-    );
+  const {
+    title,
+    pageTitle,
+    byline,
+    html,
+    archiveRestriction,
+    readerImages,
+    metadata,
+  } = extract(
+    source,
+    {
+      temporary: true,
+      includeImages,
+    },
+    true,
+  );
   return {
     title,
+    pageTitle,
     byline,
     html,
     archiveRestriction,
@@ -271,6 +282,7 @@ function extract(
   const dom = new JSDOM(source, { url, contentType });
   try {
     requireReadableDocument(dom.window.document, url, live);
+    const pageTitle = live ? publicPageTitle(dom.window.document) : undefined;
     const githubTitle = githubItemTitle(
       url,
       dom.window.document.head
@@ -367,6 +379,7 @@ function extract(
       byline: article.byline?.trim().slice(0, 300) || null,
       excerpt: (excerpt && excerpt !== title ? excerpt : text).slice(0, 300),
       html,
+      pageTitle,
       archiveRestriction: directive
         ? archiveBlockCode("meta", directive)
         : undefined,

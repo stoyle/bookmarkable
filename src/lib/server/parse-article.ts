@@ -1,5 +1,6 @@
 import { Worker } from "node:worker_threads";
 import { addAbortListener } from "node:events";
+import { ArchiveRestrictionError } from "./article-archive.ts";
 import { TextArticleError } from "./article.ts";
 import type {
   ArticleReply,
@@ -157,6 +158,9 @@ function unpack(reply: ArticleReply) {
   if ("article" in reply) return reply.article;
   const { failure, code, message = "", hostname } = reply;
   if (code && failure === "publisher") {
+    if (hostname && reply.bookmarkTitle) {
+      throw new ArchiveRestrictionError(code, hostname, reply.bookmarkTitle);
+    }
     throw new PublicDownloadError(code, message, hostname);
   }
   if (code && failure === "text") {

@@ -1,3 +1,4 @@
+import { ArchiveRestrictionError } from "./article-archive.ts";
 import type { ArticleResults } from "./article-worker.ts";
 import { liveProgressVersion } from "../reading-progress.ts";
 import { env } from "node:process";
@@ -63,9 +64,12 @@ export async function runBookmarkMetadata(
 ) {
   let metadata: Awaited<ReturnType<typeof fetchMetadata>> | undefined;
   let failure: string | null = null;
+  let bookmarkTitle: string | undefined;
   try {
     metadata = await fetchMetadata(job.url);
   } catch (error) {
+    if (error instanceof ArchiveRestrictionError)
+      bookmarkTitle = error.bookmarkTitle;
     failure =
       error instanceof PublicDownloadError
         ? error.code
@@ -81,19 +85,20 @@ export async function runBookmarkMetadata(
        FROM bookmark WHERE jobs.id = $1 AND claim_id = $2 AND type = 'bookmark_metadata'
          AND bookmark_id = bookmark.id RETURNING bookmark_id
      )
-     UPDATE bookmarks AS b SET link_metadata = $3::jsonb,
-       title = CASE WHEN b.title = b.url OR ($5 AND lower(btrim(b.title)) IN
+     UPDATE bookmarks AS b SET link_metadata = coalesce($3::jsonb, b.link_metadata),
+       title = CASE WHEN b.title IN (b.url, b.domain) OR ($5 AND lower(btrim(b.title)) IN
          ('youtube', 'youtube video', 'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'))
-         THEN coalesce(nullif($3::jsonb->>'title', ''), b.title)
+         THEN coalesce(nullif($3::jsonb->>'title', ''), $6::text, b.title)
          ELSE b.title END
      FROM finished WHERE b.id = finished.bookmark_id AND b.trashed_at IS NULL
-       AND $3::jsonb IS NOT NULL`,
+       AND ($3::jsonb IS NOT NULL OR ($6::text IS NOT NULL AND b.title IN (b.url, b.domain)))`,
     [
       job.job_id,
       job.claim_id,
       metadata ?? null,
       failure,
       youtubeVideoId(job.url) !== null,
+      bookmarkTitle ?? null,
     ],
   );
 }
@@ -166,6 +171,9 @@ export async function runArticleCapture(
       code,
       preview,
       error instanceof PublicDownloadError ? error.hostname : undefined,
+      error instanceof ArchiveRestrictionError
+        ? error.bookmarkTitle
+        : undefined,
     );
     return;
   }
@@ -256,12 +264,13 @@ async function failCapture(
   code: string,
   preview?: ReturnType<typeof readLinkPreview>,
   blockedHost?: string,
+  bookmarkTitle?: string,
 ) {
   console.info("Article capture failed", { code });
   await database().query(
     `WITH failed AS (
            UPDATE bookmarks SET capture_state = 'unavailable', claimed_at = NULL, claim_id = NULL,
-           title = coalesce(CASE WHEN title = url THEN $3::text ELSE title END, title),
+           title = coalesce(CASE WHEN title IN (url, domain) THEN $3::text ELSE title END, title),
            excerpt = coalesce(excerpt, $4), thumbnail_url = coalesce(thumbnail_url, $5),
            last_checked_at = now(), last_check_changed = NULL
            WHERE id = $1 AND claim_id = $2 RETURNING id
@@ -271,7 +280,9 @@ async function failCapture(
     [
       job.id,
       job.claim_id,
-      preview && preview.title !== preview.domain ? preview.title : null,
+      preview && preview.title !== preview.domain
+        ? preview.title
+        : (bookmarkTitle ?? null),
       preview?.description || null,
       preview?.thumbnailUrl ?? null,
       job.job_id,

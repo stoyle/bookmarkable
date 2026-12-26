@@ -14,6 +14,7 @@ type FeedDocument = {
   html: string;
   url: string;
   title?: string;
+  pageTitle?: string;
   byline?: string | null;
   language?: string;
   readerImages?: (string | null)[];

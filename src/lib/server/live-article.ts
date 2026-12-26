@@ -73,6 +73,7 @@ export async function readLiveArticle(
 
   return {
     title: article.title,
+    pageTitle: "pageTitle" in article ? article.pageTitle : undefined,
     byline: article.byline,
     language: "language" in article ? article.language : undefined,
     pdf: isPdf || undefined,
@@ -100,7 +101,11 @@ type LiveArticleRequest = Pick<RequestEvent, "params" | "request" | "url"> & {
 };
 
 export function liveArticleHandler(
-  findUrl: (id: string) => Promise<string | undefined>,
+  findLink: (
+    id: string,
+  ) => Promise<
+    { url: string; saveTitle?: (title: string) => Promise<void> } | undefined
+  >,
   assets?: (cookies: LiveArticleRequest["cookies"]) => ReaderAssets,
 ) {
   return async ({
@@ -130,20 +135,22 @@ export function liveArticleHandler(
       );
     }
     try {
-      const source = await findUrl(id.data);
-      if (!source) return new Response(null, { status: 404, headers });
+      const link = await findLink(id.data);
+      if (!link) return new Response(null, { status: 404, headers });
       const mode = assets?.(cookies) ?? "private";
       const {
         readerImages,
+        pageTitle,
         source: publisherUrl,
         ...article
       } = await readLiveArticle(
-        source,
+        link.url,
         request.signal,
         mode !== "private",
         prefetch,
         account.id,
       );
+      if (!prefetch && pageTitle) await link.saveTitle?.(pageTitle);
       let rendered: { html: string; blocked: BlockedReaderAsset[] } = {
         html: article.html,
         blocked: [],

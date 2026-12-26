@@ -7,6 +7,7 @@ import {
   extractLiveOriginalArticle,
   TextArticleError,
 } from "./article.ts";
+import { ArchiveRestrictionError } from "./article-archive.ts";
 import { readBookmarkMetadata, readLinkPreview } from "./link-preview.ts";
 import { extractPdfArticle, PdfArticleError } from "./pdf-article.ts";
 import { isPdfContentType, PublicDownloadError } from "./public-url.ts";
@@ -40,6 +41,7 @@ export type ArticleReply =
       code?: string;
       message?: string;
       hostname?: string;
+      bookmarkTitle?: string;
     };
 
 parentPort?.on("message", async (request: ArticleWork) => {
@@ -85,6 +87,10 @@ parentPort?.on("message", async (request: ArticleWork) => {
             code: error.code,
             message: error.message,
             hostname: error.hostname,
+            bookmarkTitle:
+              error instanceof ArchiveRestrictionError
+                ? error.bookmarkTitle
+                : undefined,
           }
         : { failure: "extraction" };
     parentPort?.postMessage(reply);

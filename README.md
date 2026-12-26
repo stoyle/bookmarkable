@@ -368,9 +368,12 @@ X-Robots-Tag: Bookmarkable: noarchive
 
 For HTML pages, you can instead put
 `<meta name="Bookmarkable" content="noarchive">` in the document head.
-Bookmarkable also recognizes `nocache`. These directives prevent capture,
-preview, and highlighting. The reader can still display live text without
-caching the article. HTTP `Cache-Control: no-store` controls temporary caching.
+Bookmarkable also recognizes `nocache`. These directives prevent private
+copies, preview images, excerpts, and highlighting. When Bookmarkable can read
+the page, it may keep the public HTML title or Open Graph title as the bookmark
+label. Opening an older link can fill in a missing title. The reader can still
+display live text without caching the article. HTTP `Cache-Control: no-store`
+controls temporary caching.
 
 Publisher downloads use the `Bookmarkable` crawler token and follow `robots.txt`
 on each request destination, including redirects. An absent file (404 or 410)

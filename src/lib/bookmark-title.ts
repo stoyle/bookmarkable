@@ -5,14 +5,18 @@ export function bookmarkTitle(title: string, url: string) {
   const github = githubItemTitle(url, "");
   if (github) return github;
   const { hostname, pathname } = new URL(url);
-  const segments = pathname.split("/").filter(Boolean);
-  const last = segments.findLast((part) => !/^\d+$/.test(part)) ?? "";
-  let label = last;
-  try {
-    label = decodeURIComponent(last);
-  } catch {
-    // An invalid escape can still be shown as text.
+  // News URLs can end with a route marker and an ID after the headline.
+  let fallback = hostname;
+  for (let part of pathname.split("/").reverse()) {
+    try {
+      part = decodeURIComponent(part);
+    } catch {
+      // An invalid escape can still be shown as text.
+    }
+    const label = part.replace(/[-_]+/g, " ").trim();
+    if (!/\p{L}/u.test(label)) continue;
+    if (label.length > 1) return label.slice(0, 120).toWellFormed();
+    fallback = label;
   }
-  label = label.replace(/[-_]+/g, " ").trim();
-  return /\p{L}/u.test(label) ? label.slice(0, 120) : hostname;
+  return fallback;
 }

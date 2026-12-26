@@ -13,7 +13,11 @@ import {
 import { attachReaderFrameTracking } from "#lib/server/reader-frame.ts";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { originalDirectParam } from "#lib/reader-assets.ts";
-import { findBookmark, findOriginalSnapshot } from "#lib/server/bookmarks.ts";
+import {
+  fillMissingBookmarkTitle,
+  findBookmark,
+  findOriginalSnapshot,
+} from "#lib/server/bookmarks.ts";
 import { feedDocumentCache } from "#lib/server/feed-document-cache.ts";
 import { requestSlots } from "#lib/server/request-slots.ts";
 import { proxyOriginalSnapshot } from "#lib/server/proxied-snapshot.ts";
@@ -133,6 +137,8 @@ export const GET: RequestHandler = async ({
     const original = saved ?? liveDocument;
     if (!original) throw new Error("The live reader is busy");
     archiveRestriction = liveDocument?.archiveRestriction;
+    if (live && liveDocument?.pageTitle)
+      await fillMissingBookmarkTitle(live, liveDocument.pageTitle);
     if (mode === "direct") {
       const filtered =
         filtering || live

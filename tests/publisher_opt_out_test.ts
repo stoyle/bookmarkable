@@ -166,6 +166,8 @@ test("archive opt-outs in the page body block storage but allow live reading", (
     ]) {
       assert.throws(() => extract(page), { code });
     }
+    assert.equal(extractLiveArticle(page).pageTitle, "News");
+    assert.equal(extractLiveOriginalArticle(page).pageTitle, "News");
     assert.equal(extractLiveArticle(page).archiveRestriction, code);
     assert.equal(extractLiveOriginalArticle(page).archiveRestriction, code);
   }
@@ -210,6 +212,7 @@ test("archive restrictions preserve live rendering without allowing a saved copy
     };
     const result = extractLiveArticle(page);
     assert.match(result.html, /This is the live article/);
+    assert.equal(result.pageTitle, undefined);
     assert.equal(
       result.archiveRestriction,
       `publisher_archive_meta_${directive}`,
@@ -233,6 +236,7 @@ test("archive restrictions preserve live rendering without allowing a saved copy
       "byline",
       "html",
       "language",
+      "pageTitle",
       "readerImages",
       "title",
     ]);
@@ -403,7 +407,7 @@ test("publisher downloads check redirect destinations and handle missing or unav
       path = "/article",
     ) => {
       const handler = liveArticleHandler(
-        () => Promise.resolve(`https://${host}${path}`),
+        () => Promise.resolve({ url: `https://${host}${path}` }),
         () => mode,
       );
       const response = await handler(event);

@@ -7,6 +7,7 @@ import {
   preferredTrackerFiltering,
 } from "#lib/server/reader-assets.ts";
 import { publisherDomainPolicy } from "#lib/server/publisher-domains.ts";
+import { ArchiveRestrictionError } from "#lib/server/article-archive.ts";
 import { fetchLinkPreview } from "#lib/server/link-preview.ts";
 import {
   fetchPublicRaster,
@@ -79,6 +80,15 @@ export const POST: RequestHandler = async ({
         {
           error: `${issueExplanation(error.code)} You can still save the link.`,
           publisherRestriction: error.code,
+          preview:
+            error instanceof ArchiveRestrictionError && error.bookmarkTitle
+              ? {
+                  domain: error.hostname,
+                  title: error.bookmarkTitle,
+                  description: "",
+                  thumbnailUrl: null,
+                }
+              : undefined,
         },
         { status: error.code === "robots_unavailable" ? 503 : 422 },
       );

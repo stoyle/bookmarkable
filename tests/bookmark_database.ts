@@ -134,6 +134,35 @@ try {
     [metadataJob.id],
   );
   assert.equal(stored.rows[0].article_text, null);
+  const restricted = await saveBookmark({
+    url: "https://restricted.example/story",
+  });
+  const restrictedJob = (await claimCapture(true))!;
+  assert.equal(restrictedJob.id, restricted.id);
+  await runBookmarkMetadata(restrictedJob, async (url) =>
+    readBookmarkMetadata({
+      url,
+      contentType: "text/html",
+      source: Buffer.from(`<title>Just the title</title>
+        <meta name="robots" content="noarchive"><meta name="description" content="Teaser">
+        <meta property="og:image" content="/photo.jpg"><article>Body</article>`),
+    }),
+  );
+  const limited = await db.query(
+    "SELECT title, link_metadata, excerpt, article_text, thumbnail_url, latest_version FROM bookmarks WHERE id = $1",
+    [restricted.id],
+  );
+  assert.deepEqual(limited.rows, [
+    {
+      title: "Just the title",
+      link_metadata: null,
+      excerpt: null,
+      article_text: null,
+      thumbnail_url: null,
+      latest_version: null,
+    },
+  ]);
+  await db.query("DELETE FROM bookmarks WHERE id = $1", [restricted.id]);
   const video = await saveBookmark({
     url: "https://youtu.be/dQw4w9WgXcQ?t=30",
     title: "YouTube",

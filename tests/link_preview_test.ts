@@ -28,6 +28,28 @@ test("link preview uses publisher metadata and resolves the thumbnail", () => {
   );
 });
 
+test("archive opt-outs expose only a bounded title from the page head", () => {
+  const restricted = (html: string) =>
+    preview(`<meta name="robots" content="noarchive">${html}`);
+  for (const [html, bookmarkTitle] of [
+    [
+      '<title>  A &amp; B  </title><meta property="og:title" content="Teaser">',
+      "A & B",
+    ],
+    [
+      '<title>news.example.org</title><meta property="og:title" content="Headline">',
+      "Headline",
+    ],
+    [`<title>${"x".repeat(300)}</title>`, "x".repeat(240)],
+    ["<body><h1>Private text</h1><title>Body</title></body>", undefined],
+  ]) {
+    assert.throws(() => restricted(html ?? ""), {
+      code: "publisher_archive_meta_noarchive",
+      bookmarkTitle,
+    });
+  }
+});
+
 test("link preview can identify a page that has no metadata", () => {
   assert.deepEqual(preview("<p>Nothing in the head</p>"), {
     domain: "news.example.org",

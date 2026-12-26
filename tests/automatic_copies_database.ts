@@ -12,6 +12,7 @@ import {
   changeBookmarkLifecycle,
   deletePrivateCopy,
   findBookmark,
+  fillMissingBookmarkTitle,
   listBookmarks,
   queueCapture,
   saveBookmark,
@@ -64,6 +65,14 @@ try {
     const replacement = await save("expired");
     assert.ok(replacement.created && !replacement.trashed);
     assert.notEqual(replacement.id, expired.id);
+    const existing = await save("existing");
+    const item = await findBookmark(existing.id);
+    await withLibrary(other.id, () =>
+      fillMissingBookmarkTitle(item, "Wrong account"),
+    );
+    assert.equal((await findBookmark(existing.id))?.title, item.url);
+    await fillMissingBookmarkTitle(item, "Published title");
+    assert.equal((await findBookmark(existing.id))?.title, "Published title");
     const older = await save("older");
     const neighbor = await save("neighbor");
     assert.equal(await queueOpenedArticle(older.id), false);
@@ -150,6 +159,15 @@ try {
     await runArticleCapture(await queue(restricted.id), (url) =>
       article(url, '<meta name="robots" content="noarchive">'),
     );
+    assert.equal((await findBookmark(restricted.id))?.title, "Test article");
+    assert.equal((await findBookmark(restricted.id))?.excerpt, null);
+    const legacy = await save("legacy");
+    const missing = await findBookmark(legacy.id);
+    await runArticleCapture(await queue(legacy.id), (url) =>
+      article(url, '<meta name="robots" content="nocache">'),
+    );
+    await fillMissingBookmarkTitle(missing, "Late title");
+    assert.equal((await findBookmark(legacy.id))?.title, "Test article");
     for (const id of [blocked.id, restricted.id]) {
       assert.equal((await findBookmark(id))?.capture_state, "unavailable");
       assert.equal(await hasCopy(id, "/library"), false);

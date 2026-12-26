@@ -14,6 +14,7 @@ import { canPrefixSearch } from "./search-query.ts";
 import type { ArticleMetadata } from "./article-metadata.ts";
 import { libraryQuery, withLibraryWrite } from "./library-db.ts";
 import { database } from "./db.ts";
+import { logServerError } from "./server-log.ts";
 
 type CaptureState = "live" | "pending" | "fetching" | "ready" | "unavailable";
 
@@ -405,6 +406,28 @@ export async function findBookmark(id: string) {
     [id],
   );
   return result.rows[0];
+}
+
+export async function fillMissingBookmarkTitle(
+  bookmark: Bookmark,
+  title: string,
+) {
+  if (
+    bookmark.title_override ||
+    (bookmark.title !== bookmark.url && bookmark.title !== bookmark.domain)
+  )
+    return;
+  try {
+    await libraryQuery(
+      `UPDATE bookmarks SET title = $2
+       WHERE id = $1 AND title IN (url, domain) AND title_override IS NULL
+         AND latest_version IS NULL AND trashed_at IS NULL`,
+      [bookmark.id, title],
+    );
+  } catch (error) {
+    // A failed label update must not interrupt live reading.
+    logServerError("bookmark.title_update", error);
+  }
 }
 
 export async function setStarred(id: string, starred: boolean) {

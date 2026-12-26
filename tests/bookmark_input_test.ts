@@ -45,6 +45,13 @@ test("link-only bookmark labels fall back to a readable slug or domain", () => {
   assert.equal(bookmarkTitle(url, url), "en artikkel");
   assert.equal(bookmarkTitle("", "https://example.org/12345"), "example.org");
   assert.equal(
+    bookmarkTitle(
+      "",
+      "https://news.example.org/section/a-real-headline/f/80-95-366223",
+    ),
+    "a real headline",
+  );
+  assert.equal(
     bookmarkTitle("", "https://example.org/bl%C3%A5b%C3%A6r"),
     "blåbær",
   );

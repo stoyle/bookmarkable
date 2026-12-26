@@ -202,7 +202,8 @@ async function loadPreview() {
             {/if}
           </div>
         </div>
-      {:else if restriction}
+      {/if}
+      {#if restriction}
         <PublisherCaptureNotice notice={restriction} hint="You can still save the link." />
       {:else if previewError}
         <p class="status failure">{previewError}</p>
