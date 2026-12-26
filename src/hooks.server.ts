@@ -22,6 +22,7 @@ import {
   sessionCookie,
   SessionLookupBusy,
 } from "#lib/server/accounts.ts";
+import { requirePostgres19 } from "#lib/server/db.ts";
 import { withLibrary } from "#lib/server/library-db.ts";
 import {
   loadPublisherDomains,
@@ -74,6 +75,7 @@ export async function init() {
     }
     authOrigin(false);
   }
+  await requirePostgres19();
   await registerSetupInvite();
   await loadPublisherDomains(!dev);
   runtime.bookmarkableStopWorkers?.();

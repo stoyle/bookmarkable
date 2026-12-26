@@ -48,18 +48,12 @@ export async function saveHighlight(
      SELECT id, $2, $3, $4, $5, $6 FROM bookmarks
      WHERE id = $1 AND trashed_at IS NULL AND ($6::text IS NULL OR latest_version IS NULL)
        AND ($3::integer IS NULL OR $3 > coalesce(last_removed_version, 0)) FOR UPDATE
-     ON CONFLICT DO NOTHING RETURNING id`,
+     ON CONFLICT (bookmark_id, version, live_revision, start_offset, end_offset, md5(quote))
+       WHERE NOT detached DO SELECT WHERE bookmark_highlights.quote = excluded.quote
+     RETURNING id`,
     [id, quote, version, anchor?.start ?? null, anchor?.end ?? null, revision],
   );
-  if (result.rowCount) return true;
-  const existing = await libraryQuery(
-    `SELECT FROM bookmark_highlights AS h JOIN bookmarks AS b ON b.id = h.bookmark_id
-     WHERE h.bookmark_id = $1 AND b.trashed_at IS NULL AND h.quote = $2
-     AND h.version IS NOT DISTINCT FROM $3 AND h.start_offset IS NOT DISTINCT FROM $4
-     AND h.end_offset IS NOT DISTINCT FROM $5 AND h.live_revision IS NOT DISTINCT FROM $6`,
-    [id, quote, version, anchor?.start ?? null, anchor?.end ?? null, revision],
-  );
-  return Boolean(existing.rowCount);
+  return result.rowCount === 1;
 }
 
 export async function removeHighlight(id: string, highlightId: string) {

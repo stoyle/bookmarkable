@@ -347,23 +347,24 @@ export async function subscribeToFeeds(feeds: readonly NewFeedSubscription[]) {
       0,
       Math.max(0, feedSubscriptionLimit - known.size),
     );
-    const folders = selected.flatMap(({ folder }) => (folder ? [folder] : []));
-    if (folders.length) {
-      await client.query(
-        `INSERT INTO feed_folders (name)
-         SELECT DISTINCT ON (lower(name)) name FROM unnest($1::text[]) WITH ORDINALITY AS input(name, position)
-         ORDER BY lower(name), position
-         ON CONFLICT (owner_id, lower(name)) DO UPDATE SET name = feed_folders.name`,
-        [folders],
-      );
-    }
     const { rows: inserted } = selected.length
       ? await client.query<{ id: string }>(
-          `INSERT INTO feed_subscriptions (url, title, folder_id)
-         SELECT input.url, coalesce(input.title, ''), f.id
-         FROM jsonb_to_recordset($1::jsonb) AS input(url text, title text, folder text)
-         LEFT JOIN feed_folders f ON f.owner_id = library_user_id() AND lower(f.name) = lower(input.folder)
-         ON CONFLICT (owner_id, url) DO NOTHING RETURNING id`,
+          `WITH input AS (
+             SELECT value->>'url' AS url, value->>'title' AS title,
+                    nullif(value->>'folder', '') AS folder, ordinality
+             FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY
+           ), folders AS (
+             INSERT INTO feed_folders (name)
+             SELECT DISTINCT ON (lower(folder)) folder FROM input
+             WHERE folder IS NOT NULL ORDER BY lower(folder), ordinality
+             ON CONFLICT (owner_id, lower(name)) DO SELECT FOR SHARE
+             RETURNING id, name
+           )
+           INSERT INTO feed_subscriptions (url, title, folder_id)
+           SELECT input.url, coalesce(input.title, ''), f.id
+           FROM input LEFT JOIN folders f ON lower(f.name) = lower(input.folder)
+           ORDER BY input.ordinality
+           ON CONFLICT (owner_id, url) DO NOTHING RETURNING id`,
           [JSON.stringify(selected)],
         )
       : { rows: [] };

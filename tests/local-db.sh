@@ -34,18 +34,27 @@ check_start() {
   grep -q "^run .*--volume $1:/var/lib/postgresql .*postgres:$2$" "$commands"
 }
 
+check_refusal() {
+  : > "$commands"
+  if sh scripts/db "$1" 2>"$fixture/error"; then exit 1; fi
+  grep -q 'PostgreSQL 19' "$fixture/error"
+  if grep -Eq '^(start|run|stop|rm|volume rm) ' "$commands"; then exit 1; fi
+}
+
 check_start "$new" 19
 volumes=$old
-check_start "$old" 18
+check_refusal up
+check_refusal reset
 volumes="$old $new"
 check_start "$new" 19
-(BOOKMARKABLE_POSTGRES_MAJOR=18 check_start "$old" 18)
-
+mounted=$old
+check_refusal up-existing
+check_refusal up
+check_refusal reset
 mounted=$new
+(BOOKMARKABLE_POSTGRES_MAJOR=18 check_refusal reset)
 : > "$commands"
-if BOOKMARKABLE_POSTGRES_MAJOR=18 sh scripts/db reset 2>"$fixture/error"; then exit 1; fi
-grep -q 'Refusing to reset' "$fixture/error"
-if grep -Eq '^(stop|rm|volume rm) ' "$commands"; then exit 1; fi
-unset BOOKMARKABLE_POSTGRES_MAJOR
+sh scripts/db up-existing
+grep -q '^start bookmarkable-dev-db$' "$commands"
 sh scripts/db reset
 test "$(grep '^volume rm ' "$commands")" = "volume rm $new"

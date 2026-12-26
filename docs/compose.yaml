@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:${BOOKMARKABLE_POSTGRES_MAJOR:-18}
+    image: postgres:19
     environment:
       POSTGRES_DB: bookmarkable
       POSTGRES_USER: bookmarkable

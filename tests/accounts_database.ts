@@ -360,6 +360,18 @@ try {
   );
   assert.notEqual(one.id, two.id);
   await withLibrary(member.id, async () => {
+    const existing = await saveBookmark({
+      url,
+      title: "Replacement",
+      tags: ["other"],
+      readLater: false,
+    });
+    assert.equal(existing.id, two.id);
+    assert.equal(existing.created, false);
+    const original = await findBookmark(two.id);
+    assert.equal(original.title, "Member private title");
+    assert.deepEqual(original.tags, []);
+    assert.equal(original.read_at, null);
     assert.equal(await findBookmark(one.id), undefined);
     assert.equal(await findThumbnailUrl(one.id), null);
     assert.equal(await setRead(one.id, true), false);

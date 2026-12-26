@@ -304,6 +304,7 @@ try {
     await setHighlightNote(oldest.id, passages[0].id, "My note"),
     true,
   );
+  assert.equal(await saveHighlight(oldest.id, anchor.quote, anchor), true);
   assert.equal((await listHighlights(oldest.id))[0].note, "My note");
   assert.equal(
     await setHighlightNote(oldest.id, passages[1].id, "Quote note"),

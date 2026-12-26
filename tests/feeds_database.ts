@@ -780,12 +780,14 @@ try {
       message: "Imported 0 feeds. Skipped 1 already followed or repeated.",
       issues: [],
     });
+    assert.ok(await createFeedFolder("TECH"));
+    const [originalFolder] = await listFeedFolders();
     const imported = await subscribeToFeeds([
       { url: feedUrl, title: "Do not overwrite", folder: "Skipped folder" },
       ...Array.from({ length: 50 }, (_, index) => ({
         url: `https://example.org/feed-${index}`,
         title: `Feed ${index}`,
-        folder: index % 2 ? "Tech" : "tech",
+        folder: index === 1 ? "Science" : index % 2 ? "Tech" : "tech",
       })),
     ]);
     assert.equal(imported.inserted.length, 49);
@@ -793,16 +795,27 @@ try {
     assert.equal(imported.overLimit, 1);
     const inbox = await feedInbox(null, "all", 1);
     assert.equal(inbox.subscriptions.length, 50);
-    assert.equal(inbox.folders.length, 1);
+    assert.equal(inbox.folders.length, 2);
+    assert.ok(
+      inbox.folders.some(
+        ({ id, name }) => id === originalFolder.id && name === "TECH",
+      ),
+    );
+    const science = inbox.folders.find(({ name }) => name === "Science");
+    assert.ok(science);
+    assert.equal(
+      inbox.subscriptions.find(({ title }) => title === "Feed 1")?.folder_id,
+      science.id,
+    );
     const opml = await exportFeedOpml();
     assert.ok(opml.includes(`xmlUrl="${feedUrl}"`));
     assert.match(opml, /<outline text="tech">/i);
     assert.ok(!opml.includes(article));
     assert.equal(
       inbox.subscriptions.filter(
-        ({ folder_id }) => folder_id === inbox.folders[0].id,
+        ({ folder_id }) => folder_id === originalFolder.id,
       ).length,
-      49,
+      48,
     );
     assert.equal(
       inbox.subscriptions.find(({ url }) => url === feedUrl)?.title,

@@ -111,17 +111,19 @@ export async function saveBookmark({
       ? url
       : githubTitle
     : title || url;
-  await libraryQuery(
-    "DELETE FROM bookmarks WHERE url_digest = $1 AND trashed_at <= now() - interval '24 hours'",
-    [digest],
-  );
-  // Emptying Trash can remove a conflicting row between the insert and lookup.
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const saved = await libraryQuery<{ id: string }>(
+  return withLibraryWrite(async (client) => {
+    await client.query(
+      "DELETE FROM bookmarks WHERE url_digest = $1 AND trashed_at <= now() - interval '24 hours'",
+      [digest],
+    );
+    const {
+      rows: [bookmark],
+    } = await client.query<{ id: string; created: boolean; trashed: boolean }>(
       `INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at, added_via, added_feed_title, added_device, capture_state)
        VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN NULL ELSE now() END, $7, $8, $9,
          CASE WHEN $10 AND ${automaticCopiesForWrite} THEN 'pending' ELSE 'live' END)
-       ON CONFLICT (owner_id, url_digest) DO NOTHING RETURNING id`,
+       ON CONFLICT (owner_id, url_digest) DO SELECT
+       RETURNING id, OLD.id IS NULL AS created, trashed_at IS NOT NULL AS trashed`,
       [
         url,
         digest,
@@ -135,31 +137,15 @@ export async function saveBookmark({
         !youtubeVideoId(url),
       ],
     );
-    if (saved.rows[0]) {
-      return {
-        ...saved.rows[0],
-        created: true,
-        trashed: false,
-        message: readLater ? "Saved to Read later." : "Added to your library.",
-      };
-    }
-    const existing = await libraryQuery<
-      Pick<BookmarkSummary, "id" | "trashed_at">
-    >("SELECT id, trashed_at FROM bookmarks WHERE url_digest = $1", [digest]);
-    const bookmark = existing.rows[0];
-    if (!bookmark) continue;
-    return {
-      id: bookmark.id,
-      created: false,
-      trashed: bookmark.trashed_at !== null,
-      message: bookmark.trashed_at
+    const message = bookmark.created
+      ? readLater
+        ? "Saved to Read later."
+        : "Added to your library."
+      : bookmark.trashed
         ? "Already in Trash."
-        : "Already in your library.",
-    };
-  }
-  throw new Error(
-    "The saved bookmark changed concurrently. Try saving it again.",
-  );
+        : "Already in your library.";
+    return { ...bookmark, message };
+  });
 }
 
 const bookmarkMatches = `WITH search AS (

@@ -30,6 +30,19 @@ export function database() {
   return pool;
 }
 
+export async function requirePostgres19() {
+  const {
+    rows: [server],
+  } = await database().query<{ version: number }>(
+    "SELECT current_setting('server_version_num')::int AS version",
+  );
+  if (server.version < 190000) {
+    throw new Error(
+      "Bookmarkable requires PostgreSQL 19 or later. Upgrade the database before starting the app.",
+    );
+  }
+}
+
 // Exports hold a cursor across response chunks, including client backpressure.
 export function exportDatabase() {
   exportsPool ??= connectPool(2, { allowExitOnIdle: true });

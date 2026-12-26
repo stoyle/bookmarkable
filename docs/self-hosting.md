@@ -1,7 +1,7 @@
 # Self-host Bookmarkable
 
-Bookmarkable needs an HTTPS origin, a long-running app process, and a PostgreSQL
-database. Use a direct or session-mode PostgreSQL connection for live updates.
+Bookmarkable needs an HTTPS origin, a long-running app process, and PostgreSQL
+19 or later. Use a direct or session-mode connection for live updates.
 The example below runs the app and PostgreSQL on one machine. You can also run
 the app with an existing database or deploy it on your own platform.
 
@@ -20,7 +20,6 @@ From a fresh checkout, create a `.env` file for this instance:
   set -C
   cat > .env <<EOF
 ORIGIN=https://bookmarks.example.org
-BOOKMARKABLE_POSTGRES_MAJOR=19
 DATABASE_PASSWORD=$(openssl rand -hex 32)
 BOOKMARKABLE_SETUP_TOKEN=$(openssl rand -hex 32)
 EOF
@@ -165,12 +164,11 @@ docker compose --env-file .env -f docs/compose.yaml exec -T db \
   pg_dump -U bookmarkable --format=custom bookmarkable > ../bookmarkable.dump
 ```
 
-The quickstart chooses PostgreSQL 19 for a new database. Compose keeps the
-PostgreSQL 18 default for existing installations without
-`BOOKMARKABLE_POSTGRES_MAJOR`. Keep the image major version aligned with your
-data volume. To change major versions, use a
+Compose uses PostgreSQL 19. **Upgrade older databases before deploying this
+release.** Check the server with `SHOW server_version;`. Changing the image tag
+alone cannot upgrade an existing data volume. Follow the
 [PostgreSQL upgrade procedure](https://www.postgresql.org/docs/current/upgrading.html)
-or your database provider’s upgrade service.
+or use your database provider’s upgrade service.
 
 For a dump and restore, confirm the destination has the restricted
 `bookmarkable_library` role (`NOLOGIN NOSUPERUSER NOBYPASSRLS`) **before**

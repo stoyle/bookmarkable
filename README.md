@@ -114,7 +114,7 @@ question, and what you would like the operator to do. Operators can follow the
 ## Run locally
 
 Install [mise](https://mise.jdx.dev/). You can
-[supply your own PostgreSQL database](#database-and-runtime) on any platform.
+[supply your own PostgreSQL 19+ database](#database-and-runtime) on any platform.
 For automatic database setup, install
 [Podman](https://podman.io/getting-started/installation). On macOS, install it
 with `brew install podman`, run `podman machine init` once, then run
@@ -415,12 +415,13 @@ that database and skips the local container. For a loopback-only development
 session, also set `BOOKMARKABLE_DEV_USER=owner`. The commands `mise run down`
 and `mise run reset` act on the project's local container and volume.
 
-New Podman setups use PostgreSQL 19 and the `bookmarkable-dev-pgdata-19`
-volume. An existing container keeps its original database. When recreating
-a container, `scripts/db` uses the 19 volume if present and falls back to
-PostgreSQL 18 for an existing `bookmarkable-dev-pgdata` volume. To upgrade,
-[restore into a new cluster](docs/self-hosting.md#backups-and-upgrades).
-Changing the image alone does not migrate a database.
+Bookmarkable requires PostgreSQL 19 or later for `ON CONFLICT DO SELECT`.
+Podman uses PostgreSQL 19 with the `bookmarkable-dev-pgdata-19` volume.
+If you have a PostgreSQL 18 database, back it up and
+[restore into a new cluster](docs/self-hosting.md#backups-and-upgrades)
+before starting the app. The local scripts refuse to start or reset a
+container using the old `bookmarkable-dev-pgdata` volume. Keep that volume
+until you have verified the restore.
 
 If you're switching from Apple Container, Podman creates its own Postgres
 volume. Keep the old volume until you've migrated any local data you want to

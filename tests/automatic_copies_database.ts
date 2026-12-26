@@ -56,6 +56,14 @@ const queue = async (id: string) => {
 try {
   await withLibrary(owner.id, async () => {
     assert.equal(await automaticCopiesEnabled(), false);
+    const expired = await save("expired");
+    await db.query(
+      "UPDATE bookmarks SET trashed_at = now() - interval '25 hours' WHERE id = $1",
+      [expired.id],
+    );
+    const replacement = await save("expired");
+    assert.ok(replacement.created && !replacement.trashed);
+    assert.notEqual(replacement.id, expired.id);
     const older = await save("older");
     const neighbor = await save("neighbor");
     assert.equal(await queueOpenedArticle(older.id), false);
@@ -73,8 +81,13 @@ try {
       assert.equal(await queueOpenedArticle(older.id), false);
     });
 
-    const fresh = await save("fresh");
-    assert.equal((await save("fresh")).created, false);
+    const saves = await Promise.all(
+      Array.from({ length: 5 }, () => save("fresh")),
+    );
+    const fresh = saves.find(({ created }) => created);
+    assert.ok(fresh);
+    assert.equal(saves.filter(({ created }) => created).length, 1);
+    assert.ok(saves.every(({ id, trashed }) => id === fresh.id && !trashed));
     const jobs = await db.query(
       "SELECT type, source FROM jobs WHERE bookmark_id = $1",
       [fresh.id],
