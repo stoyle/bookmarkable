@@ -2,8 +2,8 @@
 set -eu
 
 name=bookmarkable-dev-db
-volume=bookmarkable-dev-pgdata
-image=docker.io/library/postgres:${BOOKMARKABLE_POSTGRES_MAJOR:-18}
+legacy_volume=bookmarkable-dev-pgdata
+major=${BOOKMARKABLE_POSTGRES_MAJOR:-}
 port=55432
 
 if [ "${1:-}" = url ]; then
@@ -23,12 +23,30 @@ if ! podman info >/dev/null; then
   exit 1
 fi
 
+# Reuse the legacy cluster when no separate PostgreSQL 19 volume exists.
+select_storage() {
+  if [ -z "$major" ]; then
+    if podman volume exists "$legacy_volume-19" || ! podman volume exists "$legacy_volume"; then
+      major=19
+    else
+      major=18
+    fi
+  fi
+  case "$major" in
+    18) volume=$legacy_volume ;;
+    19) volume=$legacy_volume-19 ;;
+    *) echo "Choose PostgreSQL 18 or 19." >&2; exit 1 ;;
+  esac
+  image=docker.io/library/postgres:$major
+}
+
 up() {
   if ! podman container exists "$name"; then
     if [ "${1:-}" = existing ]; then
       echo "The local Postgres container is missing. Run $0 up to set it up before testing." >&2
       exit 1
     fi
+    select_storage
     podman run --detach --name "$name" \
       --publish "127.0.0.1:$port:5432" \
       --volume "$volume:/var/lib/postgresql" \
@@ -56,6 +74,14 @@ case "${1:-}" in
   up-existing) up existing ;;
   down) podman stop --ignore "$name" ;;
   reset)
+    select_storage
+    if podman container exists "$name"; then
+      mounted=$(podman inspect "$name" --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql"}}{{.Name}}{{end}}{{end}}')
+      if [ "$mounted" != "$volume" ]; then
+        echo "Refusing to reset a different volume than the one mounted by $name." >&2
+        exit 1
+      fi
+    fi
     podman stop --ignore "$name"
     podman rm --ignore "$name"
     if podman volume exists "$volume"; then podman volume rm "$volume"; fi

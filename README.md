@@ -415,6 +415,13 @@ that database and skips the local container. For a loopback-only development
 session, also set `BOOKMARKABLE_DEV_USER=owner`. The commands `mise run down`
 and `mise run reset` act on the project's local container and volume.
 
+New Podman setups use PostgreSQL 19 and the `bookmarkable-dev-pgdata-19`
+volume. An existing container keeps its original database. When recreating
+a container, `scripts/db` uses the 19 volume if present and falls back to
+PostgreSQL 18 for an existing `bookmarkable-dev-pgdata` volume. To upgrade,
+[restore into a new cluster](docs/self-hosting.md#backups-and-upgrades).
+Changing the image alone does not migrate a database.
+
 If you're switching from Apple Container, Podman creates its own Postgres
 volume. Keep the old volume until you've migrated any local data you want to
 keep.

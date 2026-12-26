@@ -47,7 +47,7 @@ run = "pnpm run build"
 
 [tasks.test]
 description = "Run the regression tests using cached dependencies"
-run = ["pnpm run test", "sh tests/pnpm-scripts.sh"]
+run = ["pnpm run test", "sh tests/pnpm-scripts.sh", "sh tests/local-db.sh"]
 
 [tasks."test:migrations"]
 description = "Test dbmate install, legacy adoption, and bookmark behavior in Postgres"
