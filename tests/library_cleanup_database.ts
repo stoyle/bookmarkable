@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
+import { saveFeedEntry, subscribeToFeed } from "../src/lib/server/feeds.ts";
 import { database } from "../src/lib/server/db.ts";
 import { ownerId, withLibrary } from "../src/lib/server/library-db.ts";
 import {
@@ -7,6 +8,7 @@ import {
   findBookmark,
   queueCapture,
   saveBookmark,
+  savedFeedItem,
 } from "../src/lib/server/bookmarks.ts";
 import {
   claimCapture,
@@ -227,6 +229,98 @@ try {
       story + "#part",
     );
     assert.deepEqual(await listHighlights(first), []);
+  });
+  await withLibrary(alice.id, async () => {
+    await setAutomaticCopies(false);
+    const feed = await subscribeToFeed("https://feeds.example/channel");
+    const saveItem = async (url: string) => {
+      const {
+        rows: [item],
+      } = await db.query<{ id: string }>(
+        `INSERT INTO feed_items(feed_id, item_key, url, url_digest, title, summary, reader_text, byline, topics)
+         VALUES ($1, sha256($2::text::bytea), $2, sha256($2::text::bytea), 'Headline', 'Summary', 'Whole item', 'Writer', ARRAY['News'])
+         RETURNING id`,
+        [feed, url],
+      );
+      const result = await saveFeedEntry(item.id, true);
+      assert.ok(result?.created);
+      return result.id;
+    };
+    const bytes = async () =>
+      (
+        await db.query<{ bytes: number }>(
+          "SELECT bytes::int FROM capture_storage WHERE owner_id=$1",
+          [alice.id],
+        )
+      ).rows[0].bytes;
+    const first = await saveItem("https://reports.example/first");
+    const firstItem = await savedFeedItem(first);
+    assert.equal(firstItem?.item.text, "Whole item");
+    assert.equal(firstItem?.item.byline, "Writer");
+    assert.deepEqual(firstItem?.item.topics, ["News"]);
+    assert.ok((await bytes()) > 0);
+    assert.equal(
+      await withLibrary(bob.id, () => savedFeedItem(first)),
+      undefined,
+    );
+    const selection = await libraryCleanupSummary();
+    assert.equal(selection.copies, 1);
+    assert.equal(await clearLibraryCopies(selection.copy_stamp), 1);
+    assert.equal(await savedFeedItem(first), undefined);
+    assert.equal((await findBookmark(first)).title, "Headline");
+    assert.equal(await bytes(), 0);
+
+    const second = await saveItem("https://reports.example/second");
+    const preview = await previewPublisherCopies(admin, "reports.example");
+    assert.equal(preview?.count, 1);
+    assert.equal(
+      await clearPublisherCopies(admin, "reports.example", preview.stamp, true),
+      1,
+    );
+    assert.equal(await savedFeedItem(second), undefined);
+    assert.equal(
+      await savedFeedItem(await saveItem("https://reports.example/third")),
+      undefined,
+    );
+    const standalone = await saveItem("https://another.example/article");
+    assert.ok(await queueCapture(standalone));
+    await runArticleCapture(await take(standalone), download);
+    const source = await previewPublisherCopies(
+      admin,
+      "https://feeds.example/channel",
+    );
+    assert.equal(source?.count, 1);
+    assert.equal(
+      await clearPublisherCopies(
+        admin,
+        "https://feeds.example/channel",
+        source.stamp,
+        true,
+      ),
+      1,
+    );
+    assert.equal(await savedFeedItem(standalone), undefined);
+    assert.equal((await findBookmark(standalone)).latest_version, 1);
+    assert.equal(
+      await savedFeedItem(await saveItem("https://another.example/blocked")),
+      undefined,
+    );
+    for (const rule of await listCopyBlocks(admin))
+      await removeCopyBlock(admin, rule.id);
+    await deleteSavedArticles((await libraryCleanupSummary()).stamp);
+    assert.equal(await bytes(), 0);
+
+    await saveItem("https://another.example/delete");
+    await deleteSavedArticles((await libraryCleanupSummary()).stamp);
+    assert.equal(await bytes(), 0);
+    await db.query(
+      "UPDATE capture_storage SET bytes = 268435456 WHERE owner_id=$1",
+      [alice.id],
+    );
+    const full = await saveItem("https://another.example/full");
+    assert.equal(await savedFeedItem(full), undefined);
+    assert.equal((await findBookmark(full)).title, "Headline");
+    assert.equal(await bytes(), 268435456);
   });
   console.log("Library and publisher cleanup checks passed.");
 } finally {

@@ -8,6 +8,7 @@ import { versionNumber } from "#lib/article-version.ts";
 import { youtubeVideoId } from "#lib/youtube.ts";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { starBookmark } from "#lib/server/bookmark-star.ts";
+import { publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
 import { issueExplanation } from "#lib/library-health.ts";
 import { latestCaptureFailureCode } from "#lib/server/library-health.ts";
 import {
@@ -33,6 +34,7 @@ import {
   listVersions,
   liveBookmarkIds,
   queueCapture,
+  savedFeedItem,
   setRead,
   unreadCount,
   updateDetails,
@@ -87,6 +89,9 @@ export const load: PageServerLoad = async ({
   const compared = versionNumber(url.searchParams.get("compare"));
   const {
     bookmark,
+    feedItem,
+    hasFeedItem,
+    feedFailure,
     selected,
     article,
     previous,
@@ -102,8 +107,27 @@ export const load: PageServerLoad = async ({
   } = await withLibraryRead(async () => {
     const bookmark = await findBookmark(id);
     if (!bookmark) error(404, "Bookmark not found");
+    const snapshot =
+      bookmark.added_via === "feed" && requested === null
+        ? await savedFeedItem(id)
+        : undefined;
+    const source = url.searchParams.get("source");
+    const feedFailure = !bookmark.latest_version ? snapshot?.failure : null;
+    const preferFeed =
+      !bookmark.latest_version &&
+      (bookmark.trashed_at ||
+        publisherCaptureNotice(feedFailure) ||
+        feedFailure === "publisher_no_transform");
+    const feedItem =
+      snapshot && (source === "feed" || (source !== "article" && preferFeed))
+        ? snapshot.item
+        : null;
     const selected =
-      requested === null ? bookmark.latest_version : versionNumber(requested);
+      requested !== null
+        ? versionNumber(requested)
+        : feedItem
+          ? null
+          : bookmark.latest_version;
     if (
       requested !== null &&
       (!selected || selected > (bookmark.latest_version ?? 0))
@@ -123,6 +147,7 @@ export const load: PageServerLoad = async ({
         ? await findVersion(id, compared, "omit")
         : null;
     const trackPosition =
+      !feedItem &&
       filters.view === "queue" &&
       !bookmark.read_at &&
       !bookmark.trashed_at &&
@@ -132,6 +157,9 @@ export const load: PageServerLoad = async ({
       : await bookmarkNeighbors(filters, id);
     return {
       bookmark,
+      feedItem,
+      hasFeedItem: Boolean(snapshot),
+      feedFailure,
       trackPosition,
       captureFailureCode:
         bookmark.capture_state === "unavailable"
@@ -207,10 +235,17 @@ export const load: PageServerLoad = async ({
   const youtubeVideo =
     selected === null && youtubeVideoId(bookmark.url) !== null;
   const liveArticle =
-    !bookmark.trashed_at && selected === null && !youtubeVideo;
+    !feedItem && !bookmark.trashed_at && selected === null && !youtubeVideo;
   const liveOriginal = liveArticle && style === "original";
   return {
     bookmark,
+    feedItem,
+    hasFeedItem,
+    feedFailure,
+    fallbackToFeed:
+      hasFeedItem &&
+      liveArticle &&
+      url.searchParams.get("source") !== "article",
     youtubeVideo,
     copyFailure:
       bookmark.capture_state === "unavailable"

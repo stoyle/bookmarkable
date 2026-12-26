@@ -28,7 +28,11 @@ import Icon from "#lib/Icon.svelte";
 import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import { type LiveArticle, liveReaderCache } from "#lib/live-reader-cache.ts";
-import { publisherCaptureNotice, publisherLiveNotice } from "#lib/publisher-capture-notice.ts";
+import {
+  allowsLiveArticle,
+  publisherCaptureNotice,
+  publisherLiveNotice,
+} from "#lib/publisher-capture-notice.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
 import { mobileReaderToolbar, readerToolbarRestored } from "#lib/mobile-reader-toolbar.ts";
 import {
@@ -71,6 +75,22 @@ let liveNotice = $derived(
 );
 let liveArchiveNotice = $derived(publisherLiveNotice(liveArticle?.restriction));
 let liveRetry = $state(0);
+let feedFallback = $state<{ id: string; code?: string }>();
+let feedFailure = $derived(
+  data.feedFailure ??
+    (feedFallback?.id === bookmark.id && !bookmark.latest_version ? feedFallback.code : undefined),
+);
+let feedRestriction = $derived(publisherCaptureNotice(feedFailure));
+let canLoadArticle = $derived(
+  feedFailure !== "publisher_no_transform" &&
+    (!feedRestriction || allowsLiveArticle(feedFailure)) &&
+    (!bookmark.trashed_at || Boolean(bookmark.latest_version)),
+);
+
+function showFeedFallback(code?: string) {
+  feedFallback = { id: bookmark.id, code };
+  void goto(sourceUrl("feed"), { replace: true });
+}
 let livePrevious = $derived(data.previousLive);
 let liveNext = $derived(data.nextLive);
 const liveCache = liveReaderCache();
@@ -103,6 +123,13 @@ $effect(() => {
     .load(endpoint)
     .then((article) => {
       if (!active || endpoint !== liveEndpoint) return;
+      if (
+        data.fallbackToFeed &&
+        (article.restriction || article.publisherRestriction || article.error)
+      ) {
+        showFeedFallback(article.restriction ?? article.publisherRestriction);
+        return;
+      }
       liveResult = { endpoint, article };
       // Only the displayed article qualifies, including one warmed as a neighbor.
       if (
@@ -120,7 +147,9 @@ $effect(() => {
       }
     })
     .catch(() => {
-      if (active) liveResult = { endpoint, article: { error: liveFailure } };
+      if (!active) return;
+      if (data.fallbackToFeed) showFeedFallback();
+      else liveResult = { endpoint, article: { error: liveFailure } };
     });
   return () => {
     active = false;
@@ -165,6 +194,11 @@ let originalSrc = $derived(
         data.originalDirect ? `&${originalDirectParam}=${data.originalDirect}` : ""
       }`,
 );
+function sourceUrl(source: "article" | "feed") {
+  const params = readerParams({ version: null, compare: null });
+  params.set("source", source);
+  return `?${params}`;
+}
 let viewParams = $derived(readerParams());
 let older = $derived(
   data.versions.find(({ version }) => data.selected !== null && version < data.selected),
@@ -237,6 +271,8 @@ function readerParams({
   privateView?: boolean;
 } = {}) {
   const params = new URLSearchParams({ from: data.back });
+  if (data.feedItem) params.set("source", "feed");
+  else if (data.hasFeedItem && !data.fallbackToFeed) params.set("source", "article");
   if (privateView) params.set("assets", "private");
   if (version !== null) params.set("version", String(version));
   if (compare !== null) params.set("compare", String(compare));
@@ -680,6 +716,10 @@ function framePosition(event: MessageEvent) {
     originalLiveNotice = publisherLiveNotice(
       typeof event.data.archiveRestriction === "string" ? event.data.archiveRestriction : undefined,
     );
+    if (data.fallbackToFeed && originalLiveNotice) {
+      showFeedFallback(event.data.archiveRestriction);
+      return;
+    }
     missingAssetsFrame = event.data.missingAssets === true ? frame : undefined;
     const target = restoredOffset(data.resumePosition, extent);
     lastPosition = target;
@@ -829,7 +869,7 @@ beforeNavigate(({ complete, to, willUnload }) => {
 let lastReaderView = "";
 let positionNavigation = $state(0);
 const positionView = $derived(
-  `${bookmark.id}:${data.selected}:${data.comparison?.previous ?? ""}:${originalView}`,
+  `${bookmark.id}:${data.selected}:${data.comparison?.previous ?? ""}:${originalView}:${Boolean(data.feedItem)}`,
 );
 const positionDocumentReady = $derived(
   originalView || !liveEndpoint || Boolean(liveArticle?.html && passageRoot),
@@ -1113,7 +1153,7 @@ $effect(() => {
   }} />
 
 <svelte:head>
-  <title>{displayTitle} · Bookmarkable</title>
+  <title>{data.feedItem?.title || displayTitle} · Bookmarkable</title>
 </svelte:head>
 
 <a class="skip-link" href="#article">Skip to article</a>
@@ -1142,7 +1182,24 @@ $effect(() => {
           aria-keyshortcuts="O">
           <Icon name="external" size={17} />
         </a>
-        {#if !data.youtubeVideo}
+        {#if data.hasFeedItem && !data.feedItem}
+          <a
+            class="button quiet feed-switch"
+            href={sourceUrl("feed")}
+            title="View saved feed item"
+            aria-label="View saved feed item">
+            <Icon name="rss" size={17} /><span class="reader-layout-label">Feed item</span>
+          </a>
+        {:else if data.feedItem && canLoadArticle}
+          <a
+            class="button quiet"
+            href={sourceUrl("article")}
+            title="View article"
+            aria-label="View article">
+            <Icon name="book" size={17} /><span class="reader-layout-label">Article</span>
+          </a>
+        {/if}
+        {#if !data.youtubeVideo && !data.feedItem}
           <ReaderAssetsPicker
             action={`?/readerAssets&${viewParams}`}
             mode={originalView && !data.liveOriginal && data.originalDirect
@@ -1192,7 +1249,8 @@ $effect(() => {
                 action={`?/deleteCopy&${viewParams}`}
                 {@attach fromAction(enhance, () => copyAction)}>
                 <p>
-                  Removing the private copy deletes all saved versions and their reading positions.
+                  Removing the private copy deletes all saved versions, saved feed text and their
+                  reading positions.
                 </p>
                 {#if savedHighlights.length}
                   <p>
@@ -1290,6 +1348,13 @@ $effect(() => {
             <Icon name="more" size={18} />
           </summary>
           <div class="reader-tools-panel">
+            {#if data.hasFeedItem && !data.feedItem}
+              <a
+                class="button quiet reader-tools-link compact-feed-switch"
+                href={sourceUrl("feed")}>
+                <Icon name="rss" size={16} /> View saved feed item
+              </a>
+            {/if}
             <a class="button quiet reader-tools-link" href={libraryUrl({ view: "queue" })}>
               <Icon name="clock" size={16} /> Read later
               <span class="unread-badge"
@@ -1474,7 +1539,7 @@ $effect(() => {
     bind:this={shortcutHelp} />
   {#if form && "copyError" in form}
     <p class="reader-notice failure" role="alert">{form.copyError}</p>
-  {:else if data.copyFailure && !bookmark.trashed_at && !liveNotice}
+  {:else if data.copyFailure && !data.feedItem && !bookmark.trashed_at && !liveNotice}
     <p class="reader-notice failure" role="status">
       {bookmark.latest_version
         ? "The private copy couldn’t be refreshed."
@@ -1498,7 +1563,52 @@ $effect(() => {
     >
   {/if}
 
-  {#if data.comparison}
+  {#if data.feedItem}
+    {const item = $derived(data.feedItem)}
+    <main class="reader" id="article" {@attach fromAction(readerSwipe, () => swipeArticle)}>
+      <header class="reader-heading">
+        <p class="bookmark-meta">
+          <Icon name="rss" size={15} /> Saved feed item ·
+          {bookmark.added_feed_title || bookmark.domain}
+          {#if item.published_at}
+            <span aria-hidden="true">·</span>
+            <time datetime={item.published_at}>{date.format(new Date(item.published_at))}</time>
+          {/if}
+        </p>
+        <h1>{item.title || displayTitle}</h1>
+        {#if item.byline}
+          <p class="feed-byline">{item.byline}</p>
+        {/if}
+        {#if item.topics.length}
+          <p class="bookmark-meta">{item.topics.join(" · ")}</p>
+        {/if}
+      </header>
+      <article class="article-body saved-feed-text">
+        {#if item.text && item.summary && !item.text.replace(/\s+/g, " ").startsWith(item.summary)}
+          <p><strong>{item.summary}</strong></p>
+        {/if}
+        <p>{item.text || item.summary}</p>
+      </article>
+      {#if feedRestriction}
+        <p class="bookmark-meta">{feedRestriction.detail}</p>
+      {/if}
+      <div class="saved-feed-actions">
+        {#if canLoadArticle}
+          <a class="button primary" href={sourceUrl("article")}>
+            {bookmark.latest_version ? "View saved article" : "Load full article"}
+          </a>
+        {/if}
+        <a class="button quiet" href={bookmark.url} target="_blank" rel="noreferrer">
+          Open original <Icon name="external" size={15} />
+        </a>
+        {#if item.discussion_url}
+          <a class="button quiet" href={item.discussion_url} target="_blank" rel="noreferrer">
+            Discussion{item.discussion_count === null ? "" : ` (${item.discussion_count})`}
+          </a>
+        {/if}
+      </div>
+    </main>
+  {:else if data.comparison}
     <main class="reader" id="article">
       <header class="reader-heading">
         <h1>Version {data.comparison.previous} → {data.selected}</h1>
@@ -1779,6 +1889,25 @@ $effect(() => {
 {/snippet}
 
 <style>
+@media (min-width: 350px) {
+  .reader-tools-panel .compact-feed-switch {
+    display: none;
+  }
+}
+@media (max-width: 349px) {
+  .reader-actions .feed-switch {
+    display: none;
+  }
+}
+@media (min-width: 350px) and (max-width: 374px) {
+  .article-reader-bar:has(.feed-switch) {
+    padding-inline: 8px;
+  }
+  .article-reader-bar .reader-actions:has(.feed-switch) {
+    gap: 3px;
+  }
+}
+
 .private-copy-panel p {
   margin: 0 0 0.65rem;
 }

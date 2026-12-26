@@ -126,14 +126,16 @@ anyone’s private reading history.
   or a domain. A URL matches the scheme, host, port, path and query, ignoring
   fragments. A domain includes subdomains. Review the count before confirming. A
   match on the saved URL or a recorded redirect destination clears all versions
-  of that bookmark, including Trash, and cancels pending copies. Links, tags,
+  of that bookmark, including saved feed text and Trash, and cancels pending
+  copies. A match only on the subscription URL or its redirect destination
+  clears the saved feed item while keeping the linked article. Links, tags,
   notes and quoted passages stay in each library.
 - **Future private copies.** Check **Block future private copies for everyone**
   when confirming, even if there are no copies yet. This rule takes effect
   across workers sharing the database. It allows bookmarks and live reading. Use
   **Blocked addresses** to remove a rule. This does not restore deleted versions
   or override other restrictions.
-- **Other storage.** Review feed entries, exports and backups separately.
+- **Other storage.** Review the active feed inbox, exports and backups separately.
   Account for previously downloaded files and backup restores in your removal
   process.
 

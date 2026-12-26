@@ -430,6 +430,7 @@ export async function saveFeedEntry(
     device,
     origin: {
       kind: "feed",
+      itemId: id,
       title: item.feed_title || new URL(item.feed_url).hostname,
     },
   });

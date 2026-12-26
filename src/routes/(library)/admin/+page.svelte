@@ -130,9 +130,10 @@ async function copyInvitation(link: string) {
           >
           {#if preview.count}
             <p>
-              Clear all versions and reading positions for matching bookmarks, including matches
-              after redirects. Pending copies are canceled. Links, notes, tags and highlighted
-              passages stay.
+              Clear matching article versions, reading positions and saved feed items, including
+              matches after redirects. A match only on the feed address clears just its saved feed
+              items. Pending copies of matching articles are canceled. Links, notes, tags and
+              highlighted passages stay.
             </p>
           {/if}
           {#if preview.blocked}

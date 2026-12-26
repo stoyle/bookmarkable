@@ -75,7 +75,8 @@ export function bookmarkDigest(url: string) {
 }
 
 type BookmarkOrigin =
-  { kind: "link" | "bookmarklet" | "iphone" } | { kind: "feed"; title: string };
+  | { kind: "link" | "bookmarklet" | "iphone" }
+  | { kind: "feed"; title: string; itemId: string };
 
 export type BookmarkDevice = "desktop" | "mobile";
 
@@ -138,6 +139,20 @@ export async function saveBookmark({
         !youtubeVideoId(url),
       ],
     );
+    if (bookmark.created && origin.kind === "feed") {
+      await client.query(
+        `UPDATE bookmarks AS b SET feed_snapshot = jsonb_build_object(
+           'feed_url', f.url, 'effective_url', f.effective_url,
+           'title', i.title, 'byline', i.byline, 'published_at', i.published_at,
+           'summary', i.summary, 'text', i.reader_text, 'topics', i.topics,
+           'discussion_url', i.discussion_url, 'discussion_count', i.discussion_count
+         )
+         FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
+         WHERE b.id = $1 AND i.id = $2 AND i.url = b.url
+           AND (i.reader_text <> '' OR i.summary <> '')`,
+        [bookmark.id, origin.itemId],
+      );
+    }
     const message = bookmark.created
       ? readLater
         ? "Saved to Read later."
@@ -349,9 +364,14 @@ export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
   return rows[0] ?? { previous: null, next: null };
 }
 
+const lastFetchFailure = `(SELECT error_code FROM jobs WHERE bookmark_id = b.id
+  AND type IN ('bookmark_metadata','article_capture') AND state IN ('failed','succeeded')
+  ORDER BY finished_at DESC NULLS LAST, created_at DESC LIMIT 1)`;
+
 export async function liveBookmarkIds(ids: (string | null)[]) {
   const { rows } = await libraryQuery<{ id: string; url: string }>(
-    "SELECT id, url FROM bookmarks WHERE id = ANY($1::uuid[]) AND latest_version IS NULL AND trashed_at IS NULL",
+    `SELECT id, url FROM bookmarks b WHERE id = ANY($1::uuid[]) AND latest_version IS NULL AND trashed_at IS NULL
+       AND (feed_snapshot IS NULL OR ${lastFetchFailure} IS NULL)`,
     [ids.filter(Boolean)],
   );
   return new Set(
@@ -387,6 +407,30 @@ export async function findThumbnailUrl(id: string) {
     [id],
   );
   return result.rows[0]?.thumbnail_url ?? null;
+}
+
+interface SavedFeedItem {
+  title: string;
+  byline: string | null;
+  published_at: string | null;
+  summary: string;
+  text: string;
+  topics: string[];
+  discussion_url: string | null;
+  discussion_count: number | null;
+}
+
+export async function savedFeedItem(id: string) {
+  const { rows } = await libraryQuery<{
+    item: SavedFeedItem;
+    failure: string | null;
+  }>(
+    `SELECT feed_snapshot - 'feed_url' - 'effective_url' AS item,
+       ${lastFetchFailure} AS failure
+     FROM bookmarks b WHERE b.id = $1 AND b.feed_snapshot IS NOT NULL`,
+    [id],
+  );
+  return rows[0];
 }
 
 export async function findBookmark(id: string) {
@@ -626,7 +670,7 @@ export async function deletePrivateCopy(
     }
     await client.query(
       `UPDATE bookmarks SET capture_state = 'live', latest_version = NULL,
-         last_removed_version = latest_version, article_text = NULL, byline = NULL,
+         last_removed_version = latest_version, article_text = NULL, byline = NULL, feed_snapshot = NULL,
          title = coalesce(nullif(link_metadata->>'title', ''), title),
          excerpt = NULL, thumbnail_url = NULL, last_checked_at = NULL, last_check_changed = NULL
        WHERE id = $1`,

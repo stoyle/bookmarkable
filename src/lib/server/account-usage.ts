@@ -17,6 +17,7 @@ const storageTotals = `WITH live_bookmarks AS (
          sum(pg_column_size(url) + pg_column_size(title) +
              coalesce(pg_column_size(title_override), 0) +
              pg_column_size(tags) + pg_column_size(notes) +
+             coalesce(pg_column_size(feed_snapshot), 0) +
              coalesce(pg_column_size(article_text), 0)) AS bytes
        FROM live_bookmarks GROUP BY owner_id
      ), version_usage AS (

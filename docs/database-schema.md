@@ -41,6 +41,7 @@ erDiagram
         integer latest_version
         timestamptz read_at
         text added_via
+        jsonb feed_snapshot
         timestamptz trashed_at
     }
     bookmark_versions {

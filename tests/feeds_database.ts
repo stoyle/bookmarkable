@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { isActionFailure } from "@sveltejs/kit";
 import { accountUsage } from "../src/lib/server/account-usage.ts";
 import { Buffer } from "node:buffer";
-import { findBookmark, saveBookmark } from "../src/lib/server/bookmarks.ts";
+import {
+  findBookmark,
+  saveBookmark,
+  savedFeedItem,
+} from "../src/lib/server/bookmarks.ts";
 import { database } from "../src/lib/server/db.ts";
 import { parseFeedHideDraft } from "../src/lib/feed-hide-rules.ts";
 import {
@@ -725,6 +729,10 @@ try {
     );
     const direct = await saveBookmark({ url: article, readLater: false });
     assert.ok((await findBookmark(direct.id))?.read_at);
+    await database().query(
+      "UPDATE feed_items SET reader_text='A permanent feed entry' WHERE id=$1",
+      [other.id],
+    );
     const saved = await feedActions.save({
       request: new Request("http://localhost/feeds?/save", {
         method: "POST",
@@ -758,6 +766,10 @@ try {
     assert.equal(afterRemoval?.feed_bytes, 0);
     assert.ok(await findBookmark(direct.id));
     assert.equal((await findBookmark(queued.id))?.added_feed_title, "Example");
+    assert.equal(
+      (await savedFeedItem(queued.id))?.item.text,
+      "A permanent feed entry",
+    );
     assert.ok(await subscribeToFeed(feedUrl));
     const importForm = new FormData();
     importForm.set(

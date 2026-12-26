@@ -83,7 +83,8 @@ async function addPasskey() {
               action="?/clearCopies"
               {@attach fromAction(enhance)}>
               <p>
-                Remove every saved version and its reading position, and cancel pending copies for
+                Remove saved feed text, article versions and their reading positions, and cancel
+                pending copies for
                 <strong
                   >{data.cleanup.copies}
                   {data.cleanup.copies === 1 ? "bookmark" : "bookmarks"}</strong

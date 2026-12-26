@@ -36,12 +36,16 @@ export const copyTarget = z
     return z.NEVER;
   });
 
-const hasCopy =
+const hasArticle =
   "(latest_version IS NOT NULL OR capture_state IN ('pending','fetching'))";
-const publisherScope = `${hasCopy} AND (copy_matches(b.url, $1) OR EXISTS (
+const hasCopy = `(${hasArticle} OR feed_snapshot IS NOT NULL)`;
+const articleMatches = `(copy_matches(b.url, $1) OR EXISTS (
   SELECT FROM bookmark_versions v WHERE v.bookmark_id = b.id
     AND copy_matches(v.metadata->>'capturedUrl', $1)
 ))`;
+const publisherScope = `${hasCopy} AND (${articleMatches} OR
+   copy_matches(feed_snapshot->>'feed_url', $1) OR
+   copy_matches(feed_snapshot->>'effective_url', $1))`;
 
 // Bind confirmations to the actual set of bookmark IDs, even if one article
 // is replaced with another between page load and confirmation.
@@ -83,7 +87,8 @@ async function clearCopies(
   // Keep the locked selection in Postgres, including for large imports.
   await client.query(
     `CREATE TEMP TABLE copy_cleanup ON COMMIT DROP AS
-     SELECT id FROM bookmarks b WHERE ${
+     SELECT id, ${target === undefined ? hasArticle : `${hasArticle} AND ${articleMatches}`} AS clear_article
+     FROM bookmarks b WHERE ${
        target === undefined
          ? "owner_id = library_user_id() AND " + hasCopy
          : publisherScope
@@ -98,6 +103,10 @@ async function clearCopies(
   );
   if (selection.stamp !== expected) return null;
   if (!selection.count) return 0;
+  // A match on the feed alone must leave a different publisher's article intact.
+  await client.query(`UPDATE bookmarks SET feed_snapshot = NULL
+    WHERE feed_snapshot IS NOT NULL AND id IN (SELECT id FROM copy_cleanup)`);
+  await client.query("DELETE FROM copy_cleanup WHERE NOT clear_article");
   await client.query(`UPDATE bookmark_highlights SET version = NULL,
       start_offset = NULL, end_offset = NULL, detached = true
     WHERE version IS NOT NULL AND bookmark_id IN (SELECT id FROM copy_cleanup)`);

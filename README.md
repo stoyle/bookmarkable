@@ -299,7 +299,14 @@ have a Retry button. Individual checks are at least two minutes apart. Opening
 an item shows the feed text and marks it read. Choose **Load full article**,
 press **F**, or pick a reader mode to fetch the publisher’s article. **Save to
 Read later** and **Add to Library** both save the linked article as a bookmark.
-The first also adds it to your reading queue. Each feed keeps up to 500 of its
+The first also adds it to your reading queue. New saves keep the feed’s text
+(up to 8,000 characters), author, date, topics and discussion link when available,
+subject to storage limits and admin blocks. Choose **Feed item** in the reader to
+see it even after unsubscribing. Restricted articles open on the feed text first.
+**Load full article** requests a live view when allowed. **Open original** visits
+the publisher. Clearing private copies also clears saved feed text.
+
+Each feed keeps up to 500 of its
 most recent items. Feed checks remove items that have been marked read for at
 least 30 days. Saved bookmarks stay in your library independently of feed
 history.

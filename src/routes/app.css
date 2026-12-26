@@ -1360,6 +1360,17 @@ mark {
   margin: auto;
   padding: 40px clamp(18px, 4vw, 35px) 64px;
 }
+.saved-feed-text p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.saved-feed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 20px;
+}
+
 .reader-heading {
   border-bottom: 1px solid var(--line);
   margin-bottom: 23px;
