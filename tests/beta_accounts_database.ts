@@ -23,7 +23,9 @@ import { ownerId, withLibrary } from "../src/lib/server/library-db.ts";
 
 const db = database();
 try {
-  const { rows: [{ id: memberId }] } = await db.query<{ id: string }>(
+  const {
+    rows: [{ id: memberId }],
+  } = await db.query<{ id: string }>(
     "INSERT INTO app_users (name) VALUES ('Beta test member') RETURNING id",
   );
   assert.deepEqual(await withLibrary(memberId, ownStorageUsage), {
@@ -52,10 +54,9 @@ try {
   assert.equal(await withLibrary(memberId, remainingBookmarkCapacity), 1);
   const saves = await Promise.allSettled(
     [1, 2].map((n) =>
-      withLibrary(
-        memberId,
-        () => saveBookmark({ url: `https://cap.example/new-${n}` }),
-      )
+      withLibrary(memberId, () =>
+        saveBookmark({ url: `https://cap.example/new-${n}` }),
+      ),
     ),
   );
   assert.equal(
@@ -68,39 +69,42 @@ try {
   assert.equal(await withLibrary(memberId, remainingBookmarkCapacity), 0);
   assert.equal(await withLibrary(memberId, unreadCount), 9_998);
   assert.equal(
-    (await withLibrary(
-      memberId,
-      () => saveBookmark({ url: "https://cap.example/1" }),
-    )).created,
+    (
+      await withLibrary(memberId, () =>
+        saveBookmark({ url: "https://cap.example/1" }),
+      )
+    ).created,
     false,
   );
   assert.equal(
-    (await withLibrary(
-      ownerId,
-      () => saveBookmark({ url: "https://cap.example/admin-first" }),
-    )).created,
+    (
+      await withLibrary(ownerId, () =>
+        saveBookmark({ url: "https://cap.example/admin-first" }),
+      )
+    ).created,
     true,
   );
   assert.equal(
-    (await withLibrary(
-      ownerId,
-      () => saveBookmark({ url: "https://cap.example/admin-over-cap" }),
-    )).created,
+    (
+      await withLibrary(ownerId, () =>
+        saveBookmark({ url: "https://cap.example/admin-over-cap" }),
+      )
+    ).created,
     true,
   );
   await assert.rejects(
     () =>
-      withLibrary(
-        memberId,
-        () =>
-          importBookmarks([{
+      withLibrary(memberId, () =>
+        importBookmarks([
+          {
             url: "https://cap.example/import",
             title: "Over the cap",
             tags: [],
             notes: "",
             savedAt: null,
             unread: true,
-          }]),
+          },
+        ]),
       ),
     isBookmarkCapError,
   );
@@ -113,7 +117,9 @@ try {
     (accounts.find(({ id }) => id === ownerId)?.bookmarks ?? 0) > 10_000,
   );
 
-  const { rows: [{ id: versionBookmark }] } = await db.query<{ id: string }>(
+  const {
+    rows: [{ id: versionBookmark }],
+  } = await db.query<{ id: string }>(
     "SELECT id FROM bookmarks WHERE owner_id = $1 AND url = 'https://cap.example/3'",
     [memberId],
   );
@@ -125,7 +131,9 @@ try {
   await db.query("UPDATE bookmarks SET latest_version = 2 WHERE id = $1", [
     versionBookmark,
   ]);
-  const { rows: [{ id: feedId }] } = await db.query<{ id: string }>(
+  const {
+    rows: [{ id: feedId }],
+  } = await db.query<{ id: string }>(
     "INSERT INTO feed_subscriptions (owner_id, url) VALUES ($1, 'https://cap.example/feed') RETURNING id",
     [memberId],
   );
@@ -148,10 +156,12 @@ try {
   assert.equal((await withLibrary(memberId, ownStorageUsage)).feeds, 1);
   assert.equal((await withLibrary(ownerId, ownStorageUsage)).feeds, 0);
   const savedBytes = async () =>
-    (await db.query<{ bytes: number }>(
-      "SELECT bytes::int AS bytes FROM capture_storage WHERE owner_id = $1",
-      [memberId],
-    )).rows[0].bytes;
+    (
+      await db.query<{ bytes: number }>(
+        "SELECT bytes::int AS bytes FROM capture_storage WHERE owner_id = $1",
+        [memberId],
+      )
+    ).rows[0].bytes;
   const originalBytes = await savedBytes();
   assert.ok(originalBytes > 0);
   await db.query(
@@ -187,7 +197,9 @@ try {
   assert.equal(await deleteMemberAccount(ownerId), false);
   assert.equal(await deleteMemberAccount(memberId), true);
   assert.equal(await deleteMemberAccount(memberId), false);
-  const { rows: [after] } = await db.query(
+  const {
+    rows: [after],
+  } = await db.query(
     `SELECT
        EXISTS(SELECT FROM account_deletions WHERE user_id = $1) AS recorded,
        EXISTS(SELECT FROM app_users WHERE id = $1) AS account,
@@ -205,13 +217,14 @@ try {
     jobs: false,
     owner_bookmarks: true,
   });
-  const { rows: [{ id: suspendedId }] } = await db.query<{ id: string }>(
+  const {
+    rows: [{ id: suspendedId }],
+  } = await db.query<{ id: string }>(
     "INSERT INTO app_users (name) VALUES ('Scheduled deletion test') RETURNING id",
   );
-  const future = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(
-    0,
-    10,
-  );
+  const future = new Date(Date.now() + 7 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   assert.equal(await updateDeletionSchedule(suspendedId, future), false);
   assert.equal(await updateDeletionSchedule(ownerId, future), false);
   await db.query("UPDATE app_users SET disabled_at = now() WHERE id = $1", [
@@ -225,7 +238,8 @@ try {
   await withLibrary(suspendedId, () =>
     saveBookmark({
       url: "https://example.org/scheduled",
-    }));
+    }),
+  );
   await db.query(
     "UPDATE app_users SET deletion_scheduled_at = now() - interval '1 second' WHERE id = $1",
     [suspendedId],
@@ -233,7 +247,9 @@ try {
   assert.equal(await deleteMemberAccount(suspendedId), false);
   assert.equal(await deleteDueMemberAccounts(), 1);
   assert.equal(await deleteDueMemberAccounts(), 0);
-  const { rows: [scheduled] } = await db.query(
+  const {
+    rows: [scheduled],
+  } = await db.query(
     `SELECT
        EXISTS(SELECT FROM account_deletions WHERE user_id = $1) AS recorded,
        EXISTS(SELECT FROM app_users WHERE id = $1) AS account,

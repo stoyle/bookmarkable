@@ -19,9 +19,12 @@ import type { RequestHandler } from "./$types";
 
 let active = 0;
 
-export const POST: RequestHandler = async (
-  { params, request, url, cookies },
-) => {
+export const POST: RequestHandler = async ({
+  params,
+  request,
+  url,
+  cookies,
+}) => {
   if (request.headers.get("origin") !== url.origin) {
     error(403, "Open Bookmarkable to save an offline copy.");
   }
@@ -44,10 +47,12 @@ export const POST: RequestHandler = async (
     if (!article || (!article.article_html && !article.has_original)) {
       error(404, "Saved article unavailable.");
     }
-    const original = !privateReader && article.has_original &&
-        (layout === "original" || !article.article_html)
-      ? (await findOriginalSnapshot(id.data, version))?.html
-      : null;
+    const original =
+      !privateReader &&
+      article.has_original &&
+      (layout === "original" || !article.article_html)
+        ? (await findOriginalSnapshot(id.data, version))?.html
+        : null;
     if (!article.article_html && !original) {
       error(404, "Saved article unavailable.");
     }
@@ -57,9 +62,10 @@ export const POST: RequestHandler = async (
         title: bookmarkTitle(article.title, bookmark.url),
         url: bookmark.url,
         original: original ?? null,
-        reader: privateReader && article.article_html
-          ? privateReaderHtml(article.article_html)
-          : article.article_html,
+        reader:
+          privateReader && article.article_html
+            ? privateReaderHtml(article.article_html)
+            : article.article_html,
         byline: article.byline,
         capturedAt: article.captured_at,
       },
@@ -70,8 +76,7 @@ export const POST: RequestHandler = async (
     return new Response(html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Disposition":
-          `attachment; filename="bookmarkable-v${version}-${exportedLayout}.html"`,
+        "Content-Disposition": `attachment; filename="bookmarkable-v${version}-${exportedLayout}.html"`,
         "Content-Security-Policy": offlinePolicy,
       },
     });

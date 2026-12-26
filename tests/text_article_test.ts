@@ -34,20 +34,18 @@ test("Markdown produces safe Reader markup and previews for either text media ty
   const source = encode(
     "# Field notes\n\n## Details\n\n- **Important**\n- [Guide](guide.txt)\n\n```\nA < B\n```\n\n<script>alert(1)</script>\n\n[Unsafe](javascript:alert%281%29)\n\n![Photo](https://example.org/image.jpg)",
   );
-  for (
-    const page of [
-      {
-        source,
-        url: "https://example.org/docs/field",
-        contentType: "text/markdown; charset=UTF-8",
-      },
-      {
-        source,
-        url: "https://example.org/docs/field.MD?raw=1",
-        contentType: "text/plain",
-      },
-    ]
-  ) {
+  for (const page of [
+    {
+      source,
+      url: "https://example.org/docs/field",
+      contentType: "text/markdown; charset=UTF-8",
+    },
+    {
+      source,
+      url: "https://example.org/docs/field.MD?raw=1",
+      contentType: "text/plain",
+    },
+  ]) {
     const article = extractArticle(page);
     assert.equal(article.title, "Field notes");
     assert.match(article.html, /<h2>Details<\/h2>/);

@@ -3,7 +3,9 @@ import { bookmarkDigest } from "./bookmarks.ts";
 import { libraryQuery, withLibraryRead } from "./library-db.ts";
 
 export async function libraryStatistics() {
-  const { rows: [summary] } = await libraryQuery(`
+  const {
+    rows: [summary],
+  } = await libraryQuery(`
     WITH active AS MATERIALIZED (
       SELECT domain,tags,saved_at,read_at,starred,capture_state,latest_version,added_via
       FROM bookmarks WHERE trashed_at IS NULL
@@ -35,9 +37,12 @@ export async function libraryStatistics() {
 function comparisonKey(raw: string) {
   const url = URL.parse(duplicateKey(raw));
   if (
-    !url || !["https:", "http:"].includes(url.protocol) || url.username ||
+    !url ||
+    !["https:", "http:"].includes(url.protocol) ||
+    url.username ||
     url.password
-  ) return;
+  )
+    return;
   if (!url.port) url.protocol = "https:";
   if (url.pathname.endsWith("/") && url.pathname.length > 1) {
     url.pathname = url.pathname.slice(0, -1);

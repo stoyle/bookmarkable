@@ -12,7 +12,8 @@ export const publisherChrome = [
 // NRK's scroll modules use scripts to switch panels and composite image layers.
 const nrkIntro =
   '.article-feature__cover:has(> [data-show-background][class*="dhis__card--"])';
-const nrkFourSceneIntro = nrkIntro +
+const nrkFourSceneIntro =
+  nrkIntro +
   ':has(> [data-show-background="3"][class*="dhis__title-card--"])' +
   ':not(:has(> [data-background-id]:not([data-background-id="0"], [data-background-id="1"], [data-background-id="2"], [data-background-id="3"])))';
 const nrkIllustration =

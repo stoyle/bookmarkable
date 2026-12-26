@@ -11,9 +11,11 @@ function encoded(text: string) {
 }
 
 test("policy documents preserve Unicode, Markdown structure and links", () => {
-  const html = renderLegalMarkdown(encoded(
-    "# Privacy notice\n\n## Bruk og lagring\n\n- Les om **pålogging**.\n- [Kontakt](mailto:help@example.org)",
-  ));
+  const html = renderLegalMarkdown(
+    encoded(
+      "# Privacy notice\n\n## Bruk og lagring\n\n- Les om **pålogging**.\n- [Kontakt](mailto:help@example.org)",
+    ),
+  );
   assert.ok(html);
   assert.doesNotMatch(html, /<h1>/);
   assert.match(html, /<h2>Bruk og lagring<\/h2>/);
@@ -22,14 +24,16 @@ test("policy documents preserve Unicode, Markdown structure and links", () => {
 });
 
 test("policies strip active HTML and embedded resources", () => {
-  const html = renderLegalMarkdown(encoded(
-    `[Unsafe](javascript:alert%281%29)
+  const html = renderLegalMarkdown(
+    encoded(
+      `[Unsafe](javascript:alert%281%29)
 <img src="https://example.org/pixel">
 <iframe src="https://example.org/iframe"></iframe>
 <script>alert(1)</script>
 
 <p style="background:url(https://example.org/pixel)" onclick="alert(1)">Text</p>`,
-  ));
+    ),
+  );
   assert.ok(html);
   assert.match(html, /<p>Text<\/p>/);
   assert.doesNotMatch(html, /javascript:|<img|<iframe|<script|style=|onclick=/);

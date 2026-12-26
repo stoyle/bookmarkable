@@ -5,19 +5,24 @@ import { dismissiblePopup } from "./popup-dismissal.ts";
 import Icon from "./Icon.svelte";
 import ConfirmationActions from "./ConfirmationActions.svelte";
 
-let { id, title, action }: { id: string; title: string; action: string } =
-  $props();
+let { id, title, action }: { id: string; title: string; action: string } = $props();
 </script>
 
-<details class="remove-feed" {@attach fromAction(dismissiblePopup)}
+<details
+  class="remove-feed"
+  {@attach fromAction(dismissiblePopup)}
   ontoggle={({ currentTarget }) => {
-  if (currentTarget.open) currentTarget.querySelector("button")?.focus();
-}}>
-  <summary class="button quiet"
-    aria-label={`Unsubscribe from ${title}`}><Icon name="close" size={16} /> Unsubscribe</summary>
+    if (currentTarget.open) currentTarget.querySelector("button")?.focus();
+  }}>
+  <summary class="button quiet" aria-label={`Unsubscribe from ${title}`}>
+    <Icon name="close" size={16} /> Unsubscribe
+  </summary>
   <form method="POST" {action} {@attach fromAction(enhance)}>
     <input type="hidden" name="feed" value={id}>
-    <p>Unsubscribing removes this feed and its items from Feeds. Saved bookmarks stay in your library.</p>
+    <p>
+      Unsubscribing removes this feed and its items from Feeds. Saved bookmarks stay in your
+      library.
+    </p>
     <ConfirmationActions label="Confirm unsubscribe" />
   </form>
 </details>
@@ -33,6 +38,6 @@ let { id, title, action }: { id: string; title: string; action: string } =
 }
 .remove-feed p {
   margin: 0 0 8px;
-  font-size: .9rem;
+  font-size: 0.9rem;
 }
 </style>

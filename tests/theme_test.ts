@@ -19,7 +19,10 @@ test("appearance keeps legacy choices and falls back to Garden", () => {
   assert.equal(readTheme(null), "light");
   assert.equal(readTheme("unknown"), "light");
   assert.equal(readTheme(deviceTheme), deviceTheme);
-  assert.deepEqual(themeGroups.map(({ themes }) => themes.length), [4, 4]);
+  assert.deepEqual(
+    themeGroups.map(({ themes }) => themes.length),
+    [4, 4],
+  );
   for (const { themes } of themeGroups) {
     for (const { id } of themes) assert.equal(readTheme(id), id);
   }
@@ -97,7 +100,8 @@ test("theme previews revert on dismissal and persist only on apply", async () =>
       const root = document.documentElement;
       const open = document.querySelector<HTMLButtonElement>(".theme-toggle")!;
       const preview = (theme: string, displayed = theme) => {
-        document.querySelector<HTMLInputElement>(`input[value="${theme}"]`)!
+        document
+          .querySelector<HTMLInputElement>(`input[value="${theme}"]`)!
           .click();
         flushSync();
         assert.equal(root.dataset.theme, displayed);
@@ -108,7 +112,8 @@ test("theme previews revert on dismissal and persist only on apply", async () =>
       preview("midnight");
       preview("ember");
       assert.equal(localStorage.getItem(themeKey), "parchment");
-      dialog.querySelector<HTMLButtonElement>(".dialog-actions button")!
+      dialog
+        .querySelector<HTMLButtonElement>(".dialog-actions button")!
         .click();
       assert.equal(root.dataset.theme, "parchment");
 
@@ -124,17 +129,21 @@ test("theme previews revert on dismissal and persist only on apply", async () =>
 
       open.click();
       preview("porcelain");
-      dialog.querySelector("form")!.dispatchEvent(
-        new window.SubmitEvent("submit", { bubbles: true, cancelable: true }),
-      );
+      dialog
+        .querySelector("form")!
+        .dispatchEvent(
+          new window.SubmitEvent("submit", { bubbles: true, cancelable: true }),
+        );
       assert.equal(root.dataset.theme, "porcelain");
       assert.equal(localStorage.getItem(themeKey), "porcelain");
 
       open.click();
       preview(deviceTheme, "slate-light");
-      dialog.querySelector("form")!.dispatchEvent(
-        new window.SubmitEvent("submit", { bubbles: true, cancelable: true }),
-      );
+      dialog
+        .querySelector("form")!
+        .dispatchEvent(
+          new window.SubmitEvent("submit", { bubbles: true, cancelable: true }),
+        );
       assert.equal(localStorage.getItem(themeKey), deviceTheme);
 
       open.click();

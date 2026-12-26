@@ -8,14 +8,10 @@ import {
 import { subscriptionUrl } from "../src/lib/server/feed-subscriptions.ts";
 
 test("the catalog has five distinct subscription URLs for each topic", () => {
-  assert.deepEqual(popularFeedTopics.map(({ id }) => id), [
-    "news",
-    "norway",
-    "tech",
-    "politics",
-    "economics",
-    "science",
-  ]);
+  assert.deepEqual(
+    popularFeedTopics.map(({ id }) => id),
+    ["news", "norway", "tech", "politics", "economics", "science"],
+  );
   const urls = new Set<string>();
   for (const topic of popularFeedTopics) {
     assert.equal(topic.feeds.length, 5);

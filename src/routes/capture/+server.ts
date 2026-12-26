@@ -9,9 +9,12 @@ import type { RequestHandler } from "./$types";
 
 export const POST: RequestHandler = async ({ request, url }) => {
   if (request.headers.get("origin") !== url.origin) {
-    return Response.json({ error: "Open Bookmarkable to save this page." }, {
-      status: 403,
-    });
+    return Response.json(
+      { error: "Open Bookmarkable to save this page." },
+      {
+        status: 403,
+      },
+    );
   }
 
   const body = await request.text();
@@ -28,25 +31,33 @@ export const POST: RequestHandler = async ({ request, url }) => {
 
   const result = captureInput.safeParse(input);
   if (!result.success) {
-    return Response.json({ error: result.error.issues[0].message }, {
-      status: 400,
-    });
+    return Response.json(
+      { error: result.error.issues[0].message },
+      {
+        status: 400,
+      },
+    );
   }
 
   try {
     const bookmark = await saveBookmark({
       ...result.data,
       origin: { kind: result.data.via ?? "bookmarklet" },
-      device: result.data.via === "iphone"
-        ? "mobile"
-        : bookmarkDevice(request.headers),
+      device:
+        result.data.via === "iphone"
+          ? "mobile"
+          : bookmarkDevice(request.headers),
     });
-    const passageSaved = result.data.quote &&
-      await saveHighlight(bookmark.id, result.data.quote);
-    return Response.json({
-      ...bookmark,
-      message: passageSaved ? "Passage saved." : bookmark.message,
-    }, { status: bookmark.created ? 201 : 200 });
+    const passageSaved =
+      result.data.quote &&
+      (await saveHighlight(bookmark.id, result.data.quote));
+    return Response.json(
+      {
+        ...bookmark,
+        message: passageSaved ? "Passage saved." : bookmark.message,
+      },
+      { status: bookmark.created ? 201 : 200 },
+    );
   } catch (error) {
     if (!isBookmarkCapError(error)) throw error;
     return Response.json({ error: bookmarkCapMessage }, { status: 409 });

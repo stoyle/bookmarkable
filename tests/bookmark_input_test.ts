@@ -29,9 +29,8 @@ test("capture title and tags are normalized without requiring either field", () 
 });
 
 test("a bookmark with 20 maximum-length tags can be edited as a comma-separated list", () => {
-  const tags = Array.from(
-    { length: 20 },
-    (_, i) => String(i).padStart(40, "a"),
+  const tags = Array.from({ length: 20 }, (_, i) =>
+    String(i).padStart(40, "a"),
   );
   assert.deepEqual(bookmarkTags.parse(tags.join(", ")), tags);
   assert.equal(

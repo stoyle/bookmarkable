@@ -26,8 +26,12 @@ function pageUrl(page: number) {
     <p><a href="/admin">Admin</a></p>
     <h1>Contact inbox</h1>
   </header>
-  {#if form?.error}<p role="alert">{form.error}</p>{/if}
-  {#if form?.notice}<p role="status">{form.notice}</p>{/if}
+  {#if form?.error}
+    <p role="alert">{form.error}</p>
+  {/if}
+  {#if form?.notice}
+    <p role="status">{form.notice}</p>
+  {/if}
 
   {#if data.messages.length}
     <ul class="messages">
@@ -36,18 +40,31 @@ function pageUrl(page: number) {
           <article>
             <header>
               <h2>{contact.name}</h2>
-              <p>{#if !contact.read_at}<strong>Unread</strong> · {/if}<time
-                datetime={contact.created_at.toISOString()}>{dateFormat.format(contact.created_at)} UTC</time></p>
+              <p>
+                {#if !contact.read_at}
+                  <strong>Unread</strong> ·
+                {/if}<time datetime={contact.created_at.toISOString()}
+                  >{dateFormat.format(contact.created_at)} UTC</time
+                >
+              </p>
             </header>
             <p class="sender">
-              <a href={"mailto:" + encodeURIComponent(contact.email).replace("%40", "@")}>{contact.email}</a>
-              {#if contact.phone}<span>{contact.phone}</span>{/if}
+              <a href={"mailto:" + encodeURIComponent(contact.email).replace("%40", "@")}
+                >{contact.email}</a
+              >
+              {#if contact.phone}
+                <span>{contact.phone}</span>
+              {/if}
             </p>
             <p class="body">{contact.message}</p>
             <div class="message-actions">
               <form method="POST" {@attach fromAction(enhance)}>
                 <input type="hidden" name="id" value={contact.id}>
-                <button class="button quiet" name="operation" value={contact.read_at ? "unread" : "read"}>
+                <button
+                  type="submit"
+                  class="button quiet"
+                  name="operation"
+                  value={contact.read_at ? "unread" : "read"}>
                   {contact.read_at ? "Mark unread" : "Mark read"}
                 </button>
               </form>
@@ -69,8 +86,12 @@ function pageUrl(page: number) {
 
   {#if data.page > 1 || data.hasNext}
     <nav class="message-actions" aria-label="Inbox pages">
-      {#if data.page > 1}<a class="button quiet" href={pageUrl(data.page - 1)}>Previous</a>{/if}
-      {#if data.hasNext}<a class="button quiet" href={pageUrl(data.page + 1)}>Next</a>{/if}
+      {#if data.page > 1}
+        <a class="button quiet" href={pageUrl(data.page - 1)}>Previous</a>
+      {/if}
+      {#if data.hasNext}
+        <a class="button quiet" href={pageUrl(data.page + 1)}>Next</a>
+      {/if}
     </nav>
   {/if}
 </main>

@@ -13,9 +13,10 @@ export const POST: RequestHandler = async ({ request, params, url }) => {
   const id = bookmarkId.safeParse(params.id);
   const form = await request.formData().catch(() => null);
   const version = form?.get("version");
-  const parsedVersion = version === String(liveProgressVersion)
-    ? liveProgressVersion
-    : versionNumber(typeof version === "string" ? version : null);
+  const parsedVersion =
+    version === String(liveProgressVersion)
+      ? liveProgressVersion
+      : versionNumber(typeof version === "string" ? version : null);
   const offset = readingOffset(form?.get("offset"));
   const layout = readerStyle(form?.get("layout") ?? "reader");
   const extentInput = form?.get("extent");
@@ -23,7 +24,10 @@ export const POST: RequestHandler = async ({ request, params, url }) => {
   const observedInput = form?.get("observedAt");
   const observedAt = observedInput == null ? null : Number(observedInput);
   if (
-    !id.success || parsedVersion === null || !layout || offset === null ||
+    !id.success ||
+    parsedVersion === null ||
+    !layout ||
+    offset === null ||
     (parsedVersion === liveProgressVersion && layout !== "reader") ||
     (extentInput != null && (extent === null || offset > extent)) ||
     (observedAt !== null &&

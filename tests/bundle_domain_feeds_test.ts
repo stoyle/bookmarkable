@@ -39,9 +39,8 @@ test("bundling falls back to the same upstream list for failed or incomplete dow
 
 test("bundling fails when neither source supplies a valid list", async () => {
   await assert.rejects(
-    bundleSource(
-      "trackers",
-      () => Promise.resolve("duplicate.example\n".repeat(1000)),
+    bundleSource("trackers", () =>
+      Promise.resolve("duplicate.example\n".repeat(1000)),
     ),
     /No valid source for trackers/,
   );

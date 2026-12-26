@@ -48,7 +48,7 @@ test("the feed stream uses sticky reader chrome and compact phone actions", asyn
   ]);
   assert.match(
     page,
-    /<div class="reader-chrome">\s*<nav class="reader-bar reading-bar"/,
+    /<div\s+class="reader-chrome">\s*<nav\s+class="reader-bar reading-bar"/,
   );
   assert.match(
     css,
@@ -71,7 +71,7 @@ test("the mobile article reader gives reading controls their own toolbar row", a
   ]);
   assert.match(
     page,
-    /<div class="article-reader-status">[\s\S]*?<form class="reading-state"[\s\S]*?<span>Read &amp; next<\/span>/,
+    /<div class="article-reader-status">[\s\S]*?<form\s+class="reading-state"[\s\S]*?<span>\s*Read &amp; next\s*<\/span>/,
   );
   assert.match(
     css,
@@ -116,14 +116,8 @@ test("Bookmarkable can launch from the Home Screen as a standalone app", async (
     "utf8",
   );
   assert.match(app, /rel="icon" href="\/favicon\.png"/);
-  assert.match(
-    app,
-    /rel="manifest" href="\/app\.webmanifest"/,
-  );
-  assert.match(
-    app,
-    /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/,
-  );
+  assert.match(app, /rel="manifest" href="\/app\.webmanifest"/);
+  assert.match(app, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
 
   const assets = new URL("../static/", import.meta.url);
   const manifest = JSON.parse(

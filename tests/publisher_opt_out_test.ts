@@ -43,18 +43,16 @@ test("robots rules merge matching groups and compare paths and queries", () => {
     User-agent: Another
     Disallow: /ordinary
   `);
-  for (
-    const [path, expected] of [
-      ["/ordinary", true],
-      ["/private/public", true],
-      ["/private/public?show=1", false],
-      ["/private/thing", false],
-      ["/ordinary?secret=1", false],
-      ["/café", false],
-      ["/K", false],
-      ["/s%61me", true],
-    ] as const
-  ) {
+  for (const [path, expected] of [
+    ["/ordinary", true],
+    ["/private/public", true],
+    ["/private/public?show=1", false],
+    ["/private/thing", false],
+    ["/ordinary?secret=1", false],
+    ["/café", false],
+    ["/K", false],
+    ["/s%61me", true],
+  ] as const) {
     assert.equal(allowed(new URL(path, "https://example.org")), expected, path);
   }
   assert.equal(
@@ -96,16 +94,14 @@ test("known reading service restrictions supplement the wildcard group", () => {
     Disallow: /ordinary
   `;
   const allows = parseRobots(rules);
-  for (
-    const [path, expected] of [
-      ["/default-private/news", false],
-      ["/articles/story", false],
-      ["/articles/free/story", true],
-      ["/articles/free/member/story", false],
-      ["/archive/story", false],
-      ["/ordinary", true],
-    ] as const
-  ) {
+  for (const [path, expected] of [
+    ["/default-private/news", false],
+    ["/articles/story", false],
+    ["/articles/free/story", true],
+    ["/articles/free/member/story", false],
+    ["/archive/story", false],
+    ["/ordinary", true],
+  ] as const) {
     assert.equal(allows(new URL(path, "https://example.org")), expected, path);
   }
   const own = parseRobots(rules + "\nUser-agent: Bookmarkable\nAllow: /");
@@ -136,9 +132,11 @@ test("article and preview extraction honor publisher archive directives", () => 
     url: "https://example.org/article",
     contentType: "text/html",
   };
-  for (
-    const extract of [extractArticle, extractOriginalArticle, readLinkPreview]
-  ) {
+  for (const extract of [
+    extractArticle,
+    extractOriginalArticle,
+    readLinkPreview,
+  ]) {
     assert.throws(() => extract(page), {
       code: "publisher_archive_meta_noarchive",
     });
@@ -146,26 +144,26 @@ test("article and preview extraction honor publisher archive directives", () => 
 });
 
 test("archive opt-outs in the page body block storage but allow live reading", () => {
-  for (
-    const [name, directive] of [["robots", "noarchive"], [
-      "Bookmarkable",
-      "nocache",
-    ]]
-  ) {
+  for (const [name, directive] of [
+    ["robots", "noarchive"],
+    ["Bookmarkable", "nocache"],
+  ]) {
     const page = {
       source: Buffer.from(
-        `<html><head><title>News</title></head><body><article><p>${
-          "Readable article text. ".repeat(30)
-        }</p></article>
+        `<html><head><title>News</title></head><body><article><p>${"Readable article text. ".repeat(
+          30,
+        )}</p></article>
           <meta name="${name}" content="${directive}"></body></html>`,
       ),
       url: "https://example.org/article",
       contentType: "text/html",
     };
     const code = `publisher_archive_meta_${directive}`;
-    for (
-      const extract of [extractArticle, extractOriginalArticle, readLinkPreview]
-    ) {
+    for (const extract of [
+      extractArticle,
+      extractOriginalArticle,
+      readLinkPreview,
+    ]) {
       assert.throws(() => extract(page), { code });
     }
     assert.equal(extractLiveArticle(page).archiveRestriction, code);
@@ -176,9 +174,9 @@ test("archive opt-outs in the page body block storage but allow live reading", (
 test("unrestricted live articles can include images when requested", () => {
   const page = {
     source: Buffer.from(
-      `<html lang="nb"><article><h1>News</h1><p>${
-        "Readable text. ".repeat(30)
-      }</p>
+      `<html lang="nb"><article><h1>News</h1><p>${"Readable text. ".repeat(
+        30,
+      )}</p>
       <p lang="en">An English quotation.</p><img src="/photo.jpg" alt="Photo">
       <script>alert(1)</script></article></html>`,
     ),
@@ -239,24 +237,22 @@ test("archive restrictions preserve live rendering without allowing a saved copy
       "title",
     ]);
   }
-  for (
-    const code of [
-      "publisher_archive_meta_noarchive",
-      "publisher_archive_header_nocache",
-      "publisher_archive_no_store",
-      "publisher_archive_blocked",
-    ]
-  ) assert.equal(allowsLiveArticle(code), true);
-  for (
-    const code of [
-      "robots_disallowed",
-      "robots_unavailable",
-      "publisher_opt_out",
-      "http_403",
-      "publisher_verification",
-      "threat_domain",
-    ]
-  ) assert.equal(allowsLiveArticle(code), false);
+  for (const code of [
+    "publisher_archive_meta_noarchive",
+    "publisher_archive_header_nocache",
+    "publisher_archive_no_store",
+    "publisher_archive_blocked",
+  ])
+    assert.equal(allowsLiveArticle(code), true);
+  for (const code of [
+    "robots_disallowed",
+    "robots_unavailable",
+    "publisher_opt_out",
+    "http_403",
+    "publisher_verification",
+    "threat_domain",
+  ])
+    assert.equal(allowsLiveArticle(code), false);
 });
 
 test("publisher downloads check redirect destinations and handle missing or unavailable robots files", async () => {
@@ -272,74 +268,87 @@ test("publisher downloads check redirect destinations and handle missing or unav
     const htmlFallback = ["93.184.216.41", "93.184.216.42"].includes(
       headers.host,
     );
-    const jsonRobots = path === "/robots.txt" &&
+    const jsonRobots =
+      path === "/robots.txt" &&
       ["93.184.216.43", "93.184.216.44"].includes(headers.host);
-    const response = Readable.from([Buffer.from(
-      htmlFallback
-        ? "<!doctype html><html><head><title>Publisher homepage</title></head><body>Hello</body></html>"
-        : jsonRobots
-        ? headers.host === "93.184.216.43"
-          ? '{"error":"not found"}'
-          : "User-agent: Bookmarkable\nDisallow: /"
-        : headers.host === "93.184.216.43"
-        ? "<!doctype html><title>Publisher homepage</title>"
-        : path === "/notes.md"
-        ? "# Notes\n\nA **Markdown** document."
-        : headers.host === "93.184.216.35"
-        ? "User-agent: Instapaper\nDisallow: /private"
-        : ["93.184.216.37", "93.184.216.38"].includes(headers.host) &&
-            path === "/article"
-        ? '<article><h1>Article</h1><p>A publicly available article can be saved to the library even when the server asks HTTP caches to avoid retaining its response.</p><img src="/photo.jpg"></article>'
-        : "",
-    )]);
+    const response = Readable.from([
+      Buffer.from(
+        htmlFallback
+          ? "<!doctype html><html><head><title>Publisher homepage</title></head><body>Hello</body></html>"
+          : jsonRobots
+            ? headers.host === "93.184.216.43"
+              ? '{"error":"not found"}'
+              : "User-agent: Bookmarkable\nDisallow: /"
+            : headers.host === "93.184.216.43"
+              ? "<!doctype html><title>Publisher homepage</title>"
+              : path === "/notes.md"
+                ? "# Notes\n\nA **Markdown** document."
+                : headers.host === "93.184.216.35"
+                  ? "User-agent: Instapaper\nDisallow: /private"
+                  : ["93.184.216.37", "93.184.216.38"].includes(headers.host) &&
+                      path === "/article"
+                    ? '<article><h1>Article</h1><p>A publicly available article can be saved to the library even when the server asks HTTP caches to avoid retaining its response.</p><img src="/photo.jpg"></article>'
+                    : "",
+      ),
+    ]);
     const fields = htmlFallback
       ? {
-        statusCode: 200,
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          ...(headers.host === "93.184.216.42"
-            ? { "cf-mitigated": "challenge" }
-            : {}),
-        },
-      }
+          statusCode: 200,
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            ...(headers.host === "93.184.216.42"
+              ? { "cf-mitigated": "challenge" }
+              : {}),
+          },
+        }
       : jsonRobots
-      ? { statusCode: 200, headers: { "content-type": "application/json" } }
-      : headers.host === "93.184.216.43"
-      ? { statusCode: 200, headers: { "content-type": "text/html" } }
-      : path === "/source"
-      ? {
-        statusCode: 302,
-        headers: { location: "https://93.184.216.35/private" },
-      }
-      : path === "/notes.md"
-      ? { statusCode: 200, headers: { "content-type": "text/plain" } }
-      : headers.host === "93.184.216.36"
-      ? { statusCode: 503, headers: {} }
-      : headers.host === "93.184.216.37"
-      ? (path === "/robots.txt" ? { statusCode: 410, headers: {} } : {
-        statusCode: 200,
-        headers: {
-          "content-type": "text/html",
-          "cache-control": "max-age=300",
-        },
-        rawHeaders: ["X-Robots-Tag", "Bookmarkable: noarchive"],
-      })
-      : ["93.184.216.38", "93.184.216.39", "93.184.216.40"].includes(
-          headers.host,
-        )
-      ? (path === "/robots.txt" ? { statusCode: 404, headers: {} } : {
-        statusCode: 200,
-        headers: {
-          "content-type": "text/html",
-          "cache-control": headers.host === "93.184.216.39"
-            ? "no-store, no-transform"
-            : "no-store",
-          ...(headers.host === "93.184.216.40"
-            ? { "cf-mitigated": "challenge" }
-            : {}),
-        },
-      })
-      : { statusCode: 200, headers: { "content-type": "text/plain" } };
+        ? { statusCode: 200, headers: { "content-type": "application/json" } }
+        : headers.host === "93.184.216.43"
+          ? { statusCode: 200, headers: { "content-type": "text/html" } }
+          : path === "/source"
+            ? {
+                statusCode: 302,
+                headers: { location: "https://93.184.216.35/private" },
+              }
+            : path === "/notes.md"
+              ? { statusCode: 200, headers: { "content-type": "text/plain" } }
+              : headers.host === "93.184.216.36"
+                ? { statusCode: 503, headers: {} }
+                : headers.host === "93.184.216.37"
+                  ? path === "/robots.txt"
+                    ? { statusCode: 410, headers: {} }
+                    : {
+                        statusCode: 200,
+                        headers: {
+                          "content-type": "text/html",
+                          "cache-control": "max-age=300",
+                        },
+                        rawHeaders: ["X-Robots-Tag", "Bookmarkable: noarchive"],
+                      }
+                  : [
+                        "93.184.216.38",
+                        "93.184.216.39",
+                        "93.184.216.40",
+                      ].includes(headers.host)
+                    ? path === "/robots.txt"
+                      ? { statusCode: 404, headers: {} }
+                      : {
+                          statusCode: 200,
+                          headers: {
+                            "content-type": "text/html",
+                            "cache-control":
+                              headers.host === "93.184.216.39"
+                                ? "no-store, no-transform"
+                                : "no-store",
+                            ...(headers.host === "93.184.216.40"
+                              ? { "cf-mitigated": "challenge" }
+                              : {}),
+                          },
+                        }
+                    : {
+                        statusCode: 200,
+                        headers: { "content-type": "text/plain" },
+                      };
     Object.assign(response, { rawHeaders: [] }, fields);
     return Object.assign(new EventEmitter(), {
       end: () => respond(response),
@@ -469,10 +478,9 @@ test("publisher downloads check redirect destinations and handle missing or unav
     );
     const fallback = await fetchPublicPage("https://93.184.216.41/");
     assert.equal(readLinkPreview(fallback).title, "Publisher homepage");
-    await assert.rejects(
-      () => fetchPublicPage("https://93.184.216.42/"),
-      { code: "robots_unavailable" },
-    );
+    await assert.rejects(() => fetchPublicPage("https://93.184.216.42/"), {
+      code: "robots_unavailable",
+    });
     assert.deepEqual(requests.slice(-3), [
       "93.184.216.41/robots.txt",
       "93.184.216.41/",
@@ -482,10 +490,9 @@ test("publisher downloads check redirect destinations and handle missing or unav
       readLinkPreview(await fetchPublicPage("https://93.184.216.43/")).title,
       "Publisher homepage",
     );
-    await assert.rejects(
-      () => fetchPublicPage("https://93.184.216.44/"),
-      { code: "robots_disallowed" },
-    );
+    await assert.rejects(() => fetchPublicPage("https://93.184.216.44/"), {
+      code: "robots_disallowed",
+    });
   } finally {
     https.request = original;
   }
@@ -501,16 +508,14 @@ test("restricted articles cannot be captured or opened via live fallbacks", () =
         {"@type":"NewsArticle","isAccessibleForFree":false}
       </script></body></html>`),
   };
-  for (
-    const extract of [
-      extractArticle,
-      extractLiveArticle,
-      extractOriginalArticle,
-      extractLiveOriginalArticle,
-      readLinkPreview,
-      readBookmarkMetadata,
-    ]
-  ) {
+  for (const extract of [
+    extractArticle,
+    extractLiveArticle,
+    extractOriginalArticle,
+    extractLiveOriginalArticle,
+    readLinkPreview,
+    readBookmarkMetadata,
+  ]) {
     assert.throws(
       () => extract(page),
       { code: "publisher_subscription" },

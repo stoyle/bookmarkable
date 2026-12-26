@@ -28,17 +28,15 @@ function unavailable(
   frame?: { origin: string; itemId: string },
 ) {
   const nonce = frame ? randomBytes(18).toString("base64") : "";
-  const message = failure.error.replaceAll("&", "&amp;").replaceAll(
-    "<",
-    "&lt;",
-  );
-  const html =
-    `<!doctype html><html><head><meta charset="utf-8"></head><body><p>${message}</p></body></html>`;
+  const message = failure.error
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;");
+  const html = `<!doctype html><html><head><meta charset="utf-8"></head><body><p>${message}</p></body></html>`;
   return new Response(
     frame
       ? attachFeedFrameShortcuts(html, frame.origin, nonce, {
-        failure: { ...failure, itemId: frame.itemId },
-      })
+          failure: { ...failure, itemId: frame.itemId },
+        })
       : html,
     {
       status,
@@ -53,16 +51,23 @@ function unavailable(
   );
 }
 
-export const GET: RequestHandler = async (
-  { locals, url, cookies, params, request },
-) => {
+export const GET: RequestHandler = async ({
+  locals,
+  url,
+  cookies,
+  params,
+  request,
+}) => {
   const mode = feedReaderAssets(url, cookies);
   const id = bookmarkId.safeParse(params.id);
   const site = request.headers.get("sec-fetch-site");
   if (
-    !locals.account || !id.success || mode === "private" ||
+    !locals.account ||
+    !id.success ||
+    mode === "private" ||
     (site && site !== "same-origin" && site !== "none")
-  ) return unavailable(404);
+  )
+    return unavailable(404);
   const frame = { origin: url.origin, itemId: id.data };
   const release = slot(locals.account.id);
   if (!release) return unavailable(429, undefined, frame);
@@ -76,16 +81,21 @@ export const GET: RequestHandler = async (
       "original",
       request.signal,
     );
-    const direct = mode === "direct"
-      ? filterDirectSnapshot(document.html, document.url, policy)
-      : undefined;
-    const html = direct?.html ?? (await proxyOriginalSnapshot(
-      document.html,
-      document.url,
-      AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
-      undefined,
-      policy,
-    )).html;
+    const direct =
+      mode === "direct"
+        ? filterDirectSnapshot(document.html, document.url, policy)
+        : undefined;
+    const html =
+      direct?.html ??
+      (
+        await proxyOriginalSnapshot(
+          document.html,
+          document.url,
+          AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+          undefined,
+          policy,
+        )
+      ).html;
     const nonce = randomBytes(18).toString("base64");
     return new Response(
       attachFeedFrameShortcuts(html, url.origin, nonce, {

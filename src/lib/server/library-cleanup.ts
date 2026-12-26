@@ -8,8 +8,12 @@ import { database } from "./db.ts";
 import { normalizeHostname, parseDomainFeed } from "./domain-feeds.ts";
 import { libraryQuery, withLibraryWrite } from "./library-db.ts";
 
-export const copyTarget = z.string().trim().min(1).max(4096).transform(
-  (input, ctx) => {
+export const copyTarget = z
+  .string()
+  .trim()
+  .min(1)
+  .max(4096)
+  .transform((input, ctx) => {
     if (/^https?:\/\//i.test(input)) {
       const parsed = bookmarkUrl.safeParse(input);
       if (parsed.success) {
@@ -30,8 +34,7 @@ export const copyTarget = z.string().trim().min(1).max(4096).transform(
       message: "Enter a domain or a full HTTP or HTTPS article URL.",
     });
     return z.NEVER;
-  },
-);
+  });
 
 const hasCopy =
   "(latest_version IS NOT NULL OR capture_state IN ('pending','fetching'))";
@@ -48,9 +51,9 @@ interface Selection {
   stamp: string;
 }
 export async function libraryCleanupSummary() {
-  const { rows: [result] } = await libraryQuery<
-    Selection & { copies: number; copy_stamp: string }
-  >(
+  const {
+    rows: [result],
+  } = await libraryQuery<Selection & { copies: number; copy_stamp: string }>(
     `SELECT count(*)::int AS count, ${stamp} AS stamp,
        count(*) FILTER (WHERE ${hasCopy})::int AS copies,
        coalesce(bit_xor(hashtextextended(id::text, 0)) FILTER (WHERE ${hasCopy}), 0)::text AS copy_stamp
@@ -81,14 +84,16 @@ async function clearCopies(
   await client.query(
     `CREATE TEMP TABLE copy_cleanup ON COMMIT DROP AS
      SELECT id FROM bookmarks b WHERE ${
-      target === undefined
-        ? "owner_id = library_user_id() AND " + hasCopy
-        : publisherScope
-    }
+       target === undefined
+         ? "owner_id = library_user_id() AND " + hasCopy
+         : publisherScope
+     }
      ORDER BY id FOR UPDATE`,
     target === undefined ? [] : [target],
   );
-  const { rows: [selection] } = await client.query<Selection>(
+  const {
+    rows: [selection],
+  } = await client.query<Selection>(
     `SELECT count(*)::int AS count, ${stamp} AS stamp FROM copy_cleanup`,
   );
   if (selection.stamp !== expected) return null;
@@ -161,9 +166,9 @@ async function asAdmin<T>(
 export function previewPublisherCopies(admin: Admin, target: string) {
   const address = copyTarget.parse(target);
   return asAdmin(admin, async (client) => {
-    const { rows: [selection] } = await client.query<
-      Selection & { blocked: boolean }
-    >(
+    const {
+      rows: [selection],
+    } = await client.query<Selection & { blocked: boolean }>(
       `SELECT count(*)::int AS count, ${stamp} AS stamp,
          EXISTS (SELECT FROM copy_blocks WHERE target = $1) AS blocked
        FROM bookmarks b WHERE ${publisherScope}`,

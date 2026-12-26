@@ -6,10 +6,13 @@ import { loadComponent } from "./svelte-component.ts";
 
 test("linked choices show current counts on the trigger and keep clear option labels", async () => {
   const picker = await loadComponent("ChoicePicker.svelte", "server");
-  const options = [{ value: "read", label: "Read" }, {
-    value: "unread",
-    label: "Unread",
-  }];
+  const options = [
+    { value: "read", label: "Read" },
+    {
+      value: "unread",
+      label: "Unread",
+    },
+  ];
   for (const count of [0, 1, 20]) {
     const ui = JSDOM.fragment(
       render(picker, {
@@ -112,13 +115,16 @@ test("feed issues start collapsed and keep individual retry actions", async () =
     JSDOM.fragment(
       render(status, {
         props: {
-          issues: [issue, {
-            ...issue,
-            id: "b",
-            title: "",
-            url: "https://daily.test/rss",
-            refreshed_at: null,
-          }].slice(0, count),
+          issues: [
+            issue,
+            {
+              ...issue,
+              id: "b",
+              title: "",
+              url: "https://daily.test/rss",
+              refreshed_at: null,
+            },
+          ].slice(0, count),
           checking,
           refreshTime,
           formatDate: (date: Date) => date.toISOString(),
@@ -150,12 +156,10 @@ test("feed issues start collapsed and keep individual retry actions", async () =
     issue.refreshed_at.toISOString(),
   );
   assert.deepEqual(
-    [...details.querySelectorAll("button[name=feed]")].map(
-      (button) => [
-        button.getAttribute("aria-label"),
-        button.getAttribute("value"),
-      ],
-    ),
+    [...details.querySelectorAll("button[name=feed]")].map((button) => [
+      button.getAttribute("aria-label"),
+      button.getAttribute("value"),
+    ]),
     [
       ["Retry Journal", "a"],
       ["Retry daily.test", "b"],

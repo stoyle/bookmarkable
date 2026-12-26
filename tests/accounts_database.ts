@@ -96,8 +96,11 @@ function authenticator() {
         clientExtensionResults: {},
         response: {
           attestationObject: attestation.toString("base64url"),
-          clientDataJSON: clientData("webauthn.create", challenge, from)
-            .toString("base64url"),
+          clientDataJSON: clientData(
+            "webauthn.create",
+            challenge,
+            from,
+          ).toString("base64url"),
         },
       };
     },
@@ -108,7 +111,8 @@ function authenticator() {
       ]);
       const data = clientData("webauthn.get", challenge, from);
       const signature = createSign("SHA256")
-        .update(authData).update(createHash("sha256").update(data).digest())
+        .update(authData)
+        .update(createHash("sha256").update(data).digest())
         .sign(privateKey);
       return {
         id: id.toString("base64url"),
@@ -145,7 +149,9 @@ try {
   );
   assert.equal(attempts.filter(Boolean).length, 30);
   const limitKey = tokenHash(address);
-  const { rows: [limit] } = await db.query<{ requests: number }>(
+  const {
+    rows: [limit],
+  } = await db.query<{ requests: number }>(
     "SELECT requests FROM app_auth_limits WHERE key = $1",
     [limitKey],
   );
@@ -215,16 +221,16 @@ try {
   assert.equal(await availableInvitation(setupHash), undefined);
 
   // An enrolled owner stays protected even if the setup row loses its used marker.
-  const { rows: [{ used_at: consumedAt }] } = await db.query<{ used_at: Date }>(
+  const {
+    rows: [{ used_at: consumedAt }],
+  } = await db.query<{ used_at: Date }>(
     "SELECT used_at FROM app_invites WHERE token_hash = $1",
     [setupHash],
   );
   assert.ok(consumedAt);
   await db.query(
     "UPDATE app_invites SET used_at = NULL WHERE token_hash = $1",
-    [
-      setupHash,
-    ],
+    [setupHash],
   );
   assert.equal(await availableInvitation(setupHash), undefined);
   assert.equal(
@@ -251,9 +257,11 @@ try {
     ),
   );
   assert.equal(
-    (await db.query("SELECT id FROM app_passkeys WHERE user_id = $1", [
-      ownerId,
-    ])).rowCount,
+    (
+      await db.query("SELECT id FROM app_passkeys WHERE user_id = $1", [
+        ownerId,
+      ])
+    ).rowCount,
     2,
   );
 
@@ -266,10 +274,18 @@ try {
     (await availableInvitation(tokenHash(invitation.token)))?.setup_user_id,
     null,
   );
-  const options =
-    (await beginCeremony("invite", origin, undefined, invitation))!;
-  const racing =
-    (await beginCeremony("invite", origin, undefined, invitation))!;
+  const options = (await beginCeremony(
+    "invite",
+    origin,
+    undefined,
+    invitation,
+  ))!;
+  const racing = (await beginCeremony(
+    "invite",
+    origin,
+    undefined,
+    invitation,
+  ))!;
   const memberKey = authenticator();
   // The same invite cannot create two accounts, even with two valid passkeys.
   const [registered, replayed] = await Promise.all([
@@ -336,13 +352,11 @@ try {
   assert.equal((await activeSessions(member)).length, 1);
 
   const url = "https://isolation.example.com/same-url";
-  const one = await withLibrary(
-    ownerId,
-    () => saveBookmark({ url, title: "Owner private title" }),
+  const one = await withLibrary(ownerId, () =>
+    saveBookmark({ url, title: "Owner private title" }),
   );
-  const two = await withLibrary(
-    member.id,
-    () => saveBookmark({ url, title: "Member private title" }),
+  const two = await withLibrary(member.id, () =>
+    saveBookmark({ url, title: "Member private title" }),
   );
   assert.notEqual(one.id, two.id);
   await withLibrary(member.id, async () => {
@@ -350,9 +364,11 @@ try {
     assert.equal(await findThumbnailUrl(one.id), null);
     assert.equal(await setRead(one.id, true), false);
     assert.equal(
-      (await libraryQuery("SELECT * FROM jobs WHERE bookmark_id = $1", [
-        one.id,
-      ])).rowCount,
+      (
+        await libraryQuery("SELECT * FROM jobs WHERE bookmark_id = $1", [
+          one.id,
+        ])
+      ).rowCount,
       0,
     );
     assert.equal((await importCaptureStatus()).paused, false);
@@ -402,9 +418,8 @@ try {
   try {
     await received(2);
     const secondTab: string[] = [];
-    stopOtherTab = subscribeToBookmarks(
-      ownerId,
-      (revision) => secondTab.push(revision),
+    stopOtherTab = subscribeToBookmarks(ownerId, (revision) =>
+      secondTab.push(revision),
     );
     assert.deepEqual(secondTab, [ownerRevision]);
     notifications.length = 0;
@@ -474,10 +489,12 @@ try {
   const reauthenticated = (await accountFromSession(backupSession.token))!;
   const keys = await listPasskeys(ownerId);
   const ownerKeyId = ownerKey.registration("unused").id;
-  const removed = (await db.query<{ management_id: string }>(
-    "SELECT management_id FROM app_passkeys WHERE id = $1",
-    [ownerKeyId],
-  )).rows[0].management_id;
+  const removed = (
+    await db.query<{ management_id: string }>(
+      "SELECT management_id FROM app_passkeys WHERE id = $1",
+      [ownerKeyId],
+    )
+  ).rows[0].management_id;
   const kept = keys.find(({ management_id }) => management_id !== removed)!;
   assert.ok(kept.last_used_at);
   assert.equal(
@@ -493,9 +510,7 @@ try {
   assert.equal(await accountFromSession(backupSession.token), undefined);
   assert.deepEqual(
     (await listPasskeys(ownerId)).map((key) => key.management_id),
-    [
-      kept.management_id,
-    ],
+    [kept.management_id],
   );
   const freshOwner = await fixtureSession(ownerId);
   const freshAccount = (await accountFromSession(freshOwner.token))!;

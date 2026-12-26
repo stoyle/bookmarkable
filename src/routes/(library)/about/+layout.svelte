@@ -11,7 +11,9 @@ const pages = [
 <main class="utility-page information-page">
   <nav class="utility-nav information-nav" aria-label="About Bookmarkable">
     {#each pages as item (item.href)}
-      <a href={item.href} aria-current={page.url.pathname === item.href ? "page" : undefined}>{item.label}</a>
+      <a href={item.href} aria-current={page.url.pathname === item.href ? "page" : undefined}
+        >{item.label}</a
+      >
     {/each}
   </nav>
   {@render children()}

@@ -10,7 +10,7 @@ export async function starBookmark({ request }: Pick<RequestEvent, "request">) {
     return fail(400, { error: "Choose a bookmark and star status." });
   }
   const starred = value === "true";
-  if (!await setStarred(id.data, starred)) {
+  if (!(await setStarred(id.data, starred))) {
     return fail(404, { error: "Bookmark not found." });
   }
   return { message: starred ? "Starred." : "Star removed." };

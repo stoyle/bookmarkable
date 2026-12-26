@@ -19,8 +19,11 @@ export function accountCookieOptions(development: boolean, url: URL) {
   return {
     path: "/",
     httpOnly: true,
-    secure: !(development && url.protocol === "http:" &&
-      loopbackHosts.includes(url.hostname)),
+    secure: !(
+      development &&
+      url.protocol === "http:" &&
+      loopbackHosts.includes(url.hostname)
+    ),
     sameSite: "lax" as const,
   };
 }
@@ -48,14 +51,19 @@ export function authOrigin(development: boolean, requestUrl?: URL) {
   const url = configured
     ? new URL(configured)
     : development && requestUrl
-    ? requestUrl
-    : null;
+      ? requestUrl
+      : null;
   if (
-    !url || (configured && configured !== url.origin) ||
+    !url ||
+    (configured && configured !== url.origin) ||
     (url.protocol !== "https:" &&
-      !(development && url.protocol === "http:" &&
-        loopbackHosts.includes(url.hostname)))
-  ) throw new Error("Set ORIGIN to Bookmarkable's canonical HTTPS origin.");
+      !(
+        development &&
+        url.protocol === "http:" &&
+        loopbackHosts.includes(url.hostname)
+      ))
+  )
+    throw new Error("Set ORIGIN to Bookmarkable's canonical HTTPS origin.");
   return url.origin;
 }
 
@@ -73,9 +81,12 @@ export function developmentUserForRequest(
   selection: string | undefined,
 ) {
   // Auth routes must exercise the real session and passkey flow.
-  return development && selection && selection !== "off" &&
-      loopbackHosts.includes(url.hostname) &&
-      url.pathname !== "/auth" && url.pathname !== "/login"
+  return development &&
+    selection &&
+    selection !== "off" &&
+    loopbackHosts.includes(url.hostname) &&
+    url.pathname !== "/auth" &&
+    url.pathname !== "/login"
     ? selection
     : undefined;
 }
@@ -88,9 +99,13 @@ export function developmentRolePreview(
   requested: string | undefined,
 ): Account["role"] | undefined {
   if (
-    selection !== "owner" || !account?.development || account.sessionId ||
-    account.id !== ownerId || account.role !== "admin"
-  ) return undefined;
+    selection !== "owner" ||
+    !account?.development ||
+    account.sessionId ||
+    account.id !== ownerId ||
+    account.role !== "admin"
+  )
+    return undefined;
   return requested === "member" ? "member" : "admin";
 }
 
@@ -104,13 +119,15 @@ export async function accountFromSession(token?: string) {
   const pending = sessionLookups.get(hash);
   if (pending) return pending;
   if (sessionLookups.size >= 8) throw new SessionLookupBusy();
-  const lookup = sessionDatabase().query<Account>(
-    `SELECT u.id, u.name, u.role, u.onboarding_pending AS "onboardingPending", s.id AS "sessionId",
+  const lookup = sessionDatabase()
+    .query<Account>(
+      `SELECT u.id, u.name, u.role, u.onboarding_pending AS "onboardingPending", s.id AS "sessionId",
        s.authenticated_at > now() - interval '5 minutes' AS recent
      FROM app_users AS u JOIN app_sessions AS s ON s.user_id = u.id
      WHERE s.token_hash = $1 AND s.expires_at > now() AND u.disabled_at IS NULL`,
-    [hash],
-  ).then(({ rows }) => rows[0]);
+      [hash],
+    )
+    .then(({ rows }) => rows[0]);
   sessionLookups.set(hash, lookup);
   try {
     return await lookup;

@@ -16,11 +16,14 @@ interface DocumentOptions {
 }
 
 const maxCachedCodeUnits = 2 * 1024 * 1024;
-const documents = new Map<string, {
-  original: string;
-  result: { html: string; blocked: BlockedReaderAsset[] };
-  size: number;
-}>();
+const documents = new Map<
+  string,
+  {
+    original: string;
+    result: { html: string; blocked: BlockedReaderAsset[] };
+    size: number;
+  }
+>();
 let cachedSize = 0;
 
 export function renderSavedReader(
@@ -38,16 +41,17 @@ export function renderSavedReader(
     documents.delete(key);
   }
 
-  const result = mode === "private"
-    ? { html: privateReaderHtml(html), blocked: [] }
-    : mode === "proxied"
-    ? renderProxiedReader(
-      html,
-      (index) => `/read/${id}/image/${index}?version=${version}`,
-      source,
-      policy,
-    )
-    : filterDirectReader(html, source, policy);
+  const result =
+    mode === "private"
+      ? { html: privateReaderHtml(html), blocked: [] }
+      : mode === "proxied"
+        ? renderProxiedReader(
+            html,
+            (index) => `/read/${id}/image/${index}?version=${version}`,
+            source,
+            policy,
+          )
+        : filterDirectReader(html, source, policy);
   const size = html.length + result.html.length;
   if (account && size <= maxCachedCodeUnits) {
     for (const [oldest, entry] of documents) {
@@ -68,17 +72,13 @@ export function renderProxiedReader(
   policy: ReturnType<typeof publisherDomainPolicy>,
 ) {
   const blocked: BlockedReaderAsset[] = [];
-  const result = renderReaderImages(
-    html,
-    localUrl,
-    (image) => {
-      const url = URL.parse(image, source);
-      if (!url) return true;
-      const reason = policy.block(url.hostname, true);
-      if (!reason) return true;
-      recordBlockedAsset(blocked, url.hostname, reason);
-      return false;
-    },
-  );
+  const result = renderReaderImages(html, localUrl, (image) => {
+    const url = URL.parse(image, source);
+    if (!url) return true;
+    const reason = policy.block(url.hostname, true);
+    if (!reason) return true;
+    recordBlockedAsset(blocked, url.hostname, reason);
+    return false;
+  });
   return { html: result, blocked };
 }

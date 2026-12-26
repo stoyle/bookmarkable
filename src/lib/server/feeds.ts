@@ -88,8 +88,7 @@ function feedItemScopeParams(
   ];
 }
 
-const subscriptionFields =
-  `f.id, f.title, f.url, f.folder_id, f.description, f.website_url,
+const subscriptionFields = `f.id, f.title, f.url, f.folder_id, f.description, f.website_url,
   md5(f.icon_url) AS icon_key, f.refreshed_at, f.last_checked_at, f.refresh_error`;
 
 type SubscriptionCounts = Subscription & {
@@ -104,25 +103,30 @@ async function hasActiveHideRules() {
   return Boolean(rowCount);
 }
 
-export function listFeedSubscriptions(
-  { day, hidden = false, feed = null, topic = null }: {
-    day?: FeedDateRange;
-    hidden?: boolean;
-    feed?: string | null;
-    topic?: string | null;
-  } = {},
-) {
+export function listFeedSubscriptions({
+  day,
+  hidden = false,
+  feed = null,
+  topic = null,
+}: {
+  day?: FeedDateRange;
+  hidden?: boolean;
+  feed?: string | null;
+  topic?: string | null;
+} = {}) {
   return withLibraryRead(async () => {
     // The unfiltered inbox can count from the feed and unread indexes. The
     // rule check and counts must use the same snapshot.
-    if (!day && !topic && !hidden && !await hasActiveHideRules()) {
-      return (await libraryQuery<SubscriptionCounts>(
-        `SELECT ${subscriptionFields},
+    if (!day && !topic && !hidden && !(await hasActiveHideRules())) {
+      return (
+        await libraryQuery<SubscriptionCounts>(
+          `SELECT ${subscriptionFields},
             (SELECT count(*)::int FROM feed_items WHERE feed_id = f.id) AS items,
             (SELECT count(*)::int FROM feed_items WHERE feed_id = f.id AND read_at IS NULL) AS unread,
             0 AS topic_items, 0 AS topic_unread
            FROM feed_subscriptions f ORDER BY lower(f.title), f.id`,
-      )).rows;
+        )
+      ).rows;
     }
     const { rows } = await libraryQuery<SubscriptionCounts>(
       `WITH ${activeFeedHideRules}
@@ -131,9 +135,10 @@ export function listFeedSubscriptions(
          count(i.id) FILTER (WHERE i.read_at IS NULL)::int AS unread,
          count(i.id) FILTER (WHERE f.id = $4 AND $5 = ANY(i.topics))::int AS topic_items,
          count(i.id) FILTER (WHERE f.id = $4 AND $5 = ANY(i.topics) AND i.read_at IS NULL)::int AS topic_unread
-       FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id AND ${
-        feedItemHidden("i", "f")
-      } = $3::boolean
+       FROM feed_subscriptions f LEFT JOIN feed_items i ON i.feed_id = f.id AND ${feedItemHidden(
+         "i",
+         "f",
+       )} = $3::boolean
          AND ($1::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) >= $1)
          AND ($2::timestamptz IS NULL OR coalesce(i.published_at, i.discovered_at) < $2)
        GROUP BY f.id ORDER BY lower(f.title), f.id`,
@@ -152,7 +157,7 @@ export async function listFeedEntries(
   query = "",
 ) {
   const { rows } = await libraryQuery<
-    & Pick<
+    Pick<
       Item,
       | "id"
       | "feed_id"
@@ -161,8 +166,11 @@ export async function listFeedEntries(
       | "summary"
       | "displayed_at"
       | "read_at"
-    >
-    & { source: string; topics: string[]; position: { at: string; id: string } }
+    > & {
+      source: string;
+      topics: string[];
+      position: { at: string; id: string };
+    }
   >(
     `WITH ${activeFeedHideRules}
     SELECT i.id,i.feed_id,f.title AS source,i.title,i.url,i.topics,left(i.summary,800) AS summary,
@@ -191,9 +199,9 @@ export async function listFeedEntries(
     day,
     hasNext,
     nextCursor: hasNext ? rows[pageSize - 1].position : null,
-    items: rows.slice(0, pageSize).map(({ position: _position, ...item }) =>
-      item
-    ),
+    items: rows
+      .slice(0, pageSize)
+      .map(({ position: _position, ...item }) => item),
   };
 }
 
@@ -231,9 +239,10 @@ export function feedInbox(
        )
        SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count, i.byline,
          i.summary, i.read_at, md5(i.thumbnail_url) AS thumbnail_key, i.keep_visible,
-         CASE WHEN $9::boolean THEN ARRAY(SELECT DISTINCT name FROM (${
-        matchingFeedHideRules("i", "f")
-      }) matches ORDER BY name)
+         CASE WHEN $9::boolean THEN ARRAY(SELECT DISTINCT name FROM (${matchingFeedHideRules(
+           "i",
+           "f",
+         )}) matches ORDER BY name)
            ELSE ARRAY[]::text[] END AS hidden_by,
          p.displayed_at, b.id AS bookmark_id, b.read_at AS bookmark_read_at,
          b.trashed_at AS bookmark_trashed_at
@@ -299,9 +308,10 @@ async function listFeedTopics(
        )::int AS count
        FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
        CROSS JOIN unnest(i.topics) AS topic
-       WHERE i.feed_id = $1 AND ${
-      feedItemHidden("i", "f")
-    } = $7::boolean GROUP BY topic
+       WHERE i.feed_id = $1 AND ${feedItemHidden(
+         "i",
+         "f",
+       )} = $7::boolean GROUP BY topic
      )
      SELECT topic, count FROM topic_counts WHERE count > 0 OR topic = $6
      ORDER BY (topic = $6) DESC NULLS LAST, count DESC, topic LIMIT 100`,
@@ -337,7 +347,7 @@ export async function subscribeToFeeds(feeds: readonly NewFeedSubscription[]) {
       0,
       Math.max(0, feedSubscriptionLimit - known.size),
     );
-    const folders = selected.flatMap(({ folder }) => folder ? [folder] : []);
+    const folders = selected.flatMap(({ folder }) => (folder ? [folder] : []));
     if (folders.length) {
       await client.query(
         `INSERT INTO feed_folders (name)
@@ -349,13 +359,13 @@ export async function subscribeToFeeds(feeds: readonly NewFeedSubscription[]) {
     }
     const { rows: inserted } = selected.length
       ? await client.query<{ id: string }>(
-        `INSERT INTO feed_subscriptions (url, title, folder_id)
+          `INSERT INTO feed_subscriptions (url, title, folder_id)
          SELECT input.url, coalesce(input.title, ''), f.id
          FROM jsonb_to_recordset($1::jsonb) AS input(url text, title text, folder text)
          LEFT JOIN feed_folders f ON f.owner_id = library_user_id() AND lower(f.name) = lower(input.folder)
          ON CONFLICT (owner_id, url) DO NOTHING RETURNING id`,
-        [JSON.stringify(selected)],
-      )
+          [JSON.stringify(selected)],
+        )
       : { rows: [] };
     await client.query("COMMIT");
     return {
@@ -364,7 +374,10 @@ export async function subscribeToFeeds(feeds: readonly NewFeedSubscription[]) {
       overLimit: fresh.length - selected.length,
     };
   } catch (error) {
-    discard = !await client.query("ROLLBACK").then(() => true, () => false);
+    discard = !(await client.query("ROLLBACK").then(
+      () => true,
+      () => false,
+    ));
     throw error;
   } finally {
     client.release(discard);
@@ -383,20 +396,23 @@ export async function subscribeToFeed(url: string) {
 }
 
 export async function unsubscribeFromFeed(id: string) {
-  return (await libraryQuery("DELETE FROM feed_subscriptions WHERE id = $1", [
-    id,
-  ])).rowCount === 1;
+  return (
+    (await libraryQuery("DELETE FROM feed_subscriptions WHERE id = $1", [id]))
+      .rowCount === 1
+  );
 }
 
 export async function findFeedItem(id: string) {
-  return (await libraryQuery<
-    Pick<Item, "url" | "title"> & { feed_title: string; feed_url: string }
-  >(
-    `SELECT i.url, i.title, f.title AS feed_title, f.url AS feed_url
+  return (
+    await libraryQuery<
+      Pick<Item, "url" | "title"> & { feed_title: string; feed_url: string }
+    >(
+      `SELECT i.url, i.title, f.title AS feed_title, f.url AS feed_url
      FROM feed_items AS i JOIN feed_subscriptions AS f ON f.id = i.feed_id
      WHERE i.id = $1`,
-    [id],
-  )).rows[0];
+      [id],
+    )
+  ).rows[0];
 }
 
 export async function saveFeedEntry(
@@ -453,11 +469,13 @@ export async function markFeedItem(id: string, read: boolean) {
 }
 
 export async function markFeedItems(ids: string[], read: boolean) {
-  return (await libraryQuery<Pick<Item, "id" | "url">>(
-    `UPDATE feed_items SET read_at = CASE WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END
+  return (
+    await libraryQuery<Pick<Item, "id" | "url">>(
+      `UPDATE feed_items SET read_at = CASE WHEN $2::boolean THEN coalesce(read_at, now()) ELSE NULL END
      WHERE id = ANY($1::uuid[]) RETURNING id, url`,
-    [ids, read],
-  )).rows;
+      [ids, read],
+    )
+  ).rows;
 }
 
 export function feedUnreadCount(
@@ -467,7 +485,7 @@ export function feedUnreadCount(
   topic: string | null = null,
 ) {
   return withLibraryRead(async () => {
-    if (!feed && !day && !folder && !topic && !await hasActiveHideRules()) {
+    if (!feed && !day && !folder && !topic && !(await hasActiveHideRules())) {
       const { rows } = await libraryQuery<{ count: number }>(
         `SELECT count(*)::int AS count FROM feed_subscriptions f
          JOIN feed_items i ON i.feed_id = f.id WHERE i.read_at IS NULL`,
@@ -477,9 +495,10 @@ export function feedUnreadCount(
     const { rows } = await libraryQuery<{ count: number }>(
       `WITH ${activeFeedHideRules}
      SELECT count(*)::int AS count FROM feed_items i JOIN feed_subscriptions f ON i.feed_id = f.id
-     WHERE i.read_at IS NULL AND ${feedItemScope} AND NOT ${
-        feedItemHidden("i", "f")
-      }`,
+     WHERE i.read_at IS NULL AND ${feedItemScope} AND NOT ${feedItemHidden(
+       "i",
+       "f",
+     )}`,
       feedItemScopeParams(feed, day, folder, topic),
     );
     return rows[0].count;
@@ -496,9 +515,10 @@ export async function markAllFeedItemsRead(
     `WITH ${activeFeedHideRules}
      UPDATE feed_items i SET read_at = now()
      FROM feed_subscriptions f
-     WHERE i.feed_id = f.id AND i.read_at IS NULL AND ${feedItemScope} AND NOT ${
-      feedItemHidden("i", "f")
-    }`,
+     WHERE i.feed_id = f.id AND i.read_at IS NULL AND ${feedItemScope} AND NOT ${feedItemHidden(
+       "i",
+       "f",
+     )}`,
     feedItemScopeParams(feed, day, folder, topic),
   );
   return rowCount ?? 0;
@@ -572,18 +592,18 @@ async function refreshFeed(
   counts: ReturnType<typeof feedRefreshCounts>,
   manual = reparse,
 ) {
-  let response;
-  let parsed;
+  let response: Awaited<ReturnType<typeof readFeedRefresh>>["response"];
+  let parsed: Awaited<ReturnType<typeof readFeedRefresh>>["parsed"];
   let downloaded = false;
   try {
     ({ response, parsed } = await readFeedRefresh(
       feed.url,
       feed.effective_url && !reparse
         ? {
-          url: feed.effective_url,
-          etag: feed.etag,
-          lastModified: feed.last_modified,
-        }
+            url: feed.effective_url,
+            etag: feed.etag,
+            lastModified: feed.last_modified,
+          }
         : undefined,
       signal,
       (...args) => {
@@ -609,17 +629,19 @@ async function refreshFeed(
       );
       return false;
     }
-    const message = error instanceof InvalidFeedDocument
-      ? error.message
-      : error instanceof PublicDownloadError &&
-          error.code === "nonpublic_address"
-      ? "The feed must be hosted at a public address."
-      : "The feed could not be reached. Bookmarkable will retry automatically.";
-    const reason = error instanceof InvalidFeedDocument
-      ? "invalid_document"
-      : error instanceof PublicDownloadError
-      ? error.code
-      : "download_failed";
+    const message =
+      error instanceof InvalidFeedDocument
+        ? error.message
+        : error instanceof PublicDownloadError &&
+            error.code === "nonpublic_address"
+          ? "The feed must be hosted at a public address."
+          : "The feed could not be reached. Bookmarkable will retry automatically.";
+    const reason =
+      error instanceof InvalidFeedDocument
+        ? "invalid_document"
+        : error instanceof PublicDownloadError
+          ? error.code
+          : "download_failed";
     const { rowCount } = await libraryQuery(
       `UPDATE feed_subscriptions SET refresh_error = $3, last_checked_at = now(),
          next_refresh_at = now() + interval '15 minutes'
@@ -634,20 +656,21 @@ async function refreshFeed(
     return "failed" as const;
   }
 
-  const entries = parsed?.entries.map((entry) => ({
-    item_key: bookmarkDigest(entry.key).toString("hex"),
-    url_digest: bookmarkDigest(entry.url).toString("hex"),
-    url: entry.url,
-    discussion_url: entry.discussionUrl,
-    discussion_count: entry.discussionCount,
-    byline: entry.byline,
-    topics: entry.topics,
-    title: entry.title,
-    summary: entry.summary,
-    reader_text: entry.readerText,
-    thumbnail_url: entry.thumbnailUrl,
-    published_at: entry.publishedAt,
-  })) ?? [];
+  const entries =
+    parsed?.entries.map((entry) => ({
+      item_key: bookmarkDigest(entry.key).toString("hex"),
+      url_digest: bookmarkDigest(entry.url).toString("hex"),
+      url: entry.url,
+      discussion_url: entry.discussionUrl,
+      discussion_count: entry.discussionCount,
+      byline: entry.byline,
+      topics: entry.topics,
+      title: entry.title,
+      summary: entry.summary,
+      reader_text: entry.readerText,
+      thumbnail_url: entry.thumbnailUrl,
+      published_at: entry.publishedAt,
+    })) ?? [];
   // Keep the subscription lock through retention. A superseded download
   // must neither prune a newer refresh nor report it as its own success.
   return withLibraryWrite(async (client) => {
@@ -732,8 +755,8 @@ export async function refreshDueFeeds(
   let remaining = scope.feed
     ? 1
     : manual
-    ? feedSubscriptionLimit
-    : refreshBatch;
+      ? feedSubscriptionLimit
+      : refreshBatch;
   try {
     const run = async () => {
       while (!signal.aborted && remaining-- > 0) {
@@ -759,10 +782,14 @@ export async function refreshDueFeeds(
     const error = results.find((result) => result.status === "rejected");
     if (error) throw error.reason;
     const { checked, failed } = counts;
-    const subscribed = checked > 0 || (!signal.aborted &&
-      (await libraryQuery<{ subscribed: boolean }>(
-        "SELECT EXISTS (SELECT FROM feed_subscriptions) AS subscribed",
-      )).rows[0].subscribed);
+    const subscribed =
+      checked > 0 ||
+      (!signal.aborted &&
+        (
+          await libraryQuery<{ subscribed: boolean }>(
+            "SELECT EXISTS (SELECT FROM feed_subscriptions) AS subscribed",
+          )
+        ).rows[0].subscribed);
     return { checked, failed, more: checked === refreshBatch, subscribed };
   } catch (error) {
     counts.errors++;
@@ -792,38 +819,42 @@ export async function refreshOverdueFeeds(
   const counts = feedRefreshCounts();
   const started = performance.now();
   try {
-    const { rows } = await database().query<
-      { id: string; owner_id: string; url: string }
-    >(
+    const { rows } = await database().query<{
+      id: string;
+      owner_id: string;
+      url: string;
+    }>(
       `SELECT f.id, f.owner_id, f.url FROM feed_subscriptions f
        JOIN app_users u ON u.id = f.owner_id AND u.disabled_at IS NULL
        WHERE next_refresh_at <= now() AND ${overdueFeed}
        ORDER BY next_refresh_at, f.id LIMIT 256`,
     );
     const due = rows.sort((a, b) => a.url.localeCompare(b.url)).values();
-    await Promise.all(Array.from({ length: 3 }, async () => {
-      for (const { id, owner_id } of due) {
-        if (signal.aborted) return;
-        try {
-          await withLibrary(owner_id, async () => {
-            const feed = await claimDueFeed({ feed: id }, true);
-            if (!feed) return;
-            const result = await refreshFeed(
-              feed,
-              signal,
-              download,
-              false,
-              counts,
-            );
-            if (result) counts.checked++;
-            if (result === "failed") counts.failed++;
-          });
-        } catch (error) {
-          counts.errors++;
-          logServerError("feeds.sweep_refresh_error", error);
+    await Promise.all(
+      Array.from({ length: 3 }, async () => {
+        for (const { id, owner_id } of due) {
+          if (signal.aborted) return;
+          try {
+            await withLibrary(owner_id, async () => {
+              const feed = await claimDueFeed({ feed: id }, true);
+              if (!feed) return;
+              const result = await refreshFeed(
+                feed,
+                signal,
+                download,
+                false,
+                counts,
+              );
+              if (result) counts.checked++;
+              if (result === "failed") counts.failed++;
+            });
+          } catch (error) {
+            counts.errors++;
+            logServerError("feeds.sweep_refresh_error", error);
+          }
         }
-      }
-    }));
+      }),
+    );
   } catch (error) {
     counts.errors++;
     throw error;
@@ -902,9 +933,10 @@ async function ensureFeedReadingSession(
        INSERT INTO feed_reading_sessions (scope, items)
        SELECT $1, ARRAY(
          SELECT j.id FROM feed_items j JOIN feed_subscriptions s ON j.feed_id = s.id
-         WHERE j.discovered_at <= $8 AND ${
-        feedItemHidden("j", "s")
-      } = $10::boolean
+         WHERE j.discovered_at <= $8 AND ${feedItemHidden(
+           "j",
+           "s",
+         )} = $10::boolean
            AND ($2::uuid IS NULL OR j.feed_id = $2)
            AND ($6::text = 'all' OR j.id = $9::uuid OR (j.read_at IS NULL OR j.read_at >= $8) = ($6 = 'unread'))
            AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
@@ -921,7 +953,14 @@ async function ensureFeedReadingSession(
 export const feedReadingBatchSize = 12;
 
 export async function feedReadingBatch(
-  { feed, day, folder, topic, listedAt, status }: {
+  {
+    feed,
+    day,
+    folder,
+    topic,
+    listedAt,
+    status,
+  }: {
     feed: string | null;
     day?: FeedDateRange;
     folder: string | null;
@@ -1017,8 +1056,8 @@ export async function feedReadingItem(
        WHERE j.id = (SELECT items[position + ${step}])
          AND ${feedItemHidden("j", "s")} = $4::boolean),
       (SELECT j.id FROM unnest(${
-      step < 0 ? "items[1:position - 2]" : "items[position + 2:list_total]"
-    }) WITH ORDINALITY AS neighbor(id, ordinal)
+        step < 0 ? "items[1:position - 2]" : "items[position + 2:list_total]"
+      }) WITH ORDINALITY AS neighbor(id, ordinal)
        JOIN feed_items j ON j.id = neighbor.id JOIN feed_subscriptions s ON s.id = j.feed_id
        WHERE ${feedItemHidden("j", "s")} = $4::boolean
        ORDER BY neighbor.ordinal ${step < 0 ? "DESC" : "ASC"} LIMIT 1)
@@ -1029,18 +1068,18 @@ export async function feedReadingItem(
     WHERE s.owner_id = f.owner_id AND ($2::uuid IS NULL OR j.feed_id = i.feed_id)
       AND ${feedItemHidden("j", "s")} = $8::boolean
       AND ${
-      step < 0
-        ? "($6::text <> 'read' OR j.read_at IS NOT NULL)"
-        : "($6::text = 'all' OR (j.read_at IS NULL) = ($6 = 'unread'))"
-    }
+        step < 0
+          ? "($6::text <> 'read' OR j.read_at IS NOT NULL)"
+          : "($6::text = 'all' OR (j.read_at IS NULL) = ($6 = 'unread'))"
+      }
       AND ($5::text IS NULL OR coalesce(s.folder_id::text, 'unfiled') = $5)
       AND ($7::text IS NULL OR $7 = ANY(j.topics))
       AND ($3::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) >= $3)
       AND ($4::timestamptz IS NULL OR coalesce(j.published_at, j.discovered_at) < $4)
       AND (coalesce(j.published_at, j.discovered_at), j.id)
         ${
-      step < 0 ? ">" : "<"
-    } (coalesce(i.published_at, i.discovered_at), i.id)
+          step < 0 ? ">" : "<"
+        } (coalesce(i.published_at, i.discovered_at), i.id)
     ORDER BY ${
       step < 0
         ? "coalesce(j.published_at, j.discovered_at), j.id"
@@ -1048,15 +1087,16 @@ export async function feedReadingItem(
     } LIMIT 1
   )`;
   const loadItem = async (fromSnapshot: boolean) =>
-    (await libraryQuery<ReadingItem>(
-      `WITH ${activeFeedHideRules}${
-        fromSnapshot
-          ? `, snapshot AS MATERIALIZED (
+    (
+      await libraryQuery<ReadingItem>(
+        `WITH ${activeFeedHideRules}${
+          fromSnapshot
+            ? `, snapshot AS MATERIALIZED (
                SELECT items, array_position(items, $1::uuid) AS position, cardinality(items) AS list_total
                ${readingSessionsForOwner} AND scope = $3
              )`
-          : ""
-      }
+            : ""
+        }
       SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count,
         i.byline, i.summary, i.reader_text, i.read_at,
         coalesce(i.published_at, i.discovered_at) AS displayed_at,
@@ -1064,24 +1104,25 @@ export async function feedReadingItem(
         b.id AS bookmark_id, b.read_at AS bookmark_read_at,
         b.trashed_at AS bookmark_trashed_at,
         ${
-        fromSnapshot
-          ? `snapshot.position AS list_position, snapshot.list_total,
-             CASE WHEN snapshot.position > 1 THEN ${
-            snapshotNeighbor(-1)
-          } END AS previous_id,
-             CASE WHEN snapshot.position < snapshot.list_total THEN ${
-            snapshotNeighbor(1)
-          } END AS next_id`
-          : `NULL AS list_position, NULL AS list_total,
+          fromSnapshot
+            ? `snapshot.position AS list_position, snapshot.list_total,
+             CASE WHEN snapshot.position > 1 THEN ${snapshotNeighbor(
+               -1,
+             )} END AS previous_id,
+             CASE WHEN snapshot.position < snapshot.list_total THEN ${snapshotNeighbor(
+               1,
+             )} END AS next_id`
+            : `NULL AS list_position, NULL AS list_total,
              ${liveNeighbor(-1)} AS previous_id, ${liveNeighbor(1)} AS next_id`
-      }
+        }
       FROM feed_items i JOIN feed_subscriptions f ON f.id = i.feed_id
       ${fromSnapshot ? "LEFT JOIN snapshot ON true" : ""}
       LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
         AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
       WHERE i.id = $1 AND ($2::uuid IS NULL OR i.feed_id = $2)`,
-      fromSnapshot ? [id, feed, scope, hidden] : [id, ...filters, hidden],
-    )).rows[0];
+        fromSnapshot ? [id, feed, scope, hidden] : [id, ...filters, hidden],
+      )
+    ).rows[0];
 
   if (!scope || !listedAt) return loadItem(false);
   let item = await loadItem(true);

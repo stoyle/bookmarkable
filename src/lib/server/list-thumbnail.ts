@@ -16,7 +16,7 @@ export function listThumbnailLoader(download = cachedPublicRaster) {
   let active = 0;
 
   function startNext() {
-    while (active < 4 && queue.length) queue.shift()!();
+    while (active < 4 && queue.length) queue.shift()?.();
   }
 
   return (url: string, policy: PublisherDomainPolicy, signal: AbortSignal) => {
@@ -35,7 +35,8 @@ export function listThumbnailLoader(download = cachedPublicRaster) {
         function start() {
           signal.removeEventListener("abort", cancel);
           active++;
-          void download(url, 1024 * 1024, signal, policy).then(resolve, reject)
+          void download(url, 1024 * 1024, signal, policy)
+            .then(resolve, reject)
             .finally(() => {
               active--;
               startNext();

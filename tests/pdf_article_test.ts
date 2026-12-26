@@ -7,9 +7,9 @@ function pdf(...pages: string[]) {
   const encoder = new TextEncoder();
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    `<< /Type /Pages /Count ${pages.length} /Kids [${
-      pages.map((_, index) => `${5 + index * 2} 0 R`).join(" ")
-    }] >>`,
+    `<< /Type /Pages /Count ${pages.length} /Kids [${pages
+      .map((_, index) => `${5 + index * 2} 0 R`)
+      .join(" ")}] >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     "<< /Title (Reader PDF) /Author (Example Author) >>",
     ...pages.flatMap((text, index) => {
@@ -33,9 +33,9 @@ function pdf(...pages: string[]) {
     file += `${index + 1} 0 obj\n${object}\nendobj\n`;
   }
   const xref = encoder.encode(file).length;
-  file += `xref\n0 ${offsets.length}\n${
-    offsets.join("")
-  }trailer\n<< /Size ${offsets.length} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  file += `xref\n0 ${offsets.length}\n${offsets.join(
+    "",
+  )}trailer\n<< /Size ${offsets.length} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return { source: encoder.encode(file), url: "https://example.org/guide.pdf" };
 }
 

@@ -9,8 +9,8 @@ import { feedDateRange } from "./feed-day.ts";
 
 export function feedReadingView(url: URL, now = Date.now()) {
   const timestamp = Number(url.searchParams.get("listAt"));
-  const resumed = Number.isSafeInteger(timestamp) && timestamp > 0 &&
-    timestamp <= now;
+  const resumed =
+    Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= now;
   const listedAt = new Date(resumed ? timestamp : now);
   const { status, date } = readFeedFilters(url.searchParams);
   const feed = bookmarkId.safeParse(url.searchParams.get("feed")).data ?? null;

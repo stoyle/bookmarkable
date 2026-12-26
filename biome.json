@@ -1,0 +1,120 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!!**/.svelte-kit",
+      "!!**/build",
+      "!!**/node_modules",
+      "!!**/pnpm-lock.yaml"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "noDescendingSpecificity": "off",
+        "useTemplate": "off"
+      }
+    }
+  },
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": {
+      "enabled": true,
+      "bracketSameLine": true,
+      "lineWidth": 100
+    }
+  },
+  "markdown": {
+    "formatter": {
+      "enabled": true,
+      "proseWrap": "preserve",
+      "formatEmbeds": false
+    }
+  },
+  "assist": {
+    "enabled": false
+  },
+  "overrides": [
+    {
+      "includes": ["tests/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noNonNullAssertion": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/lib/ShortcutHelp.svelte",
+        "src/lib/server/css-tree.d.ts"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConfusingVoidType": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/lib/ChoicePicker.svelte",
+        "src/lib/ReaderAssetsPicker.svelte",
+        "src/routes/read/*/+page.svelte"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noStaticElementInteractions": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/routes/(library)/connecting-ai/+page.svelte"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noHeaderScope": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/lib/TagInput.svelte",
+        "src/routes/(library)/onboarding/+page.svelte",
+        "src/routes/(library)/*section=library*/+page.svelte"
+      ],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useSemanticElements": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/lib/CommandPalette.svelte", "src/lib/TagInput.svelte"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noNoninteractiveElementToInteractiveRole": "off"
+          }
+        }
+      }
+    }
+  ]
+}

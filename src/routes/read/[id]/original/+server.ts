@@ -36,9 +36,12 @@ function readBundle(
   source: string,
   policy: PublisherDomainPolicy,
 ) {
-  const key = createHash("sha256").update(policy.key).update("\0").update(
-    source,
-  ).update("\0").update(html)
+  const key = createHash("sha256")
+    .update(policy.key)
+    .update("\0")
+    .update(source)
+    .update("\0")
+    .update(html)
     .digest("hex");
   const cached = bundles.get(key);
   if (cached && cached.expires > Date.now()) return cached.snapshot;
@@ -72,19 +75,26 @@ function readBundle(
         });
       }
       return snapshot;
-    }).finally(() => pending.delete(key));
+    })
+    .finally(() => pending.delete(key));
   pending.set(key, work);
   return work;
 }
 
-export const GET: RequestHandler = async (
-  { params, url, cookies, request, locals },
-) => {
+export const GET: RequestHandler = async ({
+  params,
+  url,
+  cookies,
+  request,
+  locals,
+}) => {
   const id = bookmarkId.safeParse(params.id);
-  const mode =
-    temporaryOriginalToken(cookies, url.searchParams.get(originalDirectParam))
-      ? "direct"
-      : preferredReaderAssets(cookies);
+  const mode = temporaryOriginalToken(
+    cookies,
+    url.searchParams.get(originalDirectParam),
+  )
+    ? "direct"
+    : preferredReaderAssets(cookies);
   if (!id.success || mode === "private") {
     error(404, "Original layout unavailable");
   }
@@ -92,9 +102,10 @@ export const GET: RequestHandler = async (
   const version = versionNumber(requested);
   if (requested !== null && version === null) error(404, "Version not found");
   const saved = await findOriginalSnapshot(id.data, version);
-  const bookmark = !saved && requested === null && locals.account
-    ? await findBookmark(id.data)
-    : null;
+  const bookmark =
+    !saved && requested === null && locals.account
+      ? await findBookmark(id.data)
+      : null;
   const live =
     bookmark && !bookmark.trashed_at && bookmark.latest_version === null
       ? bookmark
@@ -110,21 +121,23 @@ export const GET: RequestHandler = async (
   const policy = publisherDomainPolicy(filtering);
   const release = live && locals.account ? liveSlots(locals.account.id) : null;
   try {
-    const liveDocument = release && live && locals.account
-      ? await feedDocumentCache.get(
-        locals.account.id,
-        live.url,
-        "original",
-        request.signal,
-      )
-      : null;
+    const liveDocument =
+      release && live && locals.account
+        ? await feedDocumentCache.get(
+            locals.account.id,
+            live.url,
+            "original",
+            request.signal,
+          )
+        : null;
     const original = saved ?? liveDocument;
     if (!original) throw new Error("The live reader is busy");
     archiveRestriction = liveDocument?.archiveRestriction;
     if (mode === "direct") {
-      const filtered = filtering || live
-        ? filterDirectSnapshot(original.html, original.url, policy)
-        : undefined;
+      const filtered =
+        filtering || live
+          ? filterDirectSnapshot(original.html, original.url, policy)
+          : undefined;
       directSources = filtered?.sources;
       snapshot = {
         html: filtered?.html ?? styleOriginalSnapshot(original.html),
@@ -135,12 +148,12 @@ export const GET: RequestHandler = async (
     } else {
       snapshot = live
         ? await proxyOriginalSnapshot(
-          original.html,
-          original.url,
-          AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
-          undefined,
-          policy,
-        )
+            original.html,
+            original.url,
+            AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+            undefined,
+            policy,
+          )
         : await readBundle(original.html, original.url, policy);
     }
   } catch (failure) {
@@ -173,7 +186,9 @@ export const GET: RequestHandler = async (
       snapshot.missingAssets,
       true,
     );
-    const etag = createHash("sha256").update(snapshot.html).update(bridge)
+    const etag = createHash("sha256")
+      .update(snapshot.html)
+      .update(bridge)
       .digest("hex");
     const result = revalidatePrivate(request, `W/"${etag}"`);
     headers = result.headers;

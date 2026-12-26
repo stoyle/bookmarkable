@@ -33,10 +33,12 @@ test("Reader reuses a document only for the same account, input, mode and filter
     block: () => "tracker_domain",
   });
   assert.doesNotMatch(blocked.html, /src=/);
-  assert.deepEqual(blocked.blocked, [{
-    hostname: "asset.example",
-    reason: "tracker_domain",
-  }]);
+  assert.deepEqual(blocked.blocked, [
+    {
+      hostname: "asset.example",
+      reason: "tracker_domain",
+    },
+  ]);
   const privateView = renderSavedReader(
     html,
     { ...request, mode: "private" },
@@ -60,8 +62,10 @@ test("Direct Reader still omits security-blocked resources with tracker filterin
     { key: "security", fetchAllowed: true, block: () => "threat_domain" },
   );
   assert.doesNotMatch(result.html, /src=/);
-  assert.deepEqual(result.blocked, [{
-    hostname: "asset.example",
-    reason: "threat_domain",
-  }]);
+  assert.deepEqual(result.blocked, [
+    {
+      hostname: "asset.example",
+      reason: "threat_domain",
+    },
+  ]);
 });

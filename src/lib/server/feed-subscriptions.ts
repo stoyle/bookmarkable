@@ -15,8 +15,10 @@ export function subscriptionUrl(value: unknown) {
   while (end > start && padding.test(value[end - 1])) end--;
   const text = value.slice(start, end);
   if (/[\t\r\n]/u.test(text)) return null;
-  const link = /^\[[^\]\r\n]+\]\((https?:\/\/\S+)\)$/i.exec(text)?.[1] ??
-    /^<(https?:\/\/[^<>\s]+)>$/i.exec(text)?.[1] ?? text;
+  const link =
+    /^\[[^\]\r\n]+\]\((https?:\/\/\S+)\)$/i.exec(text)?.[1] ??
+    /^<(https?:\/\/[^<>\s]+)>$/i.exec(text)?.[1] ??
+    text;
   const input = saveInput.safeParse({ url: link });
   if (!input.success) return null;
   const url = new URL(input.data.url);

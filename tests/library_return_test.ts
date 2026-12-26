@@ -17,14 +17,12 @@ test("reader list return validates data read from browser storage", () => {
       keyboard: false,
     },
   );
-  for (
-    const value of [
-      { ...saved, path: "/library" },
-      { ...saved, opened: 42 },
-      { ...saved, order: ["a", null] },
-      { ...saved, keyboard: "yes" },
-    ]
-  ) {
+  for (const value of [
+    { ...saved, path: "/library" },
+    { ...saved, opened: 42 },
+    { ...saved, order: ["a", null] },
+    { ...saved, keyboard: "yes" },
+  ]) {
     assert.equal(
       readListReturn({ getItem: () => JSON.stringify(value) }, path),
       null,
@@ -50,7 +48,10 @@ test("returns to the row's previous position after the list changes", () => {
   };
   assert.equal(restoreListRow(saved, [link], viewport), link);
   assert.equal(restoreListRow(saved, [], viewport), undefined);
-  assert.deepEqual(calls, [["by", 45], ["to", 240]]);
+  assert.deepEqual(calls, [
+    ["by", 45],
+    ["to", 240],
+  ]);
 });
 
 test("returning to the library focuses the original bookmark if present", () => {

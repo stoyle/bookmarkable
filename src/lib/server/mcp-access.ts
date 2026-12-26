@@ -72,27 +72,31 @@ export function scopeChallenge(
   const requested = scope
     ? [scope]
     : params.name === "connection_access"
-    ? z.strictObject({ request: accessRequest }).safeParse(params.arguments)
-      .data?.request
-    : undefined;
+      ? z.strictObject({ request: accessRequest }).safeParse(params.arguments)
+          .data?.request
+      : undefined;
   if (!requested || requested.every((s) => granted.includes(s))) return;
-  const required = scopes.filter((s) =>
-    requested.includes(s) || requested.some((v) => requiredRead(v) === s)
+  const required = scopes.filter(
+    (s) =>
+      requested.includes(s) || requested.some((v) => requiredRead(v) === s),
   );
   const metadata = origin + "/.well-known/oauth-protected-resource/mcp";
-  return Response.json({
-    error: "insufficient_scope",
-    scope: required.join(" "),
-    manage: origin + "/connecting-ai#assistants",
-    error_description:
-      "Stop and ask the user to reconnect with the required permissions. Do not switch to browser or computer automation.",
-  }, {
-    status: 403,
-    headers: {
-      "WWW-Authenticate": `Bearer error="insufficient_scope", scope="${
-        required.join(" ")
-      }", resource_metadata="${metadata}"`,
-      "Cache-Control": "no-store",
+  return Response.json(
+    {
+      error: "insufficient_scope",
+      scope: required.join(" "),
+      manage: origin + "/connecting-ai#assistants",
+      error_description:
+        "Stop and ask the user to reconnect with the required permissions. Do not switch to browser or computer automation.",
     },
-  });
+    {
+      status: 403,
+      headers: {
+        "WWW-Authenticate": `Bearer error="insufficient_scope", scope="${required.join(
+          " ",
+        )}", resource_metadata="${metadata}"`,
+        "Cache-Control": "no-store",
+      },
+    },
+  );
 }

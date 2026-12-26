@@ -1,8 +1,6 @@
 [tools]
 node = "26.15.1"
 pnpm = "12.31.0"
-# Formatting and linting only.
-deno = "2.9.8"
 dbmate = "2.39.0"
 
 [tasks.install]
@@ -35,7 +33,12 @@ run = ["./scripts/db reset", 'DATABASE_URL="$(./scripts/db url)" pnpm run migrat
 [tasks.check]
 description = "Check formatting, lint, and types"
 depends = ["install"]
-run = ["deno fmt --check", "deno lint", "pnpm run check"]
+run = ["pnpm exec biome ci .", "pnpm run check"]
+
+[tasks.fmt]
+description = "Format project sources with Biome"
+depends = ["install"]
+run = "pnpm exec biome format --write ."
 
 [tasks.build]
 description = "Build the production server"

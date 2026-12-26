@@ -23,15 +23,18 @@ $effect(() => {
 </svelte:head>
 
 <main class="library popular-feeds">
-  <PageHeader title="Popular feeds" back={{href: "/feeds", label: "Back to Feeds"}} />
+  <PageHeader title="Popular feeds" back={{ href: "/feeds", label: "Back to Feeds" }} />
   <p class="catalog-description">Curated suggestions by topic.</p>
 
   <nav class="utility-nav feed-topics" aria-label="Feed topics">
     {#each popularFeedTopics as topic (topic.id)}
       {const selected = $derived(topic.id === data.topic.id)}
-      <a class={["button", { primary: selected, quiet: !selected }]}
+      <a
+        class={["button", { primary: selected, quiet: !selected }]}
         href={topic.id === "news" ? "/feeds/popular" : `?topic=${topic.id}`}
-        aria-current={selected ? "page" : undefined}>{topic.label}</a>
+        aria-current={selected ? "page" : undefined}
+        >{topic.label}</a
+      >
     {/each}
   </nav>
   {#if data.limitReached}
@@ -47,12 +50,17 @@ $effect(() => {
           <p>{feed.description}</p>
         </div>
         {#if data.followed.has(feed.url)}
-          <span class="following">
-            <Icon name="check" size={16} /> Following
-          </span>
+          <span class="following"> <Icon name="check" size={16} /> Following </span>
         {:else}
-          <form method="POST" action={`?/follow&topic=${data.topic.id}`} {@attach fromAction(enhance, () => follow.submit)}>
-            <button class="button quiet" name="url" value={feed.url}
+          <form
+            method="POST"
+            action={`?/follow&topic=${data.topic.id}`}
+            {@attach fromAction(enhance, () => follow.submit)}>
+            <button
+              type="submit"
+              class="button quiet"
+              name="url"
+              value={feed.url}
               disabled={data.limitReached || follow.pending.has(feed.url)}
               aria-label={`Follow ${feed.name}`}>
               {follow.pending.has(feed.url) ? "Checking…" : "Follow"}

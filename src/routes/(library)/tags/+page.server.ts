@@ -3,9 +3,11 @@ import { z } from "zod";
 import { removeTag, tagCounts } from "#lib/server/tags.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-const tagName = z.string().min(1).max(40).refine((value) =>
-  !value.includes("\0")
-);
+const tagName = z
+  .string()
+  .min(1)
+  .max(40)
+  .refine((value) => !value.includes("\0"));
 
 export const load: PageServerLoad = async ({ depends }) => {
   depends("app:tags");
@@ -21,8 +23,8 @@ export const actions: Actions = {
     return {
       message: count
         ? `Removed “${tag.data}” from ${count} ${
-          count === 1 ? "bookmark" : "bookmarks"
-        }.`
+            count === 1 ? "bookmark" : "bookmarks"
+          }.`
         : "That tag is already gone.",
     };
   },

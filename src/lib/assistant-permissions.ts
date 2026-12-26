@@ -21,8 +21,11 @@ export function requiredRead(scope: string) {
 export const scopes = assistantPermissions.map((item) => item.scope);
 
 export function validScopes(values: string[]) {
-  return values.length > 0 && new Set(values).size === values.length &&
-    values.every((scope) =>
-      scopes.includes(scope) && values.includes(requiredRead(scope))
-    );
+  return (
+    values.length > 0 &&
+    new Set(values).size === values.length &&
+    values.every(
+      (scope) => scopes.includes(scope) && values.includes(requiredRead(scope)),
+    )
+  );
 }

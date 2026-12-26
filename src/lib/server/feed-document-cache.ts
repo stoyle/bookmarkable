@@ -42,15 +42,20 @@ async function prepare(
     url: source.url,
     contentType: source.contentType,
   };
-  const article = kind === "original"
-    ? await parseArticle({ kind: "original", page }, signal)
-    : await parseArticle({
-      kind: "live",
-      page,
-      includeImages: kind === "reader",
-    }, signal);
+  const article =
+    kind === "original"
+      ? await parseArticle({ kind: "original", page }, signal)
+      : await parseArticle(
+          {
+            kind: "live",
+            page,
+            includeImages: kind === "reader",
+          },
+          signal,
+        );
   if (!article.html) throw new Error("No original layout was found.");
-  const archiveRestriction = source.archiveRestriction ??
+  const archiveRestriction =
+    source.archiveRestriction ??
     ("archiveRestriction" in article ? article.archiveRestriction : undefined);
   signal?.throwIfAborted();
   if (account) {
@@ -82,15 +87,17 @@ export function createFeedDocumentCache(
 
   function store(key: string, result: Awaited<ReturnType<typeof prepare>>) {
     const { document } = result;
-    const size = 2 * (
-      document.html.length + document.url.length +
-      (document.title?.length ?? 0) + (document.byline?.length ?? 0) +
-      (document.language?.length ?? 0) +
-      (document.readerImages?.reduce(
-        (sum, image) => sum + (image?.length ?? 0) + 8,
-        0,
-      ) ?? 0)
-    );
+    const size =
+      2 *
+      (document.html.length +
+        document.url.length +
+        (document.title?.length ?? 0) +
+        (document.byline?.length ?? 0) +
+        (document.language?.length ?? 0) +
+        (document.readerImages?.reduce(
+          (sum, image) => sum + (image?.length ?? 0) + 8,
+          0,
+        ) ?? 0));
     entries.set(
       key,
       document,

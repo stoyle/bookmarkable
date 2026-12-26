@@ -33,8 +33,8 @@ export function readingProgress(write = writeReadingState) {
   function setRead(items: readonly ReadingState[], read: boolean) {
     const previous = unreadChange;
     for (const item of items) {
-      const current = pending.get(item.id)?.read ?? saved.get(item.id) ??
-        item.read;
+      const current =
+        pending.get(item.id)?.read ?? saved.get(item.id) ?? item.read;
       if (current === read) continue;
       pending.set(item.id, { read, initial: item.read });
       unreadChange += read ? -1 : 1;

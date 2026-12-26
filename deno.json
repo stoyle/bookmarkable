@@ -1,4 +1,0 @@
-{
-  "unstable": ["fmt-component"],
-  "exclude": [".idea", ".svelte-kit", "build", "node_modules", "pnpm-lock.yaml"]
-}

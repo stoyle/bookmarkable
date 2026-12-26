@@ -21,14 +21,18 @@ export function rememberLiveArticleSource(
   sources.remove(key);
   // Live and capture send the same publisher headers, except that feed and
   // Original downloads can advertise a narrower set of formats in Accept.
-  const vary = page.headers.vary?.toLowerCase().split(",").map((name) =>
-    name.trim()
-  );
+  const vary = page.headers.vary
+    ?.toLowerCase()
+    .split(",")
+    .map((name) => name.trim());
   if (
-    archiveRestriction || page.archiveRestriction ||
+    archiveRestriction ||
+    page.archiveRestriction ||
     page.headers["set-cookie"] ||
-    vary?.includes("*") || (!sameAccept && vary?.includes("accept"))
-  ) return;
+    vary?.includes("*") ||
+    (!sameAccept && vary?.includes("accept"))
+  )
+    return;
   const now = Date.now();
   const expires = publisherExpiry(
     publisherCache(page.headers, now),

@@ -17,33 +17,39 @@ const importSlot = requestSlots(1);
 
 export const POST: RequestHandler = async ({ locals, request, url }) => {
   if (request.headers.get("origin") !== url.origin) {
-    return Response.json({ error: "Open Bookmarkable to import bookmarks." }, {
-      status: 403,
-    });
+    return Response.json(
+      { error: "Open Bookmarkable to import bookmarks." },
+      {
+        status: 403,
+      },
+    );
   }
   const operation = url.searchParams.get("operation");
   if (operation !== "preview" && operation !== "import") {
-    return Response.json({ error: "Choose an import operation." }, {
-      status: 400,
-    });
+    return Response.json(
+      { error: "Choose an import operation." },
+      {
+        status: 400,
+      },
+    );
   }
   if (!locals.account) return new Response(null, { status: 401 });
   const release = importSlot(locals.account.id);
   if (!release) {
-    return Response.json({
-      error: "Bookmark import is busy. Try again shortly.",
-    }, {
-      status: 429,
-      headers: { "Retry-After": "2" },
-    });
+    return Response.json(
+      {
+        error: "Bookmark import is busy. Try again shortly.",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": "2" },
+      },
+    );
   }
   try {
     const source = await readImport(
       request,
-      AbortSignal.any([
-        request.signal,
-        AbortSignal.timeout(20_000),
-      ]),
+      AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
     );
     if (source === null) {
       return Response.json({ error: importSizeError }, { status: 413 });
@@ -82,11 +88,14 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      return Response.json({
-        error: "Bookmark import timed out. Try a smaller file.",
-      }, {
-        status: 408,
-      });
+      return Response.json(
+        {
+          error: "Bookmark import timed out. Try a smaller file.",
+        },
+        {
+          status: 408,
+        },
+      );
     }
     if (isBookmarkCapError(error)) {
       return Response.json({ error: bookmarkCapMessage }, { status: 409 });

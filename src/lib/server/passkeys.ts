@@ -84,16 +84,21 @@ export async function beginCeremony(
     excludeCredentials = rows;
   }
 
-  const options = kind === "login"
-    ? await generateAuthenticationOptions({
+  let options:
+    | Awaited<ReturnType<typeof generateAuthenticationOptions>>
+    | Awaited<ReturnType<typeof generateRegistrationOptions>>;
+  if (kind === "login") {
+    options = await generateAuthenticationOptions({
       rpID,
       userVerification: "required",
-    })
-    : await generateRegistrationOptions({
+    });
+  } else {
+    if (userId === undefined || name === undefined) return;
+    options = await generateRegistrationOptions({
       rpID,
       rpName: "Bookmarkable",
-      userID: new TextEncoder().encode(userId!),
-      userName: name!,
+      userID: new TextEncoder().encode(userId),
+      userName: name,
       attestationType: "none",
       excludeCredentials,
       authenticatorSelection: {
@@ -101,6 +106,7 @@ export async function beginCeremony(
         userVerification: "required",
       },
     });
+  }
   const cookie = secretToken();
   await db.query(
     `INSERT INTO app_auth_challenges (token_hash, challenge, kind, invite_hash, user_id, display_name, expires_at)
@@ -156,7 +162,11 @@ export async function finishCeremony(
   let committed = false;
   try {
     await client.query("BEGIN");
-    let result;
+    let result: {
+      token: string | undefined;
+      userId: string;
+      onboardingPending: boolean;
+    };
     if (ceremony.kind === "login") {
       const active = await client.query<{ id: string }>(
         `SELECT u.id FROM app_users AS u JOIN app_passkeys AS p ON p.user_id = u.id
@@ -180,7 +190,8 @@ export async function finishCeremony(
         !key ||
         signed.response?.userHandle !==
           Buffer.from(key.user_id).toString("base64url")
-      ) return;
+      )
+        return;
       const verified = await verifyAuthenticationResponse({
         ...expected,
         response: signed,
@@ -193,10 +204,7 @@ export async function finishCeremony(
       if (!verified?.verified) return;
       await client.query(
         "UPDATE app_passkeys SET sign_count = $1, last_used_at = now() WHERE id = $2",
-        [
-          verified.authenticationInfo.newCounter,
-          key.id,
-        ],
+        [verified.authenticationInfo.newCounter, key.id],
       );
       result = await saveSession(client, key.user_id, userAgent);
     } else {
@@ -227,25 +235,22 @@ export async function finishCeremony(
           if (enrolled.rowCount) return;
           await client.query(
             "UPDATE app_users SET name = $1, onboarding_pending = true WHERE id = $2",
-            [
-              ceremony.display_name,
-              ceremony.user_id,
-            ],
+            [ceremony.display_name, ceremony.user_id],
           );
         } else {
           await client.query(
             "INSERT INTO app_users (id, name) VALUES ($1, $2)",
-            [
-              ceremony.user_id,
-              ceremony.display_name,
-            ],
+            [ceremony.user_id, ceremony.display_name],
           );
         }
       } else {
         if (
-          !account?.recent || !account.sessionId || account.development ||
+          !account?.recent ||
+          !account.sessionId ||
+          account.development ||
           account.id !== ceremony.user_id
-        ) return;
+        )
+          return;
         const active = await client.query(
           "SELECT id FROM app_users WHERE id = $1 AND disabled_at IS NULL FOR UPDATE",
           [account.id],
@@ -271,13 +276,14 @@ export async function finishCeremony(
           sessionBrowserLabel(userAgent) ?? null,
         ],
       );
-      result = ceremony.kind === "invite"
-        ? await saveSession(client, ceremony.user_id, userAgent)
-        : {
-          token: undefined,
-          onboardingPending: false,
-          userId: ceremony.user_id,
-        };
+      result =
+        ceremony.kind === "invite"
+          ? await saveSession(client, ceremony.user_id, userAgent)
+          : {
+              token: undefined,
+              onboardingPending: false,
+              userId: ceremony.user_id,
+            };
     }
     await client.query("COMMIT");
     committed = true;

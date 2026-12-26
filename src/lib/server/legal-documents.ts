@@ -19,7 +19,9 @@ let purifier: ReturnType<typeof createDOMPurify> | undefined;
 export function renderLegalMarkdown(encoded?: string) {
   const value = encoded?.trim();
   if (
-    !value || value.length > 32_768 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)
+    !value ||
+    value.length > 32_768 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(value)
   ) {
     return null;
   }
@@ -73,7 +75,7 @@ export function renderLegalMarkdown(encoded?: string) {
 }
 
 const renderedDocuments = new Map<
-  typeof legalDocuments[number]["slug"],
+  (typeof legalDocuments)[number]["slug"],
   {
     encoded: string | undefined;
     document: { title: string; html: string | null };

@@ -91,11 +91,13 @@ test("both Original reader frames forward horizontal swipes to the app", () => {
           touches: [{ clientX: x, clientY: 150, identifier: 1 }],
         });
         Object.assign(move, {
-          touches: [{
-            clientX: x + (endX - x) / 2,
-            clientY: 150 + (endY - 150) / 2,
-            identifier: 1,
-          }],
+          touches: [
+            {
+              clientX: x + (endX - x) / 2,
+              clientY: 150 + (endY - 150) / 2,
+              identifier: 1,
+            },
+          ],
         });
         Object.assign(end, {
           touches: [],
@@ -162,14 +164,16 @@ test("Original reports its first position before the frame's assets finish loadi
     });
     assert.notEqual(window.document.readyState, "complete");
     window.eval(window.document.querySelector("script")!.textContent);
-    assert.deepEqual(JSON.parse(JSON.stringify(messages)), [{
-      type: "bookmarkable-position",
-      kind: "initial",
-      offset: 0,
-      extent: 400,
-      missingAssets: true,
-      archiveRestriction: "publisher_archive_header_noarchive",
-    }]);
+    assert.deepEqual(JSON.parse(JSON.stringify(messages)), [
+      {
+        type: "bookmarkable-position",
+        kind: "initial",
+        offset: 0,
+        extent: 400,
+        missingAssets: true,
+        archiveRestriction: "publisher_archive_header_noarchive",
+      },
+    ]);
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "2" }));
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "o" }));
     window.dispatchEvent(
@@ -279,25 +283,23 @@ test("Original feed frame reports readiness and forwards shortcuts to the app or
     const script = window.document.querySelector("script")!;
     assert.equal(script.nonce, "test");
     window.eval(script.textContent);
-    for (
-      const event of [
-        { key: "a" },
-        { key: "Escape", ctrlKey: true },
-        { key: "Escape" },
-        { key: "o" },
-        { key: "s" },
-        { key: "b" },
-        { key: "l" },
-        { key: "s", metaKey: true },
-        { key: "b", repeat: true },
-        { key: "?", shiftKey: true },
-        { key: "3" },
-        { key: "m", repeat: true },
-        { key: "ArrowLeft" },
-        { key: "ArrowRight", shiftKey: true },
-        { key: "t" },
-      ]
-    ) {
+    for (const event of [
+      { key: "a" },
+      { key: "Escape", ctrlKey: true },
+      { key: "Escape" },
+      { key: "o" },
+      { key: "s" },
+      { key: "b" },
+      { key: "l" },
+      { key: "s", metaKey: true },
+      { key: "b", repeat: true },
+      { key: "?", shiftKey: true },
+      { key: "3" },
+      { key: "m", repeat: true },
+      { key: "ArrowLeft" },
+      { key: "ArrowRight", shiftKey: true },
+      { key: "t" },
+    ]) {
       window.dispatchEvent(new window.KeyboardEvent("keydown", event));
     }
     assert.deepEqual(JSON.parse(JSON.stringify(messages)), [
@@ -361,12 +363,14 @@ test("a feed frame reports scroll positions and accepts top requests from its pa
     }
     assert.equal(jumps, 1);
     window.dispatchEvent(new window.Event("scroll"));
-    assert.deepEqual(JSON.parse(JSON.stringify(messages.slice(1))), [{
-      type: "bookmarkable-position",
-      kind: "scroll",
-      extent: 800,
-      offset: 120,
-    }]);
+    assert.deepEqual(JSON.parse(JSON.stringify(messages.slice(1))), [
+      {
+        type: "bookmarkable-position",
+        kind: "scroll",
+        extent: 800,
+        offset: 120,
+      },
+    ]);
   } finally {
     dom.window.close();
   }
@@ -555,12 +559,15 @@ test("Reader image paths resolve only indexed images from the saved version", ()
 
 test("proxied assets honour publisher freshness and revalidate privately in the browser", async () => {
   const now = Date.parse("2026-11-19T10:00:00Z");
-  const cache = publisherCache({
-    "cache-control": "public, max-age=120",
-    age: "95",
-    etag: '"publisher-v1"',
-    "last-modified": "Thu, 19 Nov 2026 09:00:00 GMT",
-  }, now);
+  const cache = publisherCache(
+    {
+      "cache-control": "public, max-age=120",
+      age: "95",
+      etag: '"publisher-v1"',
+      "last-modified": "Thu, 19 Nov 2026 09:00:00 GMT",
+    },
+    now,
+  );
   assert.equal(cache.freshUntil, now + 25_000);
   assert.equal(
     publisherCache({ "cache-control": "no-cache" }, now).freshUntil,
@@ -613,22 +620,18 @@ test("proxied assets honour publisher freshness and revalidate privately in the 
   let downloads = 0;
   const fromCache = cachePublisherAsset<typeof asset>(2);
   for (let i = 0; i < 2; i++) {
-    await fromCache(
-      "allowed",
-      () =>
-        Promise.resolve({
-          ...asset,
-          cache: publisherCache({ "cache-control": "max-age=60" }),
-          source: new Uint8Array([++downloads]),
-        }),
+    await fromCache("allowed", () =>
+      Promise.resolve({
+        ...asset,
+        cache: publisherCache({ "cache-control": "max-age=60" }),
+        source: new Uint8Array([++downloads]),
+      }),
     );
-    await fromCache(
-      "restricted",
-      () =>
-        Promise.resolve({
-          ...restricted,
-          source: new Uint8Array([++downloads]),
-        }),
+    await fromCache("restricted", () =>
+      Promise.resolve({
+        ...restricted,
+        source: new Uint8Array([++downloads]),
+      }),
     );
   }
   assert.equal(downloads, 3);
@@ -728,12 +731,10 @@ test("Proxied Original falls back to smaller responsive photos", async () => {
     },
   );
   const picture = JSDOM.fragment(html).querySelector("picture");
-  for (
-    const [selector, attribute, path] of [
-      ["source", "srcset", "/wide-small.png"],
-      ["img", "src", "/photo-small.png"],
-    ]
-  ) {
+  for (const [selector, attribute, path] of [
+    ["source", "srcset", "/wide-small.png"],
+    ["img", "src", "/photo-small.png"],
+  ]) {
     assert.equal(
       picture?.querySelector(selector)?.getAttribute(attribute),
       `data:image/png;base64,${Buffer.from(path).toString("base64")}`,
@@ -862,9 +863,9 @@ test("Proxied Original leaves room for a stylesheet after photos finish", async 
       stylesheet: async (url) => {
         await new Promise((resolve) => setTimeout(resolve, 0));
         return {
-          css: `/*${
-            "a".repeat(160 * 1024)
-          }*/article{max-width:720px;margin:auto}`,
+          css: `/*${"a".repeat(
+            160 * 1024,
+          )}*/article{max-width:720px;margin:auto}`,
           url,
           cache,
         };
@@ -913,35 +914,34 @@ test("Proxied Original embeds stylesheet imports, images, and fonts and drops un
         return Promise.resolve(
           url.endsWith("layout.css")
             ? {
-              css: `@import "nested.css" print;
+                css: `@import "nested.css" print;
             @font-face{font-family:sample;src:url(type.woff2)}
             main{background-image:image-set("first.png" 1x,url(second.png) 2x)}`,
-              url: "https://cdn.example.org/css/layout.css",
-            }
+                url: "https://cdn.example.org/css/layout.css",
+              }
             : {
-              css: ".nested{background:url('../nested.png')}",
-              url,
-            },
+                css: ".nested{background:url('../nested.png')}",
+                url,
+              },
         );
       },
     },
   );
   assert.equal(missingAssets, true);
   assert.doesNotMatch(html, /Some publisher assets/);
-  for (
-    const url of [
-      "https://example.org/layout.css",
-      "https://cdn.example.org/css/nested.css",
-      "https://cdn.example.org/nested.png",
-      "https://cdn.example.org/css/type.woff2",
-      "https://cdn.example.org/css/first.png",
-      "https://cdn.example.org/css/second.png",
-      "https://example.org/articles/inline.png",
-      "https://example.org/articles/photo.png",
-      "https://example.org/articles/missing.png",
-      "https://example.org/articles/inset.png",
-    ]
-  ) assert.ok(requests.includes(url), url);
+  for (const url of [
+    "https://example.org/layout.css",
+    "https://cdn.example.org/css/nested.css",
+    "https://cdn.example.org/nested.png",
+    "https://cdn.example.org/css/type.woff2",
+    "https://cdn.example.org/css/first.png",
+    "https://cdn.example.org/css/second.png",
+    "https://example.org/articles/inline.png",
+    "https://example.org/articles/photo.png",
+    "https://example.org/articles/missing.png",
+    "https://example.org/articles/inset.png",
+  ])
+    assert.ok(requests.includes(url), url);
   assert.equal(requests.length, 10);
   assert.doesNotMatch(
     html,

@@ -1,10 +1,12 @@
 import { database } from "./db.ts";
 
 export async function deleteMemberAccount(id: string) {
-  return await deleteAccounts(
-    "id = $1 AND role = 'member' AND disabled_at IS NULL FOR UPDATE",
-    [id],
-  ) === 1;
+  return (
+    (await deleteAccounts(
+      "id = $1 AND role = 'member' AND disabled_at IS NULL FOR UPDATE",
+      [id],
+    )) === 1
+  );
 }
 
 export function deleteDueMemberAccounts() {

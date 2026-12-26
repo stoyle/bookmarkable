@@ -13,7 +13,8 @@ export function animateReaderNeighbors(
     if (
       !document.startViewTransition ||
       !matchMedia(mobileNavigationMotion).matches
-    ) return;
+    )
+      return;
     const links = neighbors();
     if (!links) return;
     const direction = readerDirection(

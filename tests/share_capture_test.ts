@@ -18,18 +18,20 @@ test("iPhone capture saves automatically and closes after success", async () => 
   const code = js.code.replace(
     /^(import .*?)(["'])([^"']+)\2;/gm,
     (_, prefix: string, _quote: string, specifier: string) => {
-      const resolved = specifier === "$app/navigation"
-        ? "data:text/javascript,export const goto = (path) => history.replaceState(null, '', path)"
-        : specifier === "svelte"
-        ? svelteClientUrl.href
-        : import.meta.resolve(specifier);
+      const resolved =
+        specifier === "$app/navigation"
+          ? "data:text/javascript,export const goto = (path) => history.replaceState(null, '', path)"
+          : specifier === "svelte"
+            ? svelteClientUrl.href
+            : import.meta.resolve(specifier);
       return `${prefix}${JSON.stringify(resolved)};`;
     },
   );
 
   const url = "https://example.org/story";
   const { window } = new JSDOM("<main></main>", {
-    url: shareCapturePrefix("https://bookmarks.example.org") +
+    url:
+      shareCapturePrefix("https://bookmarks.example.org") +
       encodeURIComponent(url),
   });
   const requests: unknown[] = [];
@@ -82,10 +84,13 @@ test("iPhone capture saves automatically and closes after success", async () => 
       assert.equal(retry.textContent, "Try again");
       retry.click();
       await settle();
-      assert.deepEqual(requests, [{ url, via: "iphone" }, {
-        url,
-        via: "iphone",
-      }]);
+      assert.deepEqual(requests, [
+        { url, via: "iphone" },
+        {
+          url,
+          via: "iphone",
+        },
+      ]);
       assert.equal(closes, 1);
     } finally {
       await unmount(instance);

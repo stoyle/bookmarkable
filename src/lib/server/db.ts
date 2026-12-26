@@ -19,25 +19,27 @@ function connectPool(
     connectionTimeoutMillis: 5000,
     ...options,
   });
-  pool.on(
-    "error",
-    (error) => logServerError("database.idle_connection_error", error),
+  pool.on("error", (error) =>
+    logServerError("database.idle_connection_error", error),
   );
   return pool;
 }
 
 export function database() {
-  return pool ??= connectPool(5);
+  pool ??= connectPool(5);
+  return pool;
 }
 
 // Exports hold a cursor across response chunks, including client backpressure.
 export function exportDatabase() {
-  return exportsPool ??= connectPool(2, { allowExitOnIdle: true });
+  exportsPool ??= connectPool(2, { allowExitOnIdle: true });
+  return exportsPool;
 }
 
 export function sessionDatabase() {
-  return sessionsPool ??= connectPool(2, {
+  sessionsPool ??= connectPool(2, {
     allowExitOnIdle: true,
     statement_timeout: 2000,
   });
+  return sessionsPool;
 }

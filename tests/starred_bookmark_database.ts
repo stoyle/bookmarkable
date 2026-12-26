@@ -23,7 +23,9 @@ function starRequest(id: string, value: string) {
 }
 
 const db = database();
-const { rows: [owner, other] } = await db.query<{ id: string }>(
+const {
+  rows: [owner, other],
+} = await db.query<{ id: string }>(
   "INSERT INTO app_users (name) VALUES ('Stars owner'), ('Other library') RETURNING id",
 );
 try {
@@ -60,9 +62,8 @@ try {
     const invalid = await starBookmark(starRequest(second.id, "toggle"));
     assert.ok("status" in invalid);
     assert.equal(invalid.status, 400);
-    const forbidden = await withLibrary(
-      other.id,
-      () => starBookmark(starRequest(first.id, "false")),
+    const forbidden = await withLibrary(other.id, () =>
+      starBookmark(starRequest(first.id, "false")),
     );
     assert.ok("status" in forbidden);
     assert.equal(forbidden.status, 404);
@@ -86,7 +87,10 @@ try {
       JSON.parse(exported).bookmarks.map(
         ({ id, starred }: { id: string; starred: boolean }) => [id, starred],
       ),
-      [[first.id, true], [second.id, false]],
+      [
+        [first.id, true],
+        [second.id, false],
+      ],
     );
   });
   console.log("Starred bookmark database checks passed.");

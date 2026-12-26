@@ -65,20 +65,30 @@ const comparisons = [
 
 <svelte:head>
   <title>How this compares · Bookmarkable</title>
-  <meta name="description"
-    content="Compare Bookmarkable with other read-later, bookmark, and web preservation tools." />
+  <meta
+    name="description"
+    content="Compare Bookmarkable with other read-later, bookmark, and web preservation tools.">
 </svelte:head>
 
 <h1>How this compares</h1>
-<p
-  class="information-intro">Bookmarkable brings a reading queue and a searchable bookmark library together. It lets you switch between the publisher layout and a clean reader, revisit earlier captures, and see what changed when an article was updated.</p>
+<p class="information-intro">
+  Bookmarkable brings a reading queue and a searchable bookmark library together. It lets you switch
+  between the publisher layout and a clean reader, revisit earlier captures, and see what changed
+  when an article was updated.
+</p>
 
 <section class="comparison-list" aria-label="Other reading and bookmark tools">
   {#each comparisons as product (product.name)}
     <section class="utility-row comparison-row">
       <h2>{product.name}</h2>
       <p>{product.description}</p>
-      <a href={product.source} target="_blank" rel="noreferrer" aria-label={`Read about ${product.name}`}>Product details <span aria-hidden="true">↗</span></a>
+      <a
+        href={product.source}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Read about ${product.name}`}
+        >Product details <span aria-hidden="true">↗</span></a
+      >
     </section>
   {/each}
 </section>

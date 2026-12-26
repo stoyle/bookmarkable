@@ -33,7 +33,7 @@ export async function libraryHealth() {
          b.last_checked_at AS checked_at, recent.error_code, recent.blocked_host
        FROM bookmarks AS b LEFT JOIN LATERAL (${latestFailure}) AS recent ON true
        WHERE b.trashed_at IS NULL ORDER BY b.saved_at DESC, b.id`);
-  type Entry = typeof rows[number];
+  type Entry = (typeof rows)[number];
   const issues: Record<ReturnType<typeof captureIssue>, Entry[]> = {
     gone: [],
     blocked: [],
@@ -48,9 +48,8 @@ export async function libraryHealth() {
     if (existing) existing.push(item);
     else groups.set(key, [item]);
   }
-  const duplicates = Array.from(groups.entries()).filter(([, entries]) =>
-    entries.length > 1
-  )
+  const duplicates = Array.from(groups.entries())
+    .filter(([, entries]) => entries.length > 1)
     .map(([url, entries]) => ({ url, entries }));
   return { ...issues, duplicates };
 }

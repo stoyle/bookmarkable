@@ -27,14 +27,12 @@ test("feed expressions give AND higher precedence and honor grouping", () => {
       folderIds: null,
     },
   );
-  for (
-    const terms of [
-      "sponsored AND",
-      "(shopping",
-      '"Black Friday',
-      "sponsored OR OR shopping",
-    ]
-  ) {
+  for (const terms of [
+    "sponsored AND",
+    "(shopping",
+    '"Black Friday',
+    "sponsored OR OR shopping",
+  ]) {
     assert.ok("error" in parse(terms), terms);
   }
 });

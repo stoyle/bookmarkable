@@ -31,14 +31,18 @@ if (devUser !== "off") {
   process.exit(1);
 }
 
-const migration = spawnSync("dbmate", [
-  "--wait",
-  "--migration-lock",
-  "--migrations-dir",
-  "migrations",
-  "--no-dump-schema",
-  "migrate",
-], { stdio: "inherit" });
+const migration = spawnSync(
+  "dbmate",
+  [
+    "--wait",
+    "--migration-lock",
+    "--migrations-dir",
+    "migrations",
+    "--no-dump-schema",
+    "migrate",
+  ],
+  { stdio: "inherit" },
+);
 if (migration.error) throw migration.error;
 if (migration.status !== 0) process.exit(migration.status ?? 1);
 

@@ -21,9 +21,11 @@ export async function findReadingProgress(bookmarkId?: string) {
 }
 
 export async function readingPositions(bookmarkId: string, version: number) {
-  const { rows } = await libraryQuery<
-    { layout: ReaderStyle; offset: number; extent: number | null }
-  >(
+  const { rows } = await libraryQuery<{
+    layout: ReaderStyle;
+    offset: number;
+    extent: number | null;
+  }>(
     `SELECT layout, offset_px AS offset, extent_px AS extent
      FROM reading_progress WHERE bookmark_id = $1 AND version = $2`,
     [bookmarkId, version],
@@ -41,7 +43,8 @@ export async function saveReadingProgress(
 ) {
   // Explicit observations are ordered on the browser/application timeline.
   // A separate database clock can lag behind a later, untimestamped save.
-  const timestamp = observedAt ??
+  const timestamp =
+    observedAt ??
     Math.round((performance.timeOrigin + performance.now()) * 1000);
   await libraryQuery(
     `INSERT INTO reading_progress (bookmark_id, version, offset_px, layout, extent_px, observed_at)

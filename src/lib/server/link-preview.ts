@@ -67,19 +67,25 @@ async function fetchYouTubeMetadata(
 
 export function readYouTubeMetadata(data: unknown): BookmarkMetadata {
   if (
-    typeof data !== "object" || data === null || !("type" in data) ||
-    data.type !== "video" || !("title" in data) ||
+    typeof data !== "object" ||
+    data === null ||
+    !("type" in data) ||
+    data.type !== "video" ||
+    !("title" in data) ||
     typeof data.title !== "string"
-  ) throw new Error("YouTube metadata is unavailable.");
+  )
+    throw new Error("YouTube metadata is unavailable.");
 
   const title = compact(data.title, 240);
   if (!title) throw new Error("YouTube metadata has no title.");
-  const byline = "author_name" in data && typeof data.author_name === "string"
-    ? compact(data.author_name, 160) || null
-    : null;
+  const byline =
+    "author_name" in data && typeof data.author_name === "string"
+      ? compact(data.author_name, 160) || null
+      : null;
   const image =
-    "thumbnail_url" in data && typeof data.thumbnail_url === "string" &&
-      data.thumbnail_url.length <= 4096
+    "thumbnail_url" in data &&
+    typeof data.thumbnail_url === "string" &&
+    data.thumbnail_url.length <= 4096
       ? URL.parse(data.thumbnail_url)
       : null;
   return {
@@ -87,8 +93,11 @@ export function readYouTubeMetadata(data: unknown): BookmarkMetadata {
     byline,
     description: "",
     thumbnailUrl:
-      image?.protocol === "https:" && image.hostname === "i.ytimg.com" &&
-        !image.port && !image.username && !image.password
+      image?.protocol === "https:" &&
+      image.hostname === "i.ytimg.com" &&
+      !image.port &&
+      !image.username &&
+      !image.password
         ? image.href
         : null,
     publisher: "YouTube",
@@ -97,7 +106,11 @@ export function readYouTubeMetadata(data: unknown): BookmarkMetadata {
 }
 
 function compact(value: string, limit: number) {
-  return value.replaceAll("\0", " ").replace(/\s+/g, " ").trim().slice(0, limit)
+  return value
+    .replaceAll("\0", " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, limit)
     .toWellFormed();
 }
 
@@ -141,9 +154,8 @@ function readMetadata(
     requireReadableDocument(document, url);
     const domain = new URL(url).hostname;
     const meta = (name: string) =>
-      document.head?.querySelector(
-        `meta[property="${name}"], meta[name="${name}"]`,
-      )
+      document.head
+        ?.querySelector(`meta[property="${name}"], meta[name="${name}"]`)
         ?.getAttribute("content") || "";
     const pageTitle = meta("og:title") || document.title;
     const title = compact(githubItemTitle(url, pageTitle) ?? pageTitle, 240);
@@ -158,19 +170,22 @@ function readMetadata(
     );
     const publisher = compact(meta("og:site_name"), 160) || null;
     const author = compact(meta("author"), 160);
-    let article;
+    let article: ReturnType<Readability["parse"]> | undefined;
     if (estimateLength) {
       try {
-        article = new Readability(document, { maxElemsToParse: 35_000 })
-          .parse();
+        article = new Readability(document, {
+          maxElemsToParse: 35_000,
+        }).parse();
       } catch {
         // Head metadata is still useful when the article cannot be extracted.
       }
     }
     return {
       domain,
-      title: title ||
-        (estimateLength ? compact(article?.title || "", 240) : "") || domain,
+      title:
+        title ||
+        (estimateLength ? compact(article?.title || "", 240) : "") ||
+        domain,
       description,
       thumbnailUrl: thumbnail && thumbnail.length <= 4096 ? thumbnail : null,
       publisher,

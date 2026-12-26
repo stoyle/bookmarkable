@@ -6,14 +6,14 @@ import { saveInput } from "./bookmark-input.ts";
 import type { LinkPreview } from "./link-preview.ts";
 import Icon from "./Icon.svelte";
 import PublisherCaptureNotice from "./PublisherCaptureNotice.svelte";
-import {
-  publisherCaptureNotice,
-  type PublisherNotice,
-} from "./publisher-capture-notice.ts";
+import { publisherCaptureNotice, type PublisherNotice } from "./publisher-capture-notice.ts";
 import { dismissibleDialog } from "./popup-dismissal.ts";
 import TagInput from "./TagInput.svelte";
 
-let { action, existingTags }: {
+let {
+  action,
+  existingTags,
+}: {
   action: string;
   existingTags: readonly string[];
 } = $props();
@@ -40,8 +40,7 @@ function fitKeyboard(node: HTMLDialogElement) {
   const viewport = window.visualViewport;
   if (!viewport) return;
   const sync = () => {
-    keyboard = Math.abs(viewport.scale - 1) < 0.01 &&
-      window.innerHeight - viewport.height > 100;
+    keyboard = Math.abs(viewport.scale - 1) < 0.01 && window.innerHeight - viewport.height > 100;
     node.style.setProperty("--save-viewport-top", `${viewport.offsetTop}px`);
     node.style.setProperty("--save-viewport-height", `${viewport.height}px`);
   };
@@ -74,7 +73,8 @@ async function loadPreview() {
     input.focus();
     return;
   }
-  const controller = request = new AbortController();
+  const controller = new AbortController();
+  request = controller;
   loading = true;
   try {
     const response = await fetch("/preview", {
@@ -86,8 +86,7 @@ async function loadPreview() {
       preview?: LinkPreview;
       error?: string;
       publisherRestriction?: string;
-    } = await response
-      .json();
+    } = await response.json();
     if (request !== controller) return;
     preview = result.preview;
     previewError = result.error ?? "";
@@ -105,7 +104,9 @@ async function loadPreview() {
 }
 </script>
 
-<dialog class="app-dialog save-link-dialog" bind:this={dialog}
+<dialog
+  class="app-dialog save-link-dialog"
+  bind:this={dialog}
   data-keyboard={keyboard ? "" : undefined}
   aria-labelledby="save-heading"
   {@attach fromAction(fitKeyboard)}
@@ -113,12 +114,19 @@ async function loadPreview() {
   onclose={resetPreview}>
   <header class="dialog-heading">
     <h2 id="save-heading">Save link</h2>
-    <button class="button icon-only" type="button" aria-label="Close"
-      disabled={saving} onclick={() => dialog.close()}>
+    <button
+      class="button icon-only"
+      type="button"
+      aria-label="Close"
+      disabled={saving}
+      onclick={() => dialog.close()}>
       <Icon name="close" size={17} />
     </button>
   </header>
-  <form method="POST" {action} class="save-form"
+  <form
+    method="POST"
+    {action}
+    class="save-form"
     {@attach fromAction(enhance, () => ({ formData, cancel }) => {
       saveError = "";
       const parsed = saveInput.safeParse(Object.fromEntries(formData));
@@ -148,15 +156,26 @@ async function loadPreview() {
           saving = false;
         }
       };
-    })}
-  >
+    })}>
     <label for="save-url">Article URL</label>
     <div class="input-group">
       <Icon name="link" size={17} />
       <!-- svelte-ignore a11y_autofocus -->
-      <input id="save-url" name="url" type="url" bind:this={input} bind:value={url}
-        placeholder="https://…" maxlength="4096" required readonly={saving} autofocus
-        oninput={() => { resetPreview(); saveError = ""; }}>
+      <input
+        id="save-url"
+        name="url"
+        type="url"
+        bind:this={input}
+        bind:value={url}
+        placeholder="https://…"
+        maxlength="4096"
+        required
+        readonly={saving}
+        autofocus
+        oninput={() => {
+          resetPreview();
+          saveError = "";
+        }}>
     </div>
 
     <div aria-live="polite">
@@ -166,14 +185,21 @@ async function loadPreview() {
         <div class="link-preview">
           {#if preview.thumbnailUrl}
             {#key preview.thumbnailUrl}
-            <img src={preview.thumbnailUrl} width="72" height="54" alt="" referrerpolicy="no-referrer"
-              onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
+              <img
+                src={preview.thumbnailUrl}
+                width="72"
+                height="54"
+                alt=""
+                referrerpolicy="no-referrer"
+                onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
             {/key}
           {/if}
           <div>
             <p class="bookmark-meta">{preview.domain}</p>
             <strong>{preview.title}</strong>
-            {#if preview.description}<p>{preview.description}</p>{/if}
+            {#if preview.description}
+              <p>{preview.description}</p>
+            {/if}
           </div>
         </div>
       {:else if restriction}
@@ -186,13 +212,28 @@ async function loadPreview() {
       <input type="hidden" name="title" value={preview.title}>
     {/if}
     <label for="save-tags">Tags <span class="optional">(optional)</span></label>
-    <TagInput id="save-tags" tags={existingTags} bind:value={tags}
-      placeholder="Separate tags with commas" readonly={saving} onedit={() => saveError = ""} inline />
-    {#if saveError}<p class="status failure" role="alert">{saveError}</p>{/if}
+    <TagInput
+      id="save-tags"
+      tags={existingTags}
+      bind:value={tags}
+      placeholder="Separate tags with commas"
+      readonly={saving}
+      onedit={() => (saveError = "")}
+      inline />
+    {#if saveError}
+      <p class="status failure" role="alert">{saveError}</p>
+    {/if}
     <footer class="dialog-actions">
-      <button type="button" class="button quiet" disabled={loading || saving || !url.trim()}
-        onclick={loadPreview}>Preview</button>
-      <button class="button primary" disabled={saving}>{saving ? "Saving…" : "Save link"}</button>
+      <button
+        type="button"
+        class="button quiet"
+        disabled={loading || saving || !url.trim()}
+        onclick={loadPreview}>
+        Preview
+      </button>
+      <button type="submit" class="button primary" disabled={saving}>
+        {saving ? "Saving…" : "Save link"}
+      </button>
     </footer>
   </form>
 </dialog>

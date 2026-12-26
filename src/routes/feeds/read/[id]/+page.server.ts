@@ -18,9 +18,12 @@ import {
 } from "#lib/server/reader-assets.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async (
-  { params, url, depends, cookies },
-) => {
+export const load: PageServerLoad = async ({
+  params,
+  url,
+  depends,
+  cookies,
+}) => {
   depends("app:feeds", "app:library");
   const id = bookmarkId.safeParse(params.id);
   if (!id.success) error(404, "Feed item not found.");
@@ -73,9 +76,10 @@ export const load: PageServerLoad = async (
   if (span > 1) context.set("span", String(span));
   const reading = bookmarkId.safeParse(url.searchParams.get("reading")).data;
   const backToFeeds = context.size ? `/feeds?${context}` : "/feeds";
-  const position = item.list_position && item.list_total
-    ? { index: item.list_position, total: item.list_total }
-    : null;
+  const position =
+    item.list_position && item.list_total
+      ? { index: item.list_position, total: item.list_total }
+      : null;
   context.set("listAt", String(timestamp));
   const back = reading
     ? `/feeds/reading?${context}#item-${reading}`

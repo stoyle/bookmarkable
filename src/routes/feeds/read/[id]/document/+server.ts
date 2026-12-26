@@ -18,9 +18,13 @@ import type { RequestHandler } from "./$types";
 const readingSlot = requestSlots(2);
 const headers = { "cache-control": "private, no-store" };
 
-export const POST: RequestHandler = async (
-  { locals, params, request, url, cookies },
-) => {
+export const POST: RequestHandler = async ({
+  locals,
+  params,
+  request,
+  url,
+  cookies,
+}) => {
   if (!locals.account) return new Response(null, { status: 401 });
   if (request.headers.get("origin") !== url.origin) {
     return new Response(null, { status: 403 });
@@ -46,10 +50,13 @@ export const POST: RequestHandler = async (
   const kind = mode === "private" ? "private" : "reader";
   const release = readingSlot(account);
   if (!release) {
-    return json({ error: "Reader is busy. Try again shortly." }, {
-      status: 429,
-      headers,
-    });
+    return json(
+      { error: "Reader is busy. Try again shortly." },
+      {
+        status: 429,
+        headers,
+      },
+    );
   }
   try {
     const item = mark
@@ -65,12 +72,7 @@ export const POST: RequestHandler = async (
         readerImages,
         archiveRestriction,
         url: source,
-      } = await feedDocumentCache.get(
-        account,
-        item.url,
-        kind,
-        request.signal,
-      );
+      } = await feedDocumentCache.get(account, item.url, kind, request.signal);
       const policy = publisherDomainPolicy(preferredTrackerFiltering(cookies));
       let rendered: { html: string; blocked: BlockedReaderAsset[] } = {
         html,
@@ -79,11 +81,7 @@ export const POST: RequestHandler = async (
       if (mode === "direct") {
         rendered = filterDirectReader(html, source, policy);
       } else if (mode === "proxied" && readerImages?.length) {
-        const token = registerFeedImages(
-          account,
-          id.data,
-          readerImages,
-        );
+        const token = registerFeedImages(account, id.data, readerImages);
         rendered = renderProxiedReader(
           html,
           (index) => `/feeds/read/${id.data}/image/${index}?token=${token}`,
@@ -91,22 +89,28 @@ export const POST: RequestHandler = async (
           policy,
         );
       }
-      return json({
-        ...rendered,
-        title,
-        byline,
-        language,
-        archiveRestriction,
-        read: mark,
-      }, { headers });
+      return json(
+        {
+          ...rendered,
+          title,
+          byline,
+          language,
+          archiveRestriction,
+          read: mark,
+        },
+        { headers },
+      );
     } catch (error) {
-      return json({
-        ...feedArticleFailure(
-          error,
-          "Reader couldn’t load this article. You can still open it on the publisher’s site.",
-        ),
-        read: mark,
-      }, { status: 422, headers });
+      return json(
+        {
+          ...feedArticleFailure(
+            error,
+            "Reader couldn’t load this article. You can still open it on the publisher’s site.",
+          ),
+          read: mark,
+        },
+        { status: 422, headers },
+      );
     }
   } finally {
     release();

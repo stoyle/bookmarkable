@@ -36,11 +36,11 @@ export type ArticleResults = {
 export type ArticleReply =
   | { article: ArticleResults[keyof ArticleResults] }
   | {
-    failure: "text" | "publisher" | "pdf" | "extraction";
-    code?: string;
-    message?: string;
-    hostname?: string;
-  };
+      failure: "text" | "publisher" | "pdf" | "extraction";
+      code?: string;
+      message?: string;
+      hostname?: string;
+    };
 
 parentPort?.on("message", async (request: ArticleWork) => {
   const { page } = request;
@@ -52,37 +52,41 @@ parentPort?.on("message", async (request: ArticleWork) => {
         page.source.byteOffset,
         page.source.byteLength,
       );
-      const article = request.kind === "feed"
-        ? parseFeed(source, page.url)
-        : discoverFeedLinks(source, page.url, page.contentType);
+      const article =
+        request.kind === "feed"
+          ? parseFeed(source, page.url)
+          : discoverFeedLinks(source, page.url, page.contentType);
       parentPort?.postMessage({ article } satisfies ArticleReply);
       return;
     }
-    const article = request.kind === "original"
-      ? extractLiveOriginalArticle(page)
-      : request.kind === "preview"
-      ? readLinkPreview(page)
-      : request.kind === "metadata"
-      ? readBookmarkMetadata(page)
-      : isPdfContentType(page.contentType)
-      ? await extractPdfArticle(page)
-      : request.kind === "live"
-      ? extractLiveArticle(page, request.includeImages)
-      : extractArticle(page);
+    const article =
+      request.kind === "original"
+        ? extractLiveOriginalArticle(page)
+        : request.kind === "preview"
+          ? readLinkPreview(page)
+          : request.kind === "metadata"
+            ? readBookmarkMetadata(page)
+            : isPdfContentType(page.contentType)
+              ? await extractPdfArticle(page)
+              : request.kind === "live"
+                ? extractLiveArticle(page, request.includeImages)
+                : extractArticle(page);
     parentPort?.postMessage({ article } satisfies ArticleReply);
   } catch (error) {
-    const reply: ArticleReply = error instanceof PublicDownloadError
-      ? {
-        failure: error instanceof TextArticleError
-          ? "text"
-          : error instanceof PdfArticleError
-          ? "pdf"
-          : "publisher",
-        code: error.code,
-        message: error.message,
-        hostname: error.hostname,
-      }
-      : { failure: "extraction" };
+    const reply: ArticleReply =
+      error instanceof PublicDownloadError
+        ? {
+            failure:
+              error instanceof TextArticleError
+                ? "text"
+                : error instanceof PdfArticleError
+                  ? "pdf"
+                  : "publisher",
+            code: error.code,
+            message: error.message,
+            hostname: error.hostname,
+          }
+        : { failure: "extraction" };
     parentPort?.postMessage(reply);
   }
 });

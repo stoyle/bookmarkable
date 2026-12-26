@@ -18,9 +18,9 @@ test("request slots cap per-account and total concurrency", () => {
 test("export abort closes its iterator and releases the slot with a stalled reader", async () => {
   const abort = new AbortController();
   let closeIterator!: () => void;
-  const closed = new Promise<void>((resolve) => closeIterator = resolve);
+  const closed = new Promise<void>((resolve) => (closeIterator = resolve));
   let releaseSlot!: () => void;
-  const released = new Promise<void>((resolve) => releaseSlot = resolve);
+  const released = new Promise<void>((resolve) => (releaseSlot = resolve));
   async function* chunks() {
     try {
       yield "first";

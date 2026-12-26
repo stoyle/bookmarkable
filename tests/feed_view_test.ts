@@ -111,10 +111,13 @@ test("continue reading links skip the current selection and combine unread count
     { id: "d", title: "D", folder_id: "away", unread: 1, url: "" },
     { id: "e", title: "E", folder_id: null, unread: 0, url: "" },
   ];
-  const folders = [{ id: "home", name: "Home" }, {
-    id: "away",
-    name: "Travel",
-  }];
+  const folders = [
+    { id: "home", name: "Home" },
+    {
+      id: "away",
+      name: "Travel",
+    },
+  ];
   const travel = {
     label: "Travel",
     count: 5,
@@ -126,10 +129,7 @@ test("continue reading links skip the current selection and combine unread count
       feed: "a",
       folder: null,
     }),
-    [
-      { label: "B", count: 2, href: "/feeds?date=today&feed=b" },
-      travel,
-    ],
+    [{ label: "B", count: 2, href: "/feeds?date=today&feed=b" }, travel],
   );
   assert.deepEqual(
     unreadDestinations(feeds, folders, {
@@ -155,10 +155,10 @@ test("unread destinations share one heading and keep each count in its link", as
       link.getAttribute("href"),
       link.textContent.trim().replace(/\s+/g, " "),
     ]),
-    [["/feeds?folder=travel", "Travel 12 unread"], [
-      "/feeds?folder=design",
-      "Design 3 unread",
-    ]],
+    [
+      ["/feeds?folder=travel", "Travel 12 unread"],
+      ["/feeds?folder=design", "Design 3 unread"],
+    ],
   );
   const empty = render(component, { props: { links: [] } });
   assert.equal(JSDOM.fragment(empty.body).querySelector("nav"), null);

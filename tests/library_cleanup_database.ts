@@ -41,7 +41,9 @@ const admin: Account = {
   recent: true,
   onboardingPending: false,
 };
-const { rows: [alice, bob] } = await db.query<{ id: string }>(
+const {
+  rows: [alice, bob],
+} = await db.query<{ id: string }>(
   "INSERT INTO app_users (name) VALUES ('Alice'), ('Bob') RETURNING id",
 );
 const story = "https://news.example/story";
@@ -50,9 +52,9 @@ const unrelated = "https://othernews.example/story";
 const download = (url: string) =>
   Promise.resolve({
     source: Buffer.from(
-      `<html><title>Test</title><body><main><p>${
-        "Article text. ".repeat(90)
-      }</p></main></body></html>`,
+      `<html><title>Test</title><body><main><p>${"Article text. ".repeat(
+        90,
+      )}</p></main></body></html>`,
     ),
     url,
     contentType: "text/html",
@@ -76,17 +78,15 @@ try {
     copyTarget.parse("https://NEWS.example.:443/story#history"),
     story,
   );
-  for (
-    const invalid of [
-      "example",
-      "*.example.org",
-      "bad.test/path",
-      "https://user:pass@test.org",
-      "file:///home",
-      "",
-      "example.com?query",
-    ]
-  ) {
+  for (const invalid of [
+    "example",
+    "*.example.org",
+    "bad.test/path",
+    "https://user:pass@test.org",
+    "file:///home",
+    "",
+    "example.com?query",
+  ]) {
     assert.equal(copyTarget.safeParse(invalid).success, false);
   }
   const member = { ...admin, id: alice.id };
@@ -144,10 +144,12 @@ try {
     assert.deepEqual(passages.map((p) => p.note).sort(), ["new", "old"]);
     assert.ok(passages.every((p) => p.version === null && p.quote === "body"));
     assert.equal(
-      (await db.query(
-        "SELECT bytes::int FROM capture_storage WHERE owner_id=$1",
-        [alice.id],
-      )).rows[0].bytes,
+      (
+        await db.query(
+          "SELECT bytes::int FROM capture_storage WHERE owner_id=$1",
+          [alice.id],
+        )
+      ).rows[0].bytes,
       0,
     );
     assert.equal(
@@ -228,9 +230,8 @@ try {
   });
   console.log("Library and publisher cleanup checks passed.");
 } finally {
-  await db.query("DELETE FROM app_users WHERE id=ANY($1::uuid[])", [[
-    alice.id,
-    bob.id,
-  ]]);
+  await db.query("DELETE FROM app_users WHERE id=ANY($1::uuid[])", [
+    [alice.id, bob.id],
+  ]);
   await db.end();
 }

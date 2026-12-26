@@ -17,9 +17,7 @@ let draft = $derived(form?.draft ?? data.draft);
 let booleanEnabled = $derived(draft.boolean ?? false);
 let titleOnly = $derived(draft.titleOnly);
 let feedNames = $derived(new Map(data.feeds.map(({ id, name }) => [id, name])));
-let folderNames = $derived(
-  new Map(data.folders.map(({ id, name }) => [id, name])),
-);
+let folderNames = $derived(new Map(data.folders.map(({ id, name }) => [id, name])));
 let selectedScopes = $derived(draft.scopes);
 let choices = $derived([
   ...data.feeds.map(({ id, name, url }) => ({
@@ -34,14 +32,11 @@ let choices = $derived([
 ]);
 let scopes = $derived([
   ...choices,
-  ...draft.scopes.filter((value) =>
-    value !== "all" && !choices.some((choice) => choice.value === value)
-  )
+  ...draft.scopes
+    .filter((value) => value !== "all" && !choices.some((choice) => choice.value === value))
     .map((value) => ({
       value,
-      label: value.startsWith("folder:")
-        ? "Unavailable folder"
-        : "Unavailable feed",
+      label: value.startsWith("folder:") ? "Unavailable folder" : "Unavailable feed",
     })),
 ]);
 let previewing = $state(false);
@@ -92,11 +87,13 @@ const saveForm: SubmitFunction = ({ cancel }) => {
 </svelte:head>
 
 <main class="utility-page">
-  <PageHeader title="Feed hide rules" back={{href: "/feeds", label: "Back to Feeds"}}>
+  <PageHeader title="Feed hide rules" back={{ href: "/feeds", label: "Back to Feeds" }}>
     <nav class="utility-nav" aria-label="Feed hide rules navigation">
       <a class="button quiet" href="/feeds?view=all&hidden=1">Hidden items</a>
       {#if !data.creating}
-        <a class="button primary" href="/feeds/rules?new=1"><Icon name="plus" size={16} /> New rule</a>
+        <a class="button primary" href="/feeds/rules?new=1"
+          ><Icon name="plus" size={16} /> New rule</a
+        >
       {/if}
     </nav>
   </PageHeader>
@@ -105,47 +102,78 @@ const saveForm: SubmitFunction = ({ cancel }) => {
   {#if data.creating || form?.draft}
     <section class="rule-section" aria-labelledby="rule-editor">
       <h2 id="rule-editor">{data.editing ? "Edit hide rule" : "New hide rule"}</h2>
-      {#if data.example}<p>Creating a rule from <strong>{data.example}</strong>.</p>{/if}
-      <form method="POST" action={action("preview")} {@attach fromAction(enhance, () => previewForm)} oninput={() => previewStale = true}>
+      {#if data.example}
+        <p>Creating a rule from <strong>{data.example}</strong>.</p>
+      {/if}
+      <form
+        method="POST"
+        action={action("preview")}
+        {@attach fromAction(enhance, () => previewForm)}
+        oninput={() => (previewStale = true)}>
         <fieldset class="rule-fields" disabled={previewing || saving}>
-          <label>Rule name
+          <label
+            >Rule name
             <input name="name" value={draft.name} maxlength="100" required>
           </label>
-          <MultiChoicePicker name="scope" label="Applies to" options={scopes} bind:value={selectedScopes}
-            onchange={() => previewStale = true} />
+          <MultiChoicePicker
+            name="scope"
+            label="Applies to"
+            options={scopes}
+            bind:value={selectedScopes}
+            onchange={() => (previewStale = true)} />
           <div class="rule-options">
             <label class="rule-checkbox">
-              <input type="checkbox" name="boolean" value="1" bind:checked={booleanEnabled}> Use Boolean expressions
+              <input type="checkbox" name="boolean" value="1" bind:checked={booleanEnabled}> Use
+              Boolean expressions
             </label>
             <label class="rule-checkbox">
-              <input type="checkbox" name="titleOnly" value="1" bind:checked={titleOnly}> Match titles only
+              <input type="checkbox" name="titleOnly" value="1" bind:checked={titleOnly}> Match
+              titles only
             </label>
           </div>
-          <label>Words or phrases
-            <textarea name="terms" value={draft.terms} rows="4" maxlength="1800" required
+          <label
+            >Words or phrases
+            <textarea
+              name="terms"
+              value={draft.terms}
+              rows="4"
+              maxlength="1800"
+              required
               aria-describedby="rule-terms-help"></textarea>
           </label>
           <div class="rule-pattern-help" id="rule-terms-help">
             <p>Matches in {titleOnly ? "titles" : "titles and summaries"} are case-insensitive.</p>
             {#if booleanEnabled}
-              <p>Use uppercase <code>AND</code> and <code>OR</code>. Parentheses group terms, and <code>AND</code> takes precedence over <code>OR</code>.</p>
+              <p>
+                Use uppercase <code>AND</code> and <code>OR</code>. Parentheses group terms, and
+                <code>AND</code> takes precedence over <code>OR</code>.
+              </p>
               <p><code>("Black Friday" OR "Cyber Monday")</code> matches either phrase.</p>
               <details>
                 <summary>More examples</summary>
                 <ul>
-                  <li><code>sponsored AND ("Black Friday" OR "Cyber Monday")</code> requires <code>sponsored</code> and either phrase.</li>
-                  <li><code>"Buy AND Save"</code> matches the phrase with the word <code>AND</code> in it.</li>
+                  <li>
+                    <code>sponsored AND ("Black Friday" OR "Cyber Monday")</code> requires
+                    <code>sponsored</code> and either phrase.
+                  </li>
+                  <li>
+                    <code>"Buy AND Save"</code> matches the phrase with the word <code>AND</code> in
+                    it.
+                  </li>
                 </ul>
               </details>
             {:else}
               <p>Enter one phrase per line. An item matches if it contains any of those phrases.</p>
             {/if}
           </div>
-          <label>Hide through (optional)
+          <label
+            >Hide through (optional)
             <input type="date" name="expiresOn" max="9998-12-31" value={draft.expiresOn}>
           </label>
           <div class="utility-nav">
-            <button class="button quiet">{previewing ? "Previewing…" : "Preview matches"}</button>
+            <button type="submit" class="button quiet">
+              {previewing ? "Previewing…" : "Preview matches"}
+            </button>
             <a class="button quiet" href="/feeds/rules">Cancel</a>
           </div>
         </fieldset>
@@ -155,15 +183,23 @@ const saveForm: SubmitFunction = ({ cancel }) => {
         {const reviewed = $derived(form.draft)}
         <div class="rule-preview">
           <p role="status">
-            {preview.count} matching {preview.count === 1 ? "item" : "items"} in your feeds, {preview.unread} unread.
+            {preview.count} matching {preview.count === 1 ? "item" : "items"} in your feeds,
+            {preview.unread} unread.
             {#if preview.alreadyHidden}
-              {preview.alreadyHidden} already hidden. {preview.count - preview.alreadyHidden} newly hidden if enabled and active.
+              {preview.alreadyHidden} already hidden. {preview.count - preview.alreadyHidden} newly
+              hidden if enabled and active.
             {/if}
           </p>
           {#if preview.examples.length}
             <ul>
               {#each preview.examples as item (item.id)}
-                <li><strong>{item.title}</strong><br><small>{item.feed}{#if item.term} · Matched “{item.term}”{/if}</small></li>
+                <li>
+                  <strong>{item.title}</strong><br><small
+                    >{item.feed}{#if item.term}
+                      · Matched “{item.term}”
+                    {/if}</small
+                  >
+                </li>
               {/each}
             </ul>
           {/if}
@@ -177,7 +213,9 @@ const saveForm: SubmitFunction = ({ cancel }) => {
             <input type="hidden" name="titleOnly" value={reviewed.titleOnly ? "1" : "0"}>
             <input type="hidden" name="expiresOn" value={reviewed.expiresOn}>
             <input type="hidden" name="timeZone" value={timeZone}>
-            <button class="button primary" disabled={previewing || saving}>{saving ? "Saving…" : "Save rule"}</button>
+            <button type="submit" class="button primary" disabled={previewing || saving}>
+              {saving ? "Saving…" : "Save rule"}
+            </button>
           </form>
         </div>
       {/if}
@@ -187,30 +225,54 @@ const saveForm: SubmitFunction = ({ cancel }) => {
   {#if !data.creating && !form?.draft && data.rules.length}
     <ul class="rule-list" aria-label="Saved hide rules">
       {#each data.rules as rule (rule.id)}
-        {const scope = $derived(rule.feed_ids === null ? "All feeds" : [
-          ...rule.feed_ids.map((id) => feedNames.get(id) ?? "Unavailable feed"),
-          ...(rule.folder_ids ?? []).map((id) => folderNames.get(id) ? `Folder: ${folderNames.get(id)}` : "Unavailable folder"),
-        ].join(", "))}
+        {const scope = $derived(
+          rule.feed_ids === null
+            ? "All feeds"
+            : [
+                ...rule.feed_ids.map((id) => feedNames.get(id) ?? "Unavailable feed"),
+                ...(rule.folder_ids ?? []).map((id) =>
+                  folderNames.get(id) ? `Folder: ${folderNames.get(id)}` : "Unavailable folder",
+                ),
+              ].join(", "),
+        )}
         <li>
           <div>
             <strong>{rule.name}</strong>
             <small>{scope} · {rule.expression ?? rule.terms.join(", ")}</small>
-            {#if !rule.enabled}<small>Paused</small>
-            {:else if rule.expired}<small>Expired</small>
-            {:else if rule.expires_on}<small>Hide through <time datetime={rule.expires_on}>{rule.expires_on}</time></small>{/if}
+            {#if !rule.enabled}
+              <small>Paused</small>
+            {:else if rule.expired}
+              <small>Expired</small>
+            {:else if rule.expires_on}
+              <small>Hide through <time datetime={rule.expires_on}>{rule.expires_on}</time></small>
+            {/if}
           </div>
           <div class="utility-nav">
-            <a class="button quiet" href={`/feeds/rules?rule=${rule.id}`} aria-label={`Edit ${rule.name}`}>Edit</a>
+            <a
+              class="button quiet"
+              href={`/feeds/rules?rule=${rule.id}`}
+              aria-label={`Edit ${rule.name}`}
+              >Edit</a
+            >
             {#if !rule.expired}
               <form method="POST" action="?/toggle" {@attach fromAction(enhance)}>
                 <input type="hidden" name="id" value={rule.id}>
-                <button class="button quiet" name="enabled" value={rule.enabled ? "off" : "on"}
-                  aria-label={`${rule.enabled ? "Pause" : "Enable"} ${rule.name}`}>{rule.enabled ? "Pause" : "Enable"}</button>
+                <button
+                  type="submit"
+                  class="button quiet"
+                  name="enabled"
+                  value={rule.enabled ? "off" : "on"}
+                  aria-label={`${rule.enabled ? "Pause" : "Enable"} ${rule.name}`}>
+                  {rule.enabled ? "Pause" : "Enable"}
+                </button>
               </form>
             {/if}
-            <details class="remove-rule" {@attach fromAction(dismissiblePopup)} ontoggle={({ currentTarget }) => {
-              if (currentTarget.open) currentTarget.querySelector("button")?.focus();
-            }}>
+            <details
+              class="remove-rule"
+              {@attach fromAction(dismissiblePopup)}
+              ontoggle={({ currentTarget }) => {
+                if (currentTarget.open) currentTarget.querySelector("button")?.focus();
+              }}>
               <summary class="button quiet" aria-label={`Remove ${rule.name}`}>Remove</summary>
               <form method="POST" action="?/remove" {@attach fromAction(enhance)}>
                 <input type="hidden" name="id" value={rule.id}>
@@ -223,7 +285,9 @@ const saveForm: SubmitFunction = ({ cancel }) => {
     </ul>
   {:else if !data.creating && !form?.draft}
     <EmptyState icon="rules" title="No hide rules yet">
-      <p>Create a rule to hide matching items from Feeds. You can still find them in Hidden items.</p>
+      <p>
+        Create a rule to hide matching items from Feeds. You can still find them in Hidden items.
+      </p>
     </EmptyState>
   {/if}
 </main>

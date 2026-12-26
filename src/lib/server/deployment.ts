@@ -9,8 +9,9 @@ export function deploymentMetadata(revision?: string, timestamp?: string) {
   }
   return {
     deployedAt,
-    revision: revision && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(revision)
-      ? revision.toLowerCase()
-      : null,
+    revision:
+      revision && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(revision)
+        ? revision.toLowerCase()
+        : null,
   };
 }

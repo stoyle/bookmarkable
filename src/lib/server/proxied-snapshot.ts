@@ -42,10 +42,11 @@ export async function proxyOriginalSnapshot(
 ) {
   const dom = new JSDOM();
   try {
-    const base = publisherUrl(
-      JSDOM.fragment(html).querySelector("base[href]")?.getAttribute("href"),
-      originalUrl,
-    ) ?? originalUrl;
+    const base =
+      publisherUrl(
+        JSDOM.fragment(html).querySelector("base[href]")?.getAttribute("href"),
+        originalUrl,
+      ) ?? originalUrl;
     const root = createDOMPurify(dom.window).sanitize(html, {
       WHOLE_DOCUMENT: true,
       RETURN_DOM: true,
@@ -111,7 +112,8 @@ export async function proxyOriginalSnapshot(
     const binaryLimit = () =>
       bundleLimit - Math.max(stylesheetReserve, stylesheetBytes);
     const available = (priority: Priority) =>
-      !signal.aborted && attempts < downloadLimit &&
+      !signal.aborted &&
+      attempts < downloadLimit &&
       (priority === "stylesheet" || used < binaryLimit()) &&
       (priority !== "supporting" ||
         (supportingAttempts < supportingDownloadLimit &&
@@ -144,7 +146,9 @@ export async function proxyOriginalSnapshot(
         }
         return null;
       } finally {
-        const next = waiting.stylesheet.shift() ?? waiting.photo.shift() ??
+        const next =
+          waiting.stylesheet.shift() ??
+          waiting.photo.shift() ??
           waiting.supporting.shift();
         if (next) next();
         else active--;
@@ -165,19 +169,21 @@ export async function proxyOriginalSnapshot(
           binaries.set(
             key,
             download(async () => {
-              const { source, type, cache } = kind === "font"
-                ? await loaders.font(url, signal, policy)
-                : await loaders.image(url, imageLimit, signal, policy);
+              const { source, type, cache } =
+                kind === "font"
+                  ? await loaders.font(url, signal, policy)
+                  : await loaders.image(url, imageLimit, signal, policy);
               trackCache(cache);
               return `data:${type};base64,${source.toString("base64")}`;
             }, priority),
           );
         }
-        encoded = await binaries.get(key) ?? null;
+        encoded = (await binaries.get(key)) ?? null;
       } else if (kind === "image") {
         const data =
-          /^data:(image\/(?:jpeg|png|gif|webp|avif));base64,([A-Za-z\d+/=]+)$/i
-            .exec(value);
+          /^data:(image\/(?:jpeg|png|gif|webp|avif));base64,([A-Za-z\d+/=]+)$/i.exec(
+            value,
+          );
         if (data && data[2].length <= Math.ceil(imageLimit / 3) * 4) {
           const bytes = Buffer.from(data[2], "base64");
           if (
@@ -189,7 +195,8 @@ export async function proxyOriginalSnapshot(
         }
       }
       if (
-        encoded && used + encoded.length <= binaryLimit() &&
+        encoded &&
+        used + encoded.length <= binaryLimit() &&
         (priority !== "supporting" ||
           supportingBytes + encoded.length <= supportingAssetLimit)
       ) {
@@ -233,9 +240,9 @@ export async function proxyOriginalSnapshot(
           const sheet =
             element.getAttribute("rel")?.toLowerCase() === "stylesheet"
               ? await assets.stylesheet(
-                element.getAttribute("href") ?? "",
-                base,
-              )
+                  element.getAttribute("href") ?? "",
+                  base,
+                )
               : null;
           if (!sheet) {
             element.remove();
@@ -265,23 +272,25 @@ export async function proxyOriginalSnapshot(
     const images = Array.from(
       root.querySelectorAll("img"),
       async (image, index) => {
-        const picture = image.parentElement?.tagName === "PICTURE"
-          ? image.parentElement
-          : null;
+        const picture =
+          image.parentElement?.tagName === "PICTURE"
+            ? image.parentElement
+            : null;
         const sources = [
           ...(picture?.querySelectorAll("source[srcset]") ?? []),
         ];
         const imageSet = image.getAttribute("srcset");
         const sets = [
           imageSet,
-          ...sources.filter((source) => !source.hasAttribute("media"))
+          ...sources
+            .filter((source) => !source.hasAttribute("media"))
             .map((source) => source.getAttribute("srcset")),
         ];
         const responsivePhoto = [
           imageSet,
           ...sources.map((source) => source.getAttribute("srcset")),
         ].some((set) =>
-          imageWidths(set).some(({ width }) => width > placeholderWidth)
+          imageWidths(set).some(({ width }) => width > placeholderWidth),
         );
         const candidates = imageVariants(
           sets,
@@ -289,29 +298,34 @@ export async function proxyOriginalSnapshot(
           responsivePhoto,
         );
         image.removeAttribute("src");
-        const alternates = index < 128
-          ? sources.filter((source) => source.hasAttribute("media"))
-            .slice(0, 2).map(async (source) => {
-              const set = source.getAttribute("srcset");
-              for (
-                const candidate of imageVariants([set], null, responsivePhoto)
-              ) {
-                const embedded = await embed(
-                  candidate,
-                  base,
-                  "image",
-                  "photo",
-                );
-                if (!embedded) continue;
-                source.setAttribute("srcset", embedded);
-                source.removeAttribute("src");
-                source.removeAttribute("type");
-                embeddedSources.add(source);
-                return true;
-              }
-              return false;
-            })
-          : [];
+        const alternates =
+          index < 128
+            ? sources
+                .filter((source) => source.hasAttribute("media"))
+                .slice(0, 2)
+                .map(async (source) => {
+                  const set = source.getAttribute("srcset");
+                  for (const candidate of imageVariants(
+                    [set],
+                    null,
+                    responsivePhoto,
+                  )) {
+                    const embedded = await embed(
+                      candidate,
+                      base,
+                      "image",
+                      "photo",
+                    );
+                    if (!embedded) continue;
+                    source.setAttribute("srcset", embedded);
+                    source.removeAttribute("src");
+                    source.removeAttribute("type");
+                    embeddedSources.add(source);
+                    return true;
+                  }
+                  return false;
+                })
+            : [];
         let fallback = false;
         for (const src of index < 128 ? candidates : []) {
           const embedded = await embed(src, base, "image", "photo");
@@ -328,7 +342,8 @@ export async function proxyOriginalSnapshot(
             image.closest("figure, article, [role=article]")) &&
           !image.closest("[data-background-id]") &&
           !image.hasAttribute("data-layer-animation")
-        ) image.setAttribute("data-bookmarkable-photo", "");
+        )
+          image.setAttribute("data-bookmarkable-photo", "");
       },
     );
     const inlineStyles = Array.from(
@@ -352,11 +367,9 @@ export async function proxyOriginalSnapshot(
     for (const element of root.querySelectorAll("source")) {
       if (!embeddedSources.has(element)) element.remove();
     }
-    for (
-      const photo of root.querySelectorAll<HTMLImageElement>(
-        "img[data-bookmarkable-photo]",
-      )
-    ) {
+    for (const photo of root.querySelectorAll<HTMLImageElement>(
+      "img[data-bookmarkable-photo]",
+    )) {
       // Keep publisher photo sizes within the reader frame even if layout CSS is missing.
       photo.setAttribute(
         "style",
@@ -400,7 +413,9 @@ function publisherUrl(value: string | null | undefined, base: string) {
   try {
     const url = new URL(value, base);
     return (url.protocol === "http:" || url.protocol === "https:") &&
-        !url.username && !url.password && !url.port
+      !url.username &&
+      !url.password &&
+      !url.port
       ? url.href
       : null;
   } catch {
@@ -409,8 +424,9 @@ function publisherUrl(value: string | null | undefined, base: string) {
 }
 
 function imageWidths(set: string | null) {
-  return [...(set ?? "").matchAll(/(?:^|,)\s*(\S+)\s+(\d+)w(?=\s*(?:,|$))/g)]
-    .map(([, url, width]) => ({ url, width: Number(width) }));
+  return [
+    ...(set ?? "").matchAll(/(?:^|,)\s*(\S+)\s+(\d+)w(?=\s*(?:,|$))/g),
+  ].map(([, url, width]) => ({ url, width: Number(width) }));
 }
 
 function imageVariants(
@@ -418,35 +434,43 @@ function imageVariants(
   fallback: string | null,
   responsivePhoto: boolean,
 ) {
-  const widths = sets.flatMap(imageWidths).sort((left, right) =>
-    Math.abs(left.width - 1200) - Math.abs(right.width - 1200)
-  );
+  const widths = sets
+    .flatMap(imageWidths)
+    .sort(
+      (left, right) =>
+        Math.abs(left.width - 1200) - Math.abs(right.width - 1200),
+    );
   // Tiny variants commonly serve as placeholders for a responsive photo.
   const candidates = responsivePhoto
     ? widths.filter(({ width }) => width > placeholderWidth)
     : widths;
   const placeholders = new Set(
-    widths.filter(({ width }) => width <= placeholderWidth).map(({ url }) =>
-      url
-    ),
+    widths
+      .filter(({ width }) => width <= placeholderWidth)
+      .map(({ url }) => url),
   );
   const preferred = candidates[0];
-  const smaller = preferred &&
-    candidates.find(({ url, width }) =>
-      width < preferred.width && url !== preferred.url
+  const smaller =
+    preferred &&
+    candidates.find(
+      ({ url, width }) => width < preferred.width && url !== preferred.url,
     );
   return [
-    ...new Set([
-      preferred?.url,
-      smaller?.url,
-      fallback,
-      ...sets.map(firstCandidate),
-    ].filter((source): source is string => {
-      if (!source) return false;
-      if (!responsivePhoto) return true;
-      return !placeholders.has(source) &&
-        !(source.length <= 4096 && /^data:/i.test(source));
-    })),
+    ...new Set(
+      [
+        preferred?.url,
+        smaller?.url,
+        fallback,
+        ...sets.map(firstCandidate),
+      ].filter((source): source is string => {
+        if (!source) return false;
+        if (!responsivePhoto) return true;
+        return (
+          !placeholders.has(source) &&
+          !(source.length <= 4096 && /^data:/i.test(source))
+        );
+      }),
+    ),
   ].slice(0, 3);
 }
 

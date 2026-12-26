@@ -40,15 +40,19 @@ type KeyEvent = Pick<
 
 export function shortcutKey(event: KeyEvent, editing: boolean, modal: boolean) {
   if (
-    event.defaultPrevented || event.isComposing || event.altKey ||
-    event.ctrlKey || event.metaKey || editing || modal ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    editing ||
+    modal ||
     (event.shiftKey && event.key !== "?")
-  ) return;
+  )
+    return;
 
-  if (
-    event.repeat &&
-    !["j", "k", "ArrowDown", "ArrowUp"].includes(event.key)
-  ) return;
+  if (event.repeat && !["j", "k", "ArrowDown", "ArrowUp"].includes(event.key))
+    return;
 
   return event.key;
 }
@@ -74,17 +78,20 @@ export function focusAdjacent(
 export function focusListItem(list: HTMLUListElement) {
   function selectRow(event: MouseEvent) {
     if (
-      event.defaultPrevented || event.button !== 0 || event.altKey ||
-      event.ctrlKey || event.metaKey || event.shiftKey ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
       list.ownerDocument.getSelection()?.isCollapsed === false
-    ) return;
+    )
+      return;
 
     const { target } = event;
     const view = list.ownerDocument.defaultView;
     if (!view || !(target instanceof view.Element)) return;
-    if (
-      target.closest("a, button, input, label, summary, [contenteditable]")
-    ) {
+    if (target.closest("a, button, input, label, summary, [contenteditable]")) {
       return;
     }
     const row = target.closest("li");

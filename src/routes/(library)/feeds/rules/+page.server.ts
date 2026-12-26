@@ -45,18 +45,20 @@ export const load: PageServerLoad = ({ depends, url }) => {
         terms: editing?.expression ?? editing?.terms.join("\n") ?? "",
         boolean: editing ? editing.expression !== null : true,
         scopes: editing
-          ? editing.feed_ids === null ? ["all"] : [
-            ...editing.feed_ids.map((id) => `feed:${id}`),
-            ...(editing.folder_ids ?? []).map((id) => `folder:${id}`),
-          ]
+          ? editing.feed_ids === null
+            ? ["all"]
+            : [
+                ...editing.feed_ids.map((id) => `feed:${id}`),
+                ...(editing.folder_ids ?? []).map((id) => `folder:${id}`),
+              ]
           : currentFeed
-          ? [`feed:${currentFeed.id}`]
-          : ["all"],
+            ? [`feed:${currentFeed.id}`]
+            : ["all"],
         titleOnly: editing?.title_only ?? false,
         expiresOn: editing?.expires_on ?? "",
       },
-      creating: url.searchParams.get("new") === "1" ||
-        Boolean(editing || currentFeed),
+      creating:
+        url.searchParams.get("new") === "1" || Boolean(editing || currentFeed),
       example: example?.title ?? null,
     };
   });
@@ -126,7 +128,7 @@ export const actions: Actions = {
     if (!id.success || (enabled !== "on" && enabled !== "off")) {
       return fail(400, { error: "Choose a hide rule." });
     }
-    if (!await setFeedHideRuleEnabled(id.data, enabled === "on")) {
+    if (!(await setFeedHideRuleEnabled(id.data, enabled === "on"))) {
       return fail(404, { error: "Hide rule not found." });
     }
     return {
@@ -135,7 +137,7 @@ export const actions: Actions = {
   },
   remove: async ({ request }) => {
     const id = bookmarkId.safeParse((await request.formData()).get("id"));
-    if (!id.success || !await removeFeedHideRule(id.data)) {
+    if (!id.success || !(await removeFeedHideRule(id.data))) {
       return fail(404, { error: "Hide rule not found." });
     }
     return { message: "Hide rule removed." };

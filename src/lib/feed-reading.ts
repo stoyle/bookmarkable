@@ -16,11 +16,12 @@ export function readingExcerpt(text: string) {
   const preview = text.slice(0, previewLength);
   const paragraph = preview.lastIndexOf("\n\n");
   const word = preview.search(/\s+\S*$/u);
-  const limit = paragraph >= previewLength / 2
-    ? paragraph
-    : word >= previewLength / 2
-    ? word
-    : previewLength;
+  const limit =
+    paragraph >= previewLength / 2
+      ? paragraph
+      : word >= previewLength / 2
+        ? word
+        : previewLength;
   return {
     text: preview.slice(0, limit).trimEnd().toWellFormed(),
     clipped: true,
@@ -43,21 +44,23 @@ const readingBookmark = z.object({
 export type ReadingBookmark = z.infer<typeof readingBookmark>;
 
 export const readingBatch = z.object({
-  items: z.array(z.object({
-    id: z.uuid(),
-    title: z.string(),
-    url: z.url(),
-    discussionUrl: z.url().nullable(),
-    discussionCount: z.number().nullable(),
-    bookmark: readingBookmark.nullable(),
-    source: z.string(),
-    byline: z.string().nullable(),
-    text: z.string(),
-    displayedAt: z.string(),
-    read: z.boolean(),
-    thumbnail: z.string().nullable(),
-    clipped: z.boolean(),
-  })),
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      title: z.string(),
+      url: z.url(),
+      discussionUrl: z.url().nullable(),
+      discussionCount: z.number().nullable(),
+      bookmark: readingBookmark.nullable(),
+      source: z.string(),
+      byline: z.string().nullable(),
+      text: z.string(),
+      displayedAt: z.string(),
+      read: z.boolean(),
+      thumbnail: z.string().nullable(),
+      clipped: z.boolean(),
+    }),
+  ),
   next: z.number().int().positive().nullable(),
   total: z.number().int().nonnegative(),
   alreadyRead: z.number().int().nonnegative().nullable(),

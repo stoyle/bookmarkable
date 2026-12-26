@@ -8,12 +8,15 @@ interface FeedExportSubscription {
 
 // XML 1.0 permits tabs, line feeds, and carriage returns among C0 controls.
 const invalidXmlCharacter =
-  // deno-lint-ignore no-control-regex
-  /[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu;
+  /[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu;
 
 function attribute(value: string) {
-  return value.toWellFormed().replace(invalidXmlCharacter, "")
-    .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;")
+  return value
+    .toWellFormed()
+    .replace(invalidXmlCharacter, "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;")
     .replaceAll(">", "&gt;");
 }
 
@@ -22,10 +25,9 @@ export function renderFeedOpml(feeds: readonly FeedExportSubscription[]) {
   const folders = new Map<string, string[]>();
   for (const { url, title, folder } of feeds) {
     const label = attribute(title) || attribute(url);
-    const outline =
-      `<outline type="rss" text="${label}" title="${label}" xmlUrl="${
-        attribute(url)
-      }" />`;
+    const outline = `<outline type="rss" text="${label}" title="${label}" xmlUrl="${attribute(
+      url,
+    )}" />`;
     if (folder === null) {
       outlines.push(`    ${outline}`);
     } else {

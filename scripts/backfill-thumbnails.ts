@@ -13,17 +13,19 @@ let lastId: string | null = null;
 let updated = 0;
 try {
   while (true) {
-    const result: pg.QueryResult<
-      { id: string; url: string; version: number; article_html: string }
-    > = await db
-      .query(
-        `SELECT b.id, b.url, v.version, v.article_html FROM bookmarks AS b
+    const result: pg.QueryResult<{
+      id: string;
+      url: string;
+      version: number;
+      article_html: string;
+    }> = await db.query(
+      `SELECT b.id, b.url, v.version, v.article_html FROM bookmarks AS b
          JOIN bookmark_versions AS v ON v.bookmark_id = b.id AND v.version = b.latest_version
          WHERE b.thumbnail_url IS NULL AND v.article_html LIKE '%<img %'
            AND ($1::uuid IS NULL OR b.id > $1)
          ORDER BY b.id LIMIT 50`,
-        [lastId],
-      );
+      [lastId],
+    );
     if (!result.rows.length) break;
 
     for (const bookmark of result.rows) {

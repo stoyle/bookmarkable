@@ -51,20 +51,18 @@ import { actions as hideRuleActions } from "../src/routes/(library)/feeds/rules/
 function markFeedSelectionRead(filters: Record<string, string>) {
   const query = new URLSearchParams(filters);
   const url = new URL(`http://localhost/feeds?/markAll&${query}`);
-  return feedActions.markAll(
-    { url } as Parameters<typeof feedActions.markAll>[0],
-  );
+  return feedActions.markAll({ url } as Parameters<
+    typeof feedActions.markAll
+  >[0]);
 }
 
 function removeFeed(id: string) {
-  return manageFeeds.unsubscribe(
-    {
-      request: new Request("http://localhost/feeds/manage?/unsubscribe", {
-        method: "POST",
-        body: new URLSearchParams({ feed: id }),
-      }),
-    } as Parameters<typeof manageFeeds.unsubscribe>[0],
-  );
+  return manageFeeds.unsubscribe({
+    request: new Request("http://localhost/feeds/manage?/unsubscribe", {
+      method: "POST",
+      body: new URLSearchParams({ feed: id }),
+    }),
+  } as Parameters<typeof manageFeeds.unsubscribe>[0]);
 }
 
 const subscriber = "45c1ed09-030a-44cb-9197-56d6f4f5046b";
@@ -74,14 +72,16 @@ const secondArticle = "https://feeds.example.org/another";
 let requests = 0;
 const signal = new AbortController().signal;
 const refresh = (feed?: string) =>
-  refreshDueFeeds(signal, (url, validators) => {
-    requests++;
-    assert.equal(url, feedUrl);
-    if (requests === 2) assert.equal(validators?.etag, '"feed-one"');
-    if (feed) assert.equal(validators, undefined);
-    return Promise.resolve({
-      source: Buffer.from(
-        `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"
+  refreshDueFeeds(
+    signal,
+    (url, validators) => {
+      requests++;
+      assert.equal(url, feedUrl);
+      if (requests === 2) assert.equal(validators?.etag, '"feed-one"');
+      if (feed) assert.equal(validators, undefined);
+      return Promise.resolve({
+        source: Buffer.from(
+          `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"
             xmlns:slash="http://purl.org/rss/1.0/modules/slash/"><channel><title>Example</title>
       <link>/home</link><description>Publisher description</description><image><url>/icon-${requests}.png</url></image>
       <item><guid>stable-one</guid><title>Story ${requests}</title><link>${article}</link>
@@ -91,15 +91,17 @@ const refresh = (feed?: string) =>
       <enclosure type="image/jpeg" url="/photo-${requests}.jpg"/><content:encoded><![CDATA[<p>Full feed entry ${requests}.</p>]]></content:encoded></item>
       <item><guid>stable-two</guid><title>Another story</title><link>${secondArticle}</link><category>Brief</category><category>News</category></item>
     </channel></rss>`,
-      ),
-      url,
-      contentType: "application/rss+xml",
-      encoding: "identity",
-      transferredBytes: 0,
-      notModified: false,
-      headers: { etag: '"feed-one"' },
-    });
-  }, { feed });
+        ),
+        url,
+        contentType: "application/rss+xml",
+        encoding: "identity",
+        transferredBytes: 0,
+        notModified: false,
+        headers: { etag: '"feed-one"' },
+      });
+    },
+    { feed },
+  );
 
 try {
   await database().query(
@@ -148,7 +150,10 @@ try {
       status: "unread",
     } as const;
     const reading = await feedReadingBatch(scope, 0, true);
-    assert.deepEqual(reading.items.map(({ id }) => id), [newer.id, older.id]);
+    assert.deepEqual(
+      reading.items.map(({ id }) => id),
+      [newer.id, older.id],
+    );
     assert.equal(reading.next, null);
     const story = reading.items.find((item) => item.url === article);
     assert.match(story?.thumbnail ?? "", /^\/feeds\/thumbnail\//);
@@ -172,9 +177,8 @@ try {
     assert.equal(reading.total, 2);
     assert.equal(reading.alreadyRead, 0);
     assert.deepEqual(
-      await withLibrary(
-        ownerId,
-        () => markFeedItems([newer.id, older.id], true),
+      await withLibrary(ownerId, () =>
+        markFeedItems([newer.id, older.id], true),
       ),
       [],
     );
@@ -190,10 +194,10 @@ try {
     assert.equal(initialPosition?.list_position, 1);
     assert.equal(initialPosition?.list_total, 2);
     assert.equal(initialPosition?.next_id, older.id);
-    await database().query(
-      "UPDATE feed_items SET read_at = $2 WHERE id = $1",
-      [newer.id, new Date(listedAt.getTime() + 1000)],
-    );
+    await database().query("UPDATE feed_items SET read_at = $2 WHERE id = $1", [
+      newer.id,
+      new Date(listedAt.getTime() + 1000),
+    ]);
     const nextPosition = await feedReadingItem(
       older.id,
       id,
@@ -217,9 +221,7 @@ try {
     );
     assert.deepEqual(
       (await markFeedItems([older.id], true)).map(({ id }) => id),
-      [
-        older.id,
-      ],
+      [older.id],
     );
     assert.equal((await feedReadingBatch(scope, 0, false)).alreadyRead, 2);
     await markFeedItems([older.id], false);
@@ -230,14 +232,20 @@ try {
       0,
       false,
     );
-    assert.deepEqual(readBatch.items.map(({ id }) => id), [newer.id]);
+    assert.deepEqual(
+      readBatch.items.map(({ id }) => id),
+      [newer.id],
+    );
     assert.equal(readBatch.alreadyRead, 1);
     const allBatch = await feedReadingBatch(
       { ...scope, listedAt: openedAfterRead, status: "all" },
       0,
       false,
     );
-    assert.deepEqual(allBatch.items.map(({ id }) => id), [newer.id, older.id]);
+    assert.deepEqual(
+      allBatch.items.map(({ id }) => id),
+      [newer.id, older.id],
+    );
     assert.equal(allBatch.alreadyRead, 1);
     const anchoredOlderItem = await feedReadingItem(
       older.id,
@@ -291,19 +299,16 @@ try {
     assert.equal(afterPublisherEdit?.previous_id, newer.id);
     await database().query(
       "UPDATE feed_items SET published_at = $2 WHERE id = $1",
-      [
-        older.id,
-        older.displayed_at,
-      ],
+      [older.id, older.displayed_at],
     );
     assert.equal((await feedReadingItem(newer.id, id))?.bookmark_id, null);
     const entry = inbox.items.find((item) => item.url === article)!;
     assert.equal(entry.byline, "Editor 1");
     assert.equal(entry.discussion_count, 1);
     assert.deepEqual(
-      (await feedInbox(id, "unread", 1, undefined, null, "Feature")).items.map((
-        { id },
-      ) => id),
+      (await feedInbox(id, "unread", 1, undefined, null, "Feature")).items.map(
+        ({ id }) => id,
+      ),
       [entry.id],
     );
     const topicReading = await feedReadingItem(
@@ -344,14 +349,12 @@ try {
         method: "POST",
         headers: { origin: url.origin },
       });
-      return openFeedDocument(
-        {
-          url,
-          request,
-          params: { id: entry.id },
-          locals: { account: { id: subscriber } },
-        } as Parameters<typeof openFeedDocument>[0],
-      );
+      return openFeedDocument({
+        url,
+        request,
+        params: { id: entry.id },
+        locals: { account: { id: subscriber } },
+      } as Parameters<typeof openFeedDocument>[0]);
     }
     assert.equal(
       (await openDocument(new URLSearchParams({ warm: older.id }))).status,
@@ -410,8 +413,8 @@ try {
   );
   await withLibrary(subscriber, async () => {
     assert.equal((await refresh()).checked, 1);
-    const updated = (await feedInbox(feed.id, "all", 1)).items.find((item) =>
-      item.id === feed.entry
+    const updated = (await feedInbox(feed.id, "all", 1)).items.find(
+      (item) => item.id === feed.entry,
     )!;
     assert.equal(updated.title, "Story 2");
     assert.equal(updated.byline, "Editor 2");
@@ -442,7 +445,8 @@ try {
         transferredBytes: 0,
         notModified: true,
         headers: {},
-      }));
+      }),
+    );
     assert.equal(unchanged.checked, 1);
     assert.equal(
       await findFeedIconUrl(feed.id),
@@ -461,8 +465,8 @@ try {
       (await feedReadingItem(updated.id, feed.id))?.discussion_url,
       "https://feeds.example.org/discussion-3",
     );
-    const lastSuccess =
-      (await feedInbox(feed.id, "all", 1)).subscriptions[0].refreshed_at;
+    const lastSuccess = (await feedInbox(feed.id, "all", 1)).subscriptions[0]
+      .refreshed_at;
     assert.ok(lastSuccess);
     let retryValidators: unknown = null;
     const failDownload = (_url: string, validators?: unknown) => {
@@ -479,10 +483,14 @@ try {
     );
     assert.equal((await refreshDueFeeds(signal, failDownload)).checked, 0);
     const controller = new AbortController();
-    const canceled = await refreshDueFeeds(controller.signal, () => {
-      controller.abort();
-      return Promise.reject(controller.signal.reason);
-    }, { feed: feed.id });
+    const canceled = await refreshDueFeeds(
+      controller.signal,
+      () => {
+        controller.abort();
+        return Promise.reject(controller.signal.reason);
+      },
+      { feed: feed.id },
+    );
     assert.equal(canceled.checked, 0);
     const afterCancel = (await feedInbox(feed.id, "all", 1)).subscriptions[0];
     assert.equal(afterCancel.refresh_error, null);
@@ -490,11 +498,15 @@ try {
 
     const started = Promise.withResolvers<void>();
     const finish = Promise.withResolvers<void>();
-    const retryPending = refreshDueFeeds(signal, async (url, validators) => {
-      started.resolve();
-      await finish.promise;
-      return failDownload(url, validators);
-    }, { feed: feed.id });
+    const retryPending = refreshDueFeeds(
+      signal,
+      async (url, validators) => {
+        started.resolve();
+        await finish.promise;
+        return failDownload(url, validators);
+      },
+      { feed: feed.id },
+    );
     await started.promise;
     try {
       const checking = (await feedInbox(feed.id, "all", 1)).subscriptions[0];
@@ -537,7 +549,10 @@ try {
       todayView.subscriptions.find(({ id }) => id === feed.id)?.matchingCount,
       1,
     );
-    assert.deepEqual(today.map(({ id }) => id), [updated.id]);
+    assert.deepEqual(
+      today.map(({ id }) => id),
+      [updated.id],
+    );
     assert.deepEqual((await feedInbox(feed.id, "all", 1, day)).topics, [
       { topic: "Feature", count: 1 },
       { topic: "News", count: 1 },
@@ -566,11 +581,14 @@ try {
     assert.deepEqual(
       (await feedInbox(feed.id, "unread", 1, earlier, feed.folder, "Brief"))
         .topics,
-      [{ topic: "Brief", count: 1 }, { topic: "News", count: 1 }],
+      [
+        { topic: "Brief", count: 1 },
+        { topic: "News", count: 1 },
+      ],
     );
     assert.deepEqual(
-      (await feedInbox(feed.id, "unread", 1, earlier)).items.map(({ id }) =>
-        id
+      (await feedInbox(feed.id, "unread", 1, earlier)).items.map(
+        ({ id }) => id,
       ),
       [other.id],
     );
@@ -588,9 +606,11 @@ try {
         ?.next_id,
       other.id,
     );
-    for (
-      const [status, count] of [["unread", 1], ["read", 1], ["all", 2]] as const
-    ) {
+    for (const [status, count] of [
+      ["unread", 1],
+      ["read", 1],
+      ["all", 2],
+    ] as const) {
       const view = await feedInbox(feed.id, status, 1, undefined, feed.folder);
       assert.equal(view.matchingCount, count);
       assert.equal(
@@ -705,15 +725,13 @@ try {
     );
     const direct = await saveBookmark({ url: article, readLater: false });
     assert.ok((await findBookmark(direct.id))?.read_at);
-    const saved = await feedActions.save(
-      {
-        request: new Request("http://localhost/feeds?/save", {
-          method: "POST",
-          headers: { "sec-ch-ua-mobile": "?1" },
-          body: new URLSearchParams({ item: other.id, destination: "queue" }),
-        }),
-      } as Parameters<typeof feedActions.save>[0],
-    );
+    const saved = await feedActions.save({
+      request: new Request("http://localhost/feeds?/save", {
+        method: "POST",
+        headers: { "sec-ch-ua-mobile": "?1" },
+        body: new URLSearchParams({ item: other.id, destination: "queue" }),
+      }),
+    } as Parameters<typeof feedActions.save>[0]);
     assert.deepEqual(saved, { message: "Saved to Read later." });
     const queued = await saveBookmark({ url: secondArticle });
     assert.equal(queued.created, false);
@@ -727,14 +745,14 @@ try {
       [direct.id, queued.id],
     );
     assert.equal(rows.length, 0);
-    const beforeRemoval = (await accountUsage()).find(({ id }) =>
-      id === subscriber
+    const beforeRemoval = (await accountUsage()).find(
+      ({ id }) => id === subscriber,
     );
     assert.equal(beforeRemoval?.feeds, 1);
     assert.ok(beforeRemoval && beforeRemoval.feed_bytes > 0);
     assert.deepEqual(await removeFeed(feed.id), { message: "Feed removed." });
-    const afterRemoval = (await accountUsage()).find(({ id }) =>
-      id === subscriber
+    const afterRemoval = (await accountUsage()).find(
+      ({ id }) => id === subscriber,
     );
     assert.equal(afterRemoval?.feeds, 0);
     assert.equal(afterRemoval?.feed_bytes, 0);
@@ -744,19 +762,20 @@ try {
     const importForm = new FormData();
     importForm.set(
       "file",
-      new File([
-        `<opml version="2.0"><body><outline type="rss" xmlUrl="${feedUrl}" /></body></opml>`,
-      ], "subscriptions.opml"),
+      new File(
+        [
+          `<opml version="2.0"><body><outline type="rss" xmlUrl="${feedUrl}" /></body></opml>`,
+        ],
+        "subscriptions.opml",
+      ),
     );
-    const result = await importActions.importOpml(
-      {
-        request: new Request("http://localhost/import?/importOpml", {
-          method: "POST",
-          body: importForm,
-        }),
-        locals: { account: { id: subscriber } },
-      } as Parameters<typeof importActions.importOpml>[0],
-    );
+    const result = await importActions.importOpml({
+      request: new Request("http://localhost/import?/importOpml", {
+        method: "POST",
+        body: importForm,
+      }),
+      locals: { account: { id: subscriber } },
+    } as Parameters<typeof importActions.importOpml>[0]);
     assert.deepEqual(result, {
       message: "Imported 0 feeds. Skipped 1 already followed or repeated.",
       issues: [],
@@ -780,8 +799,8 @@ try {
     assert.match(opml, /<outline text="tech">/i);
     assert.ok(!opml.includes(article));
     assert.equal(
-      inbox.subscriptions.filter(({ folder_id }) =>
-        folder_id === inbox.folders[0].id
+      inbox.subscriptions.filter(
+        ({ folder_id }) => folder_id === inbox.folders[0].id,
       ).length,
       49,
     );
@@ -802,12 +821,14 @@ try {
       summary: string,
       hours: number,
     ) =>
-      database().query<{ id: string }>(
-        `INSERT INTO feed_items (feed_id, title, summary, item_key, url_digest, url, published_at)
+      database()
+        .query<{ id: string }>(
+          `INSERT INTO feed_items (feed_id, title, summary, item_key, url_digest, url, published_at)
          VALUES ($1, $2, $3, decode(md5($2), 'hex'), decode(md5($2), 'hex'),
            'https://example.org/items/' || md5($2), now() - $4::int * interval '1 hour') RETURNING id`,
-        [feed, title, summary, hours],
-      ).then(({ rows }) => rows[0].id);
+          [feed, title, summary, hours],
+        )
+        .then(({ rows }) => rows[0].id);
     const science = await seed(target, "Science update", "", 0);
     const shopping = await seed(target, "BLACK—Friday deals", "", 1);
     const sponsored = await seed(
@@ -835,10 +856,13 @@ try {
     assert.equal(preview.count, 2);
     assert.equal(preview.unread, 1);
     assert.equal(preview.alreadyHidden, 0);
-    assert.deepEqual(preview.examples.map(({ id, term }) => [id, term]), [
-      [shopping, "Black Friday"],
-      [sponsored, "sponsored"],
-    ]);
+    assert.deepEqual(
+      preview.examples.map(({ id, term }) => [id, term]),
+      [
+        [shopping, "Black Friday"],
+        [sponsored, "sponsored"],
+      ],
+    );
     const booleanDraft = {
       ...draft,
       boolean: true,
@@ -848,8 +872,8 @@ try {
     assert.ok(!("error" in booleanRule));
     assert.equal((await previewFeedHideRule(booleanRule, true)).count, 1);
     assert.deepEqual(
-      (await previewFeedHideRule(booleanRule, false)).examples.map(({ id }) =>
-        id
+      (await previewFeedHideRule(booleanRule, false)).examples.map(
+        ({ id }) => id,
       ),
       [shopping, sponsored],
     );
@@ -868,10 +892,10 @@ try {
       null,
       true,
     );
-    assert.deepEqual(booleanHidden.items.map(({ id }) => id), [
-      shopping,
-      sponsored,
-    ]);
+    assert.deepEqual(
+      booleanHidden.items.map(({ id }) => id),
+      [shopping, sponsored],
+    );
     const snapshotAt = new Date(Date.now() + 1000);
     const readSnapshot = () =>
       feedReadingItem(
@@ -897,8 +921,9 @@ try {
     );
     assert.equal((await readSnapshot())?.next_id, split);
     assert.deepEqual(
-      (await feedInbox(target, "all", 1, undefined, null, null, true)).items
-        .map(({ id }) => id),
+      (
+        await feedInbox(target, "all", 1, undefined, null, null, true)
+      ).items.map(({ id }) => id),
       [books],
     );
     assert.equal(await removeFeedHideRule(booleanSaved.id), true);
@@ -907,22 +932,20 @@ try {
     const [rule] = await listFeedHideRules();
     const ruleUrl = new URL("http://localhost/feeds/rules?/preview&new=1");
     const previewEditedRule = (terms: string) =>
-      hideRuleActions.preview(
-        {
-          url: ruleUrl,
-          locals: { account: { id: ownerId } },
-          request: new Request(ruleUrl, {
-            method: "POST",
-            body: new URLSearchParams({
-              name: draft.name,
-              scope: draft.scopes[0],
-              terms,
-              titleOnly: "0",
-              boolean: "1",
-            }),
+      hideRuleActions.preview({
+        url: ruleUrl,
+        locals: { account: { id: ownerId } },
+        request: new Request(ruleUrl, {
+          method: "POST",
+          body: new URLSearchParams({
+            name: draft.name,
+            scope: draft.scopes[0],
+            terms,
+            titleOnly: "0",
+            boolean: "1",
           }),
-        } as Parameters<typeof hideRuleActions.preview>[0],
-      );
+        }),
+      } as Parameters<typeof hideRuleActions.preview>[0]);
     const edited = await previewEditedRule(
       '("Black Friday" OR "Cyber Monday")',
     );
@@ -951,12 +974,14 @@ try {
       2,
     );
     assert.equal(await feedUnreadCount(target), 3);
-    assert.deepEqual(visible.items.map(({ id }) => id), [
-      science,
-      books,
-      split,
-    ]);
-    assert.deepEqual(hidden.items.map(({ id }) => id), [shopping, sponsored]);
+    assert.deepEqual(
+      visible.items.map(({ id }) => id),
+      [science, books, split],
+    );
+    assert.deepEqual(
+      hidden.items.map(({ id }) => id),
+      [shopping, sponsored],
+    );
     assert.deepEqual(hidden.items[0].hidden_by, ["Shopping promos"]);
     assert.equal(hidden.matchingUnread, 0);
     assert.equal(
@@ -1005,8 +1030,8 @@ try {
     assert.equal(await feedUnreadCount(target), 2);
 
     assert.equal(await createFeedFolder("Promotions"), true);
-    const folder = (await listFeedFolders()).find(({ name }) =>
-      name === "Promotions"
+    const folder = (await listFeedFolders()).find(
+      ({ name }) => name === "Promotions",
     )!.id;
     const folderDraft = { ...draft, scopes: [`folder:${folder}`] };
     const folderRule = parseFeedHideDraft(folderDraft);
@@ -1062,31 +1087,39 @@ try {
         "UPDATE feed_subscriptions SET next_refresh_at = now() WHERE id = $1",
         [id],
       );
-      const result = await refreshDueFeeds(signal, async (url) => {
-        if (superseded) {
-          await database().query(
-            "UPDATE feed_subscriptions SET next_refresh_at = now() + interval '1 hour' WHERE id = $1",
-            [id],
-          );
-          if (superseded === "failure") {
-            throw new Error("Stale download failed");
+      const result = await refreshDueFeeds(
+        signal,
+        async (url) => {
+          if (superseded) {
+            await database().query(
+              "UPDATE feed_subscriptions SET next_refresh_at = now() + interval '1 hour' WHERE id = $1",
+              [id],
+            );
+            if (superseded === "failure") {
+              throw new Error("Stale download failed");
+            }
           }
-        }
-        const items = keys?.map((key) =>
-          `<item><guid>${key}</guid><title>${key}</title><link>${
-            articleUrl(key)
-          }</link></item>`
-        ).join("") ?? "";
-        return {
-          url,
-          source: Buffer.from(`<rss><channel>${items}</channel></rss>`),
-          contentType: "application/rss+xml",
-          encoding: "identity",
-          transferredBytes: 0,
-          notModified: keys === null,
-          headers: {},
-        };
-      }, { feed: id });
+          const items =
+            keys
+              ?.map(
+                (key) =>
+                  `<item><guid>${key}</guid><title>${key}</title><link>${articleUrl(
+                    key,
+                  )}</link></item>`,
+              )
+              .join("") ?? "";
+          return {
+            url,
+            source: Buffer.from(`<rss><channel>${items}</channel></rss>`),
+            contentType: "application/rss+xml",
+            encoding: "identity",
+            transferredBytes: 0,
+            notModified: keys === null,
+            headers: {},
+          };
+        },
+        { feed: id },
+      );
       assert.equal(result.checked, superseded ? 0 : 1);
       assert.equal(result.failed, 0);
     };
@@ -1116,10 +1149,12 @@ try {
     assert.equal((await findBookmark(bookmark.id))?.read_at, null);
 
     const rememberedKeys = async () =>
-      (await database().query<{ count: number }>(
-        "SELECT cardinality(expired_item_keys) AS count FROM feed_subscriptions WHERE id = $1",
-        [id],
-      )).rows[0].count;
+      (
+        await database().query<{ count: number }>(
+          "SELECT cardinality(expired_item_keys) AS count FROM feed_subscriptions WHERE id = $1",
+          [id],
+        )
+      ).rows[0].count;
     assert.equal(await rememberedKeys(), 1);
     await check(["old-unread", "recently-read", "new"]);
     assert.equal(await rememberedKeys(), 0);
@@ -1163,13 +1198,11 @@ try {
     "INSERT INTO app_users (id, name, role) VALUES ($1, 'Other subscriber', 'member'), ($2, 'Recent subscriber', 'member')",
     [otherSubscriber, recentSubscriber],
   );
-  const ownerFeed = await withLibrary(
-    otherSubscriber,
-    () => subscribeToFeed(sharedUrl),
+  const ownerFeed = await withLibrary(otherSubscriber, () =>
+    subscribeToFeed(sharedUrl),
   );
-  const memberFeed = await withLibrary(
-    recentSubscriber,
-    () => subscribeToFeed(sharedUrl),
+  const memberFeed = await withLibrary(recentSubscriber, () =>
+    subscribeToFeed(sharedUrl),
   );
   assert.ok(ownerFeed && memberFeed);
   await db.query(
@@ -1208,13 +1241,11 @@ try {
   await withLibrary(otherSubscriber, () => markFeedItem(ownerItem.id, true));
   assert.equal(
     (await withLibrary(recentSubscriber, () => feedInbox(memberFeed, "all", 1)))
-      .items
-      .length,
+      .items.length,
     0,
   );
-  await withLibrary(
-    recentSubscriber,
-    () => refreshDueFeeds(signal, publicFeed),
+  await withLibrary(recentSubscriber, () =>
+    refreshDueFeeds(signal, publicFeed),
   );
   const [memberItem] = await withLibrary(
     recentSubscriber,
@@ -1234,21 +1265,20 @@ try {
   assert.equal(onDemand.checked, 1);
   assert.equal(sharedDownloads, 2);
   assert.equal(
-    (await withLibrary(
-      recentSubscriber,
-      () => refreshDueFeeds(signal, publicFeed, {}, "manual"),
-    )).checked,
+    (
+      await withLibrary(recentSubscriber, () =>
+        refreshDueFeeds(signal, publicFeed, {}, "manual"),
+      )
+    ).checked,
     0,
   );
 
   const failingUrl = "https://unavailable.example.net/rss";
-  const failingFeed = await withLibrary(
-    otherSubscriber,
-    () => subscribeToFeed(failingUrl),
+  const failingFeed = await withLibrary(otherSubscriber, () =>
+    subscribeToFeed(failingUrl),
   );
-  const disabledFeed = await withLibrary(
-    recentSubscriber,
-    () => subscribeToFeed("https://disabled.example.net/rss"),
+  const disabledFeed = await withLibrary(recentSubscriber, () =>
+    subscribeToFeed("https://disabled.example.net/rss"),
   );
   assert.ok(failingFeed && disabledFeed);
   await db.query("UPDATE app_users SET disabled_at = now() WHERE id = $1", [

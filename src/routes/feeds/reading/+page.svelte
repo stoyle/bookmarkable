@@ -1,22 +1,20 @@
 <script module lang="ts">
 import { readingProgress } from "#lib/feed-reading-progress.ts";
-import {
-  inlineFeedContent,
-  type ReadingBatch,
-  type ReadingBookmark,
-} from "#lib/feed-reading.ts";
+import { inlineFeedContent, type ReadingBatch, type ReadingBookmark } from "#lib/feed-reading.ts";
 
 type ExpandedFeedText = Record<string, { text: string; open: boolean }>;
 
-let parked: {
-  key: string;
-  batches: ReadingBatch[];
-  progress: ReturnType<typeof readingProgress>;
-  bookmarks: Record<string, ReadingBookmark | null>;
-  failedImages: Record<string, boolean>;
-  expandedText: ExpandedFeedText;
-  offset: number;
-} | undefined;
+let parked:
+  | {
+      key: string;
+      batches: ReadingBatch[];
+      progress: ReturnType<typeof readingProgress>;
+      bookmarks: Record<string, ReadingBookmark | null>;
+      failedImages: Record<string, boolean>;
+      expandedText: ExpandedFeedText;
+      offset: number;
+    }
+  | undefined;
 </script>
 
 <script lang="ts">
@@ -24,11 +22,7 @@ import { fromAction } from "svelte/attachments";
 import { afterNavigate, beforeNavigate } from "$app/navigation";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { tick, untrack } from "svelte";
-import {
-  readingBatch,
-  readingScrollRange,
-  readingScrollState,
-} from "#lib/feed-reading.ts";
+import { readingBatch, readingScrollRange, readingScrollState } from "#lib/feed-reading.ts";
 import { compactDiscussionCount, discussionLabel } from "#lib/feed-view.ts";
 import Icon from "#lib/Icon.svelte";
 import ContinueFeeds from "#lib/ContinueFeeds.svelte";
@@ -40,34 +34,31 @@ import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let key = $derived(`${data.accountId}:${data.context}`);
-const restored = untrack(() => parked?.key === key ? parked : undefined);
+const restored = untrack(() => (parked?.key === key ? parked : undefined));
 let savedOffset = restored?.offset;
-let batches = $state(restored?.batches ?? [untrack(() => data.batch)]);
+const batches = $state(restored?.batches ?? [untrack(() => data.batch)]);
 let items = $derived(batches.flatMap((batch) => batch.items));
 let next = $derived(batches.at(-1)?.next ?? null);
 const progress = restored?.progress ?? readingProgress();
-let bookmarks = $state<Record<string, ReadingBookmark | null>>(
-  restored?.bookmarks ?? {},
-);
-let savingBookmarks = $state<Record<string, boolean>>({});
+const bookmarks = $state<Record<string, ReadingBookmark | null>>(restored?.bookmarks ?? {});
+const savingBookmarks = $state<Record<string, boolean>>({});
 let total = $derived(batches[0].total);
-let unread = $derived(
-  total - (batches[0].alreadyRead ?? 0) + $progress.unreadChange,
-);
-let failedImages = $state<Record<string, boolean>>(
-  restored?.failedImages ?? {},
-);
-let expandedText = $state<ExpandedFeedText>(restored?.expandedText ?? {});
-let liveArticles = $state<
-  Record<string, {
-    html: string;
-    language?: string;
-    archiveRestriction?: string;
-    open: boolean;
-  }>
+let unread = $derived(total - (batches[0].alreadyRead ?? 0) + $progress.unreadChange);
+const failedImages = $state<Record<string, boolean>>(restored?.failedImages ?? {});
+const expandedText = $state<ExpandedFeedText>(restored?.expandedText ?? {});
+const liveArticles = $state<
+  Record<
+    string,
+    {
+      html: string;
+      language?: string;
+      archiveRestriction?: string;
+      open: boolean;
+    }
+  >
 >({});
-let expanding = $state<Record<string, boolean>>({});
-let expansionErrors = $state<Record<string, string>>({});
+const expanding = $state<Record<string, boolean>>({});
+const expansionErrors = $state<Record<string, string>>({});
 let loading = $state<Promise<void>>();
 let loadFailed = $state(false);
 let bar: HTMLElement;
@@ -101,10 +92,9 @@ async function toggleExpansion(id: string, clipped: boolean) {
   try {
     const response = clipped
       ? await fetch(`/feeds/reading/items/${id}`)
-      : await fetch(
-        `/feeds/read/${id}/document?assets=private&layout=reader&open=0`,
-        { method: "POST" },
-      );
+      : await fetch(`/feeds/read/${id}/document?assets=private&layout=reader&open=0`, {
+          method: "POST",
+        });
     const content = inlineFeedContent.parse(await response.json());
     if (!response.ok) {
       expansionErrors[id] = content.error || fallback;
@@ -129,7 +119,8 @@ async function fetchBatch(offset: number) {
 
 function loadMore() {
   if (next === null) return;
-  return loading ??= appendBatches(next);
+  loading ??= appendBatches(next);
+  return loading;
 }
 
 async function appendBatches(offset: number) {
@@ -151,19 +142,19 @@ async function appendBatches(offset: number) {
 
 $effect(() => {
   if (!sentinel || loading || loadFailed) return;
-  const observer = new IntersectionObserver(([entry]) => {
-    if (entry.isIntersecting) void loadMore();
-  }, { rootMargin: "700px 0px" });
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (entry.isIntersecting) void loadMore();
+    },
+    { rootMargin: "700px 0px" },
+  );
   observer.observe(sentinel);
   return () => observer.disconnect();
 });
 
-async function refreshBookmarks(
-  index: number,
-  ids: (string | null | undefined)[],
-) {
+async function refreshBookmarks(index: number, ids: (string | null | undefined)[]) {
   try {
-    const batch = await fetchBatch(index ? batches[index - 1].next ?? 0 : 0);
+    const batch = await fetchBatch(index ? (batches[index - 1].next ?? 0) : 0);
     for (const item of batch.items) {
       if (ids.includes(item.id)) bookmarks[item.id] = item.bookmark;
     }
@@ -180,9 +171,7 @@ const saveBookmark: SubmitFunction = ({ formData, cancel }) => {
     try {
       await update({ invalidateAll: false });
       if (result.type === "success") {
-        const index = batches.findIndex((batch) =>
-          batch.items.some((item) => item.id === id)
-        );
+        const index = batches.findIndex((batch) => batch.items.some((item) => item.id === id));
         if (index >= 0) await refreshBookmarks(index, [id]);
       }
     } finally {
@@ -216,9 +205,7 @@ beforeNavigate(({ to }) => {
 afterNavigate(async ({ from, to }) => {
   if (!to) return;
   const current = navigation;
-  let anchor = to.url.hash
-    ? document.getElementById(to.url.hash.slice(1))
-    : null;
+  let anchor = to.url.hash ? document.getElementById(to.url.hash.slice(1)) : null;
   if (savedOffset !== undefined) {
     await tick();
     if (current !== navigation) return;
@@ -249,7 +236,8 @@ afterNavigate(async ({ from, to }) => {
 
 function keydown(event: KeyboardEvent) {
   if (
-    event.key === "Escape" && !event.defaultPrevented &&
+    event.key === "Escape" &&
+    !event.defaultPrevented &&
     !document.querySelector("dialog[open]")
   ) {
     exit?.click();
@@ -284,10 +272,13 @@ let exit: HTMLAnchorElement;
 <svelte:window onscroll={scrolled} onkeydown={keydown} />
 
 <div class="reader-chrome">
-  <nav class="reader-bar reading-bar" bind:this={bar}
-    aria-label="Feed reading navigation">
-    <a class="reader-back" href={data.back} bind:this={exit}
-      aria-label="Back to Feeds" aria-keyshortcuts="Escape">
+  <nav class="reader-bar reading-bar" bind:this={bar} aria-label="Feed reading navigation">
+    <a
+      class="reader-back"
+      href={data.back}
+      bind:this={exit}
+      aria-label="Back to Feeds"
+      aria-keyshortcuts="Escape">
       <Icon name="arrow-left" size={18} /><span>Back to Feeds</span>
     </a>
     <div class="reading-progress">
@@ -319,17 +310,31 @@ let exit: HTMLAnchorElement;
             <time datetime={item.displayedAt}>{date.format(new Date(item.displayedAt))}</time>
           </p>
           <h2><a href={itemUrl(item.id)}>{item.title}</a></h2>
-          {#if item.byline}<p class="bookmark-meta">{item.byline}</p>{/if}
+          {#if item.byline}
+            <p class="bookmark-meta">{item.byline}</p>
+          {/if}
         </header>
         {#if item.thumbnail && !failedImages[item.id]}
-          <img class="reading-image" src={item.thumbnail} alt="" loading="lazy" decoding="async"
-            onerror={() => { failedImages[item.id] = true; }} />
+          <img
+            class="reading-image"
+            src={item.thumbnail}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onerror={() => {
+              failedImages[item.id] = true;
+            }}>
         {/if}
-        {#if item.text && (!text?.open || samePreview)}<div class="article-body stream-text">{item.text}</div>{/if}
+        {#if item.text && (!text?.open || samePreview)}
+          <div class="article-body stream-text">{item.text}</div>
+        {/if}
         <footer>
           {#if item.clipped || !item.text}
-            <button type="button" class="button quiet reading-continue"
-              aria-expanded={expanded} aria-controls={`expanded-${item.id}`}
+            <button
+              type="button"
+              class="button quiet reading-continue"
+              aria-expanded={expanded}
+              aria-controls={`expanded-${item.id}`}
               aria-disabled={Boolean(expanding[item.id])}
               onclick={() => toggleExpansion(item.id, item.clipped)}>
               {expanding[item.id] ? "Loading…" : expanded ? "Show less" : "Continue reading"}
@@ -337,34 +342,70 @@ let exit: HTMLAnchorElement;
             </button>
           {/if}
           <div class="feed-reader-actions">
-            <a class="button quiet feed-external-link" href={item.url} target="_blank" rel="noreferrer"
-              aria-label={`Open original: ${item.title}`} title="Open original">
+            <a
+              class="button quiet feed-external-link"
+              href={item.url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open original: ${item.title}`}
+              title="Open original">
               <Icon name="external" size={17} /><span>Open original</span>
             </a>
             {#if item.discussionUrl}
-              <a class="button quiet feed-external-link" href={item.discussionUrl} target="_blank" rel="noreferrer"
-                aria-label={`${discussionLabel(item.discussionCount)}: ${item.title}`} title={discussionLabel(item.discussionCount)}>
+              <a
+                class="button quiet feed-external-link"
+                href={item.discussionUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`${discussionLabel(item.discussionCount)}: ${item.title}`}
+                title={discussionLabel(item.discussionCount)}>
                 <Icon name="discussion" size={17} /><span>Open discussion</span>
                 {#if item.discussionCount !== null}
-                  <small class="feed-discussion-count" aria-hidden="true">{compactDiscussionCount.format(item.discussionCount)}</small>
+                  <small class="feed-discussion-count" aria-hidden="true"
+                    >{compactDiscussionCount.format(item.discussionCount)}</small
+                  >
                 {/if}
               </a>
             {/if}
             {#if bookmark}
-              <a class="button quiet" href={readerUrl(bookmark.id, `/feeds/reading?${data.context}#item-${item.id}`)}
-                aria-label={`${bookmarkLabels[bookmark.location]}: ${item.title}`} title={bookmarkLabels[bookmark.location]}>
-                <Icon name={bookmark.location === "trash" ? "trash" : bookmark.location === "library" ? "bookmark" : "clock"} size={17} />
+              <a
+                class="button quiet"
+                href={readerUrl(bookmark.id, `/feeds/reading?${data.context}#item-${item.id}`)}
+                aria-label={`${bookmarkLabels[bookmark.location]}: ${item.title}`}
+                title={bookmarkLabels[bookmark.location]}>
+                <Icon
+                  name={bookmark.location === "trash"
+                    ? "trash"
+                    : bookmark.location === "library"
+                      ? "bookmark"
+                      : "clock"}
+                  size={17} />
                 <span>{bookmarkLabels[bookmark.location]}</span>
               </a>
             {:else}
-              <form method="POST" action={`?/save&${data.context}`} {@attach fromAction(enhance, () => saveBookmark)}>
+              <form
+                method="POST"
+                action={`?/save&${data.context}`}
+                {@attach fromAction(enhance, () => saveBookmark)}>
                 <input type="hidden" name="item" value={item.id}>
-                <button class="button quiet" name="destination" value="queue" disabled={savingBookmarks[item.id]}
-                  aria-label={`Save to Read later: ${item.title}`} title="Save to Read later">
+                <button
+                  type="submit"
+                  class="button quiet"
+                  name="destination"
+                  value="queue"
+                  disabled={savingBookmarks[item.id]}
+                  aria-label={`Save to Read later: ${item.title}`}
+                  title="Save to Read later">
                   <Icon name="clock" size={17} /><span>Save to Read later</span>
                 </button>
-                <button class="button quiet" name="destination" value="library" disabled={savingBookmarks[item.id]}
-                  aria-label={`Add to Library: ${item.title}`} title="Add to Library">
+                <button
+                  type="submit"
+                  class="button quiet"
+                  name="destination"
+                  value="library"
+                  disabled={savingBookmarks[item.id]}
+                  aria-label={`Add to Library: ${item.title}`}
+                  title="Add to Library">
                   <Icon name="bookmark-plus" size={17} /><span>Add to Library</span>
                 </button>
               </form>
@@ -372,12 +413,19 @@ let exit: HTMLAnchorElement;
           </div>
         </footer>
         {#if item.clipped || !item.text}
-          <div id={`expanded-${item.id}`} class="expanded-content" hidden={!expanded && !expansionErrors[item.id]}>
+          <div
+            id={`expanded-${item.id}`}
+            class="expanded-content"
+            hidden={!expanded && !expansionErrors[item.id]}>
             {#if text?.open}
-              <div class="article-body stream-text">{samePreview ? text.text.slice(item.text.length).trimStart() : text.text}</div>
+              <div class="article-body stream-text">
+                {samePreview ? text.text.slice(item.text.length).trimStart() : text.text}
+              </div>
             {:else if live?.open}
               {const notice = $derived(publisherLiveNotice(live.archiveRestriction))}
-              {#if notice}<PublisherCaptureNotice {notice} originalUrl={item.url} />{/if}
+              {#if notice}
+                <PublisherCaptureNotice {notice} originalUrl={item.url} />
+              {/if}
               <div class="article-body" lang={live.language}>{@html live.html}</div>
             {:else if expansionErrors[item.id]}
               <p class="status failure" role="status">{expansionErrors[item.id]}</p>
@@ -389,7 +437,12 @@ let exit: HTMLAnchorElement;
   </div>
   {#if next !== null}
     <div class="stream-end">
-      <button type="button" class="button quiet" bind:this={sentinel} disabled={Boolean(loading)} onclick={loadMore}>
+      <button
+        type="button"
+        class="button quiet"
+        bind:this={sentinel}
+        disabled={Boolean(loading)}
+        onclick={loadMore}>
         {loading ? "Loading…" : loadFailed ? "Couldn’t load more. Retry" : "Load more"}
       </button>
     </div>
@@ -446,7 +499,7 @@ let exit: HTMLAnchorElement;
   margin-bottom: 20px;
 }
 .reading-item h2 {
-  font: 400 clamp(30px, 6vw, 44px)/1.08 var(--serif);
+  font: 400 clamp(30px, 6vw, 44px) / 1.08 var(--serif);
   margin: 8px 0;
 }
 .reading-item h2 a {

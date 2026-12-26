@@ -60,14 +60,12 @@ test("role preview only applies to the loopback development owner", () => {
   for (const inactive of [production, remote, "demo"]) {
     assert.equal(developmentRolePreview(inactive, owner, "admin"), undefined);
   }
-  for (
-    const ineligible of [
-      { ...owner, development: false },
-      { ...owner, sessionId: "session" },
-      { ...owner, id: "other-account" },
-      { ...owner, role: "member" as const },
-    ]
-  ) {
+  for (const ineligible of [
+    { ...owner, development: false },
+    { ...owner, sessionId: "session" },
+    { ...owner, id: "other-account" },
+    { ...owner, role: "member" as const },
+  ]) {
     assert.equal(
       developmentRolePreview(selection, ineligible, "admin"),
       undefined,

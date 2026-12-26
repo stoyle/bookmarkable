@@ -50,14 +50,14 @@ const permissionsPolicy = [
 
 function cleanupExpiredData() {
   void purgeExpiredTrash().catch((error) =>
-    logServerError("cleanup.trash", error)
+    logServerError("cleanup.trash", error),
   );
   void expireAuthData().catch((error) => logServerError("cleanup.auth", error));
   void expireContactMessages().catch((error) =>
-    logServerError("cleanup.contact", error)
+    logServerError("cleanup.contact", error),
   );
   void deleteDueMemberAccounts().catch((error) =>
-    logServerError("cleanup.accounts", error)
+    logServerError("cleanup.accounts", error),
   );
 }
 
@@ -130,9 +130,11 @@ export async function init() {
 
 export const handleError: HandleServerError = ({ error, event, kind }) => {
   if (
-    kind === "validation" || kind === "app" ||
+    kind === "validation" ||
+    kind === "app" ||
     (kind === "framework" && error.status < 500)
-  ) return;
+  )
+    return;
   logServerError("request.error", error, {
     route: event.route.id,
     kind,
@@ -141,12 +143,14 @@ export const handleError: HandleServerError = ({ error, event, kind }) => {
 };
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const readingPage = event.request.method === "GET" ||
-    event.request.method === "HEAD";
+  const readingPage =
+    event.request.method === "GET" || event.request.method === "HEAD";
   const contactPage = event.route.id === "/contact";
-  const standalonePage = contactPage ||
-    (readingPage && (event.route.id === "/legal/[[document]]" ||
-      event.route.id === "/share/[token]"));
+  const standalonePage =
+    contactPage ||
+    (readingPage &&
+      (event.route.id === "/legal/[[document]]" ||
+        event.route.id === "/share/[token]"));
   const mcpEndpoint = [
     "/mcp",
     "/oauth/token",
@@ -154,9 +158,9 @@ export const handle: Handle = async ({ event, resolve }) => {
     "/.well-known/oauth-authorization-server",
     "/.well-known/oauth-protected-resource/mcp",
   ].includes(event.route.id ?? "");
-  let account;
+  let account: App.Locals["account"];
   if (!standalonePage && !mcpEndpoint) {
-    let session;
+    let session: Awaited<ReturnType<typeof accountFromSession>>;
     try {
       session = await accountFromSession(
         event.cookies.get(
@@ -175,8 +179,8 @@ export const handle: Handle = async ({ event, resolve }) => {
       event.url,
       env.BOOKMARKABLE_DEV_USER,
     );
-    account = session ??
-      (selection ? await developmentAccount(selection) : undefined);
+    account =
+      session ?? (selection ? await developmentAccount(selection) : undefined);
     if (!session && account) {
       const role = developmentRolePreview(
         selection,
@@ -191,7 +195,10 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
   event.locals.account = account;
   const path = event.url.pathname;
-  const publicPage = mcpEndpoint || standalonePage || path === "/login" ||
+  const publicPage =
+    mcpEndpoint ||
+    standalonePage ||
+    path === "/login" ||
     path === "/auth" ||
     (path === "/capture" && event.request.method === "GET");
   let response: Response;
@@ -209,18 +216,24 @@ export const handle: Handle = async ({ event, resolve }) => {
       headers: { Location: `/login?${next}` },
     });
   } else {
-    response = Response.json({ error: "Sign in to Bookmarkable." }, {
-      status: 401,
-    });
+    response = Response.json(
+      { error: "Sign in to Bookmarkable." },
+      {
+        status: 401,
+      },
+    );
   }
-  const originalSnapshot = event.route.id === "/read/[id]/original" ||
+  const originalSnapshot =
+    event.route.id === "/read/[id]/original" ||
     event.route.id === "/feeds/read/[id]/original";
-  const appDocument = !originalSnapshot &&
+  const appDocument =
+    !originalSnapshot &&
     response.headers.get("content-type")?.startsWith("text/html");
   // Native POST forms need a real Origin for SvelteKit's CSRF check.
   response.headers.set(
     "Referrer-Policy",
-    appDocument && event.route.id !== "/oauth/authorize" &&
+    appDocument &&
+      event.route.id !== "/oauth/authorize" &&
       (!standalonePage || contactPage)
       ? "same-origin"
       : "no-referrer",
@@ -229,7 +242,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
   response.headers.set("X-DNS-Prefetch-Control", "off");
-  const cachedReaderResource = originalSnapshot ||
+  const cachedReaderResource =
+    originalSnapshot ||
     event.route.id === "/read/[id]/image/[index]" ||
     event.route.id === "/thumbnail/[id]" ||
     event.route.id === "/feeds/icon/[id]" ||
@@ -242,8 +256,8 @@ export const handle: Handle = async ({ event, resolve }) => {
       standalonePage
         ? "private"
         : event.route.id === "/feeds/read/[id]"
-        ? feedReaderAssets(event.url, event.cookies)
-        : preferredReaderAssets(event.cookies),
+          ? feedReaderAssets(event.url, event.cookies)
+          : preferredReaderAssets(event.cookies),
     );
     if (policy) response.headers.append("Content-Security-Policy", policy);
   }

@@ -38,10 +38,9 @@ test("article extraction preserves readable structure and strips active content"
         <p>Making a reader</p>
         <header><h1>Article heading</h1></header>
         <details><summary>Empty table of contents</summary></details>
-        <p>${
-    "A long article needs enough prose for Readability to recognize its content. "
-      .repeat(10)
-  }</p>
+        <p>${"A long article needs enough prose for Readability to recognize its content. ".repeat(
+          10,
+        )}</p>
         <h2>Testing the output</h2>
         <pre><code>const answer = 42;</code></pre>
         <figure><img src="figures/diagram.png" onerror="alert(1)" alt="Diagram"><figcaption>A diagram</figcaption></figure>
@@ -107,11 +106,14 @@ test("article extraction preserves readable structure and strips active content"
     article.html,
     /javascript:|onerror|<script|<p>Making a reader<|Empty table of contents/,
   );
-  const temporary = extractArticle({
-    source,
-    url: "https://example.org/articles/readers",
-    contentType: "text/html; charset=utf-8",
-  }, { temporary: true });
+  const temporary = extractArticle(
+    {
+      source,
+      url: "https://example.org/articles/readers",
+      contentType: "text/html; charset=utf-8",
+    },
+    { temporary: true },
+  );
   assert.equal(temporary.originalHtml, "");
   assert.deepEqual(temporary.readerImages, []);
   assert.match(temporary.html, /<pre><code>const answer = 42;<\/code><\/pre>/);
@@ -120,11 +122,14 @@ test("article extraction preserves readable structure and strips active content"
     temporary.html,
     /javascript:|onerror|<script|<img|<style/,
   );
-  const withImages = extractArticle({
-    source,
-    url: "https://example.org/articles/readers",
-    contentType: "text/html; charset=utf-8",
-  }, { temporary: true, includeImages: true });
+  const withImages = extractArticle(
+    {
+      source,
+      url: "https://example.org/articles/readers",
+      contentType: "text/html; charset=utf-8",
+    },
+    { temporary: true, includeImages: true },
+  );
   assert.equal(withImages.originalHtml, "");
   assert.deepEqual(withImages.readerImages, article.readerImages);
   assert.match(withImages.html, /referrerpolicy="no-referrer"/);
@@ -154,20 +159,18 @@ test("Private Reader preserves article text and removes publisher assets from st
 });
 
 test("article fetching rejects non-public address ranges", async () => {
-  for (
-    const address of [
-      "127.0.0.1",
-      "10.0.0.1",
-      "100.64.0.1",
-      "169.254.169.254",
-      "192.168.1.1",
-      "::1",
-      "fc00::1",
-      "fe80::1",
-      "::ffff:8.8.8.8",
-      "2002:0808:0808::1",
-    ]
-  ) {
+  for (const address of [
+    "127.0.0.1",
+    "10.0.0.1",
+    "100.64.0.1",
+    "169.254.169.254",
+    "192.168.1.1",
+    "::1",
+    "fc00::1",
+    "fe80::1",
+    "::ffff:8.8.8.8",
+    "2002:0808:0808::1",
+  ]) {
     assert.equal(isPublicAddress(address), false, address);
   }
   assert.equal(isPublicAddress("8.8.8.8"), true);
@@ -176,7 +179,8 @@ test("article fetching rejects non-public address ranges", async () => {
 });
 
 test("original snapshot styles target script-driven NRK panels in older captures", () => {
-  const html = "<html><head><style>body { color: navy; }</style></HEAD>" +
+  const html =
+    "<html><head><style>body { color: navy; }</style></HEAD>" +
     "<body><article><h1>Saved article</h1></article></body></html>";
   const styled = styleOriginalSnapshot(html);
   assert.match(styled, /<style>body \{ color: navy; \}<\/style>/);
@@ -213,13 +217,11 @@ test("original snapshot styles target script-driven NRK panels in older captures
 
 test("capture decodes gzip and Brotli and accepts uncompressed responses", async () => {
   const html = Buffer.from("<html><p>Test content.</p></html>".repeat(120));
-  for (
-    const [encoding, transfer] of [
-      ["identity", html],
-      ["gzip", gzipSync(html)],
-      ["br", brotliCompressSync(html)],
-    ] as const
-  ) {
+  for (const [encoding, transfer] of [
+    ["identity", html],
+    ["gzip", gzipSync(html)],
+    ["br", brotliCompressSync(html)],
+  ] as const) {
     const result = await readResponseBody(
       Readable.from([transfer.subarray(0, 10), transfer.subarray(10)]),
       encoding,

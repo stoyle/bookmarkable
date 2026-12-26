@@ -12,8 +12,8 @@ let { blocked }: { blocked: BlockedReaderAsset[] } = $props();
 
 {#if blocked.length}
   <div class="asset-notice">
-  <PublisherCaptureNotice
-    notice={{ title: assetNoticeTitle, detail: assetNoticeDetail(blocked) }}>
+    <PublisherCaptureNotice
+      notice={{ title: assetNoticeTitle, detail: assetNoticeDetail(blocked) }}>
       {#snippet technicalDetails()}
         <details>
           <summary>Affected domains</summary>
@@ -25,7 +25,7 @@ let { blocked }: { blocked: BlockedReaderAsset[] } = $props();
         </details>
       {/snippet}
     </PublisherCaptureNotice>
-</div>
+  </div>
 {/if}
 
 <style>

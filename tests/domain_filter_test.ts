@@ -159,7 +159,7 @@ test("Direct Original strips listed assets and restricts nested fetches to ident
   const document = new JSDOM(result.html).window.document;
   assert.deepEqual(
     [...document.querySelectorAll("link")].map((tag) =>
-      tag.getAttribute("href")
+      tag.getAttribute("href"),
     ),
     ["https://styles.example/story.css"],
   );
@@ -191,10 +191,12 @@ test("Direct Reader removes listed image sources and leaves allowed images", () 
   );
   assert.doesNotMatch(result.html, /tracker\.example/);
   assert.match(result.html, /news\.example\/photo/);
-  assert.deepEqual(result.blocked, [{
-    hostname: "tracker.example",
-    reason: "tracker_domain",
-  }]);
+  assert.deepEqual(result.blocked, [
+    {
+      hostname: "tracker.example",
+      reason: "tracker_domain",
+    },
+  ]);
 });
 
 test("Direct preserves commas in responsive image URLs while blocking listed candidates", () => {

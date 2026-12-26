@@ -6,7 +6,9 @@ export const load: PageServerLoad = async () => {
     return { estimatedBytes: await libraryExportSize() };
   } catch (error) {
     if (
-      error && typeof error === "object" && "code" in error &&
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
       error.code === "57014"
     ) {
       return { estimatedBytes: null };

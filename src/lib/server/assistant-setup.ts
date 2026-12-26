@@ -14,14 +14,11 @@ export function assistantSetup(url: URL, development: boolean) {
         endpoint: origin + "/mcp",
         local: loopbackHosts.includes(url.hostname),
         // A callback path or query may contain installation-specific values.
-        clients: Array.from(
-          clients,
-          ([value, callback]) => ({
-            value,
-            label: value,
-            origin: new URL(callback).origin,
-          }),
-        ),
+        clients: Array.from(clients, ([value, callback]) => ({
+          value,
+          label: value,
+          origin: new URL(callback).origin,
+        })),
       };
     }
   } catch {

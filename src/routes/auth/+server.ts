@@ -39,9 +39,12 @@ const requestInput = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("invite"),
     token: z.string().regex(tokenPattern),
-    name: z.string().trim().min(1).max(80).refine((name) =>
-      !name.includes("\0")
-    ),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .refine((name) => !name.includes("\0")),
   }),
   z.object({
     action: z.literal("verify"),
@@ -98,7 +101,7 @@ async function authenticate(
   }
   const input = requestInput.safeParse(payload);
   if (!input.success) return failure(400, "Invalid sign-in request.");
-  if (isAuthLimited(address) || !await allowAuthAttempt(address)) {
+  if (isAuthLimited(address) || !(await allowAuthAttempt(address))) {
     return failure(429, "Try again in a minute.");
   }
 
@@ -107,11 +110,15 @@ async function authenticate(
   const ceremonyName = ceremonyCookie(cookieSettings.secure);
   const action = input.data.action;
   if (action === "check-invite") {
-    const available = tokenPattern.test(input.data.token) &&
-      await availableInvitation(tokenHash(input.data.token));
-    return Response.json({ available: Boolean(available) }, {
-      headers: { "Cache-Control": "no-store" },
-    });
+    const available =
+      tokenPattern.test(input.data.token) &&
+      (await availableInvitation(tokenHash(input.data.token)));
+    return Response.json(
+      { available: Boolean(available) },
+      {
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
   }
   if (action === "invite" && locals.account) {
     return failure(409, "Sign out or open this invite in a private window.");

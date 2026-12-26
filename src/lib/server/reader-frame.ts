@@ -22,8 +22,10 @@ export function attachReaderFrameTracking(
   archiveRestriction?: string,
 ) {
   const source = JSON.stringify(origin).replaceAll("<", "\\u003c");
-  const initial = JSON.stringify({ missingAssets, archiveRestriction })
-    .replaceAll("<", "\\u003c");
+  const initial = JSON.stringify({
+    missingAssets,
+    archiveRestriction,
+  }).replaceAll("<", "\\u003c");
   const script = `<script nonce="${nonce}">(() => {
     const origin = ${source};
     ${forwardShortcuts([...modeKeys, ...savedReaderFrameKeys], "origin")}
@@ -77,7 +79,10 @@ export function attachFeedFrameShortcuts(
   html: string,
   origin: string,
   nonce: string,
-  { failure, archiveRestriction }: {
+  {
+    failure,
+    archiveRestriction,
+  }: {
     failure?: { itemId: string; error: string; publisherRestriction?: string };
     archiveRestriction?: string;
   } = {},
@@ -102,7 +107,9 @@ export function attachFeedFrameShortcuts(
   const script = `<script nonce="${nonce}">${forwardShortcuts(keys, target)}
     ${forwardSwipes(target)}
     parent.postMessage(${message}, ${target});${
-    failure ? "" : `addEventListener("message", event => {
+      failure
+        ? ""
+        : `addEventListener("message", event => {
           if (event.source !== parent || event.origin !== ${target}) return;
           if (event.data?.type === "bookmarkable-scroll-top") {
             scrollTo({ top: 0, behavior: "instant" });
@@ -117,15 +124,15 @@ export function attachFeedFrameShortcuts(
             extent: Math.max(0, root.scrollHeight - root.clientHeight)
           }, ${target});
         }, { passive: true });`
-  }</script>`;
+    }</script>`;
   return html.replace(/<\/body>\s*(?=<\/html>\s*$)/i, () => script + "</body>");
 }
 
 function forwardSwipes(target: string) {
   return `(${readerSwipe.toString()})(document.documentElement, direction => {
-    parent.postMessage({ type: ${
-    JSON.stringify(readerFrameSwipeEvent)
-  }, direction }, ${target});
+    parent.postMessage({ type: ${JSON.stringify(
+      readerFrameSwipeEvent,
+    )}, direction }, ${target});
     return true;
   });`;
 }
@@ -135,9 +142,9 @@ function forwardShortcuts(keys: readonly string[], target: string) {
     if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey) return;
     if (event.key.toLowerCase() === "k" && !event.shiftKey && event.metaKey !== event.ctrlKey) {
       event.preventDefault();
-      parent.postMessage({ type: ${
-    JSON.stringify(commandPaletteEvent)
-  } }, ${target});
+      parent.postMessage({ type: ${JSON.stringify(
+        commandPaletteEvent,
+      )} }, ${target});
       return;
     }
     if (!${JSON.stringify(keys)}.includes(event.key) ||

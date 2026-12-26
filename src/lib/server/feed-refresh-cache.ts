@@ -27,13 +27,21 @@ const snapshots = byteCache<Result>({
 // Count parsed strings, including expanded relative URLs and duplicate text
 // fields. Compressed response length is a poor estimate of retained memory.
 function snapshotBytes(parsed: NonNullable<Result["parsed"]>) {
-  let units = parsed.title.length + (parsed.description?.length ?? 0) +
-    (parsed.websiteUrl?.length ?? 0) + (parsed.iconUrl?.length ?? 0);
+  let units =
+    parsed.title.length +
+    (parsed.description?.length ?? 0) +
+    (parsed.websiteUrl?.length ?? 0) +
+    (parsed.iconUrl?.length ?? 0);
   for (const item of parsed.entries) {
-    units += item.title.length + item.key.length + item.url.length +
-      item.summary.length + item.readerText.length +
+    units +=
+      item.title.length +
+      item.key.length +
+      item.url.length +
+      item.summary.length +
+      item.readerText.length +
       (item.byline?.length ?? 0) +
-      (item.discussionUrl?.length ?? 0) + (item.thumbnailUrl?.length ?? 0) +
+      (item.discussionUrl?.length ?? 0) +
+      (item.thumbnailUrl?.length ?? 0) +
       (item.publishedAt?.length ?? 0);
     for (const topic of item.topics) units += topic.length;
   }
@@ -53,16 +61,21 @@ export async function readFeedRefresh(
   const address = new URL(url);
   const policy = publisherDomainPolicy();
   // Query parameters are commonly used for personalized subscription URLs.
-  const share = !manual && !address.search && !address.username &&
-    !address.password && policy.fetchAllowed &&
+  const share =
+    !manual &&
+    !address.search &&
+    !address.username &&
+    !address.password &&
+    policy.fetchAllowed &&
     !policy.block(address.hostname, false);
   const fetchAndParse = async (): Promise<Result> => {
-    const { source, url: fetchedUrl, headers, notModified, contentType } =
-      await download(
-        url,
-        validators,
-        signal,
-      );
+    const {
+      source,
+      url: fetchedUrl,
+      headers,
+      notModified,
+      contentType,
+    } = await download(url, validators, signal);
     const response = { url: fetchedUrl, headers, notModified };
     signal.throwIfAborted();
     if (response.notModified) return { response };
@@ -81,7 +94,8 @@ export async function readFeedRefresh(
       if (
         cause instanceof PublicDownloadError ||
         (cause instanceof Error && cause.name === "TimeoutError")
-      ) throw cause;
+      )
+        throw cause;
       throw new InvalidFeedDocument(
         "The source did not return a readable RSS or Atom feed.",
         { cause },
@@ -95,9 +109,8 @@ export async function readFeedRefresh(
   const active = pending.get(url);
   if (active) {
     const aborted = Promise.withResolvers<never>();
-    const listener = addAbortListener(
-      signal,
-      () => aborted.reject(signal.reason),
+    const listener = addAbortListener(signal, () =>
+      aborted.reject(signal.reason),
     );
     try {
       await Promise.race([active.catch(() => undefined), aborted.promise]);
@@ -118,11 +131,15 @@ export async function readFeedRefresh(
     const { headers } = response;
     const directives = cacheControlDirectives(headers);
     if (
-      result.parsed && response.url === url && !headers["set-cookie"] &&
+      result.parsed &&
+      response.url === url &&
+      !headers["set-cookie"] &&
       (!headers.vary ||
-        headers.vary.split(",").every((value) =>
-          ["accept", "accept-encoding"].includes(value.trim().toLowerCase())
-        )) &&
+        headers.vary
+          .split(",")
+          .every((value) =>
+            ["accept", "accept-encoding"].includes(value.trim().toLowerCase()),
+          )) &&
       (directives.has("public") || directives.has("s-maxage"))
     ) {
       const expires = publisherExpiry(

@@ -24,10 +24,7 @@ test("main navigation keeps the active destination across filters and feed subpa
   assert.equal(destination("/read-later?sort=oldest"), "queue");
   assert.equal(destination("/library?tag=news"), "library");
   assert.equal(destination("/starred?status=read"), "starred");
-  assert.equal(
-    libraryReturn("/?view=starred&tag=books"),
-    "/starred?tag=books",
-  );
+  assert.equal(libraryReturn("/?view=starred&tag=books"), "/starred?tag=books");
   assert.equal(destination("/trash"), "trash");
   assert.equal(destination("/feeds?feed=example"), "feeds");
   assert.equal(destination("/feeds/manage"), "feeds");
@@ -81,10 +78,7 @@ test("the library has an explicit unfiltered URL and existing filtered links sti
   assert.equal(libraryUrl(), "/library");
   assert.equal(libraryReturn("/"), "/library");
   assert.equal(libraryUrl({ view: "queue" }), "/read-later");
-  assert.equal(
-    readLibraryFilters(url("/?q=old")).view,
-    "library",
-  );
+  assert.equal(readLibraryFilters(url("/?q=old")).view, "library");
 });
 
 test("the path determines the section regardless of obsolete view parameters", () => {
@@ -108,28 +102,24 @@ test("saved searches resolve old and new paths and reject unrelated destinations
 
 test("saved readers return to filtered feeds, feed items and reading anchors", () => {
   const id = "10000000-0000-4000-8000-000000000001";
-  for (
-    const path of [
-      "/feeds",
-      "/feeds?folder=unfiled&view=read&page=3",
-      `/feeds/reading?feed=${id}&listAt=123#item-${id}`,
-      `/feeds/read/${id}?view=all&listAt=123&article=1&resume=1`,
-      "/read-later?sort=oldest",
-    ]
-  ) {
+  for (const path of [
+    "/feeds",
+    "/feeds?folder=unfiled&view=read&page=3",
+    `/feeds/reading?feed=${id}&listAt=123#item-${id}`,
+    `/feeds/read/${id}?view=all&listAt=123&article=1&resume=1`,
+    "/read-later?sort=oldest",
+  ]) {
     assert.equal(
       readerReturn(url(readerUrl(id, path)).searchParams.get("from")),
       path,
     );
   }
-  for (
-    const path of [
-      "//outside.example/feeds",
-      "/feeds/manage",
-      "/feeds/../logout",
-      "/feeds/read/bad",
-    ]
-  ) {
+  for (const path of [
+    "//outside.example/feeds",
+    "/feeds/manage",
+    "/feeds/../logout",
+    "/feeds/read/bad",
+  ]) {
     assert.equal(readerReturn(path), "/library");
   }
   assert.equal(readerReturn("/feeds?/save&view=all#bad"), "/feeds?view=all");
@@ -137,7 +127,12 @@ test("saved readers return to filtered feeds, feed items and reading anchors", (
 
 test("infinite lists grow to three batches then move one batch in either direction", () => {
   let current = { page: 1, span: 1 };
-  for (const [page, span] of [[1, 2], [1, 3], [2, 3], [3, 3]]) {
+  for (const [page, span] of [
+    [1, 2],
+    [1, 3],
+    [2, 3],
+    [3, 3],
+  ]) {
     current = shiftListWindow(current.page, current.span, 1);
     assert.deepEqual(current, { page, span });
   }

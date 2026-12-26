@@ -32,13 +32,13 @@ export function filterDirectCss(
         }
         if (this.atrule?.name?.toLowerCase() === "namespace") return;
         if (
-          node.type === "Url" || (node.type === "String" &&
+          node.type === "Url" ||
+          (node.type === "String" &&
             /^(?:-webkit-)?image-set$/i.test(this.function?.name ?? ""))
         ) {
           if (!node.value || node.value.startsWith("#")) return;
-          const kind = this.atrule?.name?.toLowerCase() === "font-face"
-            ? "font"
-            : "image";
+          const kind =
+            this.atrule?.name?.toLowerCase() === "font-face" ? "font" : "image";
           node.value = filter(node.value, kind) ?? "data:,";
         }
       },
@@ -65,7 +65,7 @@ export async function proxyCss(
 ): Promise<string> {
   const imports: { item: CssItem; list: CssList; rules: CssNode[] }[] = [];
   const urls: { node: CssNode; kind: Asset }[] = [];
-  let tree;
+  let tree: CssNode;
   try {
     tree = parse(source, {
       context: inline ? "declarationList" : "stylesheet",
@@ -74,8 +74,10 @@ export async function proxyCss(
     walk(tree, {
       enter(node, item, list) {
         if (
-          node.type === "Atrule" && node.name?.toLowerCase() === "import" &&
-          item && list
+          node.type === "Atrule" &&
+          node.name?.toLowerCase() === "import" &&
+          item &&
+          list
         ) {
           imports.push({
             item,
@@ -92,9 +94,10 @@ export async function proxyCss(
         ) {
           urls.push({
             node,
-            kind: this.atrule?.name?.toLowerCase() === "font-face"
-              ? "font"
-              : "image",
+            kind:
+              this.atrule?.name?.toLowerCase() === "font-face"
+                ? "font"
+                : "image",
           });
         }
       },
@@ -105,14 +108,16 @@ export async function proxyCss(
 
   const importWork = imports.map(
     async ({ item, list, rules: [url, ...conditions] }) => {
-      const supported = conditions.every(({ type, name }) =>
-        type === "MediaQueryList" ||
-        (type === "Identifier" && name === "layer") ||
-        (type === "Function" && (name === "layer" || name === "supports"))
+      const supported = conditions.every(
+        ({ type, name }) =>
+          type === "MediaQueryList" ||
+          (type === "Identifier" && name === "layer") ||
+          (type === "Function" && (name === "layer" || name === "supports")),
       );
-      const sheet = supported && ancestry.size < 4 && url?.value
-        ? await assets.stylesheet(url.value, base)
-        : null;
+      const sheet =
+        supported && ancestry.size < 4 && url?.value
+          ? await assets.stylesheet(url.value, base)
+          : null;
       if (!sheet || ancestry.has(sheet.url)) {
         list.remove(item);
         return;
@@ -125,8 +130,8 @@ export async function proxyCss(
         new Set([...ancestry, sheet.url]),
       );
       for (const condition of conditions.toReversed()) {
-        const contents = condition.children?.toArray().map(generate).join("") ??
-          "";
+        const contents =
+          condition.children?.toArray().map(generate).join("") ?? "";
         if (condition.type === "MediaQueryList") {
           css = `@media ${generate(condition)}{${css}}`;
         } else if (condition.name === "layer") {
@@ -138,7 +143,7 @@ export async function proxyCss(
   );
   const assetWork = urls.map(async ({ node, kind }) => {
     if (!node.value || node.value.startsWith("#")) return;
-    node.value = await assets.embed(node.value, base, kind) ?? "data:,";
+    node.value = (await assets.embed(node.value, base, kind)) ?? "data:,";
   });
   await Promise.all([...importWork, ...assetWork]);
   return generate(tree).replaceAll("<", "\\3c ");

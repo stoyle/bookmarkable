@@ -61,9 +61,7 @@ async function save() {
     link = `/read/${result.id}`;
     if (!result.trashed) leaveCapture();
   } catch (error) {
-    status = error instanceof Error
-      ? error.message
-      : "Could not save this page.";
+    status = error instanceof Error ? error.message : "Could not save this page.";
     failed = true;
   } finally {
     saving = false;
@@ -83,16 +81,24 @@ onMount(() => {
   <div class="capture-card">
     <p class="wordmark">Bookmarkable</p>
     <h1 aria-live="polite">{status}</h1>
-    {#if input && failed}<p class="capture-url">{input.url}</p>{/if}
+    {#if input && failed}
+      <p class="capture-url">{input.url}</p>
+    {/if}
     <div class="capture-links">
       {#if input && failed}
         <button type="button" class="button primary" onclick={save}>Try again</button>
       {/if}
-      {#if link}<a href={link}>View bookmark</a>{/if}
-      {#if link || failed}
-        <button type="button" class="button quiet" onclick={leaveCapture}>{sameTab ? "Back to page" : "Close"}</button>
+      {#if link}
+        <a href={link}>View bookmark</a>
       {/if}
-      {#if failed}<a href="/library">Open library</a>{/if}
+      {#if link || failed}
+        <button type="button" class="button quiet" onclick={leaveCapture}>
+          {sameTab ? "Back to page" : "Close"}
+        </button>
+      {/if}
+      {#if failed}
+        <a href="/library">Open library</a>
+      {/if}
     </div>
     <noscript>Enable JavaScript to save this link, or paste it into the library.</noscript>
   </div>

@@ -17,7 +17,7 @@ export function readerSwipe(
   navigate: (direction: ReaderSwipeDirection) => boolean,
 ) {
   const document = node.ownerDocument;
-  const view = document.defaultView!;
+  const view = document.defaultView ?? window;
   // Leave Safari's native history gesture available at either screen edge.
   const edge = 20;
   let swipe: Swipe | undefined;
@@ -36,7 +36,8 @@ export function readerSwipe(
       target.closest(
         "a, button, input, textarea, select, label, summary, [contenteditable], [role=button], pre, audio, video",
       )
-    ) return false;
+    )
+      return false;
     for (
       let element: Element | null = target;
       element && element !== node;
@@ -45,7 +46,8 @@ export function readerSwipe(
       if (
         element.scrollWidth > element.clientWidth &&
         ["auto", "scroll"].includes(view.getComputedStyle(element).overflowX)
-      ) return false;
+      )
+        return false;
     }
     return true;
   }
@@ -54,12 +56,14 @@ export function readerSwipe(
     swipe = undefined;
     const touch = event.touches[0];
     if (
-      event.touches.length !== 1 || touch.clientX < edge ||
+      event.touches.length !== 1 ||
+      touch.clientX < edge ||
       touch.clientX > document.documentElement.clientWidth - edge ||
       Math.abs((view.visualViewport?.scale ?? 1) - 1) > 0.01 ||
       textSelected() ||
       !allowsSwipe(event.target)
-    ) return;
+    )
+      return;
 
     swipe = {
       identifier: touch.identifier,
@@ -101,12 +105,15 @@ export function readerSwipe(
     // Residual scrolling from an earlier gesture can continue after a new
     // horizontal drag has been claimed.
     if (
-      !start || event.touches.length ||
+      !start ||
+      event.touches.length ||
       (!start.direction && event.timeStamp - start.started > 650) ||
-      (!start.direction && scrolled(start)) || textSelected()
-    ) return;
-    const touch = Array.from(event.changedTouches).find(({ identifier }) =>
-      identifier === start.identifier
+      (!start.direction && scrolled(start)) ||
+      textSelected()
+    )
+      return;
+    const touch = Array.from(event.changedTouches).find(
+      ({ identifier }) => identifier === start.identifier,
     );
     if (!touch) return;
     const dx = touch.clientX - start.x;
@@ -116,7 +123,8 @@ export function readerSwipe(
       Math.abs(dx) < (start.direction ? 32 : 40) ||
       Math.abs(dx) < 1.3 * Math.abs(dy) ||
       (start.direction && start.direction !== direction)
-    ) return;
+    )
+      return;
     if (navigate(direction)) event.preventDefault();
   }
 

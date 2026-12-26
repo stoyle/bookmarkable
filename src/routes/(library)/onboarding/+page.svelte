@@ -3,12 +3,7 @@ import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { tick } from "svelte";
 import Icon from "#lib/Icon.svelte";
-import {
-  onboardingReturn,
-  onboardingReturnKey,
-  tourPath,
-  tourSteps,
-} from "#lib/onboarding.ts";
+import { onboardingReturn, onboardingReturnKey, tourPath, tourSteps } from "#lib/onboarding.ts";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
@@ -33,20 +28,17 @@ const samples = [
   {
     title: "A quiet walk by the fjord",
     tag: "outdoors",
-    excerpt:
-      "The trail follows the shoreline before climbing through the birches.",
+    excerpt: "The trail follows the shoreline before climbing through the birches.",
   },
   {
     title: "A better cup of coffee",
     tag: "food",
-    excerpt:
-      "The biggest difference comes from grinding the beans just before brewing.",
+    excerpt: "The biggest difference comes from grinding the beans just before brewing.",
   },
   {
     title: "How old maps tell a story",
     tag: "history",
-    excerpt:
-      "The details cartographers leave out can be as revealing as the features they draw.",
+    excerpt: "The details cartographers leave out can be as revealing as the features they draw.",
   },
 ];
 async function saveFeedSample(destination: "queue" | "library") {
@@ -57,9 +49,7 @@ async function saveFeedSample(destination: "queue" | "library") {
 
 let matches = $derived(
   samples.filter((sample) =>
-    `${sample.title} ${sample.excerpt}`.toLowerCase().includes(
-      query.trim().toLowerCase(),
-    )
+    `${sample.title} ${sample.excerpt}`.toLowerCase().includes(query.trim().toLowerCase()),
   ),
 );
 </script>
@@ -72,36 +62,82 @@ let matches = $derived(
   <div class="tour">
     <header class="tour-progress">
       <span>Step {stepIndex + 1} of {tourSteps.length}</span>
-      <progress aria-label="Tour progress" max={tourSteps.length}
-        value={stepIndex + 1}></progress>
+      <progress aria-label="Tour progress" max={tourSteps.length} value={stepIndex + 1}></progress>
     </header>
 
     <section class="tour-content" aria-labelledby="tour-title">
       <div class="tour-copy">
         <h1 id="tour-title">{headings[data.step]}</h1>
         {#if data.step === "welcome"}
-          <p>Save links for later, follow sites in Feeds, and keep articles you want to revisit in Library.</p>
+          <p>
+            Save links for later, follow sites in Feeds, and keep articles you want to revisit in
+            Library.
+          </p>
           <aside class="tour-notice" aria-labelledby="tour-safety">
             <Icon name="info" size={19} />
             <div>
               <h2 id="tour-safety">Save public links and everyday notes</h2>
-              <p>Keep confidential documents, sensitive personal information, passwords, and links with private access tokens out of Bookmarkable.</p>
-              <p>This is a best-effort service. Pages can fail to save and the service may be unavailable. Keep your own copy of anything you rely on.</p>
+              <p>
+                Keep confidential documents, sensitive personal information, passwords, and links
+                with private access tokens out of Bookmarkable.
+              </p>
+              <p>
+                This is a best-effort service. Pages can fail to save and the service may be
+                unavailable. Keep your own copy of anything you rely on.
+              </p>
             </div>
           </aside>
         {:else if data.step === "save"}
-          <p>Use <strong>Save link</strong> to paste a URL, the browser bookmarklet to save the page you’re on, or the iPhone Shortcut to save from the share sheet.</p>
-          <p>Links you save go to <strong>Read later</strong>. Mark an article read to clear it from the queue and keep it in <strong>Library</strong>. You can mark it unread to put it back.</p>
+          <p>
+            Use <strong>Save link</strong> to paste a URL, the browser bookmarklet to save the page
+            you’re on, or the iPhone Shortcut to save from the share sheet.
+          </p>
+          <p>
+            Links you save go to <strong>Read later</strong>. Mark an article read to clear it from
+            the queue and keep it in <strong>Library</strong>. You can mark it unread to put it
+            back.
+          </p>
         {:else if data.step === "read"}
-          <p>Use the reader menu to switch between <strong>Reader view</strong> and <strong>Original layout</strong> when available. <strong>Private</strong> shows text without publisher assets, <strong>Proxied</strong> loads supported assets through Bookmarkable, and <strong>Direct</strong> loads them from the publisher.</p>
-          <p>Bookmarks open as live text by default. Enable automatic private copies in <a href="/account#private-copies">Account</a> for faster reading. In <strong>Private</strong> mode, select text and choose <strong>Highlight selection</strong> to keep a passage. Choose <strong>Save private copy</strong> when you want to keep the full article.</p>
+          <p>
+            Use the reader menu to switch between <strong>Reader view</strong> and
+            <strong>Original layout</strong> when available. <strong>Private</strong> shows text
+            without publisher assets, <strong>Proxied</strong> loads supported assets through
+            Bookmarkable, and <strong>Direct</strong> loads them from the publisher.
+          </p>
+          <p>
+            Bookmarks open as live text by default. Enable automatic private copies in
+            <a href="/account#private-copies">Account</a> for faster reading. In
+            <strong>Private</strong> mode, select text and choose
+            <strong>Highlight selection</strong> to keep a passage. Choose
+            <strong>Save private copy</strong> when you want to keep the full article.
+          </p>
         {:else if data.step === "feeds"}
-          <p>Follow RSS and Atom feeds or bring your subscriptions over from an OPML file on the <strong>Import</strong> page. Use <strong>Unread</strong> or <strong>New today</strong> to catch up.</p>
-          <p>Opening an item shows the feed text and marks it read. Choose <strong>Load full article</strong> or press <kbd>F</kbd> to fetch the publisher’s article. Choose <strong>Save to Read later</strong> to queue the linked article, or <strong>Add to Library</strong> to keep it there. Both save a bookmark to the publisher’s article.</p>
+          <p>
+            Follow RSS and Atom feeds or bring your subscriptions over from an OPML file on the
+            <strong>Import</strong> page. Use <strong>Unread</strong> or
+            <strong>New today</strong> to catch up.
+          </p>
+          <p>
+            Opening an item shows the feed text and marks it read. Choose
+            <strong>Load full article</strong> or press <kbd>F</kbd> to fetch the publisher’s
+            article. Choose <strong>Save to Read later</strong> to queue the linked article, or
+            <strong>Add to Library</strong> to keep it there. Both save a bookmark to the
+            publisher’s article.
+          </p>
         {:else}
-          <p>Search titles, URLs, notes, and saved article text. Filter by tag, save a search you use often, or reopen a highlight from the article’s <strong>Passages</strong> menu.</p>
-          <p>From Library, press <kbd>⌘K</kbd> or <kbd>Ctrl+K</kbd> to jump to a page or search the library. In an article, use the left and right arrow keys to move between items. Press <kbd>T</kbd> to tag a saved article.</p>
-          <p>Use <strong>Export library</strong> to download your bookmarks and passages or export feed subscriptions as OPML.</p>
+          <p>
+            Search titles, URLs, notes, and saved article text. Filter by tag, save a search you use
+            often, or reopen a highlight from the article’s <strong>Passages</strong> menu.
+          </p>
+          <p>
+            From Library, press <kbd>⌘K</kbd> or <kbd>Ctrl+K</kbd> to jump to a page or search the
+            library. In an article, use the left and right arrow keys to move between items. Press
+            <kbd>T</kbd> to tag a saved article.
+          </p>
+          <p>
+            Use <strong>Export library</strong> to download your bookmarks and passages or export
+            feed subscriptions as OPML.
+          </p>
         {/if}
       </div>
 
@@ -132,30 +168,69 @@ let matches = $derived(
           <div class="demo-library">
             <div class="demo-row">
               <strong>{samples[0].title}</strong>
-              <button type="button" class="button quiet" onclick={() => sampleBookmark = sampleBookmark === "queue" ? "library" : "queue"}>
-                <Icon name={sampleBookmark === "unsaved" ? "plus" : sampleBookmark === "queue" ? "check" : "unread"} size={15} />
-                {sampleBookmark === "unsaved" ? "Save sample link" : sampleBookmark === "queue" ? "Mark read" : "Mark unread"}
+              <button
+                type="button"
+                class="button quiet"
+                onclick={() => (sampleBookmark = sampleBookmark === "queue" ? "library" : "queue")}>
+                <Icon
+                  name={sampleBookmark === "unsaved"
+                    ? "plus"
+                    : sampleBookmark === "queue"
+                      ? "check"
+                      : "unread"}
+                  size={15} />
+                {sampleBookmark === "unsaved"
+                  ? "Save sample link"
+                  : sampleBookmark === "queue"
+                    ? "Mark read"
+                    : "Mark unread"}
               </button>
             </div>
             <p class="demo-status" role="status">
-              {sampleBookmark === "queue" ? "In Read later" : sampleBookmark === "library" ? "Saved in Library" : ""}
+              {sampleBookmark === "queue"
+                ? "In Read later"
+                : sampleBookmark === "library"
+                  ? "Saved in Library"
+                  : ""}
             </p>
           </div>
         {:else if data.step === "read"}
           <div class="demo-toolbar">
             <div class="demo-toggle" role="group" aria-label="Sample article layout">
-              <button type="button" class="button quiet" aria-pressed={sampleLayout === "reader"} onclick={() => sampleLayout = "reader"}>Reader view</button>
-              <button type="button" class="button quiet" aria-pressed={sampleLayout === "original"} onclick={() => sampleLayout = "original"}>Original layout</button>
+              <button
+                type="button"
+                class="button quiet"
+                aria-pressed={sampleLayout === "reader"}
+                onclick={() => (sampleLayout = "reader")}>
+                Reader view
+              </button>
+              <button
+                type="button"
+                class="button quiet"
+                aria-pressed={sampleLayout === "original"}
+                onclick={() => (sampleLayout = "original")}>
+                Original layout
+              </button>
             </div>
           </div>
           <article class={["demo-article", { publisher: sampleLayout === "original" }]}>
-            {#if sampleLayout === "original"}<span>The Weekend Journal</span>{/if}
+            {#if sampleLayout === "original"}
+              <span>The Weekend Journal</span>
+            {/if}
             <h2>{samples[0].title}</h2>
             <p>
               {#if highlighted && sampleLayout === "reader"}
-                <button type="button" class="demo-highlight" aria-expanded={sampleNoteOpen}
-                  aria-controls="demo-passage-note" onclick={() => sampleNoteOpen = !sampleNoteOpen}>{samples[0].excerpt}</button>
-              {:else}{samples[0].excerpt}{/if}
+                <button
+                  type="button"
+                  class="demo-highlight"
+                  aria-expanded={sampleNoteOpen}
+                  aria-controls="demo-passage-note"
+                  onclick={() => (sampleNoteOpen = !sampleNoteOpen)}>
+                  {samples[0].excerpt}
+                </button>
+              {:else}
+                {samples[0].excerpt}
+              {/if}
             </p>
             {#if sampleLayout === "reader"}
               {#if highlighted}
@@ -163,8 +238,16 @@ let matches = $derived(
                   Sample note: Take this trail next weekend.
                 </p>
               {/if}
-              <button type="button" class="button quiet" aria-pressed={highlighted} onclick={() => { highlighted = !highlighted; sampleNoteOpen = false; }}>
-                <Icon name="quote" size={16} /> {highlighted ? "Clear highlight" : "Highlight selection"}
+              <button
+                type="button"
+                class="button quiet"
+                aria-pressed={highlighted}
+                onclick={() => {
+                  highlighted = !highlighted;
+                  sampleNoteOpen = false;
+                }}>
+                <Icon name="quote" size={16} />
+                {highlighted ? "Clear highlight" : "Highlight selection"}
               </button>
             {/if}
           </article>
@@ -174,18 +257,38 @@ let matches = $derived(
             <div class="demo-row">
               <small>The Weekend Journal · {feedRead ? "Read" : "Unread"}</small>
               <strong>{samples[2].title}</strong>
-              {#if feedRead}<p>{samples[2].excerpt}</p>{/if}
+              {#if feedRead}
+                <p>{samples[2].excerpt}</p>
+              {/if}
               <div class="demo-toggle">
-                <button type="button" class="button quiet" bind:this={feedReadButton} onclick={() => feedRead = !feedRead}>
+                <button
+                  type="button"
+                  class="button quiet"
+                  bind:this={feedReadButton}
+                  onclick={() => (feedRead = !feedRead)}>
                   {feedRead ? "Mark unread" : "Read sample"}
                 </button>
                 {#if !feedBookmark}
-                  <button type="button" class="button quiet" onclick={() => saveFeedSample("queue")}>Save to Read later</button>
-                  <button type="button" class="button quiet" onclick={() => saveFeedSample("library")}>Add to Library</button>
+                  <button
+                    type="button"
+                    class="button quiet"
+                    onclick={() => saveFeedSample("queue")}>
+                    Save to Read later
+                  </button>
+                  <button
+                    type="button"
+                    class="button quiet"
+                    onclick={() => saveFeedSample("library")}>
+                    Add to Library
+                  </button>
                 {/if}
               </div>
               <p class="demo-status" role="status">
-                {feedBookmark === "queue" ? "Saved to Read later" : feedBookmark === "library" ? "Saved in Library" : ""}
+                {feedBookmark === "queue"
+                  ? "Saved to Read later"
+                  : feedBookmark === "library"
+                    ? "Saved in Library"
+                    : ""}
               </p>
             </div>
           </div>
@@ -193,7 +296,11 @@ let matches = $derived(
           <div class="demo-toolbar">
             <div class="input-group">
               <Icon name="search" size={17} />
-              <input type="search" aria-label="Search sample bookmarks" placeholder="Try searching for birches" bind:value={query}>
+              <input
+                type="search"
+                aria-label="Search sample bookmarks"
+                placeholder="Try searching for birches"
+                bind:value={query}>
             </div>
           </div>
           <div class="demo-library" aria-live="polite">
@@ -212,32 +319,43 @@ let matches = $derived(
 
     <footer class="tour-actions">
       {#if stepIndex > 0}
-        <a class="button quiet" href={tourPath(tourSteps[stepIndex - 1], data.replay)}><Icon name="arrow-left" size={15} /> Back</a>
+        <a class="button quiet" href={tourPath(tourSteps[stepIndex - 1], data.replay)}
+          ><Icon name="arrow-left" size={15} /> Back</a
+        >
       {/if}
-      <form method="POST" {@attach fromAction(enhance, () => () => {
-        closing = true;
-        return async ({ result, update }) => {
-          try {
-            let target = null;
-            if (result.type === "redirect" && !data.replay) {
-              try {
-                target = onboardingReturn(sessionStorage.getItem(onboardingReturnKey), location.origin);
-                sessionStorage.removeItem(onboardingReturnKey);
-              } catch {
-                // Use the normal tour redirect when storage is unavailable.
+      <form
+        method="POST"
+        {@attach fromAction(enhance, () => () => {
+          closing = true;
+          return async ({ result, update }) => {
+            try {
+              let target = null;
+              if (result.type === "redirect" && !data.replay) {
+                try {
+                  target = onboardingReturn(
+                    sessionStorage.getItem(onboardingReturnKey),
+                    location.origin,
+                  );
+                  sessionStorage.removeItem(onboardingReturnKey);
+                } catch {
+                  // Use the normal tour redirect when storage is unavailable.
+                }
               }
+              if (target) location.replace(target);
+              else await update();
+            } finally {
+              closing = false;
             }
-            if (target) location.replace(target);
-            else await update();
-          } finally {
-            closing = false;
-          }
-        };
-      })}>
+          };
+        })}>
         {#if stepIndex === tourSteps.length - 1}
-          <button class="button primary" disabled={closing}>Finish tour <Icon name="check" size={16} /></button>
+          <button type="submit" class="button primary" disabled={closing}>
+            Finish tour <Icon name="check" size={16} />
+          </button>
         {:else}
-          <button class="button quiet" disabled={closing}>{data.replay ? "Close tour" : "Skip tour"}</button>
+          <button type="submit" class="button quiet" disabled={closing}>
+            {data.replay ? "Close tour" : "Skip tour"}
+          </button>
         {/if}
       </form>
       {#if stepIndex < tourSteps.length - 1}
@@ -353,7 +471,7 @@ progress {
 }
 .demo-article h2 {
   margin: 0;
-  font: 400 28px/1.12 var(--serif);
+  font: 400 28px / 1.12 var(--serif);
 }
 .demo-article p {
   line-height: 1.5;

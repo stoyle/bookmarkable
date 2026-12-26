@@ -47,18 +47,22 @@ const destinations = [
 function navigationCommands(query: string, admin: boolean) {
   const terms = query.toLowerCase().trim().split(/\s+/u);
   const commands = admin
-    ? [...destinations, {
-      label: "Admin",
-      href: "/admin",
-      terms: "admin invitations users members private copies blocks",
-    }, {
-      label: "Contact inbox",
-      href: "/admin/inbox",
-      terms: "admin support messages",
-    }]
+    ? [
+        ...destinations,
+        {
+          label: "Admin",
+          href: "/admin",
+          terms: "admin invitations users members private copies blocks",
+        },
+        {
+          label: "Contact inbox",
+          href: "/admin/inbox",
+          terms: "admin support messages",
+        },
+      ]
     : destinations;
   return commands.filter(({ label, terms: aliases }) =>
-    terms.every((term) => `${label.toLowerCase()} ${aliases}`.includes(term))
+    terms.every((term) => `${label.toLowerCase()} ${aliases}`.includes(term)),
   );
 }
 

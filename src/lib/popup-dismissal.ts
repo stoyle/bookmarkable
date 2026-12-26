@@ -23,7 +23,9 @@ function closeOnEscape(event: KeyboardEvent) {
   const open = [...registered].filter((popup) => popup.open);
   // The event path starts at the focused control, so an inner popup wins.
   const popup =
-    event.composedPath().map((target) => open.find((item) => item === target))
+    event
+      .composedPath()
+      .map((target) => open.find((item) => item === target))
       .find((item) => item !== undefined) ?? open.at(-1);
   if (!popup) return;
   event.preventDefault();
@@ -60,8 +62,12 @@ export function dismissibleDialog(
   function isBackdrop(event: MouseEvent) {
     if (event.target !== dialog) return false;
     const { top, bottom, left, right } = dialog.getBoundingClientRect();
-    return event.clientX < left || event.clientX >= right ||
-      event.clientY < top || event.clientY >= bottom;
+    return (
+      event.clientX < left ||
+      event.clientX >= right ||
+      event.clientY < top ||
+      event.clientY >= bottom
+    );
   }
   function pointerdown(event: PointerEvent) {
     backdropPressed = event.button === 0 && isBackdrop(event);
@@ -75,9 +81,12 @@ export function dismissibleDialog(
   // Search inputs can consume Escape before the browser dismisses the dialog.
   const removeKeydown = on(dialog, "keydown", (event) => {
     if (
-      !dialog.open || event.key !== "Escape" || event.defaultPrevented ||
+      !dialog.open ||
+      event.key !== "Escape" ||
+      event.defaultPrevented ||
       event.isComposing
-    ) return;
+    )
+      return;
     event.preventDefault();
     if (!event.repeat && canDismiss()) dialog.close();
   });

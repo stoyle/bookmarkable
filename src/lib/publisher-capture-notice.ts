@@ -75,17 +75,20 @@ export function publisherCaptureNotice(
       "The publisher asks reading services to avoid saving a copy of this article.",
     technical: {
       directive: directive as ArchiveDirective,
-      source: source === "header"
-        ? "X-Robots-Tag HTTP header"
-        : "HTML robots meta tag",
+      source:
+        source === "header"
+          ? "X-Robots-Tag HTTP header"
+          : "HTML robots meta tag",
     },
   };
 }
 
 export function allowsLiveArticle(code: string | null | undefined) {
-  return code === "publisher_archive_blocked" ||
+  return (
+    code === "publisher_archive_blocked" ||
     code === "publisher_archive_no_store" ||
-    /^publisher_archive_(header|meta)_(noarchive|nocache)$/.test(code ?? "");
+    /^publisher_archive_(header|meta)_(noarchive|nocache)$/.test(code ?? "")
+  );
 }
 
 export function publisherLiveNotice(code: string | null | undefined) {

@@ -20,19 +20,16 @@ test("startup only reads local lists and production waits for a valid threat lis
     return Promise.resolve(new Response(list("live")));
   };
   try {
-    await loadPublisherDomains(
-      false,
-      () => Promise.reject(new Error("missing")),
+    await loadPublisherDomains(false, () =>
+      Promise.reject(new Error("missing")),
     );
     assert.equal(requests, 0);
     assert.equal(publisherDomainPolicy().fetchAllowed, true);
 
-    await loadPublisherDomains(
-      true,
-      (path) =>
-        Promise.resolve(
-          path.endsWith("trackers.txt") ? list("tracker") : "incomplete",
-        ),
+    await loadPublisherDomains(true, (path) =>
+      Promise.resolve(
+        path.endsWith("trackers.txt") ? list("tracker") : "incomplete",
+      ),
     );
     assert.equal(requests, 0);
     assert.equal(publisherDomainPolicy().fetchAllowed, false);
@@ -41,12 +38,10 @@ test("startup only reads local lists and production waits for a valid threat lis
       "tracker_domain",
     );
 
-    await loadPublisherDomains(
-      true,
-      (path) =>
-        Promise.resolve(
-          path.endsWith("threats.txt") ? list("threat") : list("tracker"),
-        ),
+    await loadPublisherDomains(true, (path) =>
+      Promise.resolve(
+        path.endsWith("threats.txt") ? list("threat") : list("tracker"),
+      ),
     );
     assert.equal(requests, 0);
     assert.equal(publisherDomainPolicy().fetchAllowed, true);

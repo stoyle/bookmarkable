@@ -5,7 +5,8 @@ export function selectedPassage(
   if (!selection?.rangeCount || selection.isCollapsed) return null;
   const range = selection.getRangeAt(0);
   if (
-    !root.contains(range.startContainer) || !root.contains(range.endContainer)
+    !root.contains(range.startContainer) ||
+    !root.contains(range.endContainer)
   ) {
     return null;
   }
@@ -51,8 +52,8 @@ export function passageRange(
 }
 
 export function passageEdge(range: Range, atStart = false) {
-  const rects = Array.from(range.getClientRects()).filter((rect) =>
-    rect.width > 0 && rect.height > 0
+  const rects = Array.from(range.getClientRects()).filter(
+    (rect) => rect.width > 0 && rect.height > 0,
   );
   return atStart ? rects[0] : rects.at(-1);
 }
@@ -61,7 +62,8 @@ export function passageEdge(range: Range, atStart = false) {
 // fragments so clicking empty space beside a highlighted paragraph does nothing.
 export function* passageTextRanges(range: Range) {
   const { startContainer, endContainer, startOffset, endOffset } = range;
-  const document = startContainer.ownerDocument!;
+  const document = startContainer.ownerDocument;
+  if (!document) return;
   const walker = document.createTreeWalker(range.commonAncestorContainer, 4);
   walker.currentNode = startContainer;
   for (let node: Node | null = startContainer; node; node = walker.nextNode()) {
@@ -69,7 +71,7 @@ export function* passageTextRanges(range: Range) {
     fragment.setStart(node, node === startContainer ? startOffset : 0);
     fragment.setEnd(
       node,
-      node === endContainer ? endOffset : node.textContent!.length,
+      node === endContainer ? endOffset : (node.textContent?.length ?? 0),
     );
     if (!fragment.collapsed) yield fragment;
     if (node === endContainer) break;
@@ -106,8 +108,9 @@ export function passagePopoverPosition(
   const gap = 8;
   const x = Math.min(point.x + gap, viewportWidth - width - gap);
   const below = point.y + gap;
-  const y = below + height <= viewportHeight - gap
-    ? below
-    : Math.min(point.y - gap - height, viewportHeight - height - gap);
+  const y =
+    below + height <= viewportHeight - gap
+      ? below
+      : Math.min(point.y - gap - height, viewportHeight - height - gap);
   return { x: Math.max(gap, x), y: Math.max(gap, y) };
 }

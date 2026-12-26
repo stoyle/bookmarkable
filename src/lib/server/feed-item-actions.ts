@@ -15,7 +15,7 @@ export const feedItemActions = {
     if (!id.success || (state !== "read" && state !== "unread")) {
       return fail(400, { error: "Choose a feed item and reading state." });
     }
-    if (!await markFeedItem(id.data, state === "read")) {
+    if (!(await markFeedItem(id.data, state === "read"))) {
       return fail(404, { error: "Feed item not found." });
     }
     return { message: state === "read" ? "Marked read." : "Marked unread." };

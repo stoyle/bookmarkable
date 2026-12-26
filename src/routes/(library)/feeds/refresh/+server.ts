@@ -11,10 +11,9 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
   if (!release) return new Response(null, { status: 429 });
   try {
     return json(
-      await refreshDueFeeds(AbortSignal.any([
-        request.signal,
-        AbortSignal.timeout(40_000),
-      ])),
+      await refreshDueFeeds(
+        AbortSignal.any([request.signal, AbortSignal.timeout(40_000)]),
+      ),
     );
   } finally {
     release();

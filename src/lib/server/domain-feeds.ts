@@ -18,7 +18,8 @@ export function parseDomainFeed(text: string) {
       /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*$/.test(
         domain,
       )
-    ) domains.add(domain);
+    )
+      domains.add(domain);
   }
   return domains;
 }

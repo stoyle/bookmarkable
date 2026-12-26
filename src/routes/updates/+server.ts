@@ -8,8 +8,8 @@ export const GET: RequestHandler = ({ locals, request, url }) => {
   const account = locals.account;
   if (!account) return new Response(null, { status: 401 });
   let stop: () => void;
-  let sentRevision = request.headers.get("last-event-id") ??
-    url.searchParams.get("since");
+  let sentRevision =
+    request.headers.get("last-event-id") ?? url.searchParams.get("since");
   let pendingRevision: string | undefined;
   function sendUpdate(controller: ReadableStreamDefaultController<Uint8Array>) {
     if (!pendingRevision || (controller.desiredSize ?? 0) <= 0) return;

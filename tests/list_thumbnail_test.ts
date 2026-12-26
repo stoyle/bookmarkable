@@ -14,7 +14,7 @@ test("list thumbnails wait for a download slot and skip canceled requests", asyn
   });
   const requests = Array.from({ length: 12 }, () => new AbortController());
   const results = requests.map((request, index) =>
-    load(String(index), publisherDomainPolicy(), request.signal)
+    load(String(index), publisherDomainPolicy(), request.signal),
   );
   assert.deepEqual(starts, ["0", "1", "2", "3"]);
   const canceled = assert.rejects(results[5], { name: "AbortError" });

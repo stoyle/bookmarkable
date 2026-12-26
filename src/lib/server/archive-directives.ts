@@ -9,9 +9,12 @@ const parameterized = new Set([
 ]);
 
 function archiveDirective(rules: string): ArchiveDirective | undefined {
-  return rules.split(/[\s,]+/).find((rule): rule is ArchiveDirective =>
-    rule === "noarchive" || rule === "nocache"
-  );
+  return rules
+    .split(/[\s,]+/)
+    .find(
+      (rule): rule is ArchiveDirective =>
+        rule === "noarchive" || rule === "nocache",
+    );
 }
 
 export function archiveDirectiveInHeaders(rawHeaders: string[]) {
@@ -35,7 +38,9 @@ export function archiveDirectiveInMeta(document: Document) {
   for (const tag of tags) {
     const name = tag.getAttribute("name")?.trim().toLowerCase();
     if (name !== "robots" && !isReadingService(name ?? "")) continue;
-    const block = archiveDirective(tag.getAttribute("content")!.toLowerCase());
+    const block = archiveDirective(
+      (tag.getAttribute("content") ?? "").toLowerCase(),
+    );
     if (block) return block;
   }
 }

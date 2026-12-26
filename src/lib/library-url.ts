@@ -2,7 +2,7 @@ import { listSpan, listWindowUrl } from "./list-window.ts";
 import type { ReaderStyle } from "./reader-style.ts";
 
 const libraryViews = ["library", "queue", "starred", "trash"] as const;
-export type LibraryView = typeof libraryViews[number];
+export type LibraryView = (typeof libraryViews)[number];
 export type ReadingStatus = "" | "read" | "unread";
 export type LibrarySort = "" | "oldest";
 
@@ -33,10 +33,10 @@ type LibraryLocation = {
 };
 
 export function libraryDestination({ pathname }: Pick<URL, "pathname">) {
-  return libraryViewForPath(pathname) ??
-    (pathname === "/feeds" || pathname.startsWith("/feeds/")
-      ? "feeds"
-      : "more");
+  return (
+    libraryViewForPath(pathname) ??
+    (pathname === "/feeds" || pathname.startsWith("/feeds/") ? "feeds" : "more")
+  );
 }
 
 export function libraryQuery(value: string) {
@@ -61,16 +61,23 @@ function readFilters(
     query: libraryQuery(params.get("q") || ""),
     tags: [
       ...new Set(
-        params.getAll("tag").map((tag) =>
-          tag.replaceAll("\0", "").trim().toLowerCase().slice(0, 40)
-        ).filter(Boolean),
+        params
+          .getAll("tag")
+          .map((tag) =>
+            tag.replaceAll("\0", "").trim().toLowerCase().slice(0, 40),
+          )
+          .filter(Boolean),
       ),
     ].slice(0, 20),
-    host: (params.get("host") || "").replaceAll("\0", "").trim().toLowerCase()
+    host: (params.get("host") || "")
+      .replaceAll("\0", "")
+      .trim()
+      .toLowerCase()
       .slice(0, 253),
-    status: view !== "queue" && (status === "read" || status === "unread")
-      ? status
-      : "",
+    status:
+      view !== "queue" && (status === "read" || status === "unread")
+        ? status
+        : "",
     sort: view === "queue" && params.get("sort") === "oldest" ? "oldest" : "",
     page: Number.isSafeInteger(page) && page > 0 && page <= 10_000 ? page : 1,
   };
@@ -97,17 +104,20 @@ export function libraryUrl({
 
 export function libraryReturnFilters(input: unknown) {
   if (
-    typeof input !== "string" || input.length > 8000 ||
+    typeof input !== "string" ||
+    input.length > 8000 ||
     !input.startsWith("/") ||
-    input.startsWith("//") || input.startsWith("/\\")
-  ) return;
+    input.startsWith("//") ||
+    input.startsWith("/\\")
+  )
+    return;
   const origin = "https://bookmarkable.invalid";
   const url = URL.parse(input, origin);
   if (url?.origin !== origin) return;
   // Saved searches and existing reader links may still contain the old path.
   if (url.pathname === "/") {
-    const view = libraryViews.find((view) =>
-      view === url.searchParams.get("view")
+    const view = libraryViews.find(
+      (view) => view === url.searchParams.get("view"),
     );
     return readFilters(url.searchParams, view ?? "library");
   }
@@ -125,48 +135,45 @@ export function readerReturn(input: string | null) {
   if (input && input.length <= 8000 && input.startsWith("/feeds")) {
     const url = URL.parse(input, "https://bookmarkable.invalid");
     if (
-      url && (url.pathname === "/feeds" || url.pathname === "/feeds/reading" ||
+      url &&
+      (url.pathname === "/feeds" ||
+        url.pathname === "/feeds/reading" ||
         /^\/feeds\/read\/[a-f0-9-]{36}$/i.test(url.pathname))
     ) {
       const query = new URLSearchParams();
-      for (
-        const key of [
-          "feed",
-          "folder",
-          "topic",
-          "hidden",
-          "view",
-          "date",
-          "tz",
-          "page",
-          "listAt",
-          "listAnchor",
-          "reading",
-          "assets",
-          "article",
-          "resume",
-        ]
-      ) {
+      for (const key of [
+        "feed",
+        "folder",
+        "topic",
+        "hidden",
+        "view",
+        "date",
+        "tz",
+        "page",
+        "listAt",
+        "listAnchor",
+        "reading",
+        "assets",
+        "article",
+        "resume",
+      ]) {
         const value = url.searchParams.get(key);
         if (value !== null) query.set(key, value);
       }
       const span = listSpan(url.searchParams);
       if (span > 1) query.set("span", String(span));
-      const anchor = url.pathname === "/feeds/reading" &&
-          /^#item-[a-f0-9-]{36}$/i.test(url.hash)
-        ? url.hash
-        : "";
+      const anchor =
+        url.pathname === "/feeds/reading" &&
+        /^#item-[a-f0-9-]{36}$/i.test(url.hash)
+          ? url.hash
+          : "";
       return url.pathname + (query.size ? `?${query}` : "") + anchor;
     }
   }
   return libraryReturn(input);
 }
 
-export function readerUrl(
-  id: string,
-  from: string,
-  resume?: ReaderStyle,
-) {
+export function readerUrl(id: string, from: string, resume?: ReaderStyle) {
   const params = new URLSearchParams();
   if (from !== "/" && from !== libraryPaths.library) params.set("from", from);
   if (resume) {

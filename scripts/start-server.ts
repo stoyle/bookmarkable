@@ -8,8 +8,10 @@ if (process.env.MCP_CLIENTS || process.env.MCP_ENABLED === "true") {
   // without changing CSRF protection on any browser route.
   server.prependListener("request", (req: IncomingMessage) => {
     if (
-      req.method === "POST" && req.url === "/oauth/token" &&
-      req.headers.origin === undefined && req.headers.cookie === undefined &&
+      req.method === "POST" &&
+      req.url === "/oauth/token" &&
+      req.headers.origin === undefined &&
+      req.headers.cookie === undefined &&
       req.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
         "application/x-www-form-urlencoded"
     ) {

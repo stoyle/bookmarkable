@@ -49,10 +49,7 @@ export const load: PageServerLoad = ({ url, locals, cookies }) => {
 export const actions = {
   default: async ({ url, locals, request, cookies }) => {
     if (request.headers.get("origin") !== url.origin) {
-      error(
-        403,
-        "Invalid origin.",
-      );
+      error(403, "Invalid origin.");
     }
     const { grant, session, proof } = consent(url, locals.account, cookies);
     const form = await request.formData();

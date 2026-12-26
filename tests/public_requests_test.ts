@@ -79,9 +79,8 @@ test("session lookup admission shares pending work and rejects excess distinct s
   let pending: Promise<unknown>[] = [];
   try {
     assert.equal(await accountFromSession("invalid"), undefined);
-    pending = Array.from(
-      { length: 8 },
-      (_, index) => accountFromSession(token(index)),
+    pending = Array.from({ length: 8 }, (_, index) =>
+      accountFromSession(token(index)),
     );
     pending.push(accountFromSession(token(0)));
     await assert.rejects(accountFromSession(token(8)), SessionLookupBusy);

@@ -2,7 +2,11 @@
 import type { Snippet } from "svelte";
 import Icon from "./Icon.svelte";
 
-let { title, back, children }: {
+let {
+  title,
+  back,
+  children,
+}: {
   title: string;
   back?: { href: string; label: string };
   children?: Snippet;
@@ -10,8 +14,7 @@ let { title, back, children }: {
 </script>
 
 {#if back}
-  <a class="button quiet"
-  href={back.href}><Icon name="arrow-left" size={16} /> {back.label}</a>
+  <a class="button quiet" href={back.href}><Icon name="arrow-left" size={16} /> {back.label}</a>
 {/if}
 <header class="library-title">
   <h1>{title}</h1>

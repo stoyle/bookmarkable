@@ -43,8 +43,7 @@ test("offline snapshots embed publisher styles and assets and block remote conte
     {
       title: "Article snapshot",
       url: "https://example.org/old-address",
-      original:
-        `<html><head><base href="https://example.org/post/"><link rel="stylesheet" href="layout.css" media="screen">
+      original: `<html><head><base href="https://example.org/post/"><link rel="stylesheet" href="layout.css" media="screen">
       <style>.inline { color: navy; }</style></head>
       <body><img src="illustration.png" srcset="two.png 2x" onerror="throw 0">
       <img src="illustration.png"><img src="missing.png"><a href="reference">Reference</a>
@@ -63,8 +62,7 @@ test("offline snapshots embed publisher styles and assets and block remote conte
         styles.push(url);
         return Promise.resolve({
           url: "https://cdn.example.org/assets/layout.css",
-          css:
-            '@import url(another.css); .article { color: blue; background-image: url("pattern.png"); }',
+          css: '@import url(another.css); .article { color: blue; background-image: url("pattern.png"); }',
         });
       },
     },

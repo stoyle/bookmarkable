@@ -200,8 +200,9 @@ export const popularFeedTopics: readonly PopularFeedTopic[] = [
 ];
 
 export function popularFeedTopic(id: string | null) {
-  return popularFeedTopics.find((topic) => topic.id === id) ??
-    popularFeedTopics[0];
+  return (
+    popularFeedTopics.find((topic) => topic.id === id) ?? popularFeedTopics[0]
+  );
 }
 
 export function popularFeed(url: FormDataEntryValue | null) {

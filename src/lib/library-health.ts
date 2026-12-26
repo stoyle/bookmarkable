@@ -8,7 +8,7 @@ export const healthViews = [
   { id: "duplicates", label: "Likely duplicates" },
 ] as const;
 
-export type HealthView = typeof healthViews[number]["id"];
+export type HealthView = (typeof healthViews)[number]["id"];
 type CaptureIssue = Exclude<HealthView, "duplicates">;
 
 export const goneCaptureCodes = ["http_404", "http_410"];
@@ -18,7 +18,9 @@ export function captureIssue(code: string | null): CaptureIssue {
   if (
     (code !== "robots_unavailable" && publisherCaptureNotice(code)) ||
     code === "threat_domain" ||
-    code === "http_401" || code === "http_403" || code === "http_429" ||
+    code === "http_401" ||
+    code === "http_403" ||
+    code === "http_429" ||
     code === "http_451"
   ) {
     return "blocked";
@@ -144,9 +146,14 @@ export function duplicateKey(url: string) {
   const base = hashAt < 0 ? url : url.slice(0, hashAt);
   const queryAt = base.indexOf("?");
   if (queryAt < 0) return url;
-  const remaining = base.slice(queryAt + 1).split("&").filter((part) =>
-    !/^(?:utm_[\w-]+|fbclid|gclid|msclkid)=/i.test(part)
-  ).join("&");
-  return base.slice(0, queryAt) + (remaining ? `?${remaining}` : "") +
-    (hashAt < 0 ? "" : url.slice(hashAt));
+  const remaining = base
+    .slice(queryAt + 1)
+    .split("&")
+    .filter((part) => !/^(?:utm_[\w-]+|fbclid|gclid|msclkid)=/i.test(part))
+    .join("&");
+  return (
+    base.slice(0, queryAt) +
+    (remaining ? `?${remaining}` : "") +
+    (hashAt < 0 ? "" : url.slice(hashAt))
+  );
 }

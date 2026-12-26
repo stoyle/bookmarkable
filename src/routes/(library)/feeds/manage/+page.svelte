@@ -23,24 +23,22 @@ let destinations = $derived([
   { value: "unfiled", label: "Unfiled" },
   ...data.folders.map(({ id, name }) => ({ value: id, label: name })),
 ]);
-let names = $derived(
-  new Map(destinations.map(({ value, label }) => [value, label])),
+let names = $derived(new Map(destinations.map(({ value, label }) => [value, label])));
+let subscriptions = $derived(
+  data.subscriptions.map((feed) => ({
+    ...feed,
+    title: feed.title || new URL(feed.url).hostname,
+    folder: names.get(feed.folder_id ?? "unfiled") ?? "Unfiled",
+  })),
 );
-let subscriptions = $derived(data.subscriptions.map((feed) => ({
-  ...feed,
-  title: feed.title || new URL(feed.url).hostname,
-  folder: names.get(feed.folder_id ?? "unfiled") ?? "Unfiled",
-})));
 let visibleIds = $derived(
   new Set(
-    subscriptions.filter((feed) =>
-      matchesFeedSubscription(feed, feed.folder, query)
-    ).map(({ id }) => id),
+    subscriptions
+      .filter((feed) => matchesFeedSubscription(feed, feed.folder, query))
+      .map(({ id }) => id),
   ),
 );
-let selectedCount = $derived(
-  subscriptions.filter(({ id }) => selection.includes(id)).length,
-);
+let selectedCount = $derived(subscriptions.filter(({ id }) => selection.includes(id)).length);
 let folderSizes = $derived.by(() => {
   const counts = new Map<string, number>();
   for (const { folder_id } of subscriptions) {
@@ -76,10 +74,10 @@ const move: SubmitFunction = ({ cancel }) => {
 </svelte:head>
 
 <main class="library manage-feeds">
-  <PageHeader title="Manage feeds"
-    back={{href: "/feeds", label: "Back to Feeds"}}>
-    <a class="button quiet"
-      href="/feeds/popular"><Icon name="rss" size={16} /> Browse popular feeds</a>
+  <PageHeader title="Manage feeds" back={{ href: "/feeds", label: "Back to Feeds" }}>
+    <a class="button quiet" href="/feeds/popular"
+      ><Icon name="rss" size={16} /> Browse popular feeds</a
+    >
   </PageHeader>
   <ActionFeedback result={form} />
 
@@ -93,21 +91,39 @@ const move: SubmitFunction = ({ cancel }) => {
         <label class="feed-search">
           <Icon name="search" size={18} />
           <span class="visually-hidden">Search subscriptions</span>
-          <input type="search" placeholder="Find a feed or folder" bind:value={query} />
+          <input type="search" placeholder="Find a feed or folder" bind:value={query}>
         </label>
-        <form id="move-feeds" method="POST" action="?/move" class="move-bar" {@attach fromAction(enhance, () => move)}>
+        <form
+          id="move-feeds"
+          method="POST"
+          action="?/move"
+          class="move-bar"
+          {@attach fromAction(enhance, () => move)}>
           <span class="selection-status" role="status">
             {selectedCount ? `${selectedCount} selected` : "Select feeds to move"}
             {#if selectedCount}
-              <button class="button quiet clear-selection" type="button" onclick={() => selection = []}
-                disabled={moving}>Clear</button>
+              <button
+                class="button quiet clear-selection"
+                type="button"
+                onclick={() => (selection = [])}
+                disabled={moving}>
+                Clear
+              </button>
             {/if}
           </span>
           <div class="move-actions">
-            <ChoicePicker name="folder" label="Destination folder" options={destinations}
-              bind:value={destination} disabled={moving}
+            <ChoicePicker
+              name="folder"
+              label="Destination folder"
+              options={destinations}
+              bind:value={destination}
+              disabled={moving}
               searchPlaceholder={destinations.length > 8 ? "Find a folder" : undefined} />
-            <button class="button primary" disabled={moving} aria-disabled={moving || selectedCount === 0}>
+            <button
+              type="submit"
+              class="button primary"
+              disabled={moving}
+              aria-disabled={moving || selectedCount === 0}>
               {moving ? "Moving…" : "Move selected"}
             </button>
           </div>
@@ -126,8 +142,13 @@ const move: SubmitFunction = ({ cancel }) => {
             {const lastCheck = $derived(feed.last_checked_at ?? feed.refreshed_at)}
             <li class={{ selected: selection.includes(feed.id) }} hidden={!visibleIds.has(feed.id)}>
               <label class="feed-select">
-                <input type="checkbox" form="move-feeds" name="feed" value={feed.id}
-                  bind:group={selection} aria-label={`Select ${feed.title} to move`}>
+                <input
+                  type="checkbox"
+                  form="move-feeds"
+                  name="feed"
+                  value={feed.id}
+                  bind:group={selection}
+                  aria-label={`Select ${feed.title} to move`}>
               </label>
               <div class="feed-identity">
                 <a class="feed-title" href={`/feeds?feed=${feed.id}`}>{feed.title}</a>
@@ -135,23 +156,32 @@ const move: SubmitFunction = ({ cancel }) => {
                   <span>{feed.folder}</span>
                   <span>{feed.items} {feed.items === 1 ? "item" : "items"}</span>
                   <span class={{ "has-unread": feed.unread > 0 }}>{feed.unread} unread</span>
-                  {#if feed.refresh_error}<span class="feed-failure">Refresh failed</span>{/if}
+                  {#if feed.refresh_error}
+                    <span class="feed-failure">Refresh failed</span>
+                  {/if}
                 </div>
               </div>
               <details class="feed-details" {@attach fromAction(dismissiblePopup)}>
-                <summary class="button quiet icon-only" aria-label={`Feed details for ${feed.title}`} title="Feed details">
+                <summary
+                  class="button quiet icon-only"
+                  aria-label={`Feed details for ${feed.title}`}
+                  title="Feed details">
                   <Icon name="more" size={18} />
                 </summary>
                 <div class="detail-panel">
                   <strong>{feed.title}</strong>
-                  {#if feed.description}<p>{feed.description}</p>{/if}
+                  {#if feed.description}
+                    <p>{feed.description}</p>
+                  {/if}
                   <dl>
                     <dt>Feed URL</dt>
                     <dd>{feed.url}</dd>
                     <dt>Last checked</dt>
                     <dd>
                       {#if lastCheck}
-                        <time datetime={lastCheck.toISOString()}>{feedRefresh.formatDate(lastCheck)}</time>
+                        <time datetime={lastCheck.toISOString()}
+                          >{feedRefresh.formatDate(lastCheck)}</time
+                        >
                       {:else}
                         Waiting for the first check
                       {/if}
@@ -161,13 +191,21 @@ const move: SubmitFunction = ({ cancel }) => {
                       <dd>{feed.refresh_error}</dd>
                       {#if feed.refreshed_at}
                         <dt>Last successful check</dt>
-                        <dd><time datetime={feed.refreshed_at.toISOString()}>{feedRefresh.formatDate(feed.refreshed_at)}</time></dd>
+                        <dd>
+                          <time datetime={feed.refreshed_at.toISOString()}
+                            >{feedRefresh.formatDate(feed.refreshed_at)}</time
+                          >
+                        </dd>
                       {/if}
                     {/if}
                   </dl>
                   <div class="detail-actions">
                     {#if feed.website_url}
-                      <a class="button quiet" href={feed.website_url} target="_blank" rel="noreferrer">
+                      <a
+                        class="button quiet"
+                        href={feed.website_url}
+                        target="_blank"
+                        rel="noreferrer">
                         <Icon name="external" size={14} /> Open website
                       </a>
                     {/if}
@@ -178,19 +216,23 @@ const move: SubmitFunction = ({ cancel }) => {
             </li>
           {/each}
         </ul>
-        <p class="feed-check-schedule"><Icon name="clock" size={15} /> Automatic checks run about every 15 minutes while a signed-in Bookmarkable tab is visible.</p>
+        <p class="feed-check-schedule">
+          <Icon name="clock" size={15} /> Automatic checks run about every 15 minutes while a
+          signed-in Bookmarkable tab is visible.
+        </p>
       {:else}
         <EmptyState compact icon="rss" title="No feeds followed yet." />
       {/if}
     </section>
 
-    <section id="feed-folders" class="folders" aria-labelledby="folders-heading"
-      tabindex="-1">
+    <section id="feed-folders" class="folders" aria-labelledby="folders-heading" tabindex="-1">
       <h2 id="folders-heading">Folders</h2>
       <form method="POST" action="?/create" class="folder-form" {@attach fromAction(enhance)}>
         <label class="visually-hidden" for="folder-name">New folder name</label>
-        <input id="folder-name" name="name" placeholder="New folder name" required maxlength="160" />
-        <button class="button quiet"><Icon name="plus" size={15} /> Create folder</button>
+        <input id="folder-name" name="name" placeholder="New folder name" required maxlength="160">
+        <button type="submit" class="button quiet">
+          <Icon name="plus" size={15} /> Create folder
+        </button>
       </form>
       {#if data.folders.length}
         <ul class="folder-list">
@@ -202,18 +244,29 @@ const move: SubmitFunction = ({ cancel }) => {
                 <small>{count} {count === 1 ? "feed" : "feeds"}</small>
               </div>
               <details class="folder-edit">
-                <summary class="button quiet" aria-label={`Edit folder ${folder.name}`}>Edit</summary>
+                <summary class="button quiet" aria-label={`Edit folder ${folder.name}`}>
+                  Edit
+                </summary>
                 <div class="folder-edit-panel">
-                  <form method="POST" action="?/rename" class="folder-form" {@attach fromAction(enhance)}>
-                    <input type="hidden" name="folder" value={folder.id} />
+                  <form
+                    method="POST"
+                    action="?/rename"
+                    class="folder-form"
+                    {@attach fromAction(enhance)}>
+                    <input type="hidden" name="folder" value={folder.id}>
                     <label class="visually-hidden" for={`name-${folder.id}`}>Folder name</label>
-                    <input id={`name-${folder.id}`} name="name" value={folder.name} required maxlength="160" />
-                    <button class="button quiet">Rename</button>
+                    <input
+                      id={`name-${folder.id}`}
+                      name="name"
+                      value={folder.name}
+                      required
+                      maxlength="160">
+                    <button type="submit" class="button quiet">Rename</button>
                   </form>
                   <details>
                     <summary class="button quiet">Remove folder</summary>
                     <form method="POST" action="?/remove" {@attach fromAction(enhance)}>
-                      <input type="hidden" name="folder" value={folder.id} />
+                      <input type="hidden" name="folder" value={folder.id}>
                       <p>Removing this folder moves its feeds to Unfiled.</p>
                       <ConfirmationActions label="Remove folder" />
                     </form>
@@ -306,7 +359,7 @@ const move: SubmitFunction = ({ cancel }) => {
 }
 .move-actions .button[aria-disabled="true"]:not(:disabled) {
   cursor: default;
-  opacity: .6;
+  opacity: 0.6;
 }
 .selection-status,
 .search-count,
@@ -367,7 +420,7 @@ small {
 .folder-identity a {
   font-weight: 650;
   text-decoration-thickness: 1px;
-  text-underline-offset: .18em;
+  text-underline-offset: 0.18em;
 }
 .feed-meta {
   display: flex;

@@ -117,7 +117,7 @@ function extractTextArticle(
   const charset = /(?:^|;)\s*charset\s*=\s*(?:"([^"]+)"|([^;\s]+))/i.exec(
     contentType,
   );
-  let input;
+  let input: string;
   try {
     input = new TextDecoder(charset?.[1] ?? charset?.[2] ?? "utf-8", {
       fatal: true,
@@ -137,9 +137,10 @@ function extractTextArticle(
   }
   const dom = new JSDOM();
   try {
-    const body = format === "markdown"
-      ? privateReaderBody(dom, marked.parse(input, { async: false }), url)
-      : dom.window.document.createElement("pre");
+    const body =
+      format === "markdown"
+        ? privateReaderBody(dom, marked.parse(input, { async: false }), url)
+        : dom.window.document.createElement("pre");
     if (format === "plain") body.textContent = input;
 
     const firstHeading = body.firstElementChild;
@@ -158,7 +159,8 @@ function extractTextArticle(
       );
     }
     const sourceUrl = new URL(url);
-    let name = sourceUrl.pathname.split("/").filter(Boolean).at(-1) ??
+    let name =
+      sourceUrl.pathname.split("/").filter(Boolean).at(-1) ??
       sourceUrl.hostname;
     try {
       name = decodeURIComponent(name);
@@ -166,7 +168,8 @@ function extractTextArticle(
       // Keep the URL-encoded filename if it cannot be decoded.
     }
     return {
-      title: compactText(heading || name.replaceAll("\0", "")).slice(0, 500)
+      title: compactText(heading || name.replaceAll("\0", ""))
+        .slice(0, 500)
         .toWellFormed(),
       byline: null,
       excerpt: text.slice(0, 300).toWellFormed(),
@@ -183,9 +186,7 @@ function extractTextArticle(
   }
 }
 
-export function extractOriginalArticle(
-  source: ArticleSource,
-) {
+export function extractOriginalArticle(source: ArticleSource) {
   return extractOriginal(source, false).html;
 }
 
@@ -259,8 +260,10 @@ export function extractLiveArticle(
 
 function extract(
   { source, url, contentType }: ArticleSource,
-  { temporary = false, includeImages = !temporary }: ArticleExtractionOptions =
-    {},
+  {
+    temporary = false,
+    includeImages = !temporary,
+  }: ArticleExtractionOptions = {},
   live = false,
 ) {
   const format = textArticleFormat(contentType, url);
@@ -270,15 +273,15 @@ function extract(
     requireReadableDocument(dom.window.document, url, live);
     const githubTitle = githubItemTitle(
       url,
-      dom.window.document.head?.querySelector('meta[property="og:title"]')
+      dom.window.document.head
+        ?.querySelector('meta[property="og:title"]')
         ?.getAttribute("content") || dom.window.document.title,
     );
     const directive = live && archiveDirectiveInMeta(dom.window.document);
     const purifier = createDOMPurify(dom.window);
-    const metadata =
-      (temporary ? undefined : dom.window.document.head?.cloneNode(true)) as
-        | HTMLElement
-        | undefined;
+    const metadata = (
+      temporary ? undefined : dom.window.document.head?.cloneNode(true)
+    ) as HTMLElement | undefined;
     const article = new Readability<Element>(dom.window.document, {
       maxElemsToParse: 35_000,
       serializer: (node) => node as Element,
@@ -329,7 +332,8 @@ function extract(
     const title = compactText(article.title || "").slice(0, 500);
     let first = body.firstElementChild;
     while (
-      first?.matches("div, span") && first.firstElementChild &&
+      first?.matches("div, span") &&
+      first.firstElementChild &&
       (first.firstChild === first.firstElementChild ||
         first.firstChild?.textContent?.trim() === "")
     ) {
@@ -344,7 +348,8 @@ function extract(
     for (const details of body.querySelectorAll("details")) {
       const summary = details.firstElementChild;
       if (
-        summary?.tagName === "SUMMARY" && details.childElementCount === 1 &&
+        summary?.tagName === "SUMMARY" &&
+        details.childElementCount === 1 &&
         compactText(details.textContent || "") ===
           compactText(summary.textContent || "")
       ) {
@@ -357,9 +362,8 @@ function extract(
     const excerpt = compactText(article.excerpt || "");
 
     return {
-      title: githubTitle === null
-        ? title
-        : githubTitle.slice(0, 240).toWellFormed(),
+      title:
+        githubTitle === null ? title : githubTitle.slice(0, 240).toWellFormed(),
       byline: article.byline?.trim().slice(0, 300) || null,
       excerpt: (excerpt && excerpt !== title ? excerpt : text).slice(0, 300),
       html,
@@ -378,9 +382,13 @@ function extract(
 }
 
 function searchableText(body: HTMLElement) {
-  body.querySelectorAll(
-    "p, div, br, li, tr, pre, blockquote, figcaption, h1, h2, h3, h4, h5, h6",
-  ).forEach((node) => node.after("\n"));
+  body
+    .querySelectorAll(
+      "p, div, br, li, tr, pre, blockquote, figcaption, h1, h2, h3, h4, h5, h6",
+    )
+    .forEach((node) => {
+      node.after("\n");
+    });
   return compactText(body.textContent || "").slice(0, maxArticleText);
 }
 
@@ -392,8 +400,9 @@ function absoluteUrl(input: string | null, base: string) {
   if (!input) return "";
   try {
     const url = new URL(input, base);
-    return ["http:", "https:"].includes(url.protocol) && !url.username &&
-        !url.password
+    return ["http:", "https:"].includes(url.protocol) &&
+      !url.username &&
+      !url.password
       ? url.href
       : "";
   } catch {

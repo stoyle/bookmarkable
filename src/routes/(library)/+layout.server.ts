@@ -16,12 +16,13 @@ export const load: LayoutServerLoad = async ({ depends, cookies, locals }) => {
   }));
   return {
     ...readingCounts,
-    deployment: dev ? null : deploymentMetadata(
-      env.BOOKMARKABLE_GIT_SHA,
-      env.BOOKMARKABLE_DEPLOYED_AT,
-    ),
-    unreadContacts: locals.account?.role === "admin"
-      ? await unreadContactCount()
-      : null,
+    deployment: dev
+      ? null
+      : deploymentMetadata(
+          env.BOOKMARKABLE_GIT_SHA,
+          env.BOOKMARKABLE_DEPLOYED_AT,
+        ),
+    unreadContacts:
+      locals.account?.role === "admin" ? await unreadContactCount() : null,
   };
 };

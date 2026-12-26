@@ -7,10 +7,11 @@ export function returnBookmark(
 ) {
   if (current.includes(opened)) return opened;
   const index = previous.indexOf(opened);
-  return (index >= 0
-    ? previous.slice(index + 1).find((id) => current.includes(id))
-    : undefined) ??
-    current[Math.min(Math.max(0, index), current.length - 1)];
+  return (
+    (index >= 0
+      ? previous.slice(index + 1).find((id) => current.includes(id))
+      : undefined) ?? current[Math.min(Math.max(0, index), current.length - 1)]
+  );
 }
 
 export function restoreListRow(
@@ -30,7 +31,9 @@ export function restoreListRow(
   );
   const link = links.find((item) => item.dataset.itemId === id);
   if (
-    link && typeof saved.rowTop === "number" && Number.isFinite(saved.rowTop)
+    link &&
+    typeof saved.rowTop === "number" &&
+    Number.isFinite(saved.rowTop)
   ) {
     view.scrollBy({
       top: link.getBoundingClientRect().top - saved.rowTop,

@@ -8,10 +8,12 @@ test("bookmark navigation reuses adjacent downloads and drops expired or restric
   let calls = 0;
   globalThis.fetch = ((url: string) => {
     calls++;
-    return Promise.resolve(Response.json({
-      html: "<p>Article</p>",
-      cacheUntil: url === "/current" ? Date.now() + 60_000 : 0,
-    }));
+    return Promise.resolve(
+      Response.json({
+        html: "<p>Article</p>",
+        cacheUntil: url === "/current" ? Date.now() + 60_000 : 0,
+      }),
+    );
   }) as typeof fetch;
   try {
     const prefetch = cache.warm("/current");
@@ -44,12 +46,14 @@ test("opening a neighbor retries a busy prefetch in the foreground", async () =>
       "x-bookmarkable-prefetch",
     );
     speculativeRequests.push(speculative);
-    return speculative ? warmResponse.promise : Promise.resolve(
-      Response.json({
-        html: "<p>Article</p>",
-        cacheUntil: Date.now() + 60_000,
-      }),
-    );
+    return speculative
+      ? warmResponse.promise
+      : Promise.resolve(
+          Response.json({
+            html: "<p>Article</p>",
+            cacheUntil: Date.now() + 60_000,
+          }),
+        );
   };
   try {
     const warming = assert.rejects(cache.warm("/next"), /prefetch unavailable/);

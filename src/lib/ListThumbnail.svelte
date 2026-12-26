@@ -1,7 +1,11 @@
 <script lang="ts">
 import Icon from "./Icon.svelte";
 
-let { src, fallback, compact = false }: {
+let {
+  src,
+  fallback,
+  compact = false,
+}: {
   src?: string;
   fallback: "book" | "link" | "rss";
   compact?: boolean;
@@ -12,8 +16,15 @@ let { src, fallback, compact = false }: {
   <Icon name={fallback} size={18} />
   {#if src}
     {#key src}
-      <img class="bookmark-thumbnail" {src} alt="" width="64" height="48"
-        loading="lazy" decoding="async" referrerpolicy="no-referrer"
+      <img
+        class="bookmark-thumbnail"
+        {src}
+        alt=""
+        width="64"
+        height="48"
+        loading="lazy"
+        decoding="async"
+        referrerpolicy="no-referrer"
         onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
     {/key}
   {/if}

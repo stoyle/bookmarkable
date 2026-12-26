@@ -46,11 +46,11 @@ import User from "@lucide/svelte/icons/user";
 import X from "@lucide/svelte/icons/x";
 
 const icons = {
-  "edit": Pencil,
+  edit: Pencil,
   "add-rule": ListPlus,
-  "rules": ListFilter,
-  "hide": EyeOff,
-  "settings": Settings2,
+  rules: ListFilter,
+  hide: EyeOff,
+  settings: Settings2,
   "saved-search": FileSearch,
   bot: Bot,
   bookmark: Bookmark,
@@ -104,5 +104,4 @@ const Glyph = $derived(icons[name]);
   {size}
   strokeWidth={1.65}
   fill={name === "star-filled" ? "currentColor" : "none"}
-  aria-hidden="true"
-/>
+  aria-hidden="true" />

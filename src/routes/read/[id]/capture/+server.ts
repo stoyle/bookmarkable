@@ -9,9 +9,13 @@ import {
 import { captureNext } from "#lib/server/capture.ts";
 import type { RequestHandler } from "./$types";
 
-export const POST: RequestHandler = async (
-  { params, request, url, cookies, locals },
-) => {
+export const POST: RequestHandler = async ({
+  params,
+  request,
+  url,
+  cookies,
+  locals,
+}) => {
   if (!locals.account || request.headers.get("origin") !== url.origin) {
     return new Response(null, { status: 403 });
   }
@@ -25,7 +29,7 @@ export const POST: RequestHandler = async (
     ? await queueOpenedArticle(id.data)
     : bookmark.capture_state === "pending" &&
       preferredReaderAssets(cookies) !== "private" &&
-      await prioritizeCapture(id.data);
+      (await prioritizeCapture(id.data));
   if (queued) void captureNext();
   return new Response(null, { status: 204 });
 };

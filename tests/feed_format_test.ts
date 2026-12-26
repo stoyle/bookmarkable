@@ -6,25 +6,27 @@ import { subscriptionUrl } from "../src/lib/server/feed-subscriptions.ts";
 
 test("feed URLs accept copied links with invisible spacing or markup", () => {
   const url = "https://www.nettavisen.no/service/rich-rss";
-  for (
-    const input of [url, `\u200b${url}\u2060`, `<${url}>`, `[RSS](${url})`]
-  ) {
+  for (const input of [
+    url,
+    `\u200b${url}\u2060`,
+    `<${url}>`,
+    `[RSS](${url})`,
+  ]) {
     assert.equal(subscriptionUrl(input), url);
   }
-  for (
-    const input of [
-      "[feed](https://user:password@example.org/rss)",
-      "<https://example.org:8443/rss>",
-      "[feed](file:///etc/hosts)",
-      `${url}\nhttps://example.org/rss`,
-    ]
-  ) {
+  for (const input of [
+    "[feed](https://user:password@example.org/rss)",
+    "<https://example.org:8443/rss>",
+    "[feed](file:///etc/hosts)",
+    `${url}\nhttps://example.org/rss`,
+  ]) {
     assert.equal(subscriptionUrl(input), null);
   }
 });
 
 test("OPML imports nested subscriptions and skips duplicate and invalid URLs", () => {
-  const list = parseOpml(Buffer.from(`
+  const list = parseOpml(
+    Buffer.from(`
     <opml version="2.0"><body><outline text="News">
       <outline text="First feed" xmlUrl="https://example.org/rss#feeds"/>
       <outline title="Duplicate" xmlUrl="https://example.org/rss"/>
@@ -32,7 +34,8 @@ test("OPML imports nested subscriptions and skips duplicate and invalid URLs", (
       <outline text="Invalid" xmlUrl="file:///tmp/private"/>
       <outline text="Non-standard port" xmlUrl="https://example.org:8181/feed"/>
       <outline text="Website only" htmlUrl="https://example.org/"/>
-    </outline></body></opml>`));
+    </outline></body></opml>`),
+  );
   assert.deepEqual(list, {
     feeds: [
       { title: "First feed", url: "https://example.org/rss", folder: "News" },
@@ -65,19 +68,21 @@ test("RSS preserves item identity, resolves links, and returns plain summaries",
     "https://example.org/feed.xml",
   );
   assert.equal(feed.title, "Daily news");
-  assert.deepEqual(feed.entries, [{
-    key: "entry-1",
-    title: "A story",
-    url: "https://example.org/story",
-    discussionUrl: null,
-    discussionCount: null,
-    byline: null,
-    topics: [],
-    summary: "Plain description.",
-    readerText: "",
-    thumbnailUrl: null,
-    publishedAt: "2026-11-21T08:00:00.000Z",
-  }]);
+  assert.deepEqual(feed.entries, [
+    {
+      key: "entry-1",
+      title: "A story",
+      url: "https://example.org/story",
+      discussionUrl: null,
+      discussionCount: null,
+      byline: null,
+      topics: [],
+      summary: "Plain description.",
+      readerText: "",
+      thumbnailUrl: null,
+      publishedAt: "2026-11-21T08:00:00.000Z",
+    },
+  ]);
 });
 
 test("RSS decodes escaped punctuation in summaries and reader text", () => {
@@ -124,12 +129,10 @@ test("feed discussion links use RSS comments and Atom replies metadata", () => {
     </channel></rss>`),
     "https://example.org/rss",
   );
-  assert.deepEqual(rss.entries.map(({ discussionUrl }) => discussionUrl), [
-    "https://example.org/discussion?id=1&sort=new",
-    null,
-    null,
-    null,
-  ]);
+  assert.deepEqual(
+    rss.entries.map(({ discussionUrl }) => discussionUrl),
+    ["https://example.org/discussion?id=1&sort=new", null, null, null],
+  );
   const atom = parseFeed(
     Buffer.from(`<feed xmlns="http://www.w3.org/2005/Atom">
       <entry><link href="/story"/>
@@ -140,10 +143,10 @@ test("feed discussion links use RSS comments and Atom replies metadata", () => {
     </feed>`),
     "https://example.org/atom",
   );
-  assert.deepEqual(atom.entries.map(({ discussionUrl }) => discussionUrl), [
-    "https://example.org/thread/1",
-    null,
-  ]);
+  assert.deepEqual(
+    atom.entries.map(({ discussionUrl }) => discussionUrl),
+    ["https://example.org/thread/1", null],
+  );
 });
 
 test("feeds can provide an explicitly labeled discussion link in item HTML", () => {
@@ -174,14 +177,17 @@ test("feeds can provide an explicitly labeled discussion link in item HTML", () 
     </feed>`),
     "https://example.org/atom",
   );
-  assert.deepEqual(atom.entries.map(({ discussionUrl }) => discussionUrl), [
-    "https://example.org/thread/42",
-    "https://example.org/official-thread/43",
-    null,
-    null,
-    null,
-    "https://example.org/thread/44",
-  ]);
+  assert.deepEqual(
+    atom.entries.map(({ discussionUrl }) => discussionUrl),
+    [
+      "https://example.org/thread/42",
+      "https://example.org/official-thread/43",
+      null,
+      null,
+      null,
+      "https://example.org/thread/44",
+    ],
+  );
 });
 
 test("RSS thumbnails prefer Media RSS, then image enclosures and inline images", () => {
@@ -211,13 +217,16 @@ test("RSS thumbnails prefer Media RSS, then image enclosures and inline images",
     </channel></rss>`),
     "https://example.org/feed.xml",
   );
-  assert.deepEqual(feed.entries.map(({ thumbnailUrl }) => thumbnailUrl), [
-    "https://pictures.example.org/preview.jpg",
-    "https://example.org/media.webp",
-    "https://example.org/enclosure.jpg",
-    "https://example.org/stories/photo.jpg",
-    null,
-  ]);
+  assert.deepEqual(
+    feed.entries.map(({ thumbnailUrl }) => thumbnailUrl),
+    [
+      "https://pictures.example.org/preview.jpg",
+      "https://example.org/media.webp",
+      "https://example.org/enclosure.jpg",
+      "https://example.org/stories/photo.jpg",
+      null,
+    ],
+  );
   assert.equal(feed.entries[3].summary, "Teaser");
 });
 
@@ -236,10 +245,10 @@ test("Atom supports image enclosure links and inline XHTML images", () => {
     </feed>`),
     "https://feed.example.org/atom",
   );
-  assert.deepEqual(feed.entries.map(({ thumbnailUrl }) => thumbnailUrl), [
-    "https://example.org/images/photo.jpg",
-    "https://example.org/inline.png",
-  ]);
+  assert.deepEqual(
+    feed.entries.map(({ thumbnailUrl }) => thumbnailUrl),
+    ["https://example.org/images/photo.jpg", "https://example.org/inline.png"],
+  );
 });
 
 test("retains feed-supplied reading text separately from the list summary", () => {
@@ -250,9 +259,9 @@ test("retains feed-supplied reading text separately from the list summary", () =
         <content:encoded><![CDATA[<p>First <strong>paragraph</strong>.</p>
           <script>omit script</script><p>Second paragraph.</p>]]></content:encoded>
       </item>
-      <item><link>/long</link><description>${
-      "a".repeat(8500)
-    }</description></item>
+      <item><link>/long</link><description>${"a".repeat(
+        8500,
+      )}</description></item>
     </channel></rss>`),
     "https://example.org/rss",
   );
@@ -333,17 +342,15 @@ test("Atom publisher metadata, byline inheritance, topics, and reply counts", ()
   assert.equal(feed.description, "Independent news");
   assert.equal(feed.websiteUrl, "https://publisher.example/home");
   assert.equal(feed.iconUrl, "https://publisher.example/icon.png");
-  assert.deepEqual(feed.entries.map(({ byline }) => byline), [
-    "Ada, Grace",
-    "Source author",
-    "Feed author",
-  ]);
+  assert.deepEqual(
+    feed.entries.map(({ byline }) => byline),
+    ["Ada, Grace", "Source author", "Feed author"],
+  );
   assert.deepEqual(feed.entries[0].topics, ["Computer systems", "science"]);
-  assert.deepEqual(feed.entries.map(({ discussionCount }) => discussionCount), [
-    0,
-    24,
-    null,
-  ]);
+  assert.deepEqual(
+    feed.entries.map(({ discussionCount }) => discussionCount),
+    [0, 24, null],
+  );
   assert.equal(feed.entries[0].publishedAt, "2026-11-20T12:00:00.000Z");
   assert.equal(feed.entries[1].publishedAt, null);
 });
@@ -374,18 +381,24 @@ test("discovery follows a feed directory and returns only readable feeds", async
   const xml = "application/rss+xml";
   const pages = new Map([
     [directory, [html, '<a href="/news/rss-feeds/story">RSS feeds</a>']],
-    [`${origin}/news/rss-feeds/story`, [
-      html,
-      `
+    [
+      `${origin}/news/rss-feeds/story`,
+      [
+        html,
+        `
       <a href="/tag/rss">RSS tag</a><a href="${feed}">All stories</a>
       <a href="${section}">News</a><a href="/broken.xml">Broken feed</a>`,
-    ]],
+      ],
+    ],
     [feed, [xml, "<rss><channel><title>Publisher</title></channel></rss>"]],
-    [section, [
-      xml,
-      "<rss><channel><title>Publisher</title></channel></rss>",
-      redirectsTo,
-    ]],
+    [
+      section,
+      [
+        xml,
+        "<rss><channel><title>Publisher</title></channel></rss>",
+        redirectsTo,
+      ],
+    ],
     [`${origin}/broken.xml`, [xml, "<other/>"]],
   ]);
   const requested: string[] = [];
@@ -462,7 +475,10 @@ test("concurrent OPML validation reserves remaining slots before fetching", asyn
       return Promise.resolve({ feeds: [{ url }] });
     },
   );
-  assert.deepEqual(calls, feeds.slice(0, 2).map(({ url }) => url));
+  assert.deepEqual(
+    calls,
+    feeds.slice(0, 2).map(({ url }) => url),
+  );
   assert.deepEqual(result, {
     verified: feeds.slice(0, 2),
     issues: [],

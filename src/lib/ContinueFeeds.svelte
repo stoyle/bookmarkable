@@ -6,21 +6,23 @@ const headingId = $props.id();
 
 {#if links.length}
   <nav aria-labelledby={headingId}>
-  <header>
-    <h2 id={headingId}>Continue reading</h2>
-    <span aria-hidden="true">Unread</span>
-  </header>
-  <ul>
+    <header>
+      <h2 id={headingId}>Continue reading</h2>
+      <span aria-hidden="true">Unread</span>
+    </header>
+    <ul>
       {#each links as link (link.href)}
         <li>
           <a href={link.href}>
             <span>{link.label}</span>
-            <span class="unread-badge">{link.count}<span class="visually-hidden">&nbsp;unread</span></span>
+            <span class="unread-badge"
+              >{link.count}<span class="visually-hidden">&nbsp;unread</span></span
+            >
           </a>
         </li>
       {/each}
     </ul>
-</nav>
+  </nav>
 {/if}
 
 <style>

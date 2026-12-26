@@ -19,10 +19,7 @@ type SecurityEvent =
 
 export function securityEvent(
   event: SecurityEvent,
-  {
-    count,
-    alert = false,
-  }: { count?: number; alert?: boolean } = {},
+  { count, alert = false }: { count?: number; alert?: boolean } = {},
 ) {
   const line = JSON.stringify({
     type: "security",

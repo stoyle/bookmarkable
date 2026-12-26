@@ -25,7 +25,7 @@ export function sessionBrowserLabel(userAgent: string) {
   const platform = platforms.find(([pattern]) => pattern.test(userAgent))?.[1];
   return browser && platform
     ? `${browser} on ${platform}`
-    : browser ?? platform;
+    : (browser ?? platform);
 }
 
 export async function activeSessions(account: Account) {
@@ -57,9 +57,10 @@ export async function revokeOtherSessions(account: Account, target?: string) {
 
 export async function revokeAccountSessions(admin: Account, userId?: string) {
   if (admin.role !== "admin" || !admin.sessionId || !admin.recent) return;
-  const { rows } = await database().query<
-    { count: number; signedOut: boolean }
-  >(
+  const { rows } = await database().query<{
+    count: number;
+    signedOut: boolean;
+  }>(
     `WITH revoked AS (
        DELETE FROM app_sessions WHERE ($1::uuid IS NULL OR user_id = $1)
          AND expires_at > now() RETURNING id

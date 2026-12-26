@@ -10,13 +10,11 @@ const missing = {
   },
   bookmark: {
     title: "Bookmark not found",
-    text:
-      "This bookmark may have been deleted. You can look for it in your library.",
+    text: "This bookmark may have been deleted. You can look for it in your library.",
   },
   version: {
     title: "Version not found",
-    text:
-      "This saved version is unavailable. You can reopen the bookmark from your library.",
+    text: "This saved version is unavailable. You can reopen the bookmark from your library.",
   },
 };
 
@@ -28,10 +26,9 @@ let message = $derived(
         : missing.bookmark
       : missing.page
     : {
-      title: "Something went wrong",
-      text:
-        "Bookmarkable couldn’t open this page. You can return to your library and try again.",
-    },
+        title: "Something went wrong",
+        text: "Bookmarkable couldn’t open this page. You can return to your library and try again.",
+      },
 );
 </script>
 
@@ -74,8 +71,8 @@ let message = $derived(
 .error-card h1 {
   margin: 0;
   color: var(--ink);
-  font: 400 clamp(46px, 8vw, 76px) / .99 var(--serif);
-  letter-spacing: -.025em;
+  font: 400 clamp(46px, 8vw, 76px) / 0.99 var(--serif);
+  letter-spacing: -0.025em;
 }
 .error-card p {
   max-width: 36ch;

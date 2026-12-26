@@ -17,15 +17,16 @@ function challenge(origin: string) {
   return new Response(null, {
     status: 401,
     headers: {
-      "WWW-Authenticate":
-        `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
+      "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
     },
   });
 }
 
-export const POST: RequestHandler = async (
-  { request, url, getClientAddress },
-) => {
+export const POST: RequestHandler = async ({
+  request,
+  url,
+  getClientAddress,
+}) => {
   const origin = mcpOrigin(url);
   const source = request.headers.get("origin");
   if (source !== null && source !== origin) {
@@ -55,16 +56,14 @@ export const POST: RequestHandler = async (
     );
     if (challengeResponse) return challengeResponse;
     const headers = new Headers();
-    for (
-      const key of [
-        "accept",
-        "content-type",
-        "mcp-method",
-        "mcp-name",
-        "mcp-protocol-version",
-        "mcp-session-id",
-      ]
-    ) {
+    for (const key of [
+      "accept",
+      "content-type",
+      "mcp-method",
+      "mcp-name",
+      "mcp-protocol-version",
+      "mcp-session-id",
+    ]) {
       const value = request.headers.get(key);
       if (value !== null) headers.set(key, value);
     }

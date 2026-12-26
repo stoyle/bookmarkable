@@ -76,13 +76,17 @@ function assetFilter(
       /^data:(?:image\/(?:png|jpeg|gif|webp|avif)|font\/woff2?);base64,/i.test(
         value,
       )
-    ) return value;
+    )
+      return value;
     try {
       const url = new URL(value, base);
       if (
-        !["http:", "https:"].includes(url.protocol) || url.username ||
-        url.password || url.port
-      ) return null;
+        !["http:", "https:"].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.port
+      )
+        return null;
       const reason = policy.block(url.hostname, true);
       if (reason) {
         recordBlockedAsset(blocked, url.hostname, reason);
@@ -131,7 +135,8 @@ export function filterDirectSnapshot(
     const { filter, blocked } = assetFilter(document.baseURI, policy, sources);
     filterImages(document, filter);
     for (const link of document.querySelectorAll("link")) {
-      const allowed = link.rel.toLowerCase() === "stylesheet" &&
+      const allowed =
+        link.rel.toLowerCase() === "stylesheet" &&
         filter(link.getAttribute("href") ?? "", "style");
       if (allowed) link.setAttribute("href", allowed);
       else link.remove();

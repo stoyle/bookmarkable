@@ -26,11 +26,13 @@ export function allowDirectFeedAssets(cookies: Pick<Cookies, "set">) {
   });
 }
 
-export async function changeFeedReaderAssets(
-  { request, cookies, url }: Pick<RequestEvent, "request" | "url"> & {
-    cookies: Pick<Cookies, "set" | "delete">;
-  },
-) {
+export async function changeFeedReaderAssets({
+  request,
+  cookies,
+  url,
+}: Pick<RequestEvent, "request" | "url"> & {
+  cookies: Pick<Cookies, "set" | "delete">;
+}) {
   const fields = await request.formData();
   const mode = readerAssets(fields.get("mode"));
   const filter = fields.get("filter");
@@ -73,8 +75,10 @@ export function saveReaderPreferences(
 }
 
 export function preferredReaderAssets(cookies: Pick<Cookies, "get">) {
-  return readerAssets(cookies.get(readerAssetsCookie)) ??
-    (cookies.get(legacyPrivateReaderCookie) === "on" ? "private" : "proxied");
+  return (
+    readerAssets(cookies.get(readerAssetsCookie)) ??
+    (cookies.get(legacyPrivateReaderCookie) === "on" ? "private" : "proxied")
+  );
 }
 
 export function saveReaderAssets(
@@ -93,9 +97,10 @@ export function temporaryOriginalToken(
   cookies: Pick<Cookies, "get">,
   token: string | null,
 ) {
-  return token && /^[a-f0-9]{48}$/.test(token) &&
-      token === cookies.get(originalDirectCookie) &&
-      preferredReaderAssets(cookies) === "proxied"
+  return token &&
+    /^[a-f0-9]{48}$/.test(token) &&
+    token === cookies.get(originalDirectCookie) &&
+    preferredReaderAssets(cookies) === "proxied"
     ? token
     : null;
 }

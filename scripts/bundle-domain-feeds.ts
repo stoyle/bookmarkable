@@ -34,9 +34,6 @@ if (import.meta.main) {
   await mkdir(directory, { recursive: true });
   await copyFile("scripts/HaGeZi-LICENSE.txt", `${directory}/LICENSE.txt`);
   for (const name of Object.keys(domainFeeds) as (keyof typeof domainFeeds)[]) {
-    await writeFile(
-      `${directory}/${name}.txt`,
-      await bundleSource(name),
-    );
+    await writeFile(`${directory}/${name}.txt`, await bundleSource(name));
   }
 }

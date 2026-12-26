@@ -9,19 +9,24 @@ export function thumbnailImageUrl(
   try {
     const url = new URL(value, base);
     if (
-      !["http:", "https:"].includes(url.protocol) || url.username ||
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
       url.password
-    ) return null;
+    )
+      return null;
     const host = url.hostname.replace(/^\[|\]$/g, "");
     if (
       isIP(host)
         ? !isPublicAddress(host)
         : !host.includes(".") || host.endsWith(".local")
-    ) return null;
+    )
+      return null;
     if (
-      /(?:^|[\/_.-])(?:logo|favicon|avatar|icon|tracking|pixel|placeholder)(?:[\/_.-]|$)|\.svgz?$/i
-        .test(url.pathname)
-    ) return null;
+      /(?:^|[/_.-])(?:logo|favicon|avatar|icon|tracking|pixel|placeholder)(?:[/_.-]|$)|\.svgz?$/i.test(
+        url.pathname,
+      )
+    )
+      return null;
     return url.href;
   } catch {
     return null;
@@ -44,7 +49,8 @@ export function articleThumbnail(
   metadata?: ParentNode,
 ): string | null {
   const meta = (name: string) =>
-    metadata?.querySelector(`meta[property="${name}"], meta[name="${name}"]`)
+    metadata
+      ?.querySelector(`meta[property="${name}"], meta[name="${name}"]`)
       ?.getAttribute("content");
   const declared = thumbnailImageUrl(meta("og:image"), base);
   if (declared && area(meta("og:image:width"), meta("og:image:height")) >= 0) {
@@ -67,8 +73,10 @@ export function articleThumbnail(
   }
 
   if (candidates.length === 1) return candidates[0].url;
-  return candidates.sort((a, b) => b.size - a.size).find((image) =>
-    image.size > 0
-  )?.url ??
-    candidates.find((image) => image.figure)?.url ?? null;
+  return (
+    candidates.sort((a, b) => b.size - a.size).find((image) => image.size > 0)
+      ?.url ??
+    candidates.find((image) => image.figure)?.url ??
+    null
+  );
 }

@@ -95,14 +95,16 @@ test("browser HTML extracts bookmarks inside folders and ignores unrelated marku
   );
   assert.equal(format, "Bookmarks HTML");
   assert.equal(invalid, 1);
-  assert.deepEqual(bookmarks, [{
-    url: "https://example.net/a",
-    title: "A & B",
-    notes: "A description",
-    tags: ["one", "two", "a folder"],
-    savedAt: "2023-11-14T22:13:20.000Z",
-    unread: false,
-  }]);
+  assert.deepEqual(bookmarks, [
+    {
+      url: "https://example.net/a",
+      title: "A & B",
+      notes: "A description",
+      tags: ["one", "two", "a folder"],
+      savedAt: "2023-11-14T22:13:20.000Z",
+      unread: false,
+    },
+  ]);
 });
 
 test("browser folder tags follow nested lists and stay within each folder", () => {
@@ -123,36 +125,41 @@ test("browser folder tags follow nested lists and stay within each folder", () =
     </DL>`,
     false,
   );
-  assert.deepEqual(bookmarks.map(({ title, tags }) => [title, tags]), [
-    ["Type", ["typography", "research & design"]],
-    ["Research", ["research & design"]],
-    ["Food", ["recipes"]],
-    ["Root", []],
-  ]);
+  assert.deepEqual(
+    bookmarks.map(({ title, tags }) => [title, tags]),
+    [
+      ["Type", ["typography", "research & design"]],
+      ["Research", ["research & design"]],
+      ["Food", ["recipes"]],
+      ["Root", []],
+    ],
+  );
 });
 
 test("URL lists honor the reading preference and metadata limits are bounded", () => {
   const urls = " https://example.org/alpha\r\n\rhttps://example.org/beta#keep ";
   assert.deepEqual(
-    parseImportFile(urls, true).bookmarks.map((
-      { url, unread },
-    ) => [url, unread]),
+    parseImportFile(urls, true).bookmarks.map(({ url, unread }) => [
+      url,
+      unread,
+    ]),
     [
       ["https://example.org/alpha", true],
       ["https://example.org/beta#keep", true],
     ],
   );
-  const tags = Array.from(
-    { length: 21 },
-    (_, index) => String(index).padStart(40, "a"),
+  const tags = Array.from({ length: 21 }, (_, index) =>
+    String(index).padStart(40, "a"),
   );
   const result = parseImportFile(
-    JSON.stringify([{
-      href: "https://example.org",
-      description: "x".repeat(499) + "🍏",
-      tags: tags.join(" "),
-      extended: "a".repeat(9000),
-    }]),
+    JSON.stringify([
+      {
+        href: "https://example.org",
+        description: "x".repeat(499) + "🍏",
+        tags: tags.join(" "),
+        extended: "a".repeat(9000),
+      },
+    ]),
     false,
   );
   assert.equal(result.shortened, 1);

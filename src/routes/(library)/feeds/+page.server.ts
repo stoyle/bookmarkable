@@ -73,12 +73,15 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     hidden,
     span,
   );
-  const missingFeed = feed &&
-    !inbox.subscriptions.some(({ id }) => id === feed);
-  const missingFolder = folder && folder !== "unfiled" &&
+  const missingFeed =
+    feed && !inbox.subscriptions.some(({ id }) => id === feed);
+  const missingFolder =
+    folder &&
+    folder !== "unfiled" &&
     !inbox.folders.some(({ id }) => id === folder);
   if (
-    missingFeed || missingFolder ||
+    missingFeed ||
+    missingFolder ||
     (url.searchParams.has("topic") &&
       (!topic || !inbox.topics.some((choice) => choice.topic === topic)))
   ) {
@@ -93,14 +96,15 @@ export const load: PageServerLoad = async ({ url, depends, cookies }) => {
     redirect(303, `/feeds?${context}`);
   }
   const empty = !hidden && !inbox.items.length && !inbox.matchingCount;
-  const more = empty && (feed || folder)
-    ? unreadDestinations(inbox.subscriptions, inbox.folders, {
-      feed,
-      folder,
-      date,
-      zone: day?.zone,
-    })
-    : [];
+  const more =
+    empty && (feed || folder)
+      ? unreadDestinations(inbox.subscriptions, inbox.folders, {
+          feed,
+          folder,
+          date,
+          zone: day?.zone,
+        })
+      : [];
   if (empty && day && !more.length) {
     const count = await feedUnreadCount();
     if (count) {
@@ -138,13 +142,14 @@ export const actions: Actions = {
     if (!item.success || (visible !== "yes" && visible !== "rules")) {
       return fail(400, { error: "Choose a feed item." });
     }
-    if (!await keepFeedItemVisible(item.data, visible === "yes")) {
+    if (!(await keepFeedItemVisible(item.data, visible === "yes"))) {
       return fail(404, { error: "Feed item not found." });
     }
     return {
-      message: visible === "yes"
-        ? "Item shown in Feeds."
-        : "Hide rules apply to this item again.",
+      message:
+        visible === "yes"
+          ? "Item shown in Feeds."
+          : "Hide rules apply to this item again.",
     };
   },
 
@@ -162,9 +167,8 @@ export const actions: Actions = {
     }
     const { feed, folder } = feedSelection(url);
     const requested = (await request.formData()).get("feed");
-    const target = requested === null
-      ? feed
-      : bookmarkId.safeParse(requested).data;
+    const target =
+      requested === null ? feed : bookmarkId.safeParse(requested).data;
     if (target === undefined) {
       return fail(400, { error: "Choose a valid feed." });
     }
@@ -213,9 +217,8 @@ export const actions: Actions = {
   },
 
   markAll: async ({ url }) => {
-    const { feed, status, date, day, folder, topic, hidden } = feedSelection(
-      url,
-    );
+    const { feed, status, date, day, folder, topic, hidden } =
+      feedSelection(url);
     if (hidden) {
       return fail(400, { error: "Open Feeds to mark visible items read." });
     }
@@ -224,7 +227,8 @@ export const actions: Actions = {
     }
     const requestedView = url.searchParams.get("view");
     if (
-      requestedView !== null && requestedView !== status &&
+      requestedView !== null &&
+      requestedView !== status &&
       requestedView !== "today"
     ) {
       return fail(400, { error: "Choose a valid feed view." });
@@ -239,9 +243,10 @@ export const actions: Actions = {
     if (url.searchParams.has("topic") && !topic) {
       return fail(400, { error: "Choose a valid feed topic." });
     }
-    const marked = status === "read"
-      ? 0
-      : await markAllFeedItemsRead(feed, day, folder, topic);
+    const marked =
+      status === "read"
+        ? 0
+        : await markAllFeedItemsRead(feed, day, folder, topic);
     if (Number(url.searchParams.get("page")) > 1) {
       url.searchParams.delete("/markAll");
       url.searchParams.delete("page");
@@ -261,9 +266,10 @@ export const actions: Actions = {
     }
     setFeedUnreadBadge(cookies, value);
     return {
-      message: value === "on"
-        ? "Sidebar unread count shown."
-        : "Sidebar unread count hidden.",
+      message:
+        value === "on"
+          ? "Sidebar unread count shown."
+          : "Sidebar unread count hidden.",
     };
   },
   subscribe: async ({ request, locals }) => {
@@ -302,8 +308,7 @@ export const actions: Actions = {
     const id = inserted[0]?.id;
     if (!id) {
       return fail(409, {
-        error:
-          `You already follow this feed or have reached the ${feedSubscriptionLimit}-feed limit.`,
+        error: `You already follow this feed or have reached the ${feedSubscriptionLimit}-feed limit.`,
         add: true,
         sourceUrl: url,
       });
@@ -312,7 +317,7 @@ export const actions: Actions = {
   },
   unsubscribe: async ({ request }) => {
     const id = bookmarkId.safeParse((await request.formData()).get("feed"));
-    if (!id.success || !await unsubscribeFromFeed(id.data)) {
+    if (!id.success || !(await unsubscribeFromFeed(id.data))) {
       return fail(404, { error: "Feed not found." });
     }
     redirect(303, "/feeds");

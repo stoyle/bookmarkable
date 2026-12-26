@@ -36,9 +36,10 @@ export function publisherCache(
   let freshUntil = null;
   if (directives.has("no-cache")) freshUntil = now;
   else if (maxAge >= 0 || Number.isFinite(expires)) {
-    const lifetime = maxAge >= 0
-      ? maxAge * 1000
-      : expires - (Number.isFinite(date) ? date : now);
+    const lifetime =
+      maxAge >= 0
+        ? maxAge * 1000
+        : expires - (Number.isFinite(date) ? date : now);
     const elapsed = Math.max(
       0,
       (age || 0) * 1000,
@@ -70,22 +71,21 @@ export function publisherExpiry(
 }
 
 export function cachePublisherAsset<
-  T extends
-    & { cache?: PublisherCache }
-    & ({ source: Uint8Array } | { css: string; url: string }),
->(
-  maximumEntries: number,
-  capacity = 16 * 1024 * 1024,
-) {
+  T extends { cache?: PublisherCache } & (
+    | { source: Uint8Array }
+    | { css: string; url: string }
+  ),
+>(maximumEntries: number, capacity = 16 * 1024 * 1024) {
   const entries = byteCache<T>({ maximumEntries, capacity });
   return async (key: string, download: () => Promise<T>) => {
     const cached = entries.get(key);
     if (cached) return cached;
     const asset = await download();
     const expires = publisherExpiry(asset.cache, Date.now() + 5 * 60_000);
-    const bytes = "source" in asset
-      ? asset.source.byteLength
-      : 2 * (asset.css.length + asset.url.length);
+    const bytes =
+      "source" in asset
+        ? asset.source.byteLength
+        : 2 * (asset.css.length + asset.url.length);
     entries.set(key, asset, bytes, expires);
     return asset;
   };
@@ -103,15 +103,17 @@ export function revalidatePrivate(
   });
   if (modified) headers.set("Last-Modified", modified);
   const list = request.headers.get("if-none-match");
-  const unmodified = list !== null
-    ? list.trim() === "*" || (list.match(/(?:W\/)?"[^"]*"/g) ?? []).some(
-      (tag) => tag.replace(/^W\//, "") === etag.replace(/^W\//, ""),
-    )
-    : Boolean(
-      modified &&
-        Date.parse(request.headers.get("if-modified-since") ?? "") >=
-          Date.parse(modified),
-    );
+  const unmodified =
+    list !== null
+      ? list.trim() === "*" ||
+        (list.match(/(?:W\/)?"[^"]*"/g) ?? []).some(
+          (tag) => tag.replace(/^W\//, "") === etag.replace(/^W\//, ""),
+        )
+      : Boolean(
+          modified &&
+            Date.parse(request.headers.get("if-modified-since") ?? "") >=
+              Date.parse(modified),
+        );
   return { headers, unmodified };
 }
 
@@ -121,7 +123,8 @@ export function publisherRasterResponse(
 ) {
   let headers = new Headers({ "Cache-Control": "private, no-store" });
   if (!asset.cache?.noStore) {
-    const etag = asset.cache?.etag ??
+    const etag =
+      asset.cache?.etag ??
       `"${createHash("sha256").update(asset.source).digest("hex")}"`;
     const result = revalidatePrivate(request, etag, asset.cache?.modified);
     headers = result.headers;

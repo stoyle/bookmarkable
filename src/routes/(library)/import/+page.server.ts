@@ -24,7 +24,7 @@ export const actions: Actions = {
     if (invalid) {
       return fail(invalid.status, { error: invalid.message });
     }
-    let list;
+    let list: ReturnType<typeof parseOpml>;
     try {
       list = parseOpml(Buffer.from(await file.arrayBuffer()));
     } catch {
@@ -47,7 +47,7 @@ export const actions: Actions = {
         error: "Feed verification is busy. Try again shortly.",
       });
     }
-    let validation;
+    let validation: Awaited<ReturnType<typeof validateOpmlFeeds>>;
     try {
       validation = await validateOpmlFeeds(
         fresh,
@@ -59,8 +59,8 @@ export const actions: Actions = {
     }
     const { verified, issues, unchecked } = validation;
     const { inserted, existing, overLimit } = await subscribeToFeeds(verified);
-    const duplicates = existing + list.repeated + list.feeds.length -
-      fresh.length;
+    const duplicates =
+      existing + list.repeated + list.feeds.length - fresh.length;
     const timeLimit = verified.length < slots ? unchecked : 0;
     const full = overLimit + unchecked - timeLimit;
     const skipped = [
@@ -74,8 +74,7 @@ export const actions: Actions = {
       message:
         `Imported ${inserted.length} ${
           inserted.length === 1 ? "feed" : "feeds"
-        }.` +
-        (skipped.length ? ` Skipped ${skipped.join(", ")}.` : ""),
+        }.` + (skipped.length ? ` Skipped ${skipped.join(", ")}.` : ""),
       issues,
     };
   },

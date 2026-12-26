@@ -1,5 +1,12 @@
 <script lang="ts">
-let { label, name, value, disabled = false, oncancel, destructive = true }: {
+let {
+  label,
+  name,
+  value,
+  disabled = false,
+  oncancel,
+  destructive = true,
+}: {
   label: string;
   name?: string;
   value?: string;
@@ -21,8 +28,8 @@ function cancel(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
 </script>
 
 <div class="utility-nav">
-  <button type="button" class="button quiet" {disabled}
-    onclick={cancel}>Cancel</button>
-  <button type="submit" class={["button quiet", { destructive }]} {name} {value}
-    {disabled}>{label}</button>
+  <button type="button" class="button quiet" {disabled} onclick={cancel}>Cancel</button>
+  <button type="submit" class={["button quiet", { destructive }]} {name} {value} {disabled}>
+    {label}
+  </button>
 </div>

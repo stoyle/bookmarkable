@@ -1,7 +1,9 @@
 import { bookmarkId } from "./bookmark-input.ts";
 
 export function feedFolder(value: string | null) {
-  return value === "unfiled" ? value : bookmarkId.safeParse(value).data ?? null;
+  return value === "unfiled"
+    ? value
+    : (bookmarkId.safeParse(value).data ?? null);
 }
 
 export function feedFolderName(value: FormDataEntryValue | null) {
@@ -18,7 +20,9 @@ export function matchesFeedSubscription(
   query: string,
 ) {
   const searchable = `${feed.title} ${feed.url} ${folder}`.toLowerCase();
-  return query.trim().toLowerCase().split(/\s+/u).every((term) =>
-    searchable.includes(term)
-  );
+  return query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/u)
+    .every((term) => searchable.includes(term));
 }

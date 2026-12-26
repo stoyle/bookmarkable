@@ -11,7 +11,7 @@ export function requestSlots(limit: number, perAccount = 1) {
       if (released) return;
       released = true;
       active--;
-      const remaining = accounts.get(account)! - 1;
+      const remaining = (accounts.get(account) ?? 1) - 1;
       if (remaining) accounts.set(account, remaining);
       else accounts.delete(account);
     };

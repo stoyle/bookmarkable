@@ -33,9 +33,11 @@ let summary = $state<HTMLElement>();
 {#if inline}
   {@render actions()}
 {:else}
-  <details class="bookmark-actions" bind:open
-  {@attach fromAction(dismissiblePopup)}>
-    <summary class="button icon-only" title="Manage bookmark" bind:this={summary}
+  <details class="bookmark-actions" bind:open {@attach fromAction(dismissiblePopup)}>
+    <summary
+      class="button icon-only"
+      title="Manage bookmark"
+      bind:this={summary}
       aria-label={label ? `Manage bookmark: ${label}` : "Manage bookmark"}>
       <Icon name="more" size={17} />
     </summary>
@@ -44,34 +46,54 @@ let summary = $state<HTMLElement>();
 {/if}
 
 {#snippet actions()}
-  <form class={{ "lifecycle-actions": inline }} method="POST" {action}
-  {@attach fromAction(enhance, () => ({ cancel }) => {
-    if (submitting) return cancel();
-    const restore = beforeChange?.();
-    submitting = true;
-    return async ({ result, update }) => {
-      try {
-        await update();
-        if (result.type === "success") restore?.();
-      } finally {
-        open = false;
-        submitting = false;
-      }
-    };
-  })}>
-  <input type="hidden" name="id" value={id}>
-  <input type="hidden" name="from" value={from}>
-  {#if editTags && !trashed && !inline}
-    <button type="button" class="button quiet" onclick={() => {
-      open = false;
-      if (summary) editTags?.(summary);
-    }}><Icon name="tag" size={16} /> Edit tags</button>
-  {/if}
-  <button name="action" value={trashed ? "restore" : "trash"} disabled={submitting}
-    aria-keyshortcuts={trashed ? undefined : bookmarkTrashKey.toUpperCase()}
-    class="button quiet">
-      {#if !inline}<Icon name={trashed ? "arrow-left" : "trash"} size={16} />{/if}
-      {submitting ? (trashed ? "Restoring…" : "Moving to Trash…") : (trashed ? "Restore from Trash" : "Move to Trash")}
+  <form
+    class={{ "lifecycle-actions": inline }}
+    method="POST"
+    {action}
+    {@attach fromAction(enhance, () => ({ cancel }) => {
+      if (submitting) return cancel();
+      const restore = beforeChange?.();
+      submitting = true;
+      return async ({ result, update }) => {
+        try {
+          await update();
+          if (result.type === "success") restore?.();
+        } finally {
+          open = false;
+          submitting = false;
+        }
+      };
+    })}>
+    <input type="hidden" name="id" value={id}>
+    <input type="hidden" name="from" value={from}>
+    {#if editTags && !trashed && !inline}
+      <button
+        type="button"
+        class="button quiet"
+        onclick={() => {
+          open = false;
+          if (summary) editTags?.(summary);
+        }}>
+        <Icon name="tag" size={16} /> Edit tags
+      </button>
+    {/if}
+    <button
+      type="submit"
+      name="action"
+      value={trashed ? "restore" : "trash"}
+      disabled={submitting}
+      aria-keyshortcuts={trashed ? undefined : bookmarkTrashKey.toUpperCase()}
+      class="button quiet">
+      {#if !inline}
+        <Icon name={trashed ? "arrow-left" : "trash"} size={16} />
+      {/if}
+      {submitting
+        ? trashed
+          ? "Restoring…"
+          : "Moving to Trash…"
+        : trashed
+          ? "Restore from Trash"
+          : "Move to Trash"}
     </button>
-</form>
+  </form>
 {/snippet}

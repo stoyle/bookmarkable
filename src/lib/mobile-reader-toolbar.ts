@@ -23,7 +23,8 @@ export function readerToolbarScroll(startOffset = 0) {
       edge = Math.min(edge, offset);
       if (
         extent > toolbarHeight + 24 &&
-        offset >= Math.max(56, toolbarHeight) && offset - edge >= 24
+        offset >= Math.max(56, toolbarHeight) &&
+        offset - edge >= 24
       ) {
         hidden = true;
         edge = offset;
@@ -39,7 +40,7 @@ export function mobileReaderToolbar(
   frame?: HTMLIFrameElement,
 ) {
   const document = node.ownerDocument;
-  const view = document.defaultView!;
+  const view = document.defaultView ?? window;
   const mobile = view.matchMedia("(max-width: 700px)");
   let lastOffset = 0;
   let scroll = readerToolbarScroll();
@@ -77,11 +78,14 @@ export function mobileReaderToolbar(
 
   function receive(event: MessageEvent) {
     if (
-      !mobile.matches || !frame?.contentWindow ||
-      event.source !== frame.contentWindow || event.origin !== "null" ||
+      !mobile.matches ||
+      !frame?.contentWindow ||
+      event.source !== frame.contentWindow ||
+      event.origin !== "null" ||
       event.data?.type !== "bookmarkable-position" ||
       (event.data.kind !== "scroll" && event.data.kind !== "restored")
-    ) return;
+    )
+      return;
     const offset = readingOffset(event.data.offset);
     const extent = readingOffset(event.data.extent);
     if (offset === null || extent === null || offset > extent) return;

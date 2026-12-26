@@ -18,7 +18,8 @@ async function compilePage(
   const code = js.code.replace(
     / from (["'])([^"']+)\1;/g,
     (_, _quote: string, name: string) => {
-      const href = dependencies[name] ??
+      const href =
+        dependencies[name] ??
         (name.endsWith(".svelte")
           ? "data:text/javascript,export default function(){}"
           : import.meta.resolve(name));
@@ -45,14 +46,17 @@ test("reader paging preserves neighbor URLs and omits missing links", async () =
     mobile: true,
   });
   const links = [...article.querySelectorAll(".reader-neighbors-mobile a")];
-  assert.deepEqual(links.map((link) => link.textContent.trim()), [
-    "Previous",
-    "Next",
-  ]);
-  assert.deepEqual(links.map((link) => link.getAttribute("href")), [
-    "/read/first?from=%2F%3Fview%3Dqueue",
-    "/read/last?from=%2F%3Fview%3Dqueue",
-  ]);
+  assert.deepEqual(
+    links.map((link) => link.textContent.trim()),
+    ["Previous", "Next"],
+  );
+  assert.deepEqual(
+    links.map((link) => link.getAttribute("href")),
+    [
+      "/read/first?from=%2F%3Fview%3Dqueue",
+      "/read/last?from=%2F%3Fview%3Dqueue",
+    ],
+  );
 
   const feed = documentFor({
     previous: null,
@@ -73,7 +77,8 @@ test("reader paging preserves neighbor URLs and omits missing links", async () =
 
 test("paging from a full feed article links to each neighbor's excerpt", async () => {
   const noop = (names: string[]) =>
-    "data:text/javascript," + encodeURIComponent(
+    "data:text/javascript," +
+    encodeURIComponent(
       names.map((name) => `export function ${name}(){}`).join("\n"),
     );
   const { default: FeedReader } = await import(
@@ -108,7 +113,7 @@ test("paging from a full feed article links to each neighbor's excerpt", async (
   const document = JSDOM.fragment(body);
   assert.deepEqual(
     [...document.querySelectorAll(".reader-neighbors a")].map((link) =>
-      link.getAttribute("href")
+      link.getAttribute("href"),
     ),
     [
       `/feeds/read/previous${context}`,

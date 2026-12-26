@@ -102,7 +102,8 @@ export const actions: Actions = {
     if (
       form.get("confirmation") !== "DELETE ARTICLES" ||
       typeof stamp !== "string"
-    ) return fail(400, { libraryError: "Type DELETE ARTICLES to confirm." });
+    )
+      return fail(400, { libraryError: "Type DELETE ARTICLES to confirm." });
     const count = await deleteSavedArticles(stamp);
     if (!count) {
       return fail(409, {
@@ -122,9 +123,10 @@ export const actions: Actions = {
     }
     await setAutomaticCopies(value === "on");
     return {
-      copyMessage: value === "on"
-        ? "Automatic copies enabled."
-        : "Automatic copies turned off.",
+      copyMessage:
+        value === "on"
+          ? "Automatic copies enabled."
+          : "Automatic copies turned off.",
     };
   },
   developmentRole: async ({ cookies, locals, request, url }) => {
@@ -142,8 +144,10 @@ export const actions: Actions = {
 
   disconnect: async ({ locals, request, url }) => {
     if (
-      !locals.account?.sessionId || request.headers.get("origin") !== url.origin
-    ) error(403, "Sign in first.");
+      !locals.account?.sessionId ||
+      request.headers.get("origin") !== url.origin
+    )
+      error(403, "Sign in first.");
     const target = bookmarkId.safeParse(
       (await request.formData()).get("connection"),
     );
@@ -178,7 +182,7 @@ export const actions: Actions = {
     if (!key.success || form.get("confirm") !== "yes") {
       return fail(400, { passkeyError: "Confirm which passkey to remove." });
     }
-    if (!await removePasskey(account, key.data)) {
+    if (!(await removePasskey(account, key.data))) {
       return fail(409, {
         passkeyError:
           "Unable to remove this passkey. Keep at least one passkey and sign in again if needed.",
@@ -204,7 +208,7 @@ export const actions: Actions = {
     if (form.get("confirmation") !== "DELETE") {
       return fail(400, { error: "Type DELETE to confirm permanent deletion." });
     }
-    if (!await deleteMemberAccount(account.id)) {
+    if (!(await deleteMemberAccount(account.id))) {
       return fail(409, { error: "This account is no longer available." });
     }
     securityEvent("account_deleted");

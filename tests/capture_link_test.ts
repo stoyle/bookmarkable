@@ -68,15 +68,12 @@ test("the bookmarklet follows a new-tab capture link with the selected passage",
     const bookmark = new URL(captureBookmarklet(origin, "new-tab"));
     assert.equal(bookmark.hash, "");
     assert.equal(bookmark.search, "");
-    const result = runInNewContext(
-      decodeURIComponent(bookmark.pathname),
-      {
-        window,
-        document,
-        location,
-        URLSearchParams,
-      },
-    );
+    const result = runInNewContext(decodeURIComponent(bookmark.pathname), {
+      window,
+      document,
+      location,
+      URLSearchParams,
+    });
     assert.equal(result, undefined);
     assert.equal(links.length, 1);
     const [link] = links;

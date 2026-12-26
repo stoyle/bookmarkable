@@ -5,12 +5,7 @@ import { listWindowUrl } from "#lib/list-window.ts";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
-import {
-  afterNavigate,
-  beforeNavigate,
-  disableScrollHandling,
-  goto,
-} from "$app/navigation";
+import { afterNavigate, beforeNavigate, disableScrollHandling, goto } from "$app/navigation";
 import { onDestroy, tick } from "svelte";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import { bookmarkTagsTextLimit } from "#lib/bookmark-input.ts";
@@ -68,9 +63,7 @@ const readingAction = listAction("id");
 let tagTrigger: HTMLElement | undefined;
 
 function bookmarkLinks() {
-  return Array.from(
-    bookmarkList?.querySelectorAll<HTMLAnchorElement>(".bookmark-title") ?? [],
-  );
+  return Array.from(bookmarkList?.querySelectorAll<HTMLAnchorElement>(".bookmark-title") ?? []);
 }
 
 function bookmarkPosition(opened: string): ListReturn {
@@ -82,9 +75,7 @@ function bookmarkPosition(opened: string): ListReturn {
     order: links.map((link) => link.dataset.itemId ?? ""),
     offset: window.scrollY,
     rowTop: listRowTop(selected),
-    keyboard: Boolean(
-      keyboardInput && document.activeElement?.closest(".bookmark-row"),
-    ),
+    keyboard: Boolean(keyboardInput && document.activeElement?.closest(".bookmark-row")),
   };
 }
 
@@ -115,9 +106,10 @@ function restoreAfterTrash(id: string) {
   const focused = document.activeElement;
   return () => {
     if (
-      activeUrl !== saved.path || (document.activeElement !== focused &&
-        document.activeElement !== document.body)
-    ) return;
+      activeUrl !== saved.path ||
+      (document.activeElement !== focused && document.activeElement !== document.body)
+    )
+      return;
     void restoreReadingReturn(saved);
   };
 }
@@ -125,7 +117,7 @@ function restoreAfterTrash(id: string) {
 function moveBookmark(step: 1 | -1, arrow = false) {
   const links = bookmarkLinks();
   const active = document.activeElement;
-  const current = links.findIndex((link) => link === active);
+  const current = active instanceof HTMLAnchorElement ? links.indexOf(active) : -1;
   if (arrow && current < 0 && active !== document.body) return false;
   const next = links[adjacentIndex(current, links.length, step)];
   if (!next) return false;
@@ -154,7 +146,8 @@ function editFocusedTags() {
 }
 
 function starFocusedBookmark() {
-  const button = document.activeElement?.closest(".bookmark-row")
+  const button = document.activeElement
+    ?.closest(".bookmark-row")
     ?.querySelector<HTMLButtonElement>("[data-bookmark-star]");
   if (!button || button.getAttribute("aria-disabled") === "true") return false;
   button.click();
@@ -178,9 +171,9 @@ function restoreFocusAfterUnstar(id: string) {
       order,
       remaining.map((link) => link.dataset.itemId ?? ""),
     );
-    (remaining.find((link) => link.dataset.itemId === target) ??
-      searchInput)
-      ?.focus({ preventScroll: true });
+    (remaining.find((link) => link.dataset.itemId === target) ?? searchInput)?.focus({
+      preventScroll: true,
+    });
   };
 }
 
@@ -204,9 +197,7 @@ const shortcuts = {
   [bookmarkStarKey]: starFocusedBookmark,
   [bookmarkTrashKey]: () => {
     keyboardInput = true;
-    return moveBookmarkToTrash(
-      document.activeElement?.closest(".bookmark-row"),
-    );
+    return moveBookmarkToTrash(document.activeElement?.closest(".bookmark-row"));
   },
   ArrowDown: () => moveBookmark(1, true),
   ArrowUp: () => moveBookmark(-1, true),
@@ -232,31 +223,25 @@ const readingStatuses = [
   { value: "unread", label: "Unread" },
   { value: "read", label: "Read" },
 ] as const;
-let queueOrders = $derived(
-  [
-    { value: "", label: filters.query ? "Best match" : "Newest first" },
-    { value: "oldest", label: "Oldest first" },
-  ] as const,
-);
+let queueOrders = $derived([
+  { value: "", label: filters.query ? "Best match" : "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+] as const);
 let websites = $derived([
   { value: "", label: "All websites" },
-  ...[...new Set([searchOptions.host, ...data.hosts])].filter(Boolean)
+  ...[...new Set([searchOptions.host, ...data.hosts])]
+    .filter(Boolean)
     .map((host) => ({ value: host, label: host })),
 ]);
 let tagLookup = $state("");
-let availableTags = $derived([
-  ...new Set([...searchOptions.tags, ...data.tags]),
-]);
+let availableTags = $derived([...new Set([...searchOptions.tags, ...data.tags])]);
 let matchingTags = $derived(
-  availableTags.filter((tag) =>
-    searchOptions.tags.includes(tag) ||
-    tag.includes(tagLookup.trim().toLowerCase())
+  availableTags.filter(
+    (tag) => searchOptions.tags.includes(tag) || tag.includes(tagLookup.trim().toLowerCase()),
   ),
 );
 let activeSearch = $derived(
-  savedSearchPath(
-    libraryUrl({ ...searchOptions, query: searchValue, page: 1 }),
-  ),
+  savedSearchPath(libraryUrl({ ...searchOptions, query: searchValue, page: 1 })),
 );
 let saveSearchOpen = $state(false);
 let saveSearchToggle = $state<HTMLElement>();
@@ -272,10 +257,7 @@ beforeNavigate(({ type, to }) => {
   if (to?.route.id === "/read/[id]" && to.params?.id) {
     writeListReturn(sessionStorage, bookmarkPosition(to.params.id));
   }
-  if (
-    type === "goto" && to &&
-    `${to.url.pathname}${to.url.search}` === searchNavigation?.href
-  ) {
+  if (type === "goto" && to && `${to.url.pathname}${to.url.search}` === searchNavigation?.href) {
     return;
   }
   searchNavigation = undefined;
@@ -288,10 +270,10 @@ afterNavigate(({ from, type }) => {
     filterDraft = {};
   }
   const fromArticle = from?.route.id === "/read/[id]";
-  const browserBack = type === "enter" &&
-    (performance.getEntriesByType("navigation")[0] as
-        | PerformanceNavigationTiming
-        | undefined)?.type === "back_forward";
+  const browserBack =
+    type === "enter" &&
+    (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)
+      ?.type === "back_forward";
   if (!fromArticle && !browserBack) return;
   const saved = takeReadingReturn();
   if (!saved) return;
@@ -309,7 +291,8 @@ async function updateSearch(replace = true) {
     page: 1,
   });
   if (href === activeUrl && !searchNavigation) return;
-  const request = searchNavigation = { href };
+  const request = { href };
+  searchNavigation = request;
   try {
     await goto(request.href, {
       replace,
@@ -334,9 +317,7 @@ function typeSearch(value: string) {
 }
 
 let selecting = $state(false);
-let swipeEnabled = $derived(
-  !selecting && (filters.view === "queue" || filters.view === "library"),
-);
+let swipeEnabled = $derived(!selecting && (filters.view === "queue" || filters.view === "library"));
 let selection = $state<string[]>([]);
 let selectionUrl = "";
 const bulkActions = [
@@ -350,16 +331,12 @@ let bulkCommand = $state<(typeof bulkActions)[number]["value"]>("read");
 let bulkTags = $state("");
 let applyingBulk = $state(false);
 let selectedIds = $derived(
-  data.bookmarks.filter((item) => selection.includes(item.id)).map(({ id }) =>
-    id
-  ),
+  data.bookmarks.filter((item) => selection.includes(item.id)).map(({ id }) => id),
 );
 let allSelected = $derived(
   data.bookmarks.length > 0 && selectedIds.length === data.bookmarks.length,
 );
-let editingTags = $derived(
-  bulkCommand === "add-tags" || bulkCommand === "remove-tags",
-);
+let editingTags = $derived(bulkCommand === "add-tags" || bulkCommand === "remove-tags");
 
 $effect(() => {
   if (activeUrl !== selectionUrl) {
@@ -381,21 +358,17 @@ function readUrl(id: string, passages = false) {
 }
 
 let hasFilters = $derived(
-  Boolean(
-    filters.query || filters.tags.length || filters.host || filters.status,
-  ),
+  Boolean(filters.query || filters.tags.length || filters.host || filters.status),
 );
 let filterLabel = $derived(
   [
     filters.query ? `“${filters.query}”` : "",
     filters.host,
     ...filters.tags,
-    filters.status === "unread"
-      ? "Unread"
-      : filters.status === "read"
-      ? "Read"
-      : "",
-  ].filter(Boolean).join(" · "),
+    filters.status === "unread" ? "Unread" : filters.status === "read" ? "Read" : "",
+  ]
+    .filter(Boolean)
+    .join(" · "),
 );
 
 function actionUrl(name: string) {
@@ -405,237 +378,360 @@ function actionUrl(name: string) {
 </script>
 
 <svelte:document
-  onpointerdown={() => { keyboardInput = false; }}
-  onkeydown={() => { keyboardInput = true; }} />
+  onpointerdown={() => {
+    keyboardInput = false;
+  }}
+  onkeydown={() => {
+    keyboardInput = true;
+  }} />
 
 <svelte:head>
   <title>{title} · Bookmarkable</title>
-  <meta name="description"
-    content="Your private library for bookmarks and saved articles.">
+  <meta name="description" content="Your private library for bookmarks and saved articles.">
 </svelte:head>
 
 <main class="library">
-    <header class="library-heading">
-      <div class="library-title">
-        <h1>{title}</h1>
-        <div class="library-tools">
-          <ReaderAssetsPicker action={actionUrl("readerAssets")} mode={data.assetMode} filtering={data.trackerFiltering} />
-          {#if data.captureQueued}
-            <a class="button quiet" href="/capture/queue"><Icon name="clock" size={16} /> Capture queue</a>
-          {/if}
-          <ShortcutHelp actions={shortcuts} />
-          <button type="button" class="button primary save-trigger" onclick={() => saveDialog.open()}>
-            <Icon name="plus" size={17} /> Save link
-          </button>
-        </div>
+  <header class="library-heading">
+    <div class="library-title">
+      <h1>{title}</h1>
+      <div class="library-tools">
+        <ReaderAssetsPicker
+          action={actionUrl("readerAssets")}
+          mode={data.assetMode}
+          filtering={data.trackerFiltering} />
+        {#if data.captureQueued}
+          <a class="button quiet" href="/capture/queue"
+            ><Icon name="clock" size={16} /> Capture queue</a
+          >
+        {/if}
+        <ShortcutHelp actions={shortcuts} />
+        <button type="button" class="button primary save-trigger" onclick={() => saveDialog.open()}>
+          <Icon name="plus" size={17} /> Save link
+        </button>
       </div>
-      {#if filters.view === "trash"}
-        <p>Items are permanently deleted 24 hours after they’re moved to Trash.</p>
-        <details {@attach fromAction(dismissiblePopup)}>
-          <summary class="button quiet"><Icon name="trash" size={16} /> Empty trash</summary>
-          <form method="POST" action="?/emptyTrash" {@attach fromAction(enhance)}>
-            <p>Permanently delete everything in Trash, including items outside the current filters? This cannot be undone.</p>
-            <ConfirmationActions label="Empty trash" name="confirm" value="yes" />
-          </form>
-        </details>
-      {/if}
-    </header>
-
-    <SaveLinkDialog bind:this={saveDialog} action={actionUrl("save")} existingTags={data.tags} />
-    <dialog class="app-dialog" bind:this={tagDialog} aria-labelledby="list-tags-heading"
-      {@attach fromAction(dismissibleDialog, () => () => !savingTags)} onclose={restoreTagFocus}>
-      <header class="dialog-heading">
-        <h2 id="list-tags-heading">Edit tags</h2>
-        <button type="button" class="button icon-only" aria-label="Close"
-          disabled={savingTags} onclick={() => tagDialog.close()}><Icon name="close" size={17} /></button>
-      </header>
-      {#if tagTarget}
-        <p>{tagTarget.label}</p>
-        <form method="POST" action={actionUrl("tags")} class="save-form"
-          {@attach fromAction(enhance, () => ({ cancel }) => {
-            if (savingTags) return cancel();
-            savingTags = true;
-            tagError = "";
-            return async ({ result, update }) => {
-              try {
-                if (result.type === "failure") {
-                  tagError = typeof result.data?.error === "string"
-                    ? result.data.error : "Could not update tags.";
-                } else {
-                  await update({ reset: false });
-                  if (result.type === "success") tagDialog.close();
-                }
-              } finally {
-                savingTags = false;
-              }
-            };
-          })}>
-          <input type="hidden" name="id" value={tagTarget.id}>
-          <label for="list-bookmark-tags">Tags</label>
-          <TagInput id="list-bookmark-tags" tags={data.tags} bind:value={tagDraft}
-            placeholder="Tags, separated by commas" readonly={savingTags} inline />
-          {#if tagError}<p class="status failure" role="alert">{tagError}</p>{/if}
-          <button class="button primary" disabled={savingTags}>{savingTags ? "Saving…" : "Save tags"}</button>
+    </div>
+    {#if filters.view === "trash"}
+      <p>Items are permanently deleted 24 hours after they’re moved to Trash.</p>
+      <details {@attach fromAction(dismissiblePopup)}>
+        <summary class="button quiet"><Icon name="trash" size={16} /> Empty trash</summary>
+        <form method="POST" action="?/emptyTrash" {@attach fromAction(enhance)}>
+          <p>
+            Permanently delete everything in Trash, including items outside the current filters?
+            This cannot be undone.
+          </p>
+          <ConfirmationActions label="Empty trash" name="confirm" value="yes" />
         </form>
-      {/if}
-    </dialog>
-    <noscript>
-      <form method="POST" action={actionUrl("save")} class="save-fallback">
-        <label for="save-fallback-url">Article URL</label>
-        <input id="save-fallback-url" name="url" type="url" maxlength="4096" required
-          value={form && "input" in form ? form.input : ""}>
-        <label for="save-fallback-tags">Tags (optional)</label>
-        <input id="save-fallback-tags" name="tags" type="text" maxlength={bookmarkTagsTextLimit}
-          value={form && "tags" in form ? form.tags : ""}>
-        <button class="button primary">Save link</button>
-      </form>
-    </noscript>
-    <ActionFeedback toast result={form} href={form?.savedId ? readUrl(form.savedId) : undefined} />
+      </details>
+    {/if}
+  </header>
 
-    <form method="GET" action={libraryUrl({ view: filters.view })} class="search-form" role="search"
-      onsubmit={(event) => {
-        event.preventDefault();
-        void updateSearch();
-      }}
-    >
-      <label class="visually-hidden" for="search">Search bookmarks</label>
-      <div class="input-group">
-        <Icon name="search" size={18} />
-        <input
-          id="search"
-          bind:this={searchInput}
-          name="q"
-          type="search"
-          enterkeyhint="search"
-          maxlength="300"
-          value={searchValue}
-          oninput={(event) => {
-            if (!(event instanceof InputEvent && event.isComposing)) {
-              typeSearch(event.currentTarget.value);
+  <SaveLinkDialog bind:this={saveDialog} action={actionUrl("save")} existingTags={data.tags} />
+  <dialog
+    class="app-dialog"
+    bind:this={tagDialog}
+    aria-labelledby="list-tags-heading"
+    {@attach fromAction(dismissibleDialog, () => () => !savingTags)}
+    onclose={restoreTagFocus}>
+    <header class="dialog-heading">
+      <h2 id="list-tags-heading">Edit tags</h2>
+      <button
+        type="button"
+        class="button icon-only"
+        aria-label="Close"
+        disabled={savingTags}
+        onclick={() => tagDialog.close()}>
+        <Icon name="close" size={17} />
+      </button>
+    </header>
+    {#if tagTarget}
+      <p>{tagTarget.label}</p>
+      <form
+        method="POST"
+        action={actionUrl("tags")}
+        class="save-form"
+        {@attach fromAction(enhance, () => ({ cancel }) => {
+          if (savingTags) return cancel();
+          savingTags = true;
+          tagError = "";
+          return async ({ result, update }) => {
+            try {
+              if (result.type === "failure") {
+                tagError =
+                  typeof result.data?.error === "string"
+                    ? result.data.error
+                    : "Could not update tags.";
+              } else {
+                await update({ reset: false });
+                if (result.type === "success") tagDialog.close();
+              }
+            } finally {
+              savingTags = false;
             }
-          }}
-          oncompositionstart={clearSearchTimer}
-          oncompositionend={(event) => typeSearch(event.currentTarget.value)}
-          placeholder="Search bookmarks"
-        >
-      </div>
-      <button class="button quiet search-submit">Search</button>
-      {#if activeSearch}
-        <details class="save-search" bind:open={saveSearchOpen} {@attach fromAction(dismissiblePopup)}>
-          <summary class="button icon-only" aria-label="Save search" title="Save search" bind:this={saveSearchToggle}>
-            <Icon name="saved-search" size={18} />
-          </summary>
-          <div class="save-search-options">
-            <input type="hidden" form="save-library-search" name="path" value={activeSearch}>
-            <input form="save-library-search" name="name" aria-label="Search name"
-              placeholder="Search name" maxlength="80" required>
-            <button type="submit" form="save-library-search" class="button primary">Save</button>
-          </div>
-        </details>
-      {/if}
-      {#if filters.view === "queue"}
-        <div class="queue-sort">
-          <ChoicePicker name="sort" label="Queue order" options={queueOrders}
-            value={searchOptions.sort} onchange={(sort) => changeFilter({ sort })} />
-        </div>
-      {/if}
-      <details class="search-filters" bind:this={filterPanel} {@attach fromAction(dismissiblePopup)}
-        ontoggle={() => { if (!filterPanel.open) tagLookup = ""; }}>
-        <summary class="button quiet">Filters{filters.host || filters.tags.length || filters.status ? " •" : ""}</summary>
-        <div class="search-filter-options">
-          <div class="filter-choice">
-            <span>Website</span>
-            <ChoicePicker name="host" label="Website" options={websites} value={searchOptions.host}
-              onchange={(host) => changeFilter({ host })} searchPlaceholder="Find a website" pageSize={40} inline />
-          </div>
-          {#if filters.view !== "trash"}
-            <fieldset class="tag-filter">
-              <legend>Tags</legend>
-              {#if availableTags.length > 8}
-                <input class="tag-lookup" type="search" bind:value={tagLookup} aria-label="Find a tag"
-                  placeholder="Find a tag" onkeydown={(event) => {
-                    if (event.key === "Enter") event.preventDefault();
-                  }}>
-              {/if}
-              <div class="tag-filter-options">
-                {#each matchingTags as tag (tag)}
-                  <label>
-                    <input type="checkbox" name="tag" value={tag}
-                      checked={searchOptions.tags.includes(tag)}
-                      disabled={searchOptions.tags.length >= 20 && !searchOptions.tags.includes(tag)}
-                      onchange={(event) => changeFilter({ tags: event.currentTarget.checked
-                        ? [...searchOptions.tags, tag]
-                        : searchOptions.tags.filter((value) => value !== tag) })}>
-                    <span>{tag}</span>
-                  </label>
-                {:else}
-                  <span role="status">{availableTags.length ? "No matching tags" : "No tags yet"}</span>
-                {/each}
-              </div>
-            </fieldset>
-          {/if}
-          {#if filters.view !== "queue"}
-            <div class="filter-choice">
-              <span>Reading status</span>
-              <ChoicePicker name="status" label="Reading status" options={readingStatuses}
-                value={searchOptions.status} onchange={(status) => changeFilter({ status })} inline />
-            </div>
-          {/if}
+          };
+        })}>
+        <input type="hidden" name="id" value={tagTarget.id}>
+        <label for="list-bookmark-tags">Tags</label>
+        <TagInput
+          id="list-bookmark-tags"
+          tags={data.tags}
+          bind:value={tagDraft}
+          placeholder="Tags, separated by commas"
+          readonly={savingTags}
+          inline />
+        {#if tagError}
+          <p class="status failure" role="alert">{tagError}</p>
+        {/if}
+        <button type="submit" class="button primary" disabled={savingTags}>
+          {savingTags ? "Saving…" : "Save tags"}
+        </button>
+      </form>
+    {/if}
+  </dialog>
+  <noscript>
+    <form method="POST" action={actionUrl("save")} class="save-fallback">
+      <label for="save-fallback-url">Article URL</label>
+      <input
+        id="save-fallback-url"
+        name="url"
+        type="url"
+        maxlength="4096"
+        required
+        value={form && "input" in form ? form.input : ""}>
+      <label for="save-fallback-tags">Tags (optional)</label>
+      <input
+        id="save-fallback-tags"
+        name="tags"
+        type="text"
+        maxlength={bookmarkTagsTextLimit}
+        value={form && "tags" in form ? form.tags : ""}>
+      <button type="submit" class="button primary">Save link</button>
+    </form>
+  </noscript>
+  <ActionFeedback toast result={form} href={form?.savedId ? readUrl(form.savedId) : undefined} />
+
+  <form
+    method="GET"
+    action={libraryUrl({ view: filters.view })}
+    class="search-form"
+    role="search"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void updateSearch();
+    }}>
+    <label class="visually-hidden" for="search">Search bookmarks</label>
+    <div class="input-group">
+      <Icon name="search" size={18} />
+      <input
+        id="search"
+        bind:this={searchInput}
+        name="q"
+        type="search"
+        enterkeyhint="search"
+        maxlength="300"
+        value={searchValue}
+        oninput={(event) => {
+          if (!(event instanceof InputEvent && event.isComposing)) {
+            typeSearch(event.currentTarget.value);
+          }
+        }}
+        oncompositionstart={clearSearchTimer}
+        oncompositionend={(event) => typeSearch(event.currentTarget.value)}
+        placeholder="Search bookmarks">
+    </div>
+    <button type="submit" class="button quiet search-submit">Search</button>
+    {#if activeSearch}
+      <details
+        class="save-search"
+        bind:open={saveSearchOpen}
+        {@attach fromAction(dismissiblePopup)}>
+        <summary
+          class="button icon-only"
+          aria-label="Save search"
+          title="Save search"
+          bind:this={saveSearchToggle}>
+          <Icon name="saved-search" size={18} />
+        </summary>
+        <div class="save-search-options">
+          <input type="hidden" form="save-library-search" name="path" value={activeSearch}>
+          <input
+            form="save-library-search"
+            name="name"
+            aria-label="Search name"
+            placeholder="Search name"
+            maxlength="80"
+            required>
+          <button type="submit" form="save-library-search" class="button primary">Save</button>
         </div>
       </details>
-      {#if data.bookmarks.length && filters.view !== "trash"}
-        <button type="button" class="button icon-only select-bookmarks" aria-label="Select bookmarks"
-          aria-pressed={selecting} title={selecting ? "Done selecting" : "Select bookmarks"}
-          onclick={() => { selecting = !selecting; selection = []; }}>
-          <Icon name="select" size={18} />
-        </button>
-      {/if}
-    </form>
-
-    {#if activeSearch}
-      <form id="save-library-search" action={actionUrl("saveSearch")} method="POST"
-        {@attach fromAction(enhance, () => () => async ({ result, update }) => {
-          await update();
-          if (result.type === "success") {
-            saveSearchOpen = false;
-            saveSearchToggle?.focus();
-          }
-        })}></form>
     {/if}
-    {#if data.savedSearches.length}
-      <div class="saved-search-bar">
-        <nav class="utility-nav" aria-label="Saved searches">
-          {#each data.savedSearches as search (search.id)}
-            <a class="button quiet saved-search-link" href={search.path}
-              aria-current={search.path === libraryUrl({ ...filters, page: 1 }) ? "page" : undefined}>{search.name}</a>
-          {/each}
-        </nav>
+    {#if filters.view === "queue"}
+      <div class="queue-sort">
+        <ChoicePicker
+          name="sort"
+          label="Queue order"
+          options={queueOrders}
+          value={searchOptions.sort}
+          onchange={(sort) => changeFilter({ sort })} />
       </div>
     {/if}
-
-    {#if data.resume && filters.view === "queue" && !hasFilters}
-      <a class="continue-reading" href={readerUrl(data.resume.id, activeUrl, data.resume.layout)}>
-        <span>Continue reading</span>
-        <strong>{bookmarkTitle(data.resume.title, data.resume.url)}</strong>
-        <Icon name="arrow-right" size={16} />
-      </a>
+    <details
+      class="search-filters"
+      bind:this={filterPanel}
+      {@attach fromAction(dismissiblePopup)}
+      ontoggle={() => {
+        if (!filterPanel.open) tagLookup = "";
+      }}>
+      <summary class="button quiet">
+        Filters{filters.host || filters.tags.length || filters.status ? " •" : ""}
+      </summary>
+      <div class="search-filter-options">
+        <div class="filter-choice">
+          <span>Website</span>
+          <ChoicePicker
+            name="host"
+            label="Website"
+            options={websites}
+            value={searchOptions.host}
+            onchange={(host) => changeFilter({ host })}
+            searchPlaceholder="Find a website"
+            pageSize={40}
+            inline />
+        </div>
+        {#if filters.view !== "trash"}
+          <fieldset class="tag-filter">
+            <legend>Tags</legend>
+            {#if availableTags.length > 8}
+              <input
+                class="tag-lookup"
+                type="search"
+                bind:value={tagLookup}
+                aria-label="Find a tag"
+                placeholder="Find a tag"
+                onkeydown={(event) => {
+                  if (event.key === "Enter") event.preventDefault();
+                }}>
+            {/if}
+            <div class="tag-filter-options">
+              {#each matchingTags as tag (tag)}
+                <label>
+                  <input
+                    type="checkbox"
+                    name="tag"
+                    value={tag}
+                    checked={searchOptions.tags.includes(tag)}
+                    disabled={searchOptions.tags.length >= 20 && !searchOptions.tags.includes(tag)}
+                    onchange={(event) =>
+                      changeFilter({
+                        tags: event.currentTarget.checked
+                          ? [...searchOptions.tags, tag]
+                          : searchOptions.tags.filter((value) => value !== tag),
+                      })}>
+                  <span>{tag}</span>
+                </label>
+              {:else}
+                <span role="status"
+                  >{availableTags.length ? "No matching tags" : "No tags yet"}</span
+                >
+              {/each}
+            </div>
+          </fieldset>
+        {/if}
+        {#if filters.view !== "queue"}
+          <div class="filter-choice">
+            <span>Reading status</span>
+            <ChoicePicker
+              name="status"
+              label="Reading status"
+              options={readingStatuses}
+              value={searchOptions.status}
+              onchange={(status) => changeFilter({ status })}
+              inline />
+          </div>
+        {/if}
+      </div>
+    </details>
+    {#if data.bookmarks.length && filters.view !== "trash"}
+      <button
+        type="button"
+        class="button icon-only select-bookmarks"
+        aria-label="Select bookmarks"
+        aria-pressed={selecting}
+        title={selecting ? "Done selecting" : "Select bookmarks"}
+        onclick={() => {
+          selecting = !selecting;
+          selection = [];
+        }}>
+        <Icon name="select" size={18} />
+      </button>
     {/if}
+  </form>
 
-    <div class="filter-summary">
-      <span role="status">
-        {number.format(data.matchingCount)} {data.matchingCount === 1 ? "bookmark" : "bookmarks"}{hasFilters ? ` · ${filterLabel}` : ""}
-      </span>
-      {#if hasFilters}
-        <a href={libraryUrl({ view: filters.view, sort: filters.sort })} aria-label="Reset library filters">Reset</a>
-      {/if}
+  {#if activeSearch}
+    <form
+      id="save-library-search"
+      action={actionUrl("saveSearch")}
+      method="POST"
+      {@attach fromAction(enhance, () => () => async ({ result, update }) => {
+        await update();
+        if (result.type === "success") {
+          saveSearchOpen = false;
+          saveSearchToggle?.focus();
+        }
+      })}></form>
+  {/if}
+  {#if data.savedSearches.length}
+    <div class="saved-search-bar">
+      <nav class="utility-nav" aria-label="Saved searches">
+        {#each data.savedSearches as search (search.id)}
+          <a
+            class="button quiet saved-search-link"
+            href={search.path}
+            aria-current={search.path === libraryUrl({ ...filters, page: 1 }) ? "page" : undefined}
+            >{search.name}</a
+          >
+        {/each}
+      </nav>
     </div>
+  {/if}
 
-    <InfiniteList page={filters.page} span={data.span} hasNext={data.hasNext}
-      hrefFor={(page) => libraryUrl({ ...filters, page })}
-      paused={selecting || libraryQuery(searchValue) !== filters.query || Boolean(tagTarget) || readingAction.pending.size > 0}>
+  {#if data.resume && filters.view === "queue" && !hasFilters}
+    <a class="continue-reading" href={readerUrl(data.resume.id, activeUrl, data.resume.layout)}>
+      <span>Continue reading</span>
+      <strong>{bookmarkTitle(data.resume.title, data.resume.url)}</strong>
+      <Icon name="arrow-right" size={16} />
+    </a>
+  {/if}
+
+  <div class="filter-summary">
+    <span role="status">
+      {number.format(data.matchingCount)}
+      {data.matchingCount === 1 ? "bookmark" : "bookmarks"}{hasFilters ? ` · ${filterLabel}` : ""}
+    </span>
+    {#if hasFilters}
+      <a
+        href={libraryUrl({ view: filters.view, sort: filters.sort })}
+        aria-label="Reset library filters"
+        >Reset</a
+      >
+    {/if}
+  </div>
+
+  <InfiniteList
+    page={filters.page}
+    span={data.span}
+    hasNext={data.hasNext}
+    hrefFor={(page) => libraryUrl({ ...filters, page })}
+    paused={selecting ||
+      libraryQuery(searchValue) !== filters.query ||
+      Boolean(tagTarget) ||
+      readingAction.pending.size > 0}>
     {#if data.bookmarks.length}
       {#if selecting && filters.view !== "trash"}
-        <form id="bulk-bookmarks" class="bulk-form" method="POST" action={actionUrl("bulk")}
+        <form
+          id="bulk-bookmarks"
+          class="bulk-form"
+          method="POST"
+          action={actionUrl("bulk")}
           {@attach fromAction(enhance, () => () => {
             applyingBulk = true;
             return async ({ result, update }) => {
@@ -651,35 +747,59 @@ function actionUrl(name: string) {
             };
           })}>
           <label class="select-all">
-            <input type="checkbox" checked={allSelected} disabled={applyingBulk}
-              onchange={(event) => selection = event.currentTarget.checked
-                ? data.bookmarks.map(({ id }) => id)
-                : []}>
+            <input
+              type="checkbox"
+              checked={allSelected}
+              disabled={applyingBulk}
+              onchange={(event) =>
+                (selection = event.currentTarget.checked
+                  ? data.bookmarks.map(({ id }) => id)
+                  : [])}>
             <span>Select loaded bookmarks</span>
           </label>
           <span role="status">{selectedIds.length} selected</span>
-          <ChoicePicker name="action" label="Bulk action" options={bulkActions}
-            bind:value={bulkCommand} disabled={applyingBulk} />
+          <ChoicePicker
+            name="action"
+            label="Bulk action"
+            options={bulkActions}
+            bind:value={bulkCommand}
+            disabled={applyingBulk} />
           {#if editingTags}
             <label class="visually-hidden" for="bulk-tags">Tags</label>
             <div class="bulk-tags-field">
-              <TagInput id="bulk-tags" tags={data.tags} placeholder="Tags, separated by commas"
-                bind:value={bulkTags} readonly={applyingBulk} required />
+              <TagInput
+                id="bulk-tags"
+                tags={data.tags}
+                placeholder="Tags, separated by commas"
+                bind:value={bulkTags}
+                readonly={applyingBulk}
+                required />
             </div>
           {/if}
-          <button class="button primary" disabled={!selectedIds.length || applyingBulk}>
+          <button
+            type="submit"
+            class="button primary"
+            disabled={!selectedIds.length || applyingBulk}>
             {applyingBulk ? "Applying…" : bulkCommand === "trash" ? "Move to Trash" : "Apply"}
           </button>
         </form>
       {/if}
-      <ul class="bookmark-list" aria-label="Bookmarks" bind:this={bookmarkList} {@attach fromAction(focusListItem)}
+      <ul
+        class="bookmark-list"
+        aria-label="Bookmarks"
+        bind:this={bookmarkList}
+        {@attach fromAction(focusListItem)}
         {@attach fromAction(listSwipe, () => swipeEnabled)}>
         {#each data.bookmarks as bookmark (bookmark.id)}
           {const label = $derived(bookmarkTitle(bookmark.title, bookmark.url))}
           <li data-list-row class={{ "swipe-item": swipeEnabled }}>
             {#if swipeEnabled}
               {#if filters.view === "queue" || bookmark.read_at}
-                <button type="button" class="swipe-action" data-swipe-action="state" disabled={readingAction.pending.has(bookmark.id)}>
+                <button
+                  type="button"
+                  class="swipe-action"
+                  data-swipe-action="state"
+                  disabled={readingAction.pending.has(bookmark.id)}>
                   {#if bookmark.read_at}
                     <Icon name="clock" size={23} />Read later
                   {:else}
@@ -694,16 +814,28 @@ function actionUrl(name: string) {
             <div class="bookmark-row">
               <div class="bookmark-leading">
                 {#if selecting && filters.view !== "trash"}
-                  <input class="bookmark-selection" type="checkbox" form="bulk-bookmarks"
-                    name="ids" value={bookmark.id} bind:group={selection} disabled={applyingBulk}
+                  <input
+                    class="bookmark-selection"
+                    type="checkbox"
+                    form="bulk-bookmarks"
+                    name="ids"
+                    value={bookmark.id}
+                    bind:group={selection}
+                    disabled={applyingBulk}
                     aria-label={`Select: ${label}`}>
                 {/if}
                 <div class="bookmark-preview">
-                  <ListThumbnail fallback={bookmark.has_reader ? "book" : "link"}
+                  <ListThumbnail
+                    fallback={bookmark.has_reader ? "book" : "link"}
                     src={bookmark.thumbnail_key && data.assetMode !== "private"
-                      ? `/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}` : undefined} />
+                      ? `/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}`
+                      : undefined} />
                   {#if bookmark.has_reader}
-                    <span class="local-copy" role="img" aria-label="Private copy saved in Bookmarkable" title="Private copy saved in Bookmarkable">
+                    <span
+                      class="local-copy"
+                      role="img"
+                      aria-label="Private copy saved in Bookmarkable"
+                      title="Private copy saved in Bookmarkable">
                       <Icon name="bookmark" size={14} />
                     </span>
                   {/if}
@@ -716,33 +848,57 @@ function actionUrl(name: string) {
                   {/if}
                   <span title={bookmark.domain}>{bookmark.publisher || bookmark.domain}</span>
                   <span aria-hidden="true">·</span>
-                  <time datetime={bookmark.saved_at.toISOString()}>Added {date.format(bookmark.saved_at)}</time>
+                  <time datetime={bookmark.saved_at.toISOString()}
+                    >Added {date.format(bookmark.saved_at)}</time
+                  >
                   {#if bookmark.reading_minutes}
-                    <span aria-hidden="true">·</span><span>{bookmark.reading_minutes} min read</span>
+                    <span aria-hidden="true">·</span
+                    ><span>{bookmark.reading_minutes} min read</span>
                   {/if}
                   {#if bookmark.passage_count}
                     <span aria-hidden="true">·</span>
                     <a class="bookmark-passages" href={readUrl(bookmark.id, true)}>
-                      {bookmark.passage_count} {bookmark.passage_count === 1 ? "passage" : "passages"}
+                      {bookmark.passage_count}
+                      {bookmark.passage_count === 1 ? "passage" : "passages"}
                     </a>
                   {/if}
                   {#if bookmark.trashed_at}
                     <span aria-hidden="true">·</span>
-                    <time datetime={bookmark.trashed_at.toISOString()}>Trashed {date.format(bookmark.trashed_at)}</time>
+                    <time datetime={bookmark.trashed_at.toISOString()}
+                      >Trashed {date.format(bookmark.trashed_at)}</time
+                    >
                   {/if}
-                  {#if !bookmark.trashed_at && (bookmark.capture_state === "pending" || bookmark.capture_state === "fetching")}
-                    <span aria-hidden="true">·</span><span>{bookmark.capture_state === "pending" && bookmark.import_capture ? "Reader queued" : "Preparing reader…"}</span>
+                  {#if !bookmark.trashed_at &&
+                    (bookmark.capture_state === "pending" || bookmark.capture_state === "fetching")}
+                    <span aria-hidden="true">·</span
+                    ><span
+                      >{bookmark.capture_state === "pending" && bookmark.import_capture
+                        ? "Reader queued"
+                        : "Preparing reader…"}</span
+                    >
                   {:else if bookmark.capture_state === "unavailable" && !bookmark.has_reader}
                     <span aria-hidden="true">·</span><span>Link only</span>
                   {/if}
                 </div>
-                <h2><a class="bookmark-title" data-item-id={bookmark.id} href={readUrl(bookmark.id)} title={label}>{label}</a></h2>
+                <h2>
+                  <a
+                    class="bookmark-title"
+                    data-item-id={bookmark.id}
+                    href={readUrl(bookmark.id)}
+                    title={label}
+                    >{label}</a
+                  >
+                </h2>
                 {#if bookmark.snippet}
                   <p class="excerpt search-match">
-                    {#each bookmark.snippet.split(new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g")) as part}
+                    {#each bookmark.snippet.split(
+                      new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g"),
+                    ) as part}
                       {#if part.startsWith(snippetStart) && part.endsWith(snippetEnd)}
                         <mark>{part.slice(1, -1)}</mark>
-                      {:else}{part}{/if}
+                      {:else}
+                        {part}
+                      {/if}
                     {/each}
                   </p>
                 {:else if bookmark.excerpt}
@@ -757,53 +913,82 @@ function actionUrl(name: string) {
                 {/if}
               </div>
               <div class="row-action">
-              <a class="button icon-only" href={bookmark.url} target="_blank" rel="noreferrer"
-                title="Open original" aria-label={`Open original: ${label}`}>
-                <Icon name="external" size={16} />
-              </a>
-              {#if !bookmark.trashed_at}
-              <BookmarkStar id={bookmark.id} {label} starred={bookmark.starred}
-                action={actionUrl("star")} beforeSave={() => restoreFocusAfterUnstar(bookmark.id)} />
-              {/if}
-              <BookmarkActions id={bookmark.id} {label}
-                trashed={Boolean(bookmark.trashed_at)} action={actionUrl("lifecycle")} from={activeUrl}
-                beforeChange={() => restoreAfterTrash(bookmark.id)}
-                editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
-              {#if !bookmark.trashed_at}
-              <form method="POST" action={actionUrl("state")} aria-busy={readingAction.pending.has(bookmark.id)}
-                {@attach fromAction(enhance, () => readingAction.submit)}>
-                <input type="hidden" name="id" value={bookmark.id}>
-                <input type="hidden" name="state" value={bookmark.read_at ? "unread" : "read"}>
-                <input type="hidden" name="from" value={activeUrl}>
-                <button
+                <a
                   class="button icon-only"
-                  data-swipe-state
-                  disabled={readingAction.pending.has(bookmark.id)}
-                  title={bookmark.read_at ? "Mark unread" : "Mark read"}
-                  aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${label}`}
-                ><Icon name={bookmark.read_at ? "unread" : "check"} size={18} /></button>
-              </form>
-              {/if}
+                  href={bookmark.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Open original"
+                  aria-label={`Open original: ${label}`}>
+                  <Icon name="external" size={16} />
+                </a>
+                {#if !bookmark.trashed_at}
+                  <BookmarkStar
+                    id={bookmark.id}
+                    {label}
+                    starred={bookmark.starred}
+                    action={actionUrl("star")}
+                    beforeSave={() => restoreFocusAfterUnstar(bookmark.id)} />
+                {/if}
+                <BookmarkActions
+                  id={bookmark.id}
+                  {label}
+                  trashed={Boolean(bookmark.trashed_at)}
+                  action={actionUrl("lifecycle")}
+                  from={activeUrl}
+                  beforeChange={() => restoreAfterTrash(bookmark.id)}
+                  editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
+                {#if !bookmark.trashed_at}
+                  <form
+                    method="POST"
+                    action={actionUrl("state")}
+                    aria-busy={readingAction.pending.has(bookmark.id)}
+                    {@attach fromAction(enhance, () => readingAction.submit)}>
+                    <input type="hidden" name="id" value={bookmark.id}>
+                    <input type="hidden" name="state" value={bookmark.read_at ? "unread" : "read"}>
+                    <input type="hidden" name="from" value={activeUrl}>
+                    <button
+                      type="submit"
+                      class="button icon-only"
+                      data-swipe-state
+                      disabled={readingAction.pending.has(bookmark.id)}
+                      title={bookmark.read_at ? "Mark unread" : "Mark read"}
+                      aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${label}`}>
+                      <Icon name={bookmark.read_at ? "unread" : "check"} size={18} />
+                    </button>
+                  </form>
+                {/if}
               </div>
             </div>
           </li>
         {/each}
       </ul>
     {:else}
-      <EmptyState icon={hasFilters ? "search" : filters.view === "queue" ? "clock" : filters.view === "starred" ? "star" : filters.view === "trash" ? "trash" : "bookmark"}
+      <EmptyState
+        icon={hasFilters
+          ? "search"
+          : filters.view === "queue"
+            ? "clock"
+            : filters.view === "starred"
+              ? "star"
+              : filters.view === "trash"
+                ? "trash"
+                : "bookmark"}
         title={data.matchingCount
-            ? "No bookmarks on this page"
-            : hasFilters
+          ? "No bookmarks on this page"
+          : hasFilters
             ? "No matching bookmarks"
             : filters.view === "queue"
-            ? "You’re all caught up"
-            : filters.view === "trash"
-            ? "Trash is empty"
-            : filters.view === "starred"
-            ? "No starred bookmarks yet"
-            : "No bookmarks yet"}>
+              ? "You’re all caught up"
+              : filters.view === "trash"
+                ? "Trash is empty"
+                : filters.view === "starred"
+                  ? "No starred bookmarks yet"
+                  : "No bookmarks yet"}>
         {#if data.matchingCount}
-          <a href={libraryUrl({ ...filters, page: 1 })}>Back to the first page <Icon name="arrow-right" size={15} /></a>
+          <a href={libraryUrl({ ...filters, page: 1 })}
+            >Back to the first page <Icon name="arrow-right" size={15} /></a
+          >
         {:else if hasFilters}
           <p>Try a different search or reset your filters.</p>
         {:else if filters.view === "queue"}
@@ -815,6 +1000,5 @@ function actionUrl(name: string) {
         {/if}
       </EmptyState>
     {/if}
-
-    </InfiniteList>
-  </main>
+  </InfiniteList>
+</main>

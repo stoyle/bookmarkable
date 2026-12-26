@@ -30,40 +30,32 @@ onMount(() => {
   enhanced = true;
 });
 let editing = $state<{ text: string; draft: string; chips: string[] }>();
-let draft = $derived(
-  !enhanced ? value : editing?.text === value ? editing.draft : "",
-);
+let draft = $derived(!enhanced ? value : editing?.text === value ? editing.draft : "");
 let selected = $derived(
   enhanced
     ? editing?.text === value
       ? editing.chips
-      : value.split(",").map((tag) => tag.trim()).filter(Boolean)
+      : value
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean)
     : [],
 );
 let remaining = $derived(
-  Math.max(
-    0,
-    bookmarkTagsTextLimit - selected.join(", ").length -
-      (selected.length ? 2 : 0),
-  ),
+  Math.max(0, bookmarkTagsTextLimit - selected.join(", ").length - (selected.length ? 2 : 0)),
 );
 let focused = $state(false);
 let dismissed = $state(false);
 let active = $state(-1);
 let touchPointer = $state<number | null>(null);
-let options = $derived(
-  suggestTags(tags, draft, selected).filter((tag) => tag.length <= remaining),
-);
+let options = $derived(suggestTags(tags, draft, selected).filter((tag) => tag.length <= remaining));
 let open = $derived(
-  (focused || touchPointer !== null) &&
-    !dismissed && !readonly && options.length > 0,
+  (focused || touchPointer !== null) && !dismissed && !readonly && options.length > 0,
 );
 let listId = $derived(`${id}-suggestions`);
 
 function edit(chips: string[], pending: string) {
-  const unique = [
-    ...new Set(chips.map((tag) => tag.trim().toLowerCase()).filter(Boolean)),
-  ];
+  const unique = [...new Set(chips.map((tag) => tag.trim().toLowerCase()).filter(Boolean))];
   const text = (pending ? [...unique, pending] : unique).join(", ");
   editing = { text, draft: pending, chips: unique };
   value = text;
@@ -80,7 +72,10 @@ function choose(tag: string) {
 }
 
 function remove(index: number) {
-  edit(selected.filter((_, i) => i !== index), draft);
+  edit(
+    selected.filter((_, i) => i !== index),
+    draft,
+  );
   input.focus();
 }
 
@@ -101,10 +96,9 @@ function pointerUp(event: PointerEvent, tag: string) {
   const option = event.currentTarget;
   if (
     option instanceof HTMLElement &&
-    option.contains(
-      option.ownerDocument.elementFromPoint(event.clientX, event.clientY),
-    )
-  ) choose(tag);
+    option.contains(option.ownerDocument.elementFromPoint(event.clientX, event.clientY))
+  )
+    choose(tag);
 }
 
 function handleKey(event: KeyboardEvent) {
@@ -113,15 +107,16 @@ function handleKey(event: KeyboardEvent) {
     event.preventDefault();
     event.stopPropagation();
     dismissed = true;
-  } else if (
-    (event.key === "ArrowDown" || event.key === "ArrowUp") && options.length
-  ) {
+  } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && options.length) {
     event.preventDefault();
     dismissed = false;
     const step = event.key === "ArrowDown" ? 1 : -1;
-    active = active < 0
-      ? (step > 0 ? 0 : options.length - 1)
-      : (active + step + options.length) % options.length;
+    active =
+      active < 0
+        ? step > 0
+          ? 0
+          : options.length - 1
+        : (active + step + options.length) % options.length;
     document.getElementById(`${listId}-${active}`)?.scrollIntoView({
       block: "nearest",
     });
@@ -144,16 +139,32 @@ function handleKey(event: KeyboardEvent) {
     {#if selected.length}
       <div class="chips" role="group" aria-label="Selected tags">
         {#each selected as tag, index}
-          <button type="button" disabled={readonly} aria-label={`Remove tag ${tag}`} onclick={() => remove(index)}>
+          <button
+            type="button"
+            disabled={readonly}
+            aria-label={`Remove tag ${tag}`}
+            onclick={() => remove(index)}>
             {tag} <span aria-hidden="true">×</span>
           </button>
         {/each}
       </div>
     {/if}
   {/if}
-  <input {id} name={enhanced ? undefined : "tags"} type="text" maxlength={remaining} bind:this={input} value={draft} {placeholder}
-    {readonly} required={required && !selected.length} autocomplete="off" role="combobox" aria-autocomplete="list"
-    aria-expanded={open} aria-controls={open ? listId : undefined}
+  <input
+    {id}
+    name={enhanced ? undefined : "tags"}
+    type="text"
+    maxlength={remaining}
+    bind:this={input}
+    value={draft}
+    {placeholder}
+    {readonly}
+    required={required && !selected.length}
+    autocomplete="off"
+    role="combobox"
+    aria-autocomplete="list"
+    aria-expanded={open}
+    aria-controls={open ? listId : undefined}
     aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
     oninput={() => {
       const parts = input.value.split(",");
@@ -165,16 +176,29 @@ function handleKey(event: KeyboardEvent) {
       focused = true;
       dismissed = false;
     }}
-    onblur={() => { focused = false; active = -1; }}
+    onblur={() => {
+      focused = false;
+      active = -1;
+    }}
     onkeydown={handleKey}>
   {#if open}
     <ul id={listId} role="listbox" aria-label="Existing tags">
       {#each options as tag, index (tag)}
-        <li id={`${listId}-${index}`} role="option" tabindex="-1" aria-selected={active === index}
-          onpointerdown={pointerDown} onpointerup={(event) => pointerUp(event, tag)}
-          onpointercancel={pointerCanceled} onlostpointercapture={pointerCanceled}
+        <li
+          id={`${listId}-${index}`}
+          role="option"
+          tabindex="-1"
+          aria-selected={active === index}
+          onpointerdown={pointerDown}
+          onpointerup={(event) => pointerUp(event, tag)}
+          onpointercancel={pointerCanceled}
+          onlostpointercapture={pointerCanceled}
           onclick={() => choose(tag)}
-          onkeydown={(event) => { if (event.key === "Enter") choose(tag); }}>{tag}</li>
+          onkeydown={(event) => {
+            if (event.key === "Enter") choose(tag);
+          }}>
+          {tag}
+        </li>
       {/each}
     </ul>
   {/if}

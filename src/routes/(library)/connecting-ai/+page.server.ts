@@ -23,14 +23,15 @@ export const actions = {
     const form = await request.formData();
     const id = z.uuid().safeParse(form.get("connection"));
     const previous = form.get("previous");
-    const selected = z.array(z.enum(scopes)).max(scopes.length).safeParse(
-      form.getAll("scope"),
-    );
+    const selected = z
+      .array(z.enum(scopes))
+      .max(scopes.length)
+      .safeParse(form.getAll("scope"));
     if (!id.success || typeof previous !== "string" || !selected.success) {
       error(400, "Invalid permission selection.");
     }
     if (
-      !await restrictConnection(account.id, id.data, previous, selected.data)
+      !(await restrictConnection(account.id, id.data, previous, selected.data))
     ) {
       return fail(409, {
         message:

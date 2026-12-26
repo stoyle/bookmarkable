@@ -20,9 +20,15 @@ function formatSize(bytes: number) {
 
 <main class="utility-page">
   <PageHeader title="Export library" />
-  <p>Download a copy of your library as a JSON file. It includes bookmarks, tags, notes, saved searches, reading progress, highlights, and saved article versions.</p>
-  <p>The export includes items still in Trash. It keeps links to publisher images and other assets.</p>
-  <p><strong>Estimated download size</strong><br>
+  <p>
+    Download a copy of your library as a JSON file. It includes bookmarks, tags, notes, saved
+    searches, reading progress, highlights, and saved article versions.
+  </p>
+  <p>
+    The export includes items still in Trash. It keeps links to publisher images and other assets.
+  </p>
+  <p>
+    <strong>Estimated download size</strong><br>
     {data.estimatedBytes === null ? "Size estimate unavailable" : formatSize(data.estimatedBytes)}
   </p>
   <a class="button primary" href="/export/download" download>
@@ -30,7 +36,9 @@ function formatSize(bytes: number) {
   </a>
   <section class="feed-export" aria-labelledby="feed-export-title">
     <h2 id="feed-export-title">Feed subscriptions</h2>
-    <p>Download your feed subscriptions and their folders in OPML format for another feed reader.</p>
+    <p>
+      Download your feed subscriptions and their folders in OPML format for another feed reader.
+    </p>
     <a class="button quiet" href="/export/feeds" download>
       <Icon name="download" size={17} /> Export feeds as OPML
     </a>

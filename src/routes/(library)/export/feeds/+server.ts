@@ -13,8 +13,7 @@ const download: RequestHandler = async ({ request, locals }) => {
     {
       headers: {
         "Content-Type": "text/x-opml; charset=utf-8",
-        "Content-Disposition":
-          `attachment; filename="bookmarkable-feeds-${day}.opml"`,
+        "Content-Disposition": `attachment; filename="bookmarkable-feeds-${day}.opml"`,
         "Cache-Control": "private, no-store",
         "Cross-Origin-Resource-Policy": "same-origin",
       },

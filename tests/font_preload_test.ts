@@ -20,9 +20,9 @@ test("app font preloads use the same cacheable URLs as the font faces", async ()
     ...layout.matchAll(
       /import (\w+) from "\.\.\/lib\/fonts\/([^"]+\.woff2)\?url";/g,
     ),
-  ].filter(([, binding]) => preloads.includes(binding)).map(([, , path]) =>
-    path
-  );
+  ]
+    .filter(([, binding]) => preloads.includes(binding))
+    .map(([, , path]) => path);
   assert.equal(faces.length, 2);
   assert.deepEqual(preloadedFonts.sort(), faces.sort());
 });

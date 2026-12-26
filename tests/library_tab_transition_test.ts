@@ -13,14 +13,14 @@ import {
 const url = (path: string) => new URL(path, "https://bookmarkable.test");
 
 test("mobile tab positions match only the same list view", () => {
-  assert.deepEqual(
-    primaryTabPositionKey(url("/library")),
-    { tab: "library", path: "/library" },
-  );
-  assert.deepEqual(
-    primaryTabPositionKey(url("/starred?q=article")),
-    { tab: "starred", path: "/starred?q=article" },
-  );
+  assert.deepEqual(primaryTabPositionKey(url("/library")), {
+    tab: "library",
+    path: "/library",
+  });
+  assert.deepEqual(primaryTabPositionKey(url("/starred?q=article")), {
+    tab: "starred",
+    path: "/starred?q=article",
+  });
   assert.deepEqual(
     primaryTabPositionKey(url("/feeds?topic=Tech&feed=id")),
     primaryTabPositionKey(url("/feeds?feed=id&topic=Tech")),
@@ -96,7 +96,7 @@ test("a view transition lets navigation commit before the new snapshot", async (
   );
 
   let resumed = false;
-  void resume.then(() => resumed = true);
+  void resume.then(() => (resumed = true));
   await Promise.resolve();
   assert.equal(resumed, false);
   assert.equal(update?.(), navigation.promise);
@@ -111,11 +111,14 @@ test("a failed transition cannot block tab navigation", async () => {
     throw new Error("Could not start transition");
   }, Promise.resolve());
 
-  await transitionNavigation(() =>
-    ({
-      ready: Promise.reject(new Error("Could not capture the previous tab")),
-      finished: Promise.reject(new Error("Could not finish the transition")),
-    }) as ViewTransition, Promise.resolve());
+  await transitionNavigation(
+    () =>
+      ({
+        ready: Promise.reject(new Error("Could not capture the previous tab")),
+        finished: Promise.reject(new Error("Could not finish the transition")),
+      }) as ViewTransition,
+    Promise.resolve(),
+  );
 });
 
 test("mobile tab restoration retains the loaded window for matching filters only", () => {

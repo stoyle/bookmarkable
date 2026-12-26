@@ -22,18 +22,17 @@ function fixture() {
   const actions: string[] = [];
   rows.forEach((row, i) => {
     row.setPointerCapture = () => {};
-    row.querySelector("[data-swipe-state]")!.addEventListener(
-      "click",
-      () =>
+    row
+      .querySelector("[data-swipe-state]")!
+      .addEventListener("click", () =>
         actions.push(
           (row.querySelector("[data-swipe-state]")!.getAttribute("value") ??
             "read") + i,
         ),
-    );
-    row.querySelector("[value=trash]")!.addEventListener(
-      "click",
-      () => actions.push("trash" + i),
-    );
+      );
+    row
+      .querySelector("[value=trash]")!
+      .addEventListener("click", () => actions.push("trash" + i));
   });
   const swipe = listSwipe(list, true);
   function fire(target: Element, type: string, clientX = 160, clientY = 80) {
@@ -83,7 +82,15 @@ test("queue swipes reveal one action and require a separate tap on the correct b
 });
 
 test("queue ignores scrolling, edges, controls, cancellation, selection mode and desktop", () => {
-  const { window, rows: [row], actions, swipe, drag, fire, media } = fixture();
+  const {
+    window,
+    rows: [row],
+    actions,
+    swipe,
+    drag,
+    fire,
+    media,
+  } = fixture();
   try {
     drag(row, 60, 85);
     drag(row, 24);
@@ -114,7 +121,14 @@ test("queue ignores scrolling, edges, controls, cancellation, selection mode and
 });
 
 test("queue dismisses on tap, reverse swipe, Escape, changing rows or teardown", () => {
-  const { window, rows: [one, two], actions, swipe, drag, tap } = fixture();
+  const {
+    window,
+    rows: [one, two],
+    actions,
+    swipe,
+    drag,
+    tap,
+  } = fixture();
   try {
     drag(one, -50);
     assert.ok(tap(one.querySelector("a")!).defaultPrevented);
@@ -142,7 +156,13 @@ test("queue dismisses on tap, reverse swipe, Escape, changing rows or teardown",
 });
 
 test("library offers Read later only for a read bookmark and keeps Trash on the right swipe", () => {
-  const { window, rows: [read, queued], drag, tap, actions } = fixture();
+  const {
+    window,
+    rows: [read, queued],
+    drag,
+    tap,
+    actions,
+  } = fixture();
   try {
     queued.querySelector("[data-swipe-action=state]")!.remove();
     read.querySelector("[data-swipe-state]")!.setAttribute("value", "unread");
@@ -161,7 +181,13 @@ test("library offers Read later only for a read bookmark and keeps Trash on the 
 });
 
 test("feed swipes mark read once on release and never open a menu or navigate", () => {
-  const { window, rows: [row], drag, fire, actions } = fixture();
+  const {
+    window,
+    rows: [row],
+    drag,
+    fire,
+    actions,
+  } = fixture();
   try {
     row.dataset.swipeImmediate = "";
     row.querySelector("[data-swipe-action=trash]")!.remove();

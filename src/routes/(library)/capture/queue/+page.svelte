@@ -29,7 +29,9 @@ $effect(() => {
   <div class="capture-card queue-card">
     <header class="queue-heading">
       <h1>Capture queue</h1>
-      <form method="POST" action={queue.paused ? "?/resume" : "?/pause"}
+      <form
+        method="POST"
+        action={queue.paused ? "?/resume" : "?/pause"}
         {@attach fromAction(enhance, () => ({ cancel }) => {
           if (updating) {
             cancel();
@@ -45,7 +47,10 @@ $effect(() => {
             }
           };
         })}>
-        <button class="button quiet queue-toggle" aria-disabled={updating || undefined}>
+        <button
+          type="submit"
+          class="button quiet queue-toggle"
+          aria-disabled={updating || undefined}>
           {queue.paused ? "Resume queue" : "Pause queue"}
         </button>
       </form>
@@ -54,9 +59,15 @@ $effect(() => {
     <p class="queue-state" role="status">
       {#if queue.paused}
         <strong>Paused</strong>
-        {#if queue.fetching} · Active fetches will finish.{:else} · New attempts are on hold.{/if}
+        {#if queue.fetching}
+          · Active fetches will finish.
+        {:else}
+          · New attempts are on hold.
+        {/if}
       {:else if queue.fetching}
-        <strong>Capturing {queue.fetching === 1 ? "an article" : `${queue.fetching} articles`}…</strong>
+        <strong
+          >Capturing {queue.fetching === 1 ? "an article" : `${queue.fetching} articles`}…</strong
+        >
       {:else if queue.pending}
         <strong>Waiting for the next attempt…</strong>
       {:else if total}
@@ -73,12 +84,28 @@ $effect(() => {
       </label>
     {/if}
     <dl class="queue-counts">
-      <div><dt>Queued</dt><dd>{queue.pending.toLocaleString()}</dd></div>
-      <div><dt>Fetching</dt><dd>{queue.fetching.toLocaleString()}</dd></div>
-      <div><dt>Readable copies</dt><dd>{queue.ready.toLocaleString()}</dd></div>
-      <div><dt>Link only</dt><dd>{queue.unavailable.toLocaleString()}</dd></div>
+      <div>
+        <dt>Queued</dt>
+        <dd>{queue.pending.toLocaleString()}</dd>
+      </div>
+      <div>
+        <dt>Fetching</dt>
+        <dd>{queue.fetching.toLocaleString()}</dd>
+      </div>
+      <div>
+        <dt>Readable copies</dt>
+        <dd>{queue.ready.toLocaleString()}</dd>
+      </div>
+      <div>
+        <dt>Link only</dt>
+        <dd>{queue.unavailable.toLocaleString()}</dd>
+      </div>
     </dl>
 
-    <p class="queue-help">Turn on <a href="/account#private-copies">automatic private copies</a> to queue eligible articles when importing bookmarks. You can also choose <strong>Save private copy</strong> in the reader.</p>
+    <p class="queue-help">
+      Turn on <a href="/account#private-copies">automatic private copies</a> to queue eligible
+      articles when importing bookmarks. You can also choose <strong>Save private copy</strong> in
+      the reader.
+    </p>
   </div>
 </main>

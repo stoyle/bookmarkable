@@ -29,15 +29,17 @@ import { parseImportFile } from "../src/lib/server/import-file.ts";
 import { PublicDownloadError } from "../src/lib/server/public-url.ts";
 
 const db = database();
-const { rows: [owner, other] } = await db.query<{ id: string }>(
+const {
+  rows: [owner, other],
+} = await db.query<{ id: string }>(
   "INSERT INTO app_users (name) VALUES ('Copy owner'), ('Live reader') RETURNING id",
 );
 const article = (url: string, meta = "") =>
   Promise.resolve({
     source: Buffer.from(
-      `<html><head><title>Test article</title>${meta}</head><body><main><p>${
-        "Some article text. ".repeat(80)
-      }</p></main></body></html>`,
+      `<html><head><title>Test article</title>${meta}</head><body><main><p>${"Some article text. ".repeat(
+        80,
+      )}</p></main></body></html>`,
     ),
     url,
     contentType: "text/html; charset=utf-8",
@@ -79,9 +81,11 @@ try {
     );
     assert.deepEqual(jobs.rows, [{ type: "article_capture", source: "save" }]);
     const hasCopy = async (id: string, path: string) =>
-      (await listBookmarks(
-        readLibraryFilters(new URL(path, "http://localhost")),
-      )).bookmarks.find((item) => item.id === id)?.has_reader;
+      (
+        await listBookmarks(
+          readLibraryFilters(new URL(path, "http://localhost")),
+        )
+      ).bookmarks.find((item) => item.id === id)?.has_reader;
     assert.equal(await hasCopy(fresh.id, "/read-later"), false);
     await runArticleCapture(await queue(fresh.id), article);
     for (const path of ["/library", "/read-later"]) {
@@ -101,10 +105,12 @@ try {
     assert.equal(await hasCopy(fresh.id, "/library"), false);
 
     assert.deepEqual(
-      (await Promise.all([
-        queueOpenedArticle(older.id),
-        queueOpenedArticle(older.id),
-      ])).sort(),
+      (
+        await Promise.all([
+          queueOpenedArticle(older.id),
+          queueOpenedArticle(older.id),
+        ])
+      ).sort(),
       [false, true],
     );
     await saveReadingProgress(
@@ -124,15 +130,12 @@ try {
     const video = await saveBookmark({ url: "https://youtu.be/abcdefghijk" });
     assert.equal((await findBookmark(video.id))?.capture_state, "live");
     const blocked = await save("blocked");
-    await runArticleCapture(
-      await queue(blocked.id),
-      () =>
-        Promise.reject(new PublicDownloadError("robots_disallowed", "Blocked")),
+    await runArticleCapture(await queue(blocked.id), () =>
+      Promise.reject(new PublicDownloadError("robots_disallowed", "Blocked")),
     );
     const restricted = await save("restricted");
-    await runArticleCapture(
-      await queue(restricted.id),
-      (url) => article(url, '<meta name="robots" content="noarchive">'),
+    await runArticleCapture(await queue(restricted.id), (url) =>
+      article(url, '<meta name="robots" content="noarchive">'),
     );
     for (const id of [blocked.id, restricted.id]) {
       assert.equal((await findBookmark(id))?.capture_state, "unavailable");
@@ -162,9 +165,8 @@ try {
   });
   console.log("Automatic private copy checks passed.");
 } finally {
-  await db.query("DELETE FROM app_users WHERE id = ANY($1::uuid[])", [[
-    owner.id,
-    other.id,
-  ]]);
+  await db.query("DELETE FROM app_users WHERE id = ANY($1::uuid[])", [
+    [owner.id, other.id],
+  ]);
   await db.end();
 }

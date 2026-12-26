@@ -23,11 +23,14 @@ test("article worker prioritizes reader requests and skips canceled queued work"
     { name: "AbortError" },
   );
   abort.abort();
-  const foreground = parseArticle({ kind: "live", page, includeImages: false })
-    .then((article) => {
-      assert.equal(article.title, "Test title");
-      order.push("foreground");
-    });
+  const foreground = parseArticle({
+    kind: "live",
+    page,
+    includeImages: false,
+  }).then((article) => {
+    assert.equal(article.title, "Test title");
+    order.push("foreground");
+  });
   await Promise.all([running, background, canceled, foreground]);
   assert.deepEqual(order, ["running", "foreground", "background"]);
 });
@@ -37,7 +40,8 @@ test("the article worker prepares link previews and bookmark metadata", async ()
     source: new TextEncoder().encode(
       '<title>Example article</title><meta name="description" content="Example summary">' +
         '<meta property="og:site_name" content="Example publisher">' +
-        "<article><p>" + "Some readable article text. ".repeat(30) +
+        "<article><p>" +
+        "Some readable article text. ".repeat(30) +
         "</p></article>",
     ),
     url: "https://example.test/article",
@@ -84,9 +88,8 @@ test("queued source bytes are bounded with room for a reader during imports", as
   const enqueue = (lowPriority: boolean) =>
     parseArticle({ kind: "capture", page: large }, cancel.signal, lowPriority);
   // Fill the queue synchronously, before the running job can finish.
-  const pending = Array.from(
-    { length: 9 },
-    () => assert.rejects(enqueue(true), { name: "AbortError" }),
+  const pending = Array.from({ length: 9 }, () =>
+    assert.rejects(enqueue(true), { name: "AbortError" }),
   );
   pending.push(
     assert.rejects(enqueue(true), { code: "reader_busy" }),

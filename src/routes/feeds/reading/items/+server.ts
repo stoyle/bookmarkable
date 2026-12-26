@@ -14,10 +14,13 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
   const { scope, resumed } = feedReadingView(url);
   const offset = Number(url.searchParams.get("offset"));
   if (
-    !resumed || !Number.isSafeInteger(offset) || offset < 0 ||
+    !resumed ||
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
     offset > 2_147_483_647 - feedReadingBatchSize ||
     offset % feedReadingBatchSize !== 0
-  ) error(400, "Choose a page in the reading queue.");
+  )
+    error(400, "Choose a page in the reading queue.");
   return json(
     await feedReadingBatch(
       scope,

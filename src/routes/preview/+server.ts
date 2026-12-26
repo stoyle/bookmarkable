@@ -17,9 +17,12 @@ import type { RequestHandler } from "./$types";
 
 const previewSlot = requestSlots(3);
 
-export const POST: RequestHandler = async (
-  { request, url, cookies, locals },
-) => {
+export const POST: RequestHandler = async ({
+  request,
+  url,
+  cookies,
+  locals,
+}) => {
   if (!locals.account) {
     return json({ error: "Sign in to Bookmarkable." }, { status: 401 });
   }
@@ -31,10 +34,13 @@ export const POST: RequestHandler = async (
   }
   const release = previewSlot(locals.account.id);
   if (!release) {
-    return json({ error: "Link previews are busy. Try again shortly." }, {
-      status: 429,
-      headers: { "Retry-After": "2" },
-    });
+    return json(
+      { error: "Link previews are busy. Try again shortly." },
+      {
+        status: 429,
+        headers: { "Retry-After": "2" },
+      },
+    );
   }
   try {
     const form = await request.formData().catch(() => null);
@@ -50,12 +56,11 @@ export const POST: RequestHandler = async (
     const raster =
       preview.thumbnailUrl && preferredReaderAssets(cookies) !== "private"
         ? await fetchPublicRaster(
-          preview.thumbnailUrl,
-          384 * 1024,
-          signal,
-          publisherDomainPolicy(preferredTrackerFiltering(cookies)),
-        )
-          .catch(() => null)
+            preview.thumbnailUrl,
+            384 * 1024,
+            signal,
+            publisherDomainPolicy(preferredTrackerFiltering(cookies)),
+          ).catch(() => null)
         : null;
     return json({
       preview: {
@@ -70,27 +75,36 @@ export const POST: RequestHandler = async (
       error instanceof PublicDownloadError &&
       publisherCaptureNotice(error.code)
     ) {
-      return json({
-        error: `${issueExplanation(error.code)} You can still save the link.`,
-        publisherRestriction: error.code,
-      }, { status: error.code === "robots_unavailable" ? 503 : 422 });
+      return json(
+        {
+          error: `${issueExplanation(error.code)} You can still save the link.`,
+          publisherRestriction: error.code,
+        },
+        { status: error.code === "robots_unavailable" ? 503 : 422 },
+      );
     }
     if (
       error instanceof PublicDownloadError &&
       error.code === "threat_feed_unavailable"
     ) {
-      return json({
-        error:
-          "Previews are paused while the threat list is unavailable. You can still save the link.",
-      }, { status: 503 });
+      return json(
+        {
+          error:
+            "Previews are paused while the threat list is unavailable. You can still save the link.",
+        },
+        { status: 503 },
+      );
     }
     if (
-      error instanceof PublicDownloadError && error.code === "threat_domain"
+      error instanceof PublicDownloadError &&
+      error.code === "threat_domain"
     ) {
-      return json({
-        error:
-          `The threat list blocked ${error.hostname}. You can still save the link.`,
-      }, { status: 422 });
+      return json(
+        {
+          error: `The threat list blocked ${error.hostname}. You can still save the link.`,
+        },
+        { status: 422 },
+      );
     }
     return json(
       { error: "A preview is unavailable. You can still save the link." },

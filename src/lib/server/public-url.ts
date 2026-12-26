@@ -1,3 +1,4 @@
+import type { LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
 import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
@@ -45,8 +46,10 @@ export class PublicDownloadError extends Error {
 export function isPublicAddress(input: string) {
   const address = ipaddr.parse(input);
   if (address.range() !== "unicast") return false;
-  return address.kind() === "ipv4" ||
-    (address as ipaddr.IPv6).match(ipaddr.IPv6.parse("2000::"), 3);
+  return (
+    address.kind() === "ipv4" ||
+    (address as ipaddr.IPv6).match(ipaddr.IPv6.parse("2000::"), 3)
+  );
 }
 
 function requestPublicUrl(
@@ -59,23 +62,26 @@ function requestPublicUrl(
 ) {
   const request = url.protocol === "https:" ? https.request : http.request;
   return new Promise<IncomingMessage>((resolve, reject) => {
-    const outgoing = request({
-      protocol: url.protocol,
-      // Connect to the exact IP we validated. Host and TLS still identify the original site.
-      hostname: address,
-      port: url.port || undefined,
-      servername: url.hostname.replace(/^\[|\]$/g, ""),
-      path: url.pathname + url.search,
-      agent: false,
-      signal,
-      headers: {
-        ...conditional,
-        host: url.host,
-        accept,
-        "accept-encoding": acceptEncoding,
-        "user-agent": `${crawlerName}/0.1`,
+    const outgoing = request(
+      {
+        protocol: url.protocol,
+        // Connect to the exact IP we validated. Host and TLS still identify the original site.
+        hostname: address,
+        port: url.port || undefined,
+        servername: url.hostname.replace(/^\[|\]$/g, ""),
+        path: url.pathname + url.search,
+        agent: false,
+        signal,
+        headers: {
+          ...conditional,
+          host: url.host,
+          accept,
+          "accept-encoding": acceptEncoding,
+          "user-agent": `${crawlerName}/0.1`,
+        },
       },
-    }, resolve);
+      resolve,
+    );
     outgoing.on("error", reject);
     outgoing.end();
   });
@@ -126,8 +132,10 @@ async function downloadPublicUrl(
   for (let redirects = 0; redirects <= (robotsFile ? 5 : 4); redirects += 1) {
     signal.throwIfAborted();
     if (
-      !["http:", "https:"].includes(url.protocol) || url.username ||
-      url.password || url.port
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.port
     ) {
       throw new PublicDownloadError(
         "unsupported_address",
@@ -144,11 +152,10 @@ async function downloadPublicUrl(
       );
     }
     const aborted = Promise.withResolvers<never>();
-    const listener = addAbortListener(
-      signal,
-      () => aborted.reject(signal.reason),
+    const listener = addAbortListener(signal, () =>
+      aborted.reject(signal.reason),
     );
-    let addresses;
+    let addresses: LookupAddress[];
     try {
       addresses = await Promise.race([
         lookup(hostname, { all: true }),
@@ -166,8 +173,8 @@ async function downloadPublicUrl(
         "Article address is not public.",
       );
     }
-    const [{ address }] = addresses.sort((left, right) =>
-      left.family - right.family
+    const [{ address }] = addresses.sort(
+      (left, right) => left.family - right.family,
     );
     if (!robotsFile && (url.pathname !== "/robots.txt" || url.search)) {
       await requireRobotsPermission(url, signal, policy);
@@ -213,7 +220,8 @@ async function downloadPublicUrl(
     const verificationRequired =
       response.headers["cf-mitigated"] === "challenge";
     if (
-      verificationRequired || status !== 200 ||
+      verificationRequired ||
+      status !== 200 ||
       !acceptsType(contentType) ||
       Number(response.headers["content-length"]) > maxBytes
     ) {
@@ -222,10 +230,10 @@ async function downloadPublicUrl(
         status !== 200
           ? `http_${status}`
           : verificationRequired
-          ? "publisher_verification"
-          : !acceptsType(contentType)
-          ? "unsupported_content"
-          : "content_too_large",
+            ? "publisher_verification"
+            : !acceptsType(contentType)
+              ? "unsupported_content"
+              : "content_too_large",
         "The site did not return supported content.",
         undefined,
         verificationRequired,
@@ -245,7 +253,8 @@ async function downloadPublicUrl(
       );
     }
     if (
-      article && cacheControlDirectives(response.headers).has("no-transform")
+      article &&
+      cacheControlDirectives(response.headers).has("no-transform")
     ) {
       response.destroy();
       throw new PublicDownloadError(
@@ -256,7 +265,8 @@ async function downloadPublicUrl(
     }
 
     const encoding = (response.headers["content-encoding"] ?? "identity")
-      .trim().toLowerCase();
+      .trim()
+      .toLowerCase();
     const { source, transferredBytes } = await readResponseBody(
       response,
       encoding,
@@ -297,7 +307,8 @@ async function requireRobotsPermission(
   if (!entry || entry.expiresAt <= Date.now()) {
     robotsCache.delete(key);
     if (robotsCache.size >= 256) {
-      robotsCache.delete(robotsCache.keys().next().value!);
+      const oldest = robotsCache.keys().next();
+      if (!oldest.done) robotsCache.delete(oldest.value);
     }
     const rules = downloadPublicUrl(
       new URL("/robots.txt", url.origin).href,
@@ -326,10 +337,10 @@ async function requireRobotsPermission(
       })
       .catch((error) =>
         error instanceof PublicDownloadError &&
-          ["http_404", "http_410"].includes(error.code) &&
-          !error.verificationRequired
+        ["http_404", "http_410"].includes(error.code) &&
+        !error.verificationRequired
           ? () => true
-          : "unavailable" as const
+          : ("unavailable" as const),
       );
     entry = { rules, expiresAt: Date.now() + 15 * 60_000 };
     const cached = entry;
@@ -339,9 +350,8 @@ async function requireRobotsPermission(
     });
   }
   const aborted = Promise.withResolvers<never>();
-  const listener = addAbortListener(
-    signal,
-    () => aborted.reject(signal.reason),
+  const listener = addAbortListener(signal, () =>
+    aborted.reject(signal.reason),
   );
   try {
     const rules = await Promise.race([entry.rules, aborted.promise]);
@@ -371,11 +381,12 @@ export async function readResponseBody(
   maxBytes: number,
   signal?: AbortSignal,
 ) {
-  const decoder = encoding === "gzip"
-    ? createGunzip()
-    : encoding === "br"
-    ? createBrotliDecompress()
-    : undefined;
+  const decoder =
+    encoding === "gzip"
+      ? createGunzip()
+      : encoding === "br"
+        ? createBrotliDecompress()
+        : undefined;
   if (!decoder && encoding !== "identity") {
     body.destroy();
     throw new PublicDownloadError(
@@ -486,7 +497,8 @@ function fetchArticlePage(
   return downloadPublicUrl(
     input,
     {
-      accept: "text/html,application/xhtml+xml" +
+      accept:
+        "text/html,application/xhtml+xml" +
         (formats === "html" ? "" : ",text/plain,text/markdown") +
         (formats === "text-and-pdf" ? ",application/pdf" : ""),
       acceptEncoding: "br, gzip",
@@ -509,20 +521,25 @@ export function fetchPublicFeed(
   signal: AbortSignal,
   discover = false,
 ) {
-  return downloadPublicUrl(input, {
-    accept: discover
-      ? "application/atom+xml,application/rss+xml,application/xml,text/xml,text/html;q=0.8,*/*;q=0.1"
-      : "application/atom+xml,application/rss+xml,application/xml,text/xml,*/*;q=0.1",
-    acceptEncoding: "br, gzip",
-    acceptsType: (header) =>
-      (discover &&
-        ["text/html", "application/xhtml+xml"].includes(mimeType(header))) ||
-      /^(?:application\/(?:atom\+xml|rss\+xml|rdf\+xml|xml|octet-stream)|text\/(?:xml|plain))$/
-        .test(mimeType(header)),
-    maxBytes: 1024 * 1024,
-    timeoutMs: 8000,
-    validators,
-  }, signal);
+  return downloadPublicUrl(
+    input,
+    {
+      accept: discover
+        ? "application/atom+xml,application/rss+xml,application/xml,text/xml,text/html;q=0.8,*/*;q=0.1"
+        : "application/atom+xml,application/rss+xml,application/xml,text/xml,*/*;q=0.1",
+      acceptEncoding: "br, gzip",
+      acceptsType: (header) =>
+        (discover &&
+          ["text/html", "application/xhtml+xml"].includes(mimeType(header))) ||
+        /^(?:application\/(?:atom\+xml|rss\+xml|rdf\+xml|xml|octet-stream)|text\/(?:xml|plain))$/.test(
+          mimeType(header),
+        ),
+      maxBytes: 1024 * 1024,
+      timeoutMs: 8000,
+      validators,
+    },
+    signal,
+  );
 }
 
 const rasterTypes = [
@@ -560,17 +577,21 @@ export function matchesRasterType(source: Uint8Array, type: string) {
     case "image/jpeg":
       return bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
     case "image/png":
-      return bytes.subarray(0, 8).equals(
-        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-      );
+      return bytes
+        .subarray(0, 8)
+        .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     case "image/gif":
       return /^GIF8[79]a$/.test(bytes.toString("latin1", 0, 6));
     case "image/webp":
-      return bytes.toString("latin1", 0, 4) === "RIFF" &&
-        bytes.toString("latin1", 8, 12) === "WEBP";
+      return (
+        bytes.toString("latin1", 0, 4) === "RIFF" &&
+        bytes.toString("latin1", 8, 12) === "WEBP"
+      );
     case "image/avif":
-      return bytes.toString("latin1", 4, 8) === "ftyp" &&
-        /^(avif|avis)$/.test(bytes.toString("latin1", 8, 12));
+      return (
+        bytes.toString("latin1", 4, 8) === "ftyp" &&
+        /^(avif|avis)$/.test(bytes.toString("latin1", 8, 12))
+      );
     default:
       return false;
   }
@@ -637,10 +658,9 @@ export async function fetchPublicFont(
       accept:
         "font/woff2,font/woff,application/font-woff,application/octet-stream",
       acceptsType: (type) =>
-        /^(?:font\/woff2?|application\/(?:font-woff2?|x-font-woff|octet-stream))$/
-          .test(
-            mimeType(type),
-          ),
+        /^(?:font\/woff2?|application\/(?:font-woff2?|x-font-woff|octet-stream))$/.test(
+          mimeType(type),
+        ),
       maxBytes: 512 * 1024,
       timeoutMs: 4500,
       asset: true,
@@ -671,18 +691,16 @@ export const cachedPublicRaster: typeof fetchPublicRaster = (
   signal,
   policy = publisherDomainPolicy(),
 ) =>
-  rasterCache(
-    `${policy.key}:${maxBytes}:${url}`,
-    () => fetchPublicRaster(url, maxBytes, signal, policy),
+  rasterCache(`${policy.key}:${maxBytes}:${url}`, () =>
+    fetchPublicRaster(url, maxBytes, signal, policy),
   );
 export const cachedPublicStylesheet: typeof fetchPublicStylesheet = (
   url,
   signal,
   policy = publisherDomainPolicy(),
 ) =>
-  stylesheetCache(
-    `${policy.key}:${url}`,
-    () => fetchPublicStylesheet(url, signal, policy),
+  stylesheetCache(`${policy.key}:${url}`, () =>
+    fetchPublicStylesheet(url, signal, policy),
   );
 export const cachedPublicFont: typeof fetchPublicFont = (
   url,

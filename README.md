@@ -131,7 +131,9 @@ with `brew install podman`, run `podman machine init` once, then run
 - Vite reloads source changes in the browser. Changes under `migrations/` apply
   pending migrations and reload the browser. Restart `mise run dev` to pick up
   changes to its launch command, dependencies, or Node.js permissions.
-- `mise run check` runs formatting, lint, and type checks.
+- `mise run fmt` formats the project with Biome.
+- `mise run check` checks Biome formatting and lint rules, then runs
+  Svelte and TypeScript diagnostics.
 - `mise run test` runs the regression suite offline. Run `mise run install`
   separately to populate the dependency cache on a fresh checkout.
 - `mise run build` builds the standalone server, which runs on Node.js.
@@ -421,7 +423,7 @@ Use the Node.js and pnpm versions pinned in `mise.toml`. Review and commit
 `pnpm-lock.yaml` with dependency changes. New resolutions have a 24-hour minimum
 publication age. The project disables install scripts for the app and its
 dependencies, pnpmfile hooks, and automatic pre/post hooks. Run intended tasks
-explicitly with `pnpm run`. Deno is used only for formatting and linting.
+explicitly with `pnpm run`. Biome is pinned as a development dependency.
 
 The regression suite runs with network access disabled. The production server
 can read its build, dependencies and package manifest, use worker threads and

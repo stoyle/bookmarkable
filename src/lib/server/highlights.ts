@@ -49,14 +49,7 @@ export async function saveHighlight(
      WHERE id = $1 AND trashed_at IS NULL AND ($6::text IS NULL OR latest_version IS NULL)
        AND ($3::integer IS NULL OR $3 > coalesce(last_removed_version, 0)) FOR UPDATE
      ON CONFLICT DO NOTHING RETURNING id`,
-    [
-      id,
-      quote,
-      version,
-      anchor?.start ?? null,
-      anchor?.end ?? null,
-      revision,
-    ],
+    [id, quote, version, anchor?.start ?? null, anchor?.end ?? null, revision],
   );
   if (result.rowCount) return true;
   const existing = await libraryQuery(
@@ -64,14 +57,7 @@ export async function saveHighlight(
      WHERE h.bookmark_id = $1 AND b.trashed_at IS NULL AND h.quote = $2
      AND h.version IS NOT DISTINCT FROM $3 AND h.start_offset IS NOT DISTINCT FROM $4
      AND h.end_offset IS NOT DISTINCT FROM $5 AND h.live_revision IS NOT DISTINCT FROM $6`,
-    [
-      id,
-      quote,
-      version,
-      anchor?.start ?? null,
-      anchor?.end ?? null,
-      revision,
-    ],
+    [id, quote, version, anchor?.start ?? null, anchor?.end ?? null, revision],
   );
   return Boolean(existing.rowCount);
 }

@@ -34,10 +34,16 @@ afterNavigate(() => {
 
 function shortcut(event: KeyboardEvent) {
   if (
-    event.defaultPrevented || event.isComposing || event.repeat ||
-    event.key.toLowerCase() !== "k" || event.altKey || event.shiftKey ||
-    event.metaKey === event.ctrlKey || document.querySelector("dialog[open]")
-  ) return;
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.repeat ||
+    event.key.toLowerCase() !== "k" ||
+    event.altKey ||
+    event.shiftKey ||
+    event.metaKey === event.ctrlKey ||
+    document.querySelector("dialog[open]")
+  )
+    return;
   event.preventDefault();
   open();
 }
@@ -49,11 +55,7 @@ async function select(event: KeyboardEvent) {
     dialog.querySelector<HTMLAnchorElement>(`#command-${selected}`)?.click();
   } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
-    selected = adjacentIndex(
-      selected,
-      matches.length,
-      event.key === "ArrowDown" ? 1 : -1,
-    );
+    selected = adjacentIndex(selected, matches.length, event.key === "ArrowDown" ? 1 : -1);
     await tick();
     dialog.querySelector(`#command-${selected}`)?.scrollIntoView({
       block: "nearest",
@@ -64,28 +66,42 @@ async function select(event: KeyboardEvent) {
 
 <svelte:window onkeydown={shortcut} />
 
-<dialog class="app-dialog command-palette"
+<dialog
+  class="app-dialog command-palette"
   aria-labelledby="command-palette-title"
-  bind:this={dialog} {@attach fromAction(dismissibleDialog)}>
+  bind:this={dialog}
+  {@attach fromAction(dismissibleDialog)}>
   <header class="dialog-heading">
     <h2 id="command-palette-title">Go to</h2>
-    <button type="button" class="button quiet"
-      onclick={() => dialog.close()}>Close</button>
+    <button type="button" class="button quiet" onclick={() => dialog.close()}>Close</button>
   </header>
-  <input type="search" placeholder="Go to a page or search your library"
+  <input
+    type="search"
+    placeholder="Go to a page or search your library"
     aria-label="Go to a page or search your library"
-    bind:this={search} bind:value={query} oninput={() => selected = 0}
+    bind:this={search}
+    bind:value={query}
+    oninput={() => (selected = 0)}
     onkeydown={select}
-    role="combobox" aria-autocomplete="list" aria-expanded="true"
+    role="combobox"
+    aria-autocomplete="list"
+    aria-expanded="true"
     aria-controls="command-destinations"
     aria-activedescendant={matches[selected] ? `command-${selected}` : undefined}
     autocomplete="off">
   <ul id="command-destinations" role="listbox" aria-label="Commands">
     {#each matches as command, index (command.href)}
       <li role="presentation">
-        <a id={`command-${index}`} role="option" aria-selected={selected === index}
-          href={command.href} tabindex="-1" data-sveltekit-reload={page.url.pathname.startsWith("/feeds/read/") ? "" : undefined}
-          onclick={() => dialog.close()}>{command.label}</a>
+        <a
+          id={`command-${index}`}
+          role="option"
+          aria-selected={selected === index}
+          href={command.href}
+          tabindex="-1"
+          data-sveltekit-reload={page.url.pathname.startsWith("/feeds/read/") ? "" : undefined}
+          onclick={() => dialog.close()}
+          >{command.label}</a
+        >
       </li>
     {/each}
   </ul>

@@ -11,16 +11,22 @@ test("background feed checks keep their indicator across batches and check newly
     "utf8",
   );
   const { instance } = parse(source, { modern: true });
-  const effect = instance?.content.body.find((statement) =>
-    "start" in statement && "end" in statement &&
-    typeof statement.start === "number" && typeof statement.end === "number" &&
-    source.slice(statement.start, statement.end).includes(
-      'fetch("/feeds/refresh"',
-    )
+  const effect = instance?.content.body.find(
+    (statement) =>
+      "start" in statement &&
+      "end" in statement &&
+      typeof statement.start === "number" &&
+      typeof statement.end === "number" &&
+      source
+        .slice(statement.start, statement.end)
+        .includes('fetch("/feeds/refresh"'),
   );
   assert.ok(
-    effect && "start" in effect && "end" in effect &&
-      typeof effect.start === "number" && typeof effect.end === "number",
+    effect &&
+      "start" in effect &&
+      "end" in effect &&
+      typeof effect.start === "number" &&
+      typeof effect.end === "number",
   );
 
   const timers = new Map<number, { callback: () => void; delay: number }>();
@@ -54,8 +60,8 @@ test("background feed checks keep their indicator across batches and check newly
   runInNewContext(outputText, context);
 
   function fireTimer(delay: number) {
-    const timer = [...timers.entries()].find(([, timer]) =>
-      timer.delay === delay
+    const timer = [...timers.entries()].find(
+      ([, timer]) => timer.delay === delay,
     );
     assert.ok(timer);
     timers.delete(timer[0]);
@@ -78,7 +84,10 @@ test("background feed checks keep their indicator across batches and check newly
       assert.equal(context.checkingFeeds, true);
     }
   }
-  assert.deepEqual([...timers.values()].map(({ delay }) => delay), [120_000]);
+  assert.deepEqual(
+    [...timers.values()].map(({ delay }) => delay),
+    [120_000],
+  );
 
   fireTimer(120_000);
   assert.equal(responses.length, 4);
@@ -94,5 +103,8 @@ test("background feed checks keep their indicator across batches and check newly
     Response.json({ more: false, checked: 1, subscribed: true }),
   );
   await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.deepEqual([...timers.values()].map(({ delay }) => delay), [120_000]);
+  assert.deepEqual(
+    [...timers.values()].map(({ delay }) => delay),
+    [120_000],
+  );
 });

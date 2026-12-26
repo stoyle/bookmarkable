@@ -40,17 +40,15 @@ function requireRecentAdmin(account?: Account) {
 export const load: PageServerLoad = async ({ locals }) => {
   const admin = requireAdmin(locals.account);
   const db = database();
-  const [invites, accounts, keys, unreadContacts, copyBlocks] = await Promise
-    .all([
-      db.query<
-        {
-          token_hash: string;
-          label: string;
-          expires_at: Date;
-          used_at: Date | null;
-          revoked_at: Date | null;
-        }
-      >(
+  const [invites, accounts, keys, unreadContacts, copyBlocks] =
+    await Promise.all([
+      db.query<{
+        token_hash: string;
+        label: string;
+        expires_at: Date;
+        used_at: Date | null;
+        revoked_at: Date | null;
+      }>(
         `SELECT token_hash, label, expires_at, used_at, revoked_at FROM app_invites
        WHERE setup_user_id IS NULL ORDER BY expires_at DESC LIMIT 100`,
       ),
@@ -100,9 +98,12 @@ export const actions: Actions = {
     const stamp = form.get("stamp");
     const block = form.get("block") === "yes";
     if (
-      !target.success || typeof stamp !== "string" ||
-      form.get("confirm") !== "yes" || (!block && stamp === "0")
-    ) return fail(400, { copyError: "Review and confirm the cleanup first." });
+      !target.success ||
+      typeof stamp !== "string" ||
+      form.get("confirm") !== "yes" ||
+      (!block && stamp === "0")
+    )
+      return fail(400, { copyError: "Review and confirm the cleanup first." });
     const count = await clearPublisherCopies(admin, target.data, stamp, block);
     if (count === null) {
       return fail(409, {
@@ -115,11 +116,13 @@ export const actions: Actions = {
       copyMessage: [
         count
           ? `Cleared copies for ${count} ${
-            count === 1 ? "bookmark" : "bookmarks"
-          }.`
+              count === 1 ? "bookmark" : "bookmarks"
+            }.`
           : "",
         block ? "Future copies blocked." : "",
-      ].join(" ").trim(),
+      ]
+        .join(" ")
+        .trim(),
     };
   },
   unblockCopies: async ({ locals, request, url }) => {
@@ -129,7 +132,7 @@ export const actions: Actions = {
     if (!id.success || form.get("confirm") !== "yes") {
       return fail(400, { copyError: "Confirm which block to remove." });
     }
-    if (!await removeCopyBlock(admin, id.data)) {
+    if (!(await removeCopyBlock(admin, id.data))) {
       return fail(409, { copyError: "This block is no longer available." });
     }
     securityEvent("copy_block_removed");
@@ -166,17 +169,21 @@ export const actions: Actions = {
     return {
       message: result.count
         ? `Signed out ${result.count} ${
-          result.count === 1 ? "session" : "sessions"
-        }.`
+            result.count === 1 ? "session" : "sessions"
+          }.`
         : "No active sessions.",
     };
   },
   invite: async ({ locals, request, url }) => {
     const admin = requireRecentAdmin(locals.account);
     const form = await request.formData();
-    const label = z.string().trim().min(1).max(80).refine((value) =>
-      !value.includes("\0")
-    ).safeParse(form.get("label"));
+    const label = z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .refine((value) => !value.includes("\0"))
+      .safeParse(form.get("label"));
     if (!label.success) {
       return fail(400, { error: "Enter a label up to 80 characters." });
     }
@@ -199,9 +206,10 @@ export const actions: Actions = {
   },
   revoke: async ({ locals, request }) => {
     requireRecentAdmin(locals.account);
-    const key = z.string().regex(tokenPattern).safeParse(
-      (await request.formData()).get("key"),
-    );
+    const key = z
+      .string()
+      .regex(tokenPattern)
+      .safeParse((await request.formData()).get("key"));
     if (!key.success) return fail(400, { error: "Invalid invitation." });
     const result = await database().query(
       `UPDATE app_invites SET revoked_at = now()
@@ -237,9 +245,8 @@ export const actions: Actions = {
       access.data === "disable" ? "account_suspended" : "account_restored",
     );
     return {
-      message: access.data === "disable"
-        ? "Account disabled."
-        : "Account enabled.",
+      message:
+        access.data === "disable" ? "Account disabled." : "Account enabled.",
     };
   },
   deletionSchedule: async ({ locals, request }) => {
@@ -247,7 +254,9 @@ export const actions: Actions = {
     const form = await request.formData();
     const id = bookmarkId.safeParse(form.get("id"));
     const operation = form.get("operation");
-    const date = z.iso.date().refine((value) => !value.startsWith("0000-"))
+    const date = z.iso
+      .date()
+      .refine((value) => !value.startsWith("0000-"))
       .safeParse(operation === "schedule" ? form.get("date") : null);
     if (!id.success || (operation !== "schedule" && operation !== "cancel")) {
       return fail(400, { error: "Invalid account action." });
@@ -255,7 +264,7 @@ export const actions: Actions = {
     if (operation === "schedule" && !date.success) {
       return fail(400, { error: "Choose a future deletion date." });
     }
-    if (!await updateDeletionSchedule(id.data, date.data ?? null)) {
+    if (!(await updateDeletionSchedule(id.data, date.data ?? null))) {
       return fail(409, {
         error:
           "The account must be suspended and the deletion date must be in the future.",
@@ -268,9 +277,10 @@ export const actions: Actions = {
       { alert: operation === "schedule" },
     );
     return {
-      message: operation === "schedule"
-        ? "Account deletion scheduled."
-        : "Scheduled deletion canceled.",
+      message:
+        operation === "schedule"
+          ? "Account deletion scheduled."
+          : "Scheduled deletion canceled.",
     };
   },
 };

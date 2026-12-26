@@ -33,20 +33,21 @@ export async function makeOfflineCopy(
   const dom = new JSDOM("", { url });
   try {
     const purifier = createDOMPurify(dom.window);
-    const assetBase = remoteUrl(
-      original
-        ? JSDOM.fragment(original).querySelector("base[href]")?.getAttribute(
-          "href",
-        ) ?? ""
-        : "",
-      url,
-    ) ?? url;
+    const assetBase =
+      remoteUrl(
+        original
+          ? (JSDOM.fragment(original)
+              .querySelector("base[href]")
+              ?.getAttribute("href") ?? "")
+          : "",
+        url,
+      ) ?? url;
     const root = purifier.sanitize(
       original
         ? styleOriginalSnapshot(original)
         : `<html><body><main><article>${
-          reader ?? ""
-        }</article></main></body></html>`,
+            reader ?? ""
+          }</article></main></body></html>`,
       {
         WHOLE_DOCUMENT: true,
         RETURN_DOM: true,
@@ -100,8 +101,9 @@ export async function makeOfflineCopy(
       if (embedded + value.length > embeddedLimit) return null;
       let result: string | null = null;
       const data =
-        /^data:(image\/(?:jpeg|png|gif|webp|avif));base64,([A-Za-z\d+/=]+)$/i
-          .exec(value);
+        /^data:(image\/(?:jpeg|png|gif|webp|avif));base64,([A-Za-z\d+/=]+)$/i.exec(
+          value,
+        );
       if (data && data[2].length <= Math.ceil(imageLimit / 3) * 4) {
         const bytes = Buffer.from(data[2], "base64");
         const mime = data[1].toLowerCase();
@@ -205,9 +207,9 @@ export async function makeOfflineCopy(
         const css = Array.from(sheet.cssRules, (rule) => rule.cssText).join(
           "\n",
         );
-        style.textContent =
-          (await rewriteImages(css, authorStyles.get(style) ?? assetBase))
-            .replaceAll("<", "\\3c ");
+        style.textContent = (
+          await rewriteImages(css, authorStyles.get(style) ?? assetBase)
+        ).replaceAll("<", "\\3c ");
       } catch {
         omitted++;
         style.remove();
@@ -240,7 +242,9 @@ export async function makeOfflineCopy(
     viewport.content = "width=device-width, initial-scale=1";
     const titleElement = document.createElement("title");
     titleElement.textContent = title;
-    head.querySelectorAll("title").forEach((element) => element.remove());
+    head.querySelectorAll("title").forEach((element) => {
+      element.remove();
+    });
     head.prepend(charset, policy, viewport, titleElement);
     if (original) {
       const note = document.createElement("p");
@@ -278,7 +282,8 @@ function remoteUrl(value: string, base: string) {
   try {
     const url = new URL(value, base);
     return (url.protocol === "https:" || url.protocol === "http:") &&
-        !url.username && !url.password
+      !url.username &&
+      !url.password
       ? url.href
       : null;
   } catch {

@@ -45,12 +45,17 @@ import {
 } from "#lib/server/saved-searches.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async (
-  { url, depends, cookies, locals },
-) => {
+export const load: PageServerLoad = async ({
+  url,
+  depends,
+  cookies,
+  locals,
+}) => {
   if (
-    locals.account?.onboardingPending && !locals.account.development &&
-    url.pathname === "/" && !url.search
+    locals.account?.onboardingPending &&
+    !locals.account.development &&
+    url.pathname === "/" &&
+    !url.search
   ) {
     redirect(303, "/onboarding");
   }
@@ -95,7 +100,7 @@ export const actions: Actions = {
     if (!path) {
       return fail(400, { error: "Choose a search or filter to save." });
     }
-    if (!await addSavedSearch(name.data, path)) {
+    if (!(await addSavedSearch(name.data, path))) {
       return fail(409, { error: "A saved search already uses that name." });
     }
     return { message: "Search saved." };
@@ -118,14 +123,15 @@ export const actions: Actions = {
     const skipped = count < ids.length;
     if (action === "trash") {
       return {
-        message: count === 0
-          ? "No bookmarks moved to Trash."
-          : (count === 1
-            ? "1 bookmark moved to Trash."
-            : `${count} bookmarks moved to Trash.`) +
-            (skipped
-              ? " Unavailable or already trashed bookmarks were skipped."
-              : ""),
+        message:
+          count === 0
+            ? "No bookmarks moved to Trash."
+            : (count === 1
+                ? "1 bookmark moved to Trash."
+                : `${count} bookmarks moved to Trash.`) +
+              (skipped
+                ? " Unavailable or already trashed bookmarks were skipped."
+                : ""),
       };
     }
     return {
@@ -145,7 +151,7 @@ export const actions: Actions = {
     if (!tags.success) {
       return fail(400, { error: tags.error.issues[0].message });
     }
-    if (!await updateBookmarkTags(id.data, tags.data)) {
+    if (!(await updateBookmarkTags(id.data, tags.data))) {
       return fail(404, { error: "Bookmark not found." });
     }
     return { message: "Tags updated." };
@@ -158,14 +164,13 @@ export const actions: Actions = {
     if (!id.success || !action.success) {
       return fail(400, { error: "Choose a valid bookmark action." });
     }
-    if (!await changeBookmarkLifecycle(id.data, action.data)) {
+    if (!(await changeBookmarkLifecycle(id.data, action.data))) {
       return fail(409, { error: "This bookmark has already changed." });
     }
     if (request.headers.get("x-sveltekit-action") === "true") {
       return {
-        message: action.data === "trash"
-          ? "Moved to Trash."
-          : "Restored from Trash.",
+        message:
+          action.data === "trash" ? "Moved to Trash." : "Restored from Trash.",
       };
     }
     redirect(303, libraryReturn(form.get("from")));
@@ -217,7 +222,7 @@ export const actions: Actions = {
     if (!id.success || (state !== "read" && state !== "unread")) {
       return fail(400, { error: "Choose a valid reading state." });
     }
-    if (!await setRead(id.data, state === "read")) {
+    if (!(await setRead(id.data, state === "read"))) {
       return fail(404, { error: "Bookmark not found." });
     }
     if (request.headers.get("x-sveltekit-action") === "true") {

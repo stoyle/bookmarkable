@@ -1,4 +1,4 @@
-import { Buffer } from "node:buffer";
+import type { Buffer } from "node:buffer";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { maxFeedTopicLength } from "../feed-view.ts";
 import {
@@ -65,8 +65,11 @@ function entryUrl(
     base = URL.parse(reference, base)?.href ?? base;
   }
   const url = URL.parse(link, base);
-  return url && (url.protocol === "http:" || url.protocol === "https:") &&
-      !url.username && !url.password && url.href.length <= 4096
+  return url &&
+    (url.protocol === "http:" || url.protocol === "https:") &&
+    !url.username &&
+    !url.password &&
+    url.href.length <= 4096
     ? url.href
     : null;
 }
@@ -77,8 +80,9 @@ function decodeFeedEntities(text: string) {
     (original, entity: string) => {
       const encoded = `&${entity};`;
       // Attribute parsing leaves unknown names intact rather than decoding a prefix.
-      const decoded = JSDOM.fragment(`<span title="${encoded}"></span>`)
-        .firstElementChild?.getAttribute("title");
+      const decoded = JSDOM.fragment(
+        `<span title="${encoded}"></span>`,
+      ).firstElementChild?.getAttribute("title");
       return decoded && decoded !== encoded ? decoded : original;
     },
   );
@@ -103,19 +107,21 @@ function feedContent(
         "xhtml",
         "application/xhtml+xml",
       ].includes(type))
-  ) return { text: "", thumbnailUrl: null };
+  )
+    return { text: "", thumbnailUrl: null };
   const text = element.textContent ?? "";
   const plain = atom && (type === "text" || type === "text/plain");
   const markup = element.childElementCount
-    ? element.cloneNode(true) as Element
+    ? (element.cloneNode(true) as Element)
     : (!atom || type === "html" || type === "text/html") && text.includes("<")
-    ? JSDOM.fragment(text.slice(0, 32_000))
-    : undefined;
+      ? JSDOM.fragment(text.slice(0, 32_000))
+      : undefined;
   let thumbnailUrl = null;
   if (markup) {
-    for (
-      const node of markup.querySelectorAll("script, style, template, iframe")
-    ) node.remove();
+    for (const node of markup.querySelectorAll(
+      "script, style, template, iframe",
+    ))
+      node.remove();
     if (discussion) {
       for (const link of markup.querySelectorAll("a[href]")) {
         if (!isDiscussionLink(link)) continue;
@@ -133,20 +139,21 @@ function feedContent(
       walker.currentNode.textContent =
         walker.currentNode.textContent?.replace(/\s+/gu, " ") ?? "";
     }
-    for (
-      const node of markup.querySelectorAll(
-        "p, div, li, ul, ol, blockquote, h1, h2, h3, br",
-      )
-    ) {
+    for (const node of markup.querySelectorAll(
+      "p, div, li, ul, ol, blockquote, h1, h2, h3, br",
+    )) {
       node.before("\n\n");
       node.after("\n\n");
     }
   }
   const extracted = markup?.textContent ?? text;
-  const cleaned = (plain ? extracted : decodeFeedEntities(extracted)).trim()
+  const cleaned = (plain ? extracted : decodeFeedEntities(extracted))
+    .trim()
     .replace(/[^\S\r\n]+/gu, " ")
     .replace(/\s*[\r\n]+\s*/gu, "\n\n")
-    .slice(0, 8000).trimEnd().toWellFormed();
+    .slice(0, 8000)
+    .trimEnd()
+    .toWellFormed();
   return { text: cleaned, thumbnailUrl };
 }
 
@@ -161,11 +168,15 @@ function isDiscussionLink(link: Element) {
   // Some feeds put an explicitly labeled URL in the item HTML.
   const paragraph = link.parentElement;
   const text = paragraph?.textContent?.trim() ?? "";
-  return paragraph?.localName === "p" && paragraph.children.length === 1 &&
-    !!label && text.endsWith(label) &&
+  return (
+    paragraph?.localName === "p" &&
+    paragraph.children.length === 1 &&
+    !!label &&
+    text.endsWith(label) &&
     /^(?:comments|discussion)(?: url)?:$/i.test(
       text.slice(0, -label.length).trim(),
-    );
+    )
+  );
 }
 
 function imageEnclosure(node: Element) {
@@ -173,7 +184,8 @@ function imageEnclosure(node: Element) {
 }
 
 function namespacedValue(node: Element, name: string, namespace: string) {
-  return children(node, name).find((child) => child.namespaceURI === namespace)
+  return children(node, name)
+    .find((child) => child.namespaceURI === namespace)
     ?.textContent?.trim();
 }
 
@@ -203,13 +215,15 @@ function feedByline(item: Element, channel: Element, atom: boolean) {
     for (const source of [item, field(item, "source"), channel]) {
       if (!source) continue;
       const names = children(source, "author")
-        .map((author) => compact(value(author, "name"), 100)).filter(Boolean);
+        .map((author) => compact(value(author, "name"), 100))
+        .filter(Boolean);
       if (names.length) return compact([...new Set(names)].join(", "), 300);
     }
     return null;
   }
   const author = value(item, "author");
-  const name = namespacedValue(item, "creator", creatorNamespace) ||
+  const name =
+    namespacedValue(item, "creator", creatorNamespace) ||
     (/\(([^()]+)\)$/.exec(author)?.[1] ?? (author.includes("@") ? "" : author));
   return compact(name, 300) || null;
 }
@@ -222,7 +236,7 @@ function feedTopics(item: Element, atom: boolean) {
           category.getAttribute("term")
         : category.textContent) ?? "",
       maxFeedTopicLength,
-    ).trimEnd()
+    ).trimEnd(),
   );
   return [...new Set(topics.filter(Boolean))].slice(0, 12);
 }
@@ -235,46 +249,49 @@ function feedDiscussion(
 ) {
   if (atom) {
     for (const link of children(item, "link")) {
-      const type = link.getAttribute("type")?.split(";")[0].trim()
+      const type = link
+        .getAttribute("type")
+        ?.split(";")[0]
+        .trim()
         .toLowerCase();
       if (
         link.getAttribute("rel") !== "replies" ||
         (type && type !== "text/html" && type !== "application/xhtml+xml")
-      ) continue;
+      )
+        continue;
       const url = entryUrl(link.getAttribute("href"), link, source);
       if (url && url !== article) {
         return {
           discussionUrl: url,
           discussionCount:
             discussionCount(link.getAttributeNS(threadingNamespace, "count")) ??
-              discussionCount(
-                namespacedValue(item, "total", threadingNamespace),
-              ),
+            discussionCount(namespacedValue(item, "total", threadingNamespace)),
         };
       }
     }
     return { discussionUrl: null, discussionCount: null };
   }
-  const comments = children(item, "comments").find((node) =>
-    node.namespaceURI === item.namespaceURI
+  const comments = children(item, "comments").find(
+    (node) => node.namespaceURI === item.namespaceURI,
   );
   const url = comments && entryUrl(comments.textContent, comments, source);
   return url && url !== article
     ? {
-      discussionUrl: url,
-      discussionCount: discussionCount(
-        namespacedValue(item, "comments", slashNamespace),
-      ),
-    }
+        discussionUrl: url,
+        discussionCount: discussionCount(
+          namespacedValue(item, "comments", slashNamespace),
+        ),
+      }
     : { discussionUrl: null, discussionCount: null };
 }
 
 function feedMedia(item: Element, atom: boolean, source: string) {
   const thumbnails = item.getElementsByTagNameNS(mediaNamespace, "thumbnail");
-  const images = [...item.getElementsByTagNameNS(mediaNamespace, "content")]
-    .filter((node) =>
-      node.getAttribute("medium") === "image" || imageEnclosure(node)
-    );
+  const images = [
+    ...item.getElementsByTagNameNS(mediaNamespace, "content"),
+  ].filter(
+    (node) => node.getAttribute("medium") === "image" || imageEnclosure(node),
+  );
   const enclosures = children(item, atom ? "link" : "enclosure").filter(
     (node) =>
       imageEnclosure(node) &&
@@ -309,9 +326,11 @@ function feedText(
     discussion,
   );
   const content = feedContent(
-    atom ? field(item, "content") : children(item, "encoded").find(
-      (node) => node.namespaceURI === rssContentNamespace,
-    ),
+    atom
+      ? field(item, "content")
+      : children(item, "encoded").find(
+          (node) => node.namespaceURI === rssContentNamespace,
+        ),
     atom,
     article,
     discussion,
@@ -321,7 +340,9 @@ function feedText(
   return {
     summary,
     readerText: reader === summary ? "" : reader,
-    thumbnailUrl: feedMedia(item, atom, source) ?? content.thumbnailUrl ??
+    thumbnailUrl:
+      feedMedia(item, atom, source) ??
+      content.thumbnailUrl ??
       description.thumbnailUrl,
   };
 }
@@ -338,18 +359,19 @@ export function parseOpml(source: Buffer) {
   const dom = openFeedXml(source);
   try {
     const root = dom.window.document.documentElement;
-    const body = root.localName.toLowerCase() === "opml"
-      ? field(root, "body")
-      : undefined;
+    const body =
+      root.localName.toLowerCase() === "opml" ? field(root, "body") : undefined;
     if (!body) throw new Error("Expected an OPML subscription list.");
     const feeds = new Map<string, NewFeedSubscription>();
     let invalid = 0;
     let repeated = 0;
     const folders = new Map<Element, string>();
     for (const outline of body.querySelectorAll("outline")) {
-      const parent = folders.get(outline.parentElement!) ?? "";
-      const title = outline.getAttribute("title") ||
-        outline.getAttribute("text") || "";
+      const parent = outline.parentElement
+        ? (folders.get(outline.parentElement) ?? "")
+        : "";
+      const title =
+        outline.getAttribute("title") || outline.getAttribute("text") || "";
       if (!outline.hasAttribute("xmlUrl") && !outline.hasAttribute("xmlurl")) {
         const name = compact(title.replaceAll("\0", ""), 160);
         folders.set(
@@ -363,11 +385,13 @@ export function parseOpml(source: Buffer) {
       );
       if (!url) invalid++;
       else if (feeds.has(url)) repeated++;
-      else {feeds.set(url, {
+      else {
+        feeds.set(url, {
           url,
           title: compact(title, 300),
           ...(parent ? { folder: parent } : {}),
-        });}
+        });
+      }
     }
     return { feeds: [...feeds.values()], invalid, repeated };
   } finally {
@@ -383,22 +407,23 @@ export function parseFeed(source: Buffer, url: string) {
     const rdf = root.localName === "RDF";
     const channel = atom
       ? root
-      : (root.localName === "rss" || rdf)
-      ? field(root, "channel")
-      : undefined;
+      : root.localName === "rss" || rdf
+        ? field(root, "channel")
+        : undefined;
     if (!channel) throw new Error("Expected an RSS or Atom feed.");
 
     const entries: FeedEntry[] = [];
     const seen = new Set<string>();
-    for (
-      const child of children(rdf ? root : channel, atom ? "entry" : "item")
-        .slice(0, 200)
-    ) {
+    for (const child of children(
+      rdf ? root : channel,
+      atom ? "entry" : "item",
+    ).slice(0, 200)) {
       const guid = value(child, atom ? "id" : "guid");
-      const target = webLink(child, atom, url) ??
+      const target =
+        webLink(child, atom, url) ??
         (!atom &&
-            field(child, "guid")?.getAttribute("isPermaLink") !== "false" &&
-            URL.canParse(guid)
+        field(child, "guid")?.getAttribute("isPermaLink") !== "false" &&
+        URL.canParse(guid)
           ? entryUrl(guid, child, url)
           : null);
       if (!target) continue;
@@ -423,7 +448,8 @@ export function parseFeed(source: Buffer, url: string) {
         key,
         url: target,
         ...discussion,
-        discussionUrl: discussion.discussionUrl ??
+        discussionUrl:
+          discussion.discussionUrl ??
           (discussionLinks.size === 1 ? [...discussionLinks][0] : null),
         byline: feedByline(child, channel, atom),
         topics: feedTopics(child, atom),
@@ -436,18 +462,19 @@ export function parseFeed(source: Buffer, url: string) {
     }
     const websiteUrl = webLink(channel, atom, url);
     const icon = atom
-      ? field(channel, "icon") ?? field(channel, "logo")
+      ? (field(channel, "icon") ?? field(channel, "logo"))
       : field(field(channel, "image") ?? channel, "url");
     return {
       title: compact(value(channel, "title"), 300),
-      description: compact(
-        feedContent(
-          field(channel, atom ? "subtitle" : "description"),
-          atom,
-          websiteUrl ?? url,
-        ).text,
-        360,
-      ) || null,
+      description:
+        compact(
+          feedContent(
+            field(channel, atom ? "subtitle" : "description"),
+            atom,
+            websiteUrl ?? url,
+          ).text,
+          360,
+        ) || null,
       websiteUrl,
       iconUrl: icon ? entryUrl(icon.textContent, icon, url) : null,
       entries,
@@ -477,7 +504,7 @@ export function discoverFeedLinks(
     ];
     for (const link of candidates) {
       const target = subscriptionUrl(
-        URL.parse(link.getAttribute("href")!, document.baseURI)?.href,
+        URL.parse(link.getAttribute("href") ?? "", document.baseURI)?.href,
       );
       if (!target || target === url || links.has(target)) continue;
       const path = new URL(target).pathname;
@@ -488,16 +515,19 @@ export function discoverFeedLinks(
       if (
         !typed &&
         (link.localName !== "a" ||
-          !/(?:\.(?:rss|atom|xml)$|(?:^|[/_-])(?:rss|atom|feeds?)(?:[/_.-]|$))/i
-            .test(path))
-      ) continue;
+          !/(?:\.(?:rss|atom|xml)$|(?:^|[/_-])(?:rss|atom|feeds?)(?:[/_.-]|$))/i.test(
+            path,
+          ))
+      )
+        continue;
       links.set(
         target,
         compact(link.getAttribute("title") || link.textContent || "", 300),
       );
       if (links.size === 12) break;
     }
-    return [...links].map(([url, title]) => ({ url, title }))
+    return [...links]
+      .map(([url, title]) => ({ url, title }))
       .filter(({ url }) => !/^\/(?:tag|tags)\//i.test(new URL(url).pathname))
       .slice(0, 6);
   } finally {

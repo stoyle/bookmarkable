@@ -24,7 +24,7 @@ export const themeGroups = [
 ] as const;
 
 const themes = themeGroups.flatMap(({ themes }) => [...themes]);
-export type Theme = typeof themes[number]["id"] | typeof deviceTheme;
+export type Theme = (typeof themes)[number]["id"] | typeof deviceTheme;
 
 export function readTheme(value: string | null | undefined): Theme {
   if (value === deviceTheme) return value;
@@ -33,9 +33,10 @@ export function readTheme(value: string | null | undefined): Theme {
 
 export function applyTheme(root: HTMLElement, theme: Theme) {
   root.dataset.themePreference = theme;
-  root.dataset.theme = theme === deviceTheme
-    ? (root.ownerDocument.defaultView?.matchMedia?.(deviceAppearance).matches
-      ? "slate-dark"
-      : "slate-light")
-    : theme;
+  root.dataset.theme =
+    theme === deviceTheme
+      ? root.ownerDocument.defaultView?.matchMedia?.(deviceAppearance).matches
+        ? "slate-dark"
+        : "slate-light"
+      : theme;
 }

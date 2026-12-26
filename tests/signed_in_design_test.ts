@@ -28,11 +28,11 @@ test("feed items share the library row and keep accessible names for their icon 
   );
   assert.match(
     feed,
-    /name="destination" value="queue" aria-label=\{`Save to Read later: \$\{item\.title\}`\}/,
+    /name="destination"\s+value="queue"\s+aria-label=\{`Save to Read later: \$\{item\.title\}`\}/,
   );
   assert.match(
     feed,
-    /name="destination" value="library" aria-label=\{`Add to Library: \$\{item\.title\}`\}/,
+    /name="destination"\s+value="library"\s+aria-label=\{`Add to Library: \$\{item\.title\}`\}/,
   );
   assert.match(
     feed,
@@ -40,11 +40,11 @@ test("feed items share the library row and keep accessible names for their icon 
   );
   assert.match(
     feed,
-    /href=\{item\.url\} target="_blank"[^>]*aria-label=\{`Open original: \$\{item\.title\}`\}/,
+    /href=\{item\.url\}\s+target="_blank"[^>]*aria-label=\{`Open original: \$\{item\.title\}`\}/,
   );
   assert.match(
     feed,
-    /href=\{item\.discussion_url\} target="_blank"[^>]*aria-label=\{`\$\{discussionLabel\(item\.discussion_count\)\}: \$\{item\.title\}`\}/,
+    /href=\{item\.discussion_url\}\s+target="_blank"[^>]*aria-label=\{`\$\{discussionLabel\(item\.discussion_count\)\}: \$\{item\.title\}`\}/,
   );
   assert.match(
     css,
@@ -66,7 +66,7 @@ test("feed reading actions and bylines use their own spacing", async () => {
   assert.doesNotMatch(reading, /\bcontinue-reading\b/);
   assert.match(
     reading,
-    /<button type="button" class="button quiet reading-continue"\s+aria-expanded=/,
+    /<button\s+type="button"\s+class="button quiet reading-continue"\s+aria-expanded=/,
   );
   assert.match(
     item,
@@ -80,7 +80,7 @@ test("feed menus and management share a cancellable unsubscribe confirmation", a
       new URL(`../src/routes/(library)/${page}/+page.svelte`, import.meta.url),
       "utf8",
     );
-    assert.match(source, /<FeedUnsubscribe /);
+    assert.match(source, /<FeedUnsubscribe\s+/);
   }
   const unsubscribe = await readFile(
     new URL("../src/lib/FeedUnsubscribe.svelte", import.meta.url),
@@ -90,7 +90,10 @@ test("feed menus and management share a cancellable unsubscribe confirmation", a
     unsubscribe,
     /\.remove-feed\[open\] > summary \{\s*display: none/,
   );
-  assert.match(unsubscribe, /<ConfirmationActions label="Confirm unsubscribe"/);
+  assert.match(
+    unsubscribe,
+    /<ConfirmationActions\s+label="Confirm unsubscribe"/,
+  );
 });
 
 test("input borders stand out against page and field backgrounds in every theme", async () => {
@@ -125,7 +128,8 @@ test("input borders stand out against page and field backgrounds in every theme"
       assert.ok(color);
       const foregroundLight = luminance(border);
       const backgroundLight = luminance(color);
-      const ratio = (Math.max(foregroundLight, backgroundLight) + 0.05) /
+      const ratio =
+        (Math.max(foregroundLight, backgroundLight) + 0.05) /
         (Math.min(foregroundLight, backgroundLight) + 0.05);
       assert.ok(
         ratio >= 3,
@@ -146,7 +150,7 @@ test("compact feed controls keep issue details and the options menu accessible o
       "utf8",
     ),
   ]);
-  assert.match(feed, /<summary [^>]*aria-label="Feed options"/);
+  assert.match(feed, /<summary\s+[^>]*aria-label="Feed options"/);
   assert.match(
     feed,
     /class="feed-menu-panel">\s*\{#if phone\.current && scopedFeeds\.length\}\s*\{@render refreshControls\(\)\}/,
@@ -176,6 +180,6 @@ test("library thumbnail badges require a stored reader version", async () => {
   );
   assert.match(
     page,
-    /\{#if bookmark\.has_reader\}\s*<span class="local-copy" role="img" aria-label="Private copy saved in Bookmarkable"/,
+    /\{#if bookmark\.has_reader\}\s*<span\s+class="local-copy"\s+role="img"\s+aria-label="Private copy saved in Bookmarkable"/,
   );
 });

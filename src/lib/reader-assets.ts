@@ -32,17 +32,19 @@ export function readerAssets(value: unknown): ReaderAssets | undefined {
 export function readerAssetShortcuts(
   picker: () => HTMLDetailsElement | undefined,
 ) {
-  return Object.fromEntries(assetModes.map(({ shortcut, value }) => [
-    shortcut,
-    () => {
-      const button = picker()?.querySelector<HTMLButtonElement>(
-        `button[name="mode"][value="${value}"][aria-pressed="false"]`,
-      );
-      if (!button || button.disabled) return false;
-      button.click();
-      return true;
-    },
-  ]));
+  return Object.fromEntries(
+    assetModes.map(({ shortcut, value }) => [
+      shortcut,
+      () => {
+        const button = picker()?.querySelector<HTMLButtonElement>(
+          `button[name="mode"][value="${value}"][aria-pressed="false"]`,
+        );
+        if (!button || button.disabled) return false;
+        button.click();
+        return true;
+      },
+    ]),
+  );
 }
 export const feedFrameReadyEvent = "bookmarkable-feed-ready";
 export const feedFrameFailureEvent = "bookmarkable-feed-unavailable";

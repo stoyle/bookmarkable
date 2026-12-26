@@ -72,12 +72,15 @@ export async function extractPdfArticle(
       title,
       byline,
       excerpt: text.slice(0, 300),
-      html: paragraphs.map((paragraph) =>
-        `<p>${
-          paragraph.replaceAll("&", "&amp;")
-            .replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-        }</p>`
-      ).join(""),
+      html: paragraphs
+        .map(
+          (paragraph) =>
+            `<p>${paragraph
+              .replaceAll("&", "&amp;")
+              .replaceAll("<", "&lt;")
+              .replaceAll(">", "&gt;")}</p>`,
+        )
+        .join(""),
       originalHtml: null,
       thumbnailUrl: null,
       readerImages: [],
@@ -98,7 +101,11 @@ function pdfMetadata(info: unknown, name: string, limit: number) {
   if (!info || typeof info !== "object") return "";
   const value = Reflect.get(info, name);
   return typeof value === "string"
-    ? value.replaceAll("\0", " ").replace(/\s+/g, " ").trim().slice(0, limit)
-      .toWellFormed()
+    ? value
+        .replaceAll("\0", " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, limit)
+        .toWellFormed()
     : "";
 }

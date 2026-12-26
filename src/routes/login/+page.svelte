@@ -4,9 +4,7 @@ import { onboardingReturnKey } from "#lib/onboarding.ts";
 import { checkInvitation, usePasskey } from "#lib/passkey-client.ts";
 
 let invite = $state<string | null>(null);
-let inviteStatus = $state<"checking" | "ready" | "unavailable" | "failed">(
-  "checking",
-);
+let inviteStatus = $state<"checking" | "ready" | "unavailable" | "failed">("checking");
 let name = $state("");
 let busy = $state(false);
 let notice = $state("");
@@ -24,11 +22,7 @@ onMount(() => {
   if (location.hash.startsWith("#invite=")) invite = location.hash.slice(8);
   else if (destination === "/capture") capture = location.hash;
   if (location.hash) {
-    history.replaceState(
-      history.state,
-      "",
-      location.pathname + location.search,
-    );
+    history.replaceState(history.state, "", location.pathname + location.search);
   }
   if (invite !== null) void loadInvitation(invite);
 });
@@ -36,7 +30,7 @@ onMount(() => {
 async function loadInvitation(token: string) {
   inviteStatus = "checking";
   try {
-    inviteStatus = await checkInvitation(token) ? "ready" : "unavailable";
+    inviteStatus = (await checkInvitation(token)) ? "ready" : "unavailable";
   } catch {
     inviteStatus = "failed";
   }
@@ -49,9 +43,7 @@ async function submit(event: SubmitEvent) {
   notice = "";
   try {
     const { onboardingPending } = await usePasskey(
-      invite === null
-        ? { action: "login" }
-        : { action: "invite", name, token: invite },
+      invite === null ? { action: "login" } : { action: "invite", name, token: invite },
     );
     const target = destination + capture;
     try {
@@ -63,11 +55,12 @@ async function submit(event: SubmitEvent) {
     }
     location.replace(onboardingPending ? "/onboarding" : target);
   } catch (error) {
-    notice = error instanceof DOMException && error.name === "NotAllowedError"
-      ? "Passkey setup or sign-in was canceled. Try again when you’re ready."
-      : error instanceof Error
-      ? error.message
-      : "Could not sign in.";
+    notice =
+      error instanceof DOMException && error.name === "NotAllowedError"
+        ? "Passkey setup or sign-in was canceled. Try again when you’re ready."
+        : error instanceof Error
+          ? error.message
+          : "Could not sign in.";
   } finally {
     busy = false;
   }
@@ -90,23 +83,40 @@ async function submit(event: SubmitEvent) {
         <p><a href="/login" data-sveltekit-reload>Sign in with an existing passkey</a></p>
       {:else}
         <p role="status">Could not check the invitation.</p>
-        <button class="button quiet" type="button" onclick={() => loadInvitation(invite ?? "")}>Try again</button>
+        <button class="button quiet" type="button" onclick={() => loadInvitation(invite ?? "")}>
+          Try again
+        </button>
       {/if}
     {:else}
       <h1>{invite === null ? "Sign in" : "Accept your invite"}</h1>
       <form class="save-form" onsubmit={submit}>
         {#if invite !== null}
           <label for="display-name">Display name</label>
-          <input id="display-name" bind:value={name} required maxlength="80" autocomplete="nickname">
+          <input
+            id="display-name"
+            bind:value={name}
+            required
+            maxlength="80"
+            autocomplete="nickname">
         {/if}
-        <button class="button primary" disabled={busy}>
-          {busy ? "Waiting for passkey…" : invite === null ? "Sign in with a passkey" : "Create a passkey"}
+        <button type="submit" class="button primary" disabled={busy}>
+          {busy
+            ? "Waiting for passkey…"
+            : invite === null
+              ? "Sign in with a passkey"
+              : "Create a passkey"}
         </button>
       </form>
-      {#if invite === null}<p>New to Bookmarkable? Ask for an invitation.</p>{/if}
+      {#if invite === null}
+        <p>New to Bookmarkable? Ask for an invitation.</p>
+      {/if}
     {/if}
     <p role="status">{notice}</p>
-    <p><a href="/legal" target="_blank" rel="noreferrer">Terms, privacy and cookies (opens in a new tab)</a></p>
+    <p>
+      <a href="/legal" target="_blank" rel="noreferrer"
+        >Terms, privacy and cookies (opens in a new tab)</a
+      >
+    </p>
     <p><a href="/contact">Contact</a></p>
   </div>
 </main>

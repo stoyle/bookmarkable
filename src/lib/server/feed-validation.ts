@@ -1,3 +1,4 @@
+import type { ArticleResults } from "./article-worker.ts";
 import { parseArticle } from "./parse-article.ts";
 import type { NewFeedSubscription } from "./feed-subscriptions.ts";
 import { fetchPublicFeed, PublicDownloadError } from "./public-url.ts";
@@ -9,8 +10,10 @@ const invalidFeed = "The source did not return a readable RSS or Atom feed.";
 
 function parseFailure(error: unknown, signal: AbortSignal) {
   if (
-    signal.aborted || (error instanceof Error && error.name === "TimeoutError")
-  ) return "Feed verification timed out.";
+    signal.aborted ||
+    (error instanceof Error && error.name === "TimeoutError")
+  )
+    return "Feed verification timed out.";
   if (error instanceof PublicDownloadError && error.code === "reader_busy") {
     return "Feed verification is busy. Try again shortly.";
   }
@@ -57,7 +60,7 @@ export async function validateFeed(
     if (signal.aborted) return { error: "Feed verification timed out." };
     visited.add(target);
     attempts++;
-    let response;
+    let response: Awaited<ReturnType<typeof download>>;
     try {
       response = await download(target, undefined, signal, discover);
     } catch (error) {
@@ -94,11 +97,7 @@ export async function validateFeed(
     const html = type === "text/html" || type === "application/xhtml+xml";
     if (!html) {
       try {
-        const parsed = await parseArticle(
-          { kind: "feed", page },
-          signal,
-          true,
-        );
+        const parsed = await parseArticle({ kind: "feed", page }, signal, true);
         return { feeds: [{ url: target, title: title || parsed.title }] };
       } catch (error) {
         return { error: parseFailure(error, signal) };
@@ -106,13 +105,9 @@ export async function validateFeed(
     }
     if (!discover || depth === 2) return { error: invalidFeed };
 
-    let candidates;
+    let candidates: ArticleResults["discover"];
     try {
-      candidates = await parseArticle(
-        { kind: "discover", page },
-        signal,
-        true,
-      );
+      candidates = await parseArticle({ kind: "discover", page }, signal, true);
     } catch (error) {
       return { error: parseFailure(error, signal) };
     }

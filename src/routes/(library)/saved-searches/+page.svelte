@@ -23,34 +23,46 @@ let { data, form }: PageProps = $props();
     <section class="utility-row saved-search-row">
       <h2><a href={search.path}>{search.name}</a></h2>
       <details name="manage-search">
-        <summary class="button quiet" aria-label={`Rename ${search.name}`}><Icon name="edit" size={16} /> Rename</summary>
-        <form class="utility-nav" action="?/rename" method="POST" {@attach fromAction(enhance, () => ({ formElement }) => async ({result, update}) => {
-          await update({ reset: false });
-          const details = formElement.closest("details");
-          if (result.type === "success" && details) details.open = false;
-        })}>
+        <summary class="button quiet" aria-label={`Rename ${search.name}`}>
+          <Icon name="edit" size={16} /> Rename
+        </summary>
+        <form
+          class="utility-nav"
+          action="?/rename"
+          method="POST"
+          {@attach fromAction(enhance, () => ({ formElement }) => async ({ result, update }) => {
+            await update({ reset: false });
+            const details = formElement.closest("details");
+            if (result.type === "success" && details) details.open = false;
+          })}>
           <input name="id" type="hidden" value={search.id}>
-          <label>
-            <span class="visually-hidden">New name for {search.name}</span>
-            {#key search.name}
+          {#key search.name}
+            <label>
+              <span class="visually-hidden">New name for {search.name}</span>
               <input name="name" maxlength="80" required value={search.name}>
-            {/key}
-          </label>
+            </label>
+          {/key}
           <ConfirmationActions label="Save" destructive={false} />
         </form>
       </details>
       <details name="manage-search">
-        <summary class="button quiet" aria-label={`Remove saved search ${search.name}`}><Icon name="trash" size={16} /> Remove</summary>
+        <summary class="button quiet" aria-label={`Remove saved search ${search.name}`}>
+          <Icon name="trash" size={16} /> Remove
+        </summary>
         <form action="?/remove" method="POST" {@attach fromAction(enhance)}>
           <input name="id" type="hidden" value={search.id}>
-          <p>Remove “{search.name}” from saved searches? Your bookmarks will stay in the library.</p>
+          <p>
+            Remove “{search.name}” from saved searches? Your bookmarks will stay in the library.
+          </p>
           <ConfirmationActions label="Remove saved search" />
         </form>
       </details>
     </section>
   {:else}
     <EmptyState icon="saved-search" title="No saved searches yet">
-      <p>Run a search or apply a filter in the library, then choose <strong>Save search</strong>.</p>
+      <p>
+        Run a search or apply a filter in the library, then choose <strong>Save search</strong>.
+      </p>
       <a href="/library">Browse the library <Icon name="arrow-right" size={15} /></a>
     </EmptyState>
   {/each}

@@ -6,7 +6,6 @@ export const bookRibbon =
   "M53.2 35.5Q56.3 32.1 61.2 30.6V50L57.2 46.8L53.2 50Z";
 
 export function brandFavicon(tile: string, pages: string, ribbon: string) {
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="${tile}"/><path d="${bookPages}" fill="${pages}"/><path d="${bookRibbon}" fill="${ribbon}"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="${tile}"/><path d="${bookPages}" fill="${pages}"/><path d="${bookRibbon}" fill="${ribbon}"/></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }

@@ -31,8 +31,12 @@ export function readerDirection(
   next: string | null,
 ) {
   if (
-    !from || !to || from.origin !== to.origin || from.pathname === to.pathname
-  ) return;
+    !from ||
+    !to ||
+    from.origin !== to.origin ||
+    from.pathname === to.pathname
+  )
+    return;
   if (next && new URL(next, from).href === to.href) return "next";
   if (previous && new URL(previous, from).href === to.href) return "previous";
 }

@@ -17,7 +17,10 @@ function revisionFor(owner: string) {
   if (existing) return existing;
 
   const revision = `${eventSource}:${++nextRevision}`;
-  if (revisions.size >= 512) revisions.delete(revisions.keys().next().value!);
+  if (revisions.size >= 512) {
+    const oldest = revisions.keys().next();
+    if (!oldest.done) revisions.delete(oldest.value);
+  }
   revisions.set(owner, revision);
   return revision;
 }
@@ -60,7 +63,8 @@ function listen() {
   });
   client.on("error", disconnected);
   client.on("end", disconnected);
-  void client.connect()
+  void client
+    .connect()
     .then(() => client.query("LISTEN bookmark_changes"))
     .then(() => {
       if (listener !== client) return;

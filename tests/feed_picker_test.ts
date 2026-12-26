@@ -77,9 +77,9 @@ test("a tag tap commits after the input blurs, while a canceled swipe does not",
       );
       flushSync();
       assert.equal(savedTags(), "rust, database, data science");
-      target.querySelector<HTMLButtonElement>(
-        '[aria-label="Remove tag database"]',
-      )!.click();
+      target
+        .querySelector<HTMLButtonElement>('[aria-label="Remove tag database"]')!
+        .click();
       flushSync();
       assert.equal(savedTags(), "rust, data science");
       input.value = "news, travel";
@@ -149,11 +149,15 @@ test("feed picker keeps a pre-hydration tap and exposes native filter links", as
 
       const feed = picker.querySelector<HTMLAnchorElement>('a[href*="feed="]')!;
       let nativeClick: boolean | undefined;
-      window.addEventListener("click", (event) => {
-        // JSDOM cannot perform the navigation.
-        nativeClick = !event.defaultPrevented;
-        event.preventDefault();
-      }, { once: true });
+      window.addEventListener(
+        "click",
+        (event) => {
+          // JSDOM cannot perform the navigation.
+          nativeClick = !event.defaultPrevented;
+          event.preventDefault();
+        },
+        { once: true },
+      );
       feed.click();
       assert.equal(nativeClick, true);
       assert.equal(picker.open, true);
@@ -173,21 +177,19 @@ async function withPickerDom(
   });
   const { window } = dom;
   const saved = new Map<string, PropertyDescriptor | undefined>();
-  for (
-    const key of [
-      "window",
-      "document",
-      "customElements",
-      "Node",
-      "Comment",
-      "Element",
-      "Text",
-      "HTMLElement",
-      "HTMLInputElement",
-      "HTMLMediaElement",
-      "requestAnimationFrame",
-    ] as const
-  ) {
+  for (const key of [
+    "window",
+    "document",
+    "customElements",
+    "Node",
+    "Comment",
+    "Element",
+    "Text",
+    "HTMLElement",
+    "HTMLInputElement",
+    "HTMLMediaElement",
+    "requestAnimationFrame",
+  ] as const) {
     saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, {
       configurable: true,

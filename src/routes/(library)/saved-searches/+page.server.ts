@@ -23,12 +23,14 @@ export const actions: Actions = {
       });
     }
     try {
-      if (!await renameSavedSearch(id.data, name.data)) {
+      if (!(await renameSavedSearch(id.data, name.data))) {
         return fail(404, { error: "Search not found." });
       }
     } catch (error) {
       if (
-        error && typeof error === "object" && "code" in error &&
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
         error.code === "23505"
       ) {
         return fail(409, { error: "A saved search already uses that name." });

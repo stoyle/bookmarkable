@@ -10,7 +10,14 @@ interface FeedIssue {
   refreshed_at: Date | null;
 }
 
-let { issues, checking, refreshTime, formatDate, action, enhanceForm }: {
+let {
+  issues,
+  checking,
+  refreshTime,
+  formatDate,
+  action,
+  enhanceForm,
+}: {
   issues: FeedIssue[];
   checking: boolean;
   refreshTime: Date | null;
@@ -22,11 +29,14 @@ let { issues, checking, refreshTime, formatDate, action, enhanceForm }: {
 
 {#snippet status()}
   {#if checking}
-    <span class="checking"
-  role="status"><span class="loading-spinner" aria-hidden="true"></span><span class="checking-label">Checking feeds…</span></span>
+    <span class="checking" role="status"
+      ><span class="loading-spinner" aria-hidden="true"></span
+      ><span class="checking-label">Checking feeds…</span></span
+    >
   {:else if refreshTime}
-    <span
-  class="check-time">Checked <time datetime={refreshTime.toISOString()}>{formatDate(refreshTime)}</time></span>
+    <span class="check-time"
+      >Checked <time datetime={refreshTime.toISOString()}>{formatDate(refreshTime)}</time></span
+    >
   {:else}
     <span class="check-time">Awaiting first check…</span>
   {/if}
@@ -34,11 +44,14 @@ let { issues, checking, refreshTime, formatDate, action, enhanceForm }: {
 
 {#if issues.length}
   <details>
-  <summary>
+    <summary>
       {@render status()}
-      <span class="count">{issues.length} {issues.length === 1 ? "feed issue" : "feed issues"} <Icon name="chevron-down" size={15} /></span>
+      <span class="count"
+        >{issues.length} {issues.length === 1 ? "feed issue" : "feed issues"}
+        <Icon name="chevron-down" size={15} /></span
+      >
     </summary>
-  <ul>
+    <ul>
       {#each issues as feed (feed.id)}
         {const name = $derived(feed.title || new URL(feed.url).hostname)}
         <li>
@@ -46,17 +59,27 @@ let { issues, checking, refreshTime, formatDate, action, enhanceForm }: {
             <strong>{name}</strong>
             <div>{feed.refresh_error}</div>
             {#if feed.refreshed_at}
-              Last success <time datetime={feed.refreshed_at.toISOString()}>{formatDate(feed.refreshed_at)}</time>
+              Last success
+              <time datetime={feed.refreshed_at.toISOString()}
+                >{formatDate(feed.refreshed_at)}</time
+              >
             {/if}
           </div>
           <form method="POST" {action} {@attach enhanceForm}>
-            <button class="button quiet" name="feed" value={feed.id}
-              aria-label={`Retry ${name}`} disabled={checking}>Retry</button>
+            <button
+              type="submit"
+              class="button quiet"
+              name="feed"
+              value={feed.id}
+              aria-label={`Retry ${name}`}
+              disabled={checking}>
+              Retry
+            </button>
           </form>
         </li>
       {/each}
     </ul>
-</details>
+  </details>
 {:else}
   <p>{@render status()}</p>
 {/if}

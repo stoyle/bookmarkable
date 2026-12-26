@@ -15,16 +15,21 @@ export const onboardingReturnKey = "bookmarkable.onboarding-return";
 
 export function onboardingReturn(value: string | null, origin: string) {
   if (
-    !value?.startsWith("/") || value.startsWith("//") || value.includes("\\")
+    !value?.startsWith("/") ||
+    value.startsWith("//") ||
+    value.includes("\\")
   ) {
     return null;
   }
   const url = URL.parse(value, origin);
   if (
-    !url || url.origin !== origin || url.pathname.startsWith("//") ||
+    !url ||
+    url.origin !== origin ||
+    url.pathname.startsWith("//") ||
     ["/onboarding", "/login", "/auth"].includes(
       url.pathname.replace(/\/+$/, ""),
     )
-  ) return null;
+  )
+    return null;
   return url.pathname + url.search + url.hash;
 }

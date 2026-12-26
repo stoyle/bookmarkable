@@ -1,3 +1,4 @@
+import type { ArticleResults } from "./article-worker.ts";
 import { liveProgressVersion } from "../reading-progress.ts";
 import { env } from "node:process";
 import { captureConcurrency, claimCapture } from "./capture-queue.ts";
@@ -38,9 +39,10 @@ export async function captureNext() {
       const job = await claimCapture(true);
       if (!job) break;
       active++;
-      const work = job.type === "bookmark_metadata"
-        ? runBookmarkMetadata(job)
-        : runArticleCapture(job);
+      const work =
+        job.type === "bookmark_metadata"
+          ? runBookmarkMetadata(job)
+          : runArticleCapture(job);
       void work.catch(logQueueError).finally(() => active--);
     }
   } catch (error) {
@@ -59,14 +61,15 @@ export async function runBookmarkMetadata(
   job: Capture,
   fetchMetadata = fetchBookmarkMetadata,
 ) {
-  let metadata;
+  let metadata: Awaited<ReturnType<typeof fetchMetadata>> | undefined;
   let failure: string | null = null;
   try {
     metadata = await fetchMetadata(job.url);
   } catch (error) {
-    failure = error instanceof PublicDownloadError
-      ? error.code
-      : "metadata_unavailable";
+    failure =
+      error instanceof PublicDownloadError
+        ? error.code
+        : "metadata_unavailable";
   }
   await database().query(
     `WITH bookmark AS MATERIALIZED (
@@ -104,18 +107,19 @@ export async function runArticleCapture(
     return;
   }
   const db = database();
-  let article;
+  let article: ArticleResults["capture"];
   let page: Parameters<typeof extractArticle>[0] | undefined;
   try {
     const policy = publisherDomainPolicy();
-    const cached = !download && policy.fetchAllowed &&
-        job.latest_version === null
-      ? cachedLiveArticleSource(job.owner_id, job.url, policy.key)
-      : undefined;
-    page = cached ??
-      await (download
+    const cached =
+      !download && policy.fetchAllowed && job.latest_version === null
+        ? cachedLiveArticleSource(job.owner_id, job.url, policy.key)
+        : undefined;
+    page =
+      cached ??
+      (await (download
         ? download(job.url)
-        : fetchPublicReadingCopy(job.url, "capture"));
+        : fetchPublicReadingCopy(job.url, "capture")));
     article = await parseArticle(
       {
         kind: "capture",
@@ -131,18 +135,20 @@ export async function runArticleCapture(
       job.source !== "refresh",
     );
   } catch (error) {
-    const reason = error instanceof Error ? error.cause ?? error : error;
-    const code = error instanceof PublicDownloadError
-      ? error.code
-      : reason instanceof Error && reason.name === "TimeoutError"
-      ? "timeout"
-      : page
-      ? "extraction_failed"
-      : "download_failed";
-    let preview;
+    const reason = error instanceof Error ? (error.cause ?? error) : error;
+    const code =
+      error instanceof PublicDownloadError
+        ? error.code
+        : reason instanceof Error && reason.name === "TimeoutError"
+          ? "timeout"
+          : page
+            ? "extraction_failed"
+            : "download_failed";
+    let preview: ArticleResults["preview"] | undefined;
     try {
       if (
-        code === "extraction_failed" && page &&
+        code === "extraction_failed" &&
+        page &&
         !isPdfContentType(page.contentType) &&
         !textArticleFormat(page.contentType)
       ) {
@@ -237,9 +243,8 @@ export async function runArticleCapture(
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
-    if (
-      !(error instanceof Error && "code" in error && error.code === "P1002")
-    ) throw error;
+    if (!(error instanceof Error && "code" in error && error.code === "P1002"))
+      throw error;
     return failCapture(job, "storage_limit");
   } finally {
     client.release();

@@ -17,22 +17,26 @@ function unguardedDialogs(source: string, filename: string) {
     if (!node || typeof node !== "object") return;
     if ("type" in node) {
       const element = node as AST.RegularElement | AST.SvelteElement;
-      const tag = element.type === "RegularElement"
-        ? element.name
-        : element.type === "SvelteElement" && element.tag.type === "Literal"
-        ? element.tag.value
-        : undefined;
+      const tag =
+        element.type === "RegularElement"
+          ? element.name
+          : element.type === "SvelteElement" && element.tag.type === "Literal"
+            ? element.tag.value
+            : undefined;
       if (
-        typeof tag === "string" && tag.toLowerCase() === "dialog" &&
-        !element.attributes.some((attribute) =>
-          attribute.type === "AttachTag" &&
-          attribute.expression.type === "CallExpression" &&
-          attribute.expression.callee.type === "Identifier" &&
-          attribute.expression.callee.name === "fromAction" &&
-          attribute.expression.arguments[0]?.type === "Identifier" &&
-          attribute.expression.arguments[0].name === "dismissibleDialog"
+        typeof tag === "string" &&
+        tag.toLowerCase() === "dialog" &&
+        !element.attributes.some(
+          (attribute) =>
+            attribute.type === "AttachTag" &&
+            attribute.expression.type === "CallExpression" &&
+            attribute.expression.callee.type === "Identifier" &&
+            attribute.expression.callee.name === "fromAction" &&
+            attribute.expression.arguments[0]?.type === "Identifier" &&
+            attribute.expression.arguments[0].name === "dismissibleDialog",
         )
-      ) lines.push(source.slice(0, element.start).split("\n").length);
+      )
+        lines.push(source.slice(0, element.start).split("\n").length);
     }
     Object.values(node).forEach(visit);
   }
@@ -55,7 +59,8 @@ test("dialog guard finds nested and static dynamic dialogs without the shared ac
 test("application dialogs use the shared Escape and backdrop dismissal action", async () => {
   const sourceDir = fileURLToPath(new URL("../src/", import.meta.url));
   const filenames = (await readdir(sourceDir, { recursive: true }))
-    .filter((filename) => filename.endsWith(".svelte")).sort();
+    .filter((filename) => filename.endsWith(".svelte"))
+    .sort();
   assert.ok(filenames.length, "Expected application components to check");
   const violations: string[] = [];
   for (const filename of filenames) {
@@ -84,10 +89,12 @@ test("the reader mounts keyboard help outside the article disclosure", async () 
         assert.equal(insideDetails, false);
         found = true;
       }
-      insideDetails ||= node.type === "RegularElement" &&
-        node.name === "details";
+      insideDetails ||=
+        node.type === "RegularElement" && node.name === "details";
     }
-    Object.values(node).forEach((child) => visit(child, insideDetails));
+    Object.values(node).forEach((child) => {
+      visit(child, insideDetails);
+    });
   }
   visit(parse(source, { modern: true }).fragment);
   assert.equal(found, true);
@@ -107,7 +114,7 @@ test("popup dismissal closes the focused submenu first and restores focus on Esc
   const input = child.querySelector("input")!;
   const dialog = document.querySelector("dialog")!;
   const actions = [dismissiblePopup(parent), dismissiblePopup(child)];
-  const escape = (target: Element) =>
+  const pressEscape = (target: Element) =>
     target.dispatchEvent(
       new window.KeyboardEvent("keydown", {
         key: "Escape",
@@ -122,19 +129,19 @@ test("popup dismissal closes the focused submenu first and restores focus on Esc
         bubbles: true,
       }),
     );
-    assert.equal(escape(dialog), true);
+    assert.equal(pressEscape(dialog), true);
     assert.equal(child.open, true);
     assert.equal(parent.open, true);
     dialog.removeAttribute("open");
     input.focus();
-    assert.equal(escape(input), false);
+    assert.equal(pressEscape(input), false);
     assert.equal(child.open, false);
     assert.equal(parent.open, true);
     assert.equal(document.activeElement, child.querySelector("summary"));
-    assert.equal(escape(document.activeElement!), false);
+    assert.equal(pressEscape(document.activeElement!), false);
     assert.equal(parent.open, false);
     assert.equal(document.activeElement, parent.querySelector("summary"));
-    assert.equal(escape(document.activeElement!), true);
+    assert.equal(pressEscape(document.activeElement!), true);
 
     parent.open = true;
     child.open = true;
@@ -208,7 +215,7 @@ test("Escape closes a dialog from a populated search without overriding child co
   });
   let pending = true;
   const action = dismissibleDialog(dialog, () => !pending);
-  function escape(options: KeyboardEventInit = {}) {
+  function pressEscape(options: KeyboardEventInit = {}) {
     return input.dispatchEvent(
       new window.KeyboardEvent("keydown", {
         key: "Escape",
@@ -219,7 +226,7 @@ test("Escape closes a dialog from a populated search without overriding child co
     );
   }
   try {
-    assert.equal(escape(), false);
+    assert.equal(pressEscape(), false);
     assert.equal(dialog.open, true);
     const cancel = () =>
       dialog.dispatchEvent(new window.Event("cancel", { cancelable: true }));
@@ -227,14 +234,14 @@ test("Escape closes a dialog from a populated search without overriding child co
 
     pending = false;
     assert.equal(cancel(), true);
-    assert.equal(escape({ isComposing: true }), true);
-    assert.equal(escape({ repeat: true }), false);
+    assert.equal(pressEscape({ isComposing: true }), true);
+    assert.equal(pressEscape({ repeat: true }), false);
     input.addEventListener("keydown", (event) => event.preventDefault(), {
       once: true,
     });
-    assert.equal(escape(), false);
+    assert.equal(pressEscape(), false);
     assert.equal(dialog.open, true);
-    assert.equal(escape(), false);
+    assert.equal(pressEscape(), false);
     assert.equal(dialog.open, false);
     assert.equal(input.value, "feeds");
   } finally {

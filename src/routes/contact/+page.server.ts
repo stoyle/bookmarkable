@@ -23,7 +23,10 @@ const isContactLimited = requestRateLimit(60, 5, 15 * 60_000);
 export const actions: Actions = {
   default: async ({ request, getClientAddress }) => {
     if (
-      request.headers.get("content-type")?.split(";", 1)[0].trim()
+      request.headers
+        .get("content-type")
+        ?.split(";", 1)[0]
+        .trim()
         .toLowerCase() !== "application/x-www-form-urlencoded"
     ) {
       return fail<ContactFormFailure>(415, {
@@ -49,9 +52,10 @@ async function sendContact(request: Request, address: string) {
   const input = await readPublicRequestText(request, maxBytes);
   if ("status" in input) {
     return fail<ContactFormFailure>(input.status, {
-      error: input.status === 413
-        ? "The message is too long."
-        : "The contact request timed out. Try again.",
+      error:
+        input.status === 413
+          ? "The message is too long."
+          : "The contact request timed out. Try again.",
     });
   }
   const body = new URLSearchParams(input.text);
@@ -67,26 +71,30 @@ async function sendContact(request: Request, address: string) {
     return fail<ContactFormFailure>(400, {
       error: "Check the highlighted fields and try again.",
       fields: {
-        name: fields.name &&
-          `Enter a name up to ${contactLimits.name} characters.`,
+        name:
+          fields.name && `Enter a name up to ${contactLimits.name} characters.`,
         email: fields.email && "Enter a valid email address.",
-        phone: fields.phone &&
+        phone:
+          fields.phone &&
           `Enter a phone number up to ${contactLimits.phone} characters.`,
-        message: fields.message &&
+        message:
+          fields.message &&
           `Enter a message up to ${contactLimits.message} characters.`,
       },
       values: {
         name: values.name.slice(0, contactLimits.name),
         email: values.email.slice(0, contactLimits.email),
         phone: values.phone.slice(0, contactLimits.phone),
-        message: values.message.replace(/\r\n?/g, "\n").slice(
-          0,
-          contactLimits.message,
-        ),
+        message: values.message
+          .replace(/\r\n?/g, "\n")
+          .slice(0, contactLimits.message),
       },
     });
   }
-  if (isContactLimited(address) || !await submitContact(parsed.data, address)) {
+  if (
+    isContactLimited(address) ||
+    !(await submitContact(parsed.data, address))
+  ) {
     return fail<ContactFormFailure>(429, {
       error: "Too many messages. Please wait 15 minutes and try again.",
       values: parsed.data,

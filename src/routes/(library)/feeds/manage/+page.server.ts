@@ -31,7 +31,7 @@ export const actions: Actions = {
   create: async ({ request }) => {
     const name = feedFolderName((await request.formData()).get("name"));
     if (!name) return fail(400, { error: invalidName });
-    if (!await createFeedFolder(name)) {
+    if (!(await createFeedFolder(name))) {
       return fail(409, { error: duplicateName });
     }
     return { message: "Folder created." };
@@ -42,12 +42,14 @@ export const actions: Actions = {
     const name = feedFolderName(form.get("name"));
     if (!id.success || !name) return fail(400, { error: invalidName });
     try {
-      if (!await renameFeedFolder(id.data, name)) {
+      if (!(await renameFeedFolder(id.data, name))) {
         return fail(404, { error: "Folder not found." });
       }
     } catch (error) {
       if (
-        error && typeof error === "object" && "code" in error &&
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
         error.code === "23505"
       ) {
         return fail(409, { error: duplicateName });
@@ -58,14 +60,14 @@ export const actions: Actions = {
   },
   remove: async ({ request }) => {
     const id = bookmarkId.safeParse((await request.formData()).get("folder"));
-    if (!id.success || !await removeFeedFolder(id.data)) {
+    if (!id.success || !(await removeFeedFolder(id.data))) {
       return fail(404, { error: "Folder not found." });
     }
     return { message: "Folder removed. Its feeds are now Unfiled." };
   },
   unsubscribe: async ({ request }) => {
     const id = bookmarkId.safeParse((await request.formData()).get("feed"));
-    if (!id.success || !await unsubscribeFromFeed(id.data)) {
+    if (!id.success || !(await unsubscribeFromFeed(id.data))) {
       return fail(404, { error: "Feed not found." });
     }
     return { message: "Feed removed." };
@@ -75,11 +77,11 @@ export const actions: Actions = {
     const selected = [...new Set(form.getAll("feed"))];
     const feeds = selected.map((value) => bookmarkId.safeParse(value).data);
     const destination = form.get("folder");
-    const folder = destination === "unfiled"
-      ? null
-      : bookmarkId.safeParse(destination).data;
+    const folder =
+      destination === "unfiled" ? null : bookmarkId.safeParse(destination).data;
     if (
-      !feeds.length || feeds.length > feedSubscriptionLimit ||
+      !feeds.length ||
+      feeds.length > feedSubscriptionLimit ||
       folder === undefined ||
       !feeds.every((id): id is string => id !== undefined)
     ) {

@@ -25,14 +25,15 @@ test("free text becomes a normalized, safely encoded library search", () => {
 });
 
 test("command palette only offers admin links to admins", () => {
-  assert.deepEqual(paletteCommands("admin", false).map(({ href }) => href), [
-    "/library?q=admin",
-  ]);
+  assert.deepEqual(
+    paletteCommands("admin", false).map(({ href }) => href),
+    ["/library?q=admin"],
+  );
   assert.equal(paletteCommands("admin", true)[0].href, "/admin");
   assert.equal(paletteCommands("contact inbox", true)[0].href, "/admin/inbox");
   assert.ok(
-    paletteCommands("contact inbox", false).every(({ href }) =>
-      href !== "/admin/inbox"
+    paletteCommands("contact inbox", false).every(
+      ({ href }) => href !== "/admin/inbox",
     ),
   );
 });

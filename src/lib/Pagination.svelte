@@ -19,11 +19,15 @@ const showNext = $derived(hasNext ?? (pages !== undefined && page < pages));
 {#if page > 1 || showNext}
   <nav class="pagination" aria-label={label}>
     {#if page > 1}
-      <a class="button quiet" href={hrefFor(page - 1)}><Icon name="arrow-left" size={16} /> Previous</a>
+      <a class="button quiet" href={hrefFor(page - 1)}
+        ><Icon name="arrow-left" size={16} /> Previous</a
+      >
     {/if}
     <span>Page {page}{pages ? ` of ${pages}` : ""}</span>
     {#if showNext}
-      <a class="button quiet" href={hrefFor(page + 1)}>Next <Icon name="arrow-right" size={16} /></a>
+      <a class="button quiet" href={hrefFor(page + 1)}
+        >Next <Icon name="arrow-right" size={16} /></a
+      >
     {/if}
   </nav>
 {/if}

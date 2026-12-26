@@ -90,8 +90,8 @@ async function drain() {
         job.signal.throwIfAborted();
         const { articleWorkerUrl } = await import("./article-worker.ts");
         job.signal.throwIfAborted();
-        const current = worker ??
-          new Worker(new URL(articleWorkerUrl), { resourceLimits });
+        const current =
+          worker ?? new Worker(new URL(articleWorkerUrl), { resourceLimits });
         if (!worker) {
           worker = current;
           const forget = () => {
@@ -104,7 +104,9 @@ async function drain() {
         try {
           job.resolve(unpack(await send(current, job)));
         } catch (error) {
-          const exhaustedMemory = error instanceof Error && "code" in error &&
+          const exhaustedMemory =
+            error instanceof Error &&
+            "code" in error &&
             error.code === "ERR_WORKER_OUT_OF_MEMORY";
           // Release the old worker's heap before starting the next job.
           if (job.signal.aborted || exhaustedMemory) {
@@ -132,9 +134,8 @@ async function drain() {
 
 async function send(current: Worker, job: Job) {
   const result = Promise.withResolvers<ArticleReply>();
-  const abort = addAbortListener(
-    job.signal,
-    () => result.reject(job.signal.reason),
+  const abort = addAbortListener(job.signal, () =>
+    result.reject(job.signal.reason),
   );
   const exit = () => result.reject(new Error("Article worker stopped."));
   current.once("message", result.resolve);
@@ -162,7 +163,8 @@ function unpack(reply: ArticleReply) {
     throw new TextArticleError(code, message, hostname);
   }
   if (
-    code === "pdf_no_text" || code === "pdf_too_long" ||
+    code === "pdf_no_text" ||
+    code === "pdf_too_long" ||
     code === "pdf_unreadable"
   ) {
     throw new PdfArticleError(code);

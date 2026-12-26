@@ -12,9 +12,10 @@ export function recordBlockedAsset(
   reason: string,
 ) {
   if (
-    blocked.length < 8 && Object.hasOwn(assetBlockReasons, reason) &&
-    !blocked.some((asset) =>
-      asset.hostname === hostname && asset.reason === reason
+    blocked.length < 8 &&
+    Object.hasOwn(assetBlockReasons, reason) &&
+    !blocked.some(
+      (asset) => asset.hostname === hostname && asset.reason === reason,
     )
   ) {
     blocked.push({ hostname, reason: reason as AssetBlockReason });

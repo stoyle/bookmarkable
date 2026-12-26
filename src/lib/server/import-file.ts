@@ -35,10 +35,11 @@ function savedDate(value: unknown) {
   const timestamp = /^\d{1,12}$/.test(input)
     ? Number(input) * 1000
     : /^\d{4}-\d{2}-\d{2}T/.test(input)
-    ? Date.parse(input)
-    : NaN;
-  return Number.isFinite(timestamp) && timestamp >= 0 &&
-      timestamp <= 253402300799999
+      ? Date.parse(input)
+      : NaN;
+  return Number.isFinite(timestamp) &&
+    timestamp >= 0 &&
+    timestamp <= 253402300799999
     ? new Date(timestamp).toISOString()
     : null;
 }
@@ -53,8 +54,9 @@ function pinboardJson(source: string): SourceBookmark[] {
   if (
     !Array.isArray(data) ||
     (data.length &&
-      !data.some((item) =>
-        item && typeof item === "object" && Object.hasOwn(item, "href")
+      !data.some(
+        (item) =>
+          item && typeof item === "object" && Object.hasOwn(item, "href"),
       ))
   ) {
     throw new ImportFileError("Choose a Pinboard JSON bookmark export.");
@@ -136,9 +138,8 @@ function bookmarkHtml(source: string): SourceBookmark[] {
     return {
       url: link.getAttribute("href"),
       title: link.textContent,
-      notes: description?.localName === "dd"
-        ? description.textContent
-        : undefined,
+      notes:
+        description?.localName === "dd" ? description.textContent : undefined,
       tags: [
         ...text(link.getAttribute("tags")).split(","),
         ...bookmarkFolderTags(link),
@@ -161,7 +162,7 @@ export function parseImportFile(source: string, defaultUnread: boolean) {
   let entries: SourceBookmark[];
   if (!source) {
     entries = [];
-  } else if (/^[\[{]/.test(source)) {
+  } else if (/^[[{]/.test(source)) {
     format = "Pinboard JSON";
     entries = pinboardJson(source);
   } else if (/^(<\?xml\b|<posts[\s>])/i.test(source)) {
@@ -171,9 +172,10 @@ export function parseImportFile(source: string, defaultUnread: boolean) {
     format = "Bookmarks HTML";
     entries = bookmarkHtml(source);
   } else {
-    const lines = source.split(/\r\n|\r|\n/).map((line) => line.trim()).filter(
-      Boolean,
-    );
+    const lines = source
+      .split(/\r\n|\r|\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
     checkCount(lines.length);
     entries = lines.map((url) => ({ url }));
   }
@@ -199,17 +201,17 @@ export function parseImportFile(source: string, defaultUnread: boolean) {
     const notes = text(entry.notes);
     const tags = [
       ...new Set(
-        (entry.tags ?? []).map((tag) => text(tag).toLowerCase().toWellFormed())
-          .filter(
-            Boolean,
-          ),
+        (entry.tags ?? [])
+          .map((tag) => text(tag).toLowerCase().toWellFormed())
+          .filter(Boolean),
       ),
     ];
-    const usableTags = tags.filter((tag) =>
-      tag.length <= 40 && !tag.includes(",")
-    ).slice(0, 20);
+    const usableTags = tags
+      .filter((tag) => tag.length <= 40 && !tag.includes(","))
+      .slice(0, 20);
     if (
-      title.length > 500 || notes.length > 8000 ||
+      title.length > 500 ||
+      notes.length > 8000 ||
       usableTags.length !== tags.length
     ) {
       shortened++;
@@ -224,8 +226,8 @@ export function parseImportFile(source: string, defaultUnread: boolean) {
       unread: ["yes", "true", "1"].includes(status)
         ? true
         : ["no", "false", "0"].includes(status)
-        ? false
-        : defaultUnread,
+          ? false
+          : defaultUnread,
     });
   }
   return { format, bookmarks, invalid, repeated, shortened };

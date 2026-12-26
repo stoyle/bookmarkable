@@ -4,9 +4,10 @@ import { database } from "./db.ts";
 
 export const ownerId = "00000000-0000-4000-8000-000000000001";
 
-const library = new AsyncLocalStorage<
-  { userId: string; reader?: PoolClient }
->();
+const library = new AsyncLocalStorage<{
+  userId: string;
+  reader?: PoolClient;
+}>();
 
 export function withLibrary<T>(userId: string, run: () => T) {
   return library.run({ userId }, run);
@@ -48,7 +49,7 @@ async function runLibraryTransaction<T>(
     await client.query("COMMIT");
     return result;
   } catch (error) {
-    discard = !await rollbackLibrary(client);
+    discard = !(await rollbackLibrary(client));
     throw error;
   } finally {
     client.release(discard);
@@ -62,9 +63,8 @@ export function withLibraryWrite<T>(run: (client: PoolClient) => Promise<T>) {
 export function withLibraryRead<T>(run: () => Promise<T>) {
   const context = requireLibrary();
   if (context.reader) return run();
-  return runLibraryTransaction(
-    true,
-    (reader) => library.run({ ...context, reader }, run),
+  return runLibraryTransaction(true, (reader) =>
+    library.run({ ...context, reader }, run),
   );
 }
 

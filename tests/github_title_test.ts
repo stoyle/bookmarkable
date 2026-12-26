@@ -51,9 +51,9 @@ test("GitHub preview, bookmark metadata and Reader use the same title", () => {
       <title>GitHub</title>
       <meta property="og:title" content="Startup &amp; shutdown · Issue #123 · example/project">
       <meta property="og:site_name" content="GitHub">
-      <main><article><p>${
-      "A useful description of the issue. ".repeat(25)
-    }</p></article></main>`),
+      <main><article><p>${"A useful description of the issue. ".repeat(
+        25,
+      )}</p></article></main>`),
   };
   const expected = "example/project #123 · Startup & shutdown";
   assert.equal(readLinkPreview(page).title, expected);

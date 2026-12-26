@@ -11,18 +11,22 @@ import type { RequestHandler } from "./$types";
 const limited = requestRateLimit(120, 30, 60_000);
 const slot = requestSlots(3, 2);
 
-export const POST: RequestHandler = async (
-  { request, url, getClientAddress },
-) => {
+export const POST: RequestHandler = async ({
+  request,
+  url,
+  getClientAddress,
+}) => {
   mcpOrigin(url);
   if (!userChoiceEnabled()) error(404, "Registration unavailable.");
   const invalid = (status = 400) =>
     Response.json({ error: "invalid_client_metadata" }, { status });
   if (
-    request.headers.has("cookie") || request.headers.has("origin") ||
+    request.headers.has("cookie") ||
+    request.headers.has("origin") ||
     request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
       "application/json"
-  ) return invalid();
+  )
+    return invalid();
   const address = getClientAddress();
   if (limited(address)) return new Response(null, { status: 429 });
   const release = slot(address);
@@ -39,9 +43,9 @@ export const POST: RequestHandler = async (
     const client = registerMcpClient(metadata);
     return client
       ? Response.json(client, {
-        status: 201,
-        headers: { "Cache-Control": "no-store" },
-      })
+          status: 201,
+          headers: { "Cache-Control": "no-store" },
+        })
       : invalid();
   } finally {
     release();

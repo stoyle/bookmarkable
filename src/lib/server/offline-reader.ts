@@ -75,7 +75,13 @@ const readerStyle = `
 export function decorateOfflineReader(
   head: Element,
   main: HTMLElement,
-  { title, url, byline, capturedAt, missingImages }: {
+  {
+    title,
+    url,
+    byline,
+    capturedAt,
+    missingImages,
+  }: {
     title: string;
     url: string;
     byline?: string | null;

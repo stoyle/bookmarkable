@@ -15,14 +15,11 @@ export function isReadingService(token: string) {
 }
 
 function normalize(target: string) {
-  return target.replace(
-    /%[\dA-Fa-f]{2}|[^\x21-\x7e]/gu,
-    (part) => {
-      if (!part.startsWith("%")) return encodeURIComponent(part);
-      const decoded = String.fromCharCode(parseInt(part.slice(1), 16));
-      return /^[a-z\d._~-]$/i.test(decoded) ? decoded : part.toUpperCase();
-    },
-  );
+  return target.replace(/%[\dA-Fa-f]{2}|[^\x21-\x7e]/gu, (part) => {
+    if (!part.startsWith("%")) return encodeURIComponent(part);
+    const decoded = String.fromCharCode(parseInt(part.slice(1), 16));
+    return /^[a-z\d._~-]$/i.test(decoded) ? decoded : part.toUpperCase();
+  });
 }
 
 interface Rule {
@@ -93,16 +90,17 @@ export function parseRobots(source: string) {
   const ownRules = byAgent.get(crawlerToken);
   const ruleSets = ownRules ? [ownRules] : [...byAgent.values()];
   for (const rules of ruleSets) {
-    rules.sort((a, b) =>
-      b.specificity - a.specificity || Number(b.allow) - Number(a.allow)
+    rules.sort(
+      (a, b) =>
+        b.specificity - a.specificity || Number(b.allow) - Number(a.allow),
     );
   }
   return (url: URL) => {
     const path = normalize(url.pathname + url.search);
     // Evaluate each service independently so one service's allowance cannot
     // override a restriction written for a separate service or for all crawlers.
-    return ruleSets.every((rules) =>
-      rules.find((rule) => matches(rule, path))?.allow ?? true
+    return ruleSets.every(
+      (rules) => rules.find((rule) => matches(rule, path))?.allow ?? true,
     );
   };
 }

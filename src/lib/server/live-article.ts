@@ -50,7 +50,8 @@ export async function readLiveArticle(
     isPdf ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : signal,
     prefetch,
   );
-  const restriction = page.archiveRestriction ??
+  const restriction =
+    page.archiveRestriction ??
     ("archiveRestriction" in article ? article.archiveRestriction : undefined);
   signal.throwIfAborted();
   if (account) {
@@ -65,9 +66,10 @@ export async function readLiveArticle(
   }
   const now = Date.now();
   const cache = publisherCache(page.headers, now, "private");
-  const cacheUntil = restriction || cache.noStore
-    ? 0
-    : Math.min(cache.freshUntil ?? Infinity, now + liveArticleCacheMs);
+  const cacheUntil =
+    restriction || cache.noStore
+      ? 0
+      : Math.min(cache.freshUntil ?? Infinity, now + liveArticleCacheMs);
 
   return {
     title: article.title,
@@ -80,11 +82,15 @@ export async function readLiveArticle(
     cacheUntil,
     readerImages: article.readerImages,
     source: page.url,
-    revision: restriction ? undefined : createHash("sha256").update(
-      article.readerImages.length
-        ? privateReaderHtml(article.html)
-        : article.html,
-    ).digest("hex"),
+    revision: restriction
+      ? undefined
+      : createHash("sha256")
+          .update(
+            article.readerImages.length
+              ? privateReaderHtml(article.html)
+              : article.html,
+          )
+          .digest("hex"),
   };
 }
 
@@ -97,9 +103,13 @@ export function liveArticleHandler(
   findUrl: (id: string) => Promise<string | undefined>,
   assets?: (cookies: LiveArticleRequest["cookies"]) => ReaderAssets,
 ) {
-  return async (
-    { params, locals, request, url, cookies }: LiveArticleRequest,
-  ) => {
+  return async ({
+    params,
+    locals,
+    request,
+    url,
+    cookies,
+  }: LiveArticleRequest) => {
     const account = locals.account;
     if (!account) return new Response(null, { status: 401, headers });
     if (request.headers.get("origin") !== url.origin) {
@@ -111,23 +121,29 @@ export function liveArticleHandler(
     const acquire = prefetch ? prefetchSlot : slot;
     const release = acquire(account.id);
     if (!release) {
-      return json({ error: "The live reader is busy. Try again shortly." }, {
-        status: 429,
-        headers,
-      });
+      return json(
+        { error: "The live reader is busy. Try again shortly." },
+        {
+          status: 429,
+          headers,
+        },
+      );
     }
     try {
       const source = await findUrl(id.data);
       if (!source) return new Response(null, { status: 404, headers });
       const mode = assets?.(cookies) ?? "private";
-      const { readerImages, source: publisherUrl, ...article } =
-        await readLiveArticle(
-          source,
-          request.signal,
-          mode !== "private",
-          prefetch,
-          account.id,
-        );
+      const {
+        readerImages,
+        source: publisherUrl,
+        ...article
+      } = await readLiveArticle(
+        source,
+        request.signal,
+        mode !== "private",
+        prefetch,
+        account.id,
+      );
       let rendered: { html: string; blocked: BlockedReaderAsset[] } = {
         html: article.html,
         blocked: [],
@@ -155,16 +171,22 @@ export function liveArticleHandler(
       return json({ ...article, ...rendered }, { headers });
     } catch (error) {
       if (error instanceof TextArticleError) {
-        return json({ error: error.message, hasOriginalLayout: false }, {
-          status: 422,
-          headers,
-        });
+        return json(
+          { error: error.message, hasOriginalLayout: false },
+          {
+            status: 422,
+            headers,
+          },
+        );
       }
       if (error instanceof PdfArticleError) {
-        return json({ error: error.message, pdf: true }, {
-          status: 422,
-          headers,
-        });
+        return json(
+          { error: error.message, pdf: true },
+          {
+            status: 422,
+            headers,
+          },
+        );
       }
       return json(
         feedArticleFailure(error, "The live article couldn’t be loaded."),

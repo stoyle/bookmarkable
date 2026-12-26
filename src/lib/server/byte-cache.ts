@@ -6,12 +6,15 @@ export function byteCache<T>(
   { capacity, maximumEntries }: { capacity: number; maximumEntries: number },
   now = Date.now,
 ) {
-  const entries = new Map<string, {
-    value: T;
-    bytes: number;
-    expires: number;
-    timer: ReturnType<typeof setTimeout>;
-  }>();
+  const entries = new Map<
+    string,
+    {
+      value: T;
+      bytes: number;
+      expires: number;
+      timer: ReturnType<typeof setTimeout>;
+    }
+  >();
   let used = 0;
 
   function remove(key: string) {

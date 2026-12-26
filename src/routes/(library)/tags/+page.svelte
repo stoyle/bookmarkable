@@ -29,15 +29,24 @@ let removing = $state(false);
           <a class="tag-chip" href={libraryUrl({ tags: [item.tag] })}>{item.tag}</a>
           <small>{item.count} {item.count === 1 ? "bookmark" : "bookmarks"}</small>
           {#if confirming !== item.tag}
-            <button type="button" class="button quiet" aria-label={`Remove tag ${item.tag}`}
-              disabled={removing} onclick={() => confirming = item.tag}><Icon name="trash" size={16} /> Remove</button>
+            <button
+              type="button"
+              class="button quiet"
+              aria-label={`Remove tag ${item.tag}`}
+              disabled={removing}
+              onclick={() => (confirming = item.tag)}>
+              <Icon name="trash" size={16} /> Remove
+            </button>
           {/if}
         </div>
         {#if confirming === item.tag}
-          <form method="POST" action="?/remove" class="tag-removal"
+          <form
+            method="POST"
+            action="?/remove"
+            class="tag-removal"
             {@attach fromAction(enhance, () => () => {
               removing = true;
-              return async ({result, update}) => {
+              return async ({ result, update }) => {
                 try {
                   await update();
                   if (result.type === "success") confirming = undefined;
@@ -48,7 +57,10 @@ let removing = $state(false);
             })}>
             <input type="hidden" name="tag" value={item.tag}>
             <p>Remove this tag from all bookmarks? The bookmarks will stay in your library.</p>
-            <ConfirmationActions label="Remove tag" disabled={removing} oncancel={() => confirming = undefined} />
+            <ConfirmationActions
+              label="Remove tag"
+              disabled={removing}
+              oncancel={() => (confirming = undefined)} />
           </form>
         {/if}
       </li>

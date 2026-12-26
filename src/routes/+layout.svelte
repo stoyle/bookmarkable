@@ -8,13 +8,7 @@ import { backgroundInvalidation } from "#lib/background-invalidation.ts";
 import { setFeedRefresh } from "#lib/feed-refresh-context.ts";
 import sansFont from "../lib/fonts/instrument-sans-latin-wght-normal.woff2?url";
 import serifFont from "../lib/fonts/instrument-serif-latin-400-normal.woff2?url";
-import {
-  applyTheme,
-  deviceAppearance,
-  deviceTheme,
-  readTheme,
-  themeKey,
-} from "#lib/theme.ts";
+import { applyTheme, deviceAppearance, deviceTheme, readTheme, themeKey } from "#lib/theme.ts";
 import "./app.css";
 
 let { children, data } = $props();
@@ -70,10 +64,7 @@ onMount(() => {
   themeObserver.observe(root, { attributeFilter: ["data-theme"] });
 
   function syncTheme(event: StorageEvent) {
-    if (
-      event.storageArea === localStorage &&
-      (event.key === themeKey || event.key === null)
-    ) {
+    if (event.storageArea === localStorage && (event.key === themeKey || event.key === null)) {
       applyTheme(root, readTheme(event.newValue));
     }
   }
@@ -121,9 +112,7 @@ $effect(() => {
       // Keep the pending refresh. The next connection already skips this revision.
     } else if (!stream) {
       stream = new EventSource(
-        revision
-          ? `/updates?since=${encodeURIComponent(revision)}`
-          : "/updates",
+        revision ? `/updates?since=${encodeURIComponent(revision)}` : "/updates",
       );
       stream.onmessage = (event) => {
         revision = event.lastEventId;
@@ -156,7 +145,8 @@ $effect(() => {
     window.clearTimeout(timer);
     if (document.hidden || pending) return;
     checkRequested = false;
-    const controller = pending = new AbortController();
+    const controller = new AbortController();
+    pending = controller;
     const indicator = window.setTimeout(() => {
       if (pending === controller) checkingFeeds = true;
     }, 200);
@@ -179,14 +169,11 @@ $effect(() => {
       window.clearTimeout(indicator);
       if (pending === controller) {
         pending = undefined;
-        const schedule = (subscribed || checkRequested) && !document.hidden &&
-          !controller.signal.aborted;
+        const schedule =
+          (subscribed || checkRequested) && !document.hidden && !controller.signal.aborted;
         if (!more || !schedule) checkingFeeds = false;
         if (schedule) {
-          timer = window.setTimeout(
-            refreshFeeds,
-            checkRequested ? 0 : more ? 1500 : 120_000,
-          );
+          timer = window.setTimeout(refreshFeeds, checkRequested ? 0 : more ? 1500 : 120_000);
         }
       }
     }
@@ -228,10 +215,8 @@ $effect(() => {
 </script>
 
 <svelte:head>
-  <link rel="preload" href={sansFont} as="font" type="font/woff2"
-    crossorigin="anonymous">
-  <link rel="preload" href={serifFont} as="font" type="font/woff2"
-    crossorigin="anonymous">
+  <link rel="preload" href={sansFont} as="font" type="font/woff2" crossorigin="anonymous">
+  <link rel="preload" href={serifFont} as="font" type="font/woff2" crossorigin="anonymous">
 </svelte:head>
 
 {@render children()}

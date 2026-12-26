@@ -19,15 +19,11 @@ export const load: PageServerLoad = async ({ url, cookies, locals }) => {
     scoped ? listFeedFolders() : [],
   ]);
   return {
-    more: unreadDestinations(
-      subscriptions,
-      folders,
-      {
-        ...scope,
-        date: readFeedFilters(url.searchParams).date,
-        zone: scope.day?.zone,
-      },
-    ),
+    more: unreadDestinations(subscriptions, folders, {
+      ...scope,
+      date: readFeedFilters(url.searchParams).date,
+      zone: scope.day?.zone,
+    }),
     batch,
     context,
     back,

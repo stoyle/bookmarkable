@@ -13,10 +13,12 @@ function blocked(html: string) {
 }
 
 test("publisher restrictions include article sections and scoped microdata", () => {
-  assert.ok(blocked(`<script type="application/ld+json">bad json</script>
+  assert.ok(
+    blocked(`<script type="application/ld+json">bad json</script>
     <script type="application/ld+json; charset=utf-8">
     {"@graph":[{"@type":"WebPage","mainEntity":{"@type":["NewsArticle"],
-    "isAccessibleForFree":true,"hasPart":[{"@type":"WebPageElement","isAccessibleForFree":"False"}]}}]}</script>`));
+    "isAccessibleForFree":true,"hasPart":[{"@type":"WebPageElement","isAccessibleForFree":"False"}]}}]}</script>`),
+  );
   assert.ok(
     blocked(
       '<article itemscope itemtype="https://schema.org/Article"><meta itemprop="isAccessibleForFree" content="false"></article>',

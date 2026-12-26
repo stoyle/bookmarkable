@@ -39,15 +39,7 @@ let optionList: HTMLDivElement;
 let searchField: HTMLInputElement | undefined = $state();
 let query = $state("");
 let page = $state(0);
-let {
-  selected,
-  matches,
-  hiddenSelection,
-  currentPage,
-  pageCount,
-  offset,
-  total,
-} = $derived(
+let { selected, matches, hiddenSelection, currentPage, pageCount, offset, total } = $derived(
   searchChoices(options, value, query, page, pageSize),
 );
 let current: Choice<Value> | undefined = $derived(
@@ -58,9 +50,7 @@ let current: Choice<Value> | undefined = $derived(
 
 const triggerLabel = $derived.by(() => {
   const text = current ? `${label}: ${current.label}` : label;
-  return count === undefined
-    ? text
-    : `${text}, ${count} ${count === 1 ? "item" : "items"}`;
+  return count === undefined ? text : `${text}, ${count} ${count === 1 ? "item" : "items"}`;
 });
 
 $effect(() => {
@@ -100,17 +90,20 @@ function handleKey(event: KeyboardEvent) {
     return;
   }
   if (
-    !picker.open || disabled || event.isComposing || event.altKey ||
+    !picker.open ||
+    disabled ||
+    event.isComposing ||
+    event.altKey ||
     event.ctrlKey ||
-    event.metaKey || event.shiftKey
-  ) return;
+    event.metaKey ||
+    event.shiftKey
+  )
+    return;
   const input = event.target instanceof HTMLInputElement ? event.target : null;
   const vertical = event.key === "ArrowDown" || event.key === "ArrowUp";
   const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
   if (vertical || (horizontal && input?.type === "radio")) {
-    const step = event.key === "ArrowDown" || event.key === "ArrowRight"
-      ? 1
-      : -1;
+    const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
     if (
       focusAdjacent(
         picker.querySelectorAll(".choice-option :is(input, a)"),
@@ -120,14 +113,10 @@ function handleKey(event: KeyboardEvent) {
     ) {
       event.preventDefault();
     }
-  } else if (
-    (event.key === "Enter" || (event.key === " " && input?.type === "radio")) &&
-    input
-  ) {
+  } else if ((event.key === "Enter" || (event.key === " " && input?.type === "radio")) && input) {
     event.preventDefault();
-    const option = input === searchField
-      ? matches[0]
-      : matches.find(({ value }) => value === input.value);
+    const option =
+      input === searchField ? matches[0] : matches.find(({ value }) => value === input.value);
     if (!option) return;
     if (hrefFor) {
       picker.querySelector<HTMLAnchorElement>(".choice-option a")?.click();
@@ -139,28 +128,44 @@ function handleKey(event: KeyboardEvent) {
 }
 </script>
 
-<details class={["choice-picker", { inline }]} bind:this={picker}
+<details
+  class={["choice-picker", { inline }]}
+  bind:this={picker}
   {@attach fromAction(dismissiblePopup)}
   ontoggle={() => {
     if (!picker.open) search("");
     else if (!hrefFor) searchField?.focus();
   }}>
-  <summary class="button quiet choice-trigger" bind:this={trigger}
+  <summary
+    class="button quiet choice-trigger"
+    bind:this={trigger}
     aria-label={triggerLabel}
     aria-disabled={disabled}
-    tabindex={disabled ? -1 : undefined} onclick={(event) => {
+    tabindex={disabled ? -1 : undefined}
+    onclick={(event) => {
       if (disabled) event.preventDefault();
     }}>
-    {#if current?.iconSrc}{@render choiceIcon(current.iconSrc)}{/if}
+    {#if current?.iconSrc}
+      {@render choiceIcon(current.iconSrc)}
+    {/if}
     <span>{current?.label ?? label}</span>
-    {#if count !== undefined}<span class="unread-badge" aria-hidden="true">{count}</span>{/if}
+    {#if count !== undefined}
+      <span class="unread-badge" aria-hidden="true">{count}</span>
+    {/if}
     <Icon name="chevron-down" size={14} />
   </summary>
   <fieldset class="choice-panel" {disabled}>
     <legend class="visually-hidden">{label}</legend>
     {#if searchPlaceholder}
-      <input class="choice-search" type="search" bind:this={searchField} value={query}
-        oninput={(event) => search(event.currentTarget.value)} aria-label={searchPlaceholder} placeholder={searchPlaceholder} autocomplete="off">
+      <input
+        class="choice-search"
+        type="search"
+        bind:this={searchField}
+        value={query}
+        oninput={(event) => search(event.currentTarget.value)}
+        aria-label={searchPlaceholder}
+        placeholder={searchPlaceholder}
+        autocomplete="off">
     {/if}
     {#if hiddenSelection && !hrefFor}
       <input type="radio" {name} value={hiddenSelection.value} checked hidden>
@@ -169,17 +174,25 @@ function handleKey(event: KeyboardEvent) {
       {#each matches as option (option.value)}
         {#if hrefFor}
           <div class="choice-option">
-            <a href={hrefFor(option.value)} aria-current={option.value === current?.value ? "true" : undefined}
+            <a
+              href={hrefFor(option.value)}
+              aria-current={option.value === current?.value ? "true" : undefined}
               data-sveltekit-reload>
-              {#if option.iconSrc}{@render choiceIcon(option.iconSrc)}{/if}
+              {#if option.iconSrc}
+                {@render choiceIcon(option.iconSrc)}
+              {/if}
               <span>{option.label}</span><Icon name="check" size={15} />
             </a>
           </div>
         {:else}
           <label class="choice-option">
-            <input type="radio" {name} value={option.value}
+            <input
+              type="radio"
+              {name}
+              value={option.value}
               checked={option.value === selected?.value}
-              onchange={() => choose(option.value)} onclick={() => {
+              onchange={() => choose(option.value)}
+              onclick={() => {
                 requestAnimationFrame(() => {
                   if (picker?.open) close();
                 });
@@ -193,20 +206,36 @@ function handleKey(event: KeyboardEvent) {
     </div>
     {#if pageCount > 1}
       <div class="choice-pagination">
-        <button class="button quiet" type="button" disabled={currentPage === 0}
-          onclick={() => showPage(currentPage - 1)}>Previous</button>
+        <button
+          class="button quiet"
+          type="button"
+          disabled={currentPage === 0}
+          onclick={() => showPage(currentPage - 1)}>
+          Previous
+        </button>
         <span aria-live="polite">{offset + 1}–{offset + matches.length} of {total}</span>
-        <button class="button quiet" type="button" disabled={currentPage + 1 === pageCount}
-          onclick={() => showPage(currentPage + 1)}>Next</button>
+        <button
+          class="button quiet"
+          type="button"
+          disabled={currentPage + 1 === pageCount}
+          onclick={() => showPage(currentPage + 1)}>
+          Next
+        </button>
       </div>
     {/if}
   </fieldset>
 </details>
 
 {#snippet choiceIcon(src: string)}
-  <img class="choice-icon" {src} alt="" width="16" height="16"
-  loading="lazy" decoding="async"
-  onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
+  <img
+    class="choice-icon"
+    {src}
+    alt=""
+    width="16"
+    height="16"
+    loading="lazy"
+    decoding="async"
+    onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
 {/snippet}
 
 <style>
@@ -246,7 +275,7 @@ function handleKey(event: KeyboardEvent) {
   color: var(--muted);
 }
 .choice-trigger[aria-disabled="true"] {
-  opacity: .6;
+  opacity: 0.6;
   cursor: default;
 }
 .choice-panel {

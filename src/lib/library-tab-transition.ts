@@ -31,9 +31,8 @@ export function tabWindowHref(href: string, previous?: URL) {
   if (!previous || listSpan(previous.searchParams) === 1) return href;
   const query = new URLSearchParams(previous.search);
   if (href === "/feeds") {
-    if (
-      previous.pathname !== href || query.has("hidden") || query.has("topic")
-    ) return href;
+    if (previous.pathname !== href || query.has("hidden") || query.has("topic"))
+      return href;
   } else {
     query.delete("page");
     query.delete("span");

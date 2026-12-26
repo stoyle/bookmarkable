@@ -17,9 +17,10 @@ export function readFeedHideDraft(fields: FormData): FeedHideDraft {
   return {
     name: value("name", 101).trim(),
     terms: value("terms", 1801),
-    scopes: fields.getAll("scope").slice(0, 101).map((entry) =>
-      typeof entry === "string" ? entry.slice(0, 64) : ""
-    ),
+    scopes: fields
+      .getAll("scope")
+      .slice(0, 101)
+      .map((entry) => (typeof entry === "string" ? entry.slice(0, 64) : "")),
     titleOnly: fields.get("titleOnly") === "1",
     expiresOn: value("expiresOn", 11),
     boolean: fields.get("boolean") === "1",
@@ -40,17 +41,22 @@ export function parseFeedHideDraft(draft: FeedHideDraft) {
         "Check the AND, OR, parentheses, and quotation marks in this expression.",
     } as const;
   }
-  const terms = expression?.terms ??
-    [
-      ...new Set(
-        draft.terms.split(/\r?\n/).map((term) => term.trim()).filter(Boolean),
-      ),
-    ];
+  const terms = expression?.terms ?? [
+    ...new Set(
+      draft.terms
+        .split(/\r?\n/)
+        .map((term) => term.trim())
+        .filter(Boolean),
+    ),
+  ];
   if (
-    !terms.length || terms.length > 12 ||
-    terms.some((term) =>
-      term.length > 120 || term.includes("\0") ||
-      !/[\p{L}\p{N}]/u.test(term.normalize("NFKC"))
+    !terms.length ||
+    terms.length > 12 ||
+    terms.some(
+      (term) =>
+        term.length > 120 ||
+        term.includes("\0") ||
+        !/[\p{L}\p{N}]/u.test(term.normalize("NFKC")),
     )
   ) {
     return {
@@ -62,9 +68,11 @@ export function parseFeedHideDraft(draft: FeedHideDraft) {
   } as const;
   const scopes = [...new Set(draft.scopes)];
   if (
-    !scopes.length || scopes.length > 100 ||
+    !scopes.length ||
+    scopes.length > 100 ||
     (scopes.includes("all") && scopes.length > 1)
-  ) return invalidScope;
+  )
+    return invalidScope;
   const feedIds: string[] = [];
   const folderIds: string[] = [];
   for (const selection of scopes) {
@@ -80,8 +88,10 @@ export function parseFeedHideDraft(draft: FeedHideDraft) {
     try {
       if (
         !/^\d{4}-\d{2}-\d{2}$/.test(draft.expiresOn) ||
-        draft.expiresOn.startsWith("0000") || draft.expiresOn > "9998-12-31"
-      ) throw new Error();
+        draft.expiresOn.startsWith("0000") ||
+        draft.expiresOn > "9998-12-31"
+      )
+        throw new Error();
       Temporal.PlainDate.from(draft.expiresOn);
     } catch {
       return { error: "Choose a valid expiration date." } as const;
@@ -98,13 +108,14 @@ export function parseFeedHideDraft(draft: FeedHideDraft) {
 // Positive numbers refer to terms. Negative numbers apply AND or OR to the
 // previous two expressions. PostgreSQL turns the program into a tsquery.
 function parseExpression(source: string) {
-  const parts = source.split(
-    /("[^"\r\n]*"|[()"\r\n]|(?<![\p{L}\p{N}_])(?:AND|OR)(?![\p{L}\p{N}_]))/u,
-  ).map(
-    (part) => {
+  const parts = source
+    .split(
+      /("[^"\r\n]*"|[()"\r\n]|(?<![\p{L}\p{N}_])(?:AND|OR)(?![\p{L}\p{N}_]))/u,
+    )
+    .map((part) => {
       return part === "\r" || part === "\n" ? "\n" : part.trim();
-    },
-  ).filter(Boolean);
+    })
+    .filter(Boolean);
   if (parts.length > 96) return null;
   const startsGroup = (part: string) => ![")", "AND", "OR", '"'].includes(part);
   const tokens: string[] = [];
@@ -118,7 +129,9 @@ function parseExpression(source: string) {
     const before = tokens.at(-1);
     const after = parts[index + 1];
     if (
-      before && !["(", "AND", "OR"].includes(before) && after &&
+      before &&
+      !["(", "AND", "OR"].includes(before) &&
+      after &&
       startsGroup(after)
     ) {
       tokens.push("OR");

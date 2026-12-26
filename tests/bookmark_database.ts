@@ -105,10 +105,9 @@ try {
   const metadataJob = (await claimCapture(true))!;
   assert.equal(metadataJob.type, "bookmark_metadata");
   const sampleWords = "article text ".repeat(230);
-  await runBookmarkMetadata(
-    metadataJob,
-    (url) =>
-      Promise.resolve(readBookmarkMetadata({
+  await runBookmarkMetadata(metadataJob, (url) =>
+    Promise.resolve(
+      readBookmarkMetadata({
         url,
         contentType: "text/html",
         source: Buffer.from(
@@ -116,12 +115,13 @@ try {
       <meta property="og:site_name" content="The Example"><meta property="og:image" content="/photo.jpg"></head>
       <article><p>${sampleWords}</p></article>`,
         ),
-      })),
+      }),
+    ),
   );
   assert.equal((await findBookmark(metadataJob.id))?.latest_version, null);
-  const metadataBookmark = (await listBookmarks(filters(""))).bookmarks.find((
-    { id },
-  ) => id === metadataJob.id)!;
+  const metadataBookmark = (await listBookmarks(filters(""))).bookmarks.find(
+    ({ id }) => id === metadataJob.id,
+  )!;
   assert.equal(metadataBookmark.excerpt, "Publisher teaser");
   assert.equal(metadataBookmark.publisher, "The Example");
   assert.equal(metadataBookmark.reading_minutes, 2);
@@ -141,14 +141,14 @@ try {
   });
   const videoJob = (await claimCapture(true))!;
   assert.equal(videoJob.id, video.id);
-  await runBookmarkMetadata(
-    videoJob,
-    () =>
-      Promise.resolve(readYouTubeMetadata({
+  await runBookmarkMetadata(videoJob, () =>
+    Promise.resolve(
+      readYouTubeMetadata({
         type: "video",
         title: "The video title",
         author_name: "The channel",
-      })),
+      }),
+    ),
   );
   const videoBookmark = await findBookmark(video.id);
   assert.equal(videoBookmark?.title, "The video title");
@@ -185,19 +185,21 @@ try {
     })),
     { first: oldest.id, last: latest.id },
   );
-  await assert.rejects(withLibraryRead(() => setRead(oldest.id, true)), {
-    code: "25006",
-  });
+  await assert.rejects(
+    withLibraryRead(() => setRead(oldest.id, true)),
+    {
+      code: "25006",
+    },
+  );
   assert.equal((await findBookmark(oldest.id))?.read_at, null);
   assert.match(
     (await findReaderImage(oldest.id, 1, 0))?.legacy_html ?? "",
     /Saved HTML/,
   );
-  assert.deepEqual((await listBookmarks(queue)).bookmarks.map(({ id }) => id), [
-    oldest.id,
-    newer.id,
-    latest.id,
-  ]);
+  assert.deepEqual(
+    (await listBookmarks(queue)).bookmarks.map(({ id }) => id),
+    [oldest.id, newer.id, latest.id],
+  );
   assert.equal((await listBookmarks(queue)).bookmarks[0].reading_minutes, 2);
   assert.deepEqual(
     (await listBookmarks(queue)).bookmarks.map(({ has_reader }) => has_reader),
@@ -241,14 +243,12 @@ try {
   assert.equal((await findBookmark(oldest.id))?.title, "Norske skogsbær");
   assert.equal((await findBookmark(oldest.id))?.added_via, "link");
   const editTags = (id: string, tags: string) =>
-    libraryActions.tags(
-      {
-        request: new Request("http://localhost/read-later?/tags", {
-          method: "POST",
-          body: new URLSearchParams({ id, tags }),
-        }),
-      } as Parameters<typeof libraryActions.tags>[0],
-    );
+    libraryActions.tags({
+      request: new Request("http://localhost/read-later?/tags", {
+        method: "POST",
+        body: new URLSearchParams({ id, tags }),
+      }),
+    } as Parameters<typeof libraryActions.tags>[0]);
   assert.deepEqual(await editTags(oldest.id, " Test tag, test TAG "), {
     message: "Tags updated.",
   });
@@ -263,11 +263,17 @@ try {
   await editTags(oldest.id, "norsk");
   const norwegian = (await listBookmarks(filters("q=blåb&tag=norsk")))
     .bookmarks;
-  assert.deepEqual(norwegian.map(({ id }) => id), [oldest.id]);
+  assert.deepEqual(
+    norwegian.map(({ id }) => id),
+    [oldest.id],
+  );
   assert.match(norwegian[0].snippet ?? "", /\uE000blåbær\uE001/);
   const english = (await listBookmarks(filters("q=summer&host=example.com")))
     .bookmarks;
-  assert.deepEqual(english.map(({ id }) => id), [newer.id]);
+  assert.deepEqual(
+    english.map(({ id }) => id),
+    [newer.id],
+  );
   assert.equal(
     (await listBookmarks(filters("q=skogsb"))).bookmarks[0].id,
     oldest.id,
@@ -285,7 +291,10 @@ try {
   assert.equal(await saveHighlight(oldest.id, "Original selection"), true);
   const passages = await listHighlights(oldest.id);
   assert.equal(passages.length, 2);
-  assert.deepEqual(passages.map(({ version }) => version), [1, null]);
+  assert.deepEqual(
+    passages.map(({ version }) => version),
+    [1, null],
+  );
   assert.equal(passages[0].note, "");
   assert.equal(
     await setHighlightNote(newer.id, passages[0].id, "Wrong"),
@@ -363,7 +372,7 @@ try {
   await saveReadingProgress(oldest.id, 1, 250, "original", 600);
   assert.deepEqual(
     (await readingPositions(oldest.id, 1)).sort((a, b) =>
-      a.layout.localeCompare(b.layout)
+      a.layout.localeCompare(b.layout),
     ),
     [
       { layout: "original", offset: 250, extent: 600 },
@@ -372,8 +381,8 @@ try {
   );
   await saveReadingProgress(oldest.id, 1, 0, "reader", 700);
   assert.deepEqual(
-    (await readingPositions(oldest.id, 1)).find(({ layout }) =>
-      layout === "reader"
+    (await readingPositions(oldest.id, 1)).find(
+      ({ layout }) => layout === "reader",
     ),
     {
       layout: "reader",
@@ -389,13 +398,11 @@ try {
   });
   await assert.rejects(
     () =>
-      readerActions.lifecycle(
-        {
-          params: { id: oldest.id },
-          request: trashRequest,
-          url: trashUrl,
-        } as Parameters<typeof readerActions.lifecycle>[0],
-      ),
+      readerActions.lifecycle({
+        params: { id: oldest.id },
+        request: trashRequest,
+        url: trashUrl,
+      } as Parameters<typeof readerActions.lifecycle>[0]),
     (error) =>
       isRedirect(error) && error.status === 303 && error.location === from,
   );
@@ -407,14 +414,15 @@ try {
   assert.equal(await findReadingProgress(), null);
   await saveReadingProgress(oldest.id, 1, 550, "reader", 700);
   assert.equal(
-    (await readingPositions(oldest.id, 1)).find(({ layout }) =>
-      layout === "reader"
+    (await readingPositions(oldest.id, 1)).find(
+      ({ layout }) => layout === "reader",
     )?.offset,
     0,
   );
   assert.deepEqual(
-    (await listBookmarks(filters("host=example.org&status=read"))).bookmarks
-      .map(({ id }) => id),
+    (
+      await listBookmarks(filters("host=example.org&status=read"))
+    ).bookmarks.map(({ id }) => id),
     [oldest.id],
   );
   assert.equal(
@@ -422,9 +430,9 @@ try {
     2,
   );
   assert.deepEqual(
-    (await listBookmarks(filters("tag=norsk&tag=essays"))).bookmarks.map((
-      { id },
-    ) => id),
+    (await listBookmarks(filters("tag=norsk&tag=essays"))).bookmarks.map(
+      ({ id }) => id,
+    ),
     [latest.id, oldest.id],
   );
   assert.equal(
@@ -440,8 +448,8 @@ try {
     false,
   );
   assert.equal(
-    (await listBookmarks(filters(""))).bookmarks.some(({ id }) =>
-      id === latest.id
+    (await listBookmarks(filters(""))).bookmarks.some(
+      ({ id }) => id === latest.id,
     ),
     true,
   );
@@ -518,9 +526,9 @@ https://example.dev/parallel`,
            ELSE '00000000-0000-4000-8000-000000000002'::uuid END, saved_at
        FROM targets`,
     [
-      [...imported.filter(({ url }) => url !== oldestUrl), ...more].map((
-        { url },
-      ) => url),
+      [...imported.filter(({ url }) => url !== oldestUrl), ...more].map(
+        ({ url }) => url,
+      ),
       more.map(({ url }) => url),
     ],
   );
@@ -549,9 +557,9 @@ https://example.dev/parallel`,
     ),
     /requires a running job claim/,
   );
-  const claims = (await Promise.all(Array.from({ length: 8 }, () =>
-    claimCapture())))
-    .filter((job) => job !== undefined);
+  const claims = (
+    await Promise.all(Array.from({ length: 8 }, () => claimCapture()))
+  ).filter((job) => job !== undefined);
   assert.equal(claims.length, 4);
   assert.equal(new Set(claims.map(({ id }) => id)).size, 4);
   assert.equal(new Set(claims.map(({ url }) => new URL(url).hostname)).size, 4);
@@ -641,8 +649,8 @@ https://example.dev/parallel`,
   );
   assert.equal((await importCaptureStatus()).unavailable, 6);
   assert.equal((await findBookmark(firstImport))?.import_capture, false);
-  const paragraph = "This article has a long enough paragraph for the reader. "
-    .repeat(30);
+  const paragraph =
+    "This article has a long enough paragraph for the reader. ".repeat(30);
   const downloadArticle = (url: string, body: string, publisher = "Example") =>
     Promise.resolve({
       source: Buffer.from(
@@ -656,7 +664,7 @@ https://example.dev/parallel`,
     manual!.url,
     publisherDomainPolicy().key,
     {
-      ...await downloadArticle(manual!.url, paragraph),
+      ...(await downloadArticle(manual!.url, paragraph)),
       headers: { "cache-control": "s-maxage=300" },
       transferredBytes: 0,
       encoding: "identity",
@@ -690,9 +698,8 @@ https://example.dev/parallel`,
     [firstImport],
   );
   assert.equal(await queueCapture(firstImport), true);
-  await runArticleCapture(
-    (await claimCapture())!,
-    (url) => downloadArticle(url, paragraph, "Example Weekly"),
+  await runArticleCapture((await claimCapture())!, (url) =>
+    downloadArticle(url, paragraph, "Example Weekly"),
   );
   assert.equal((await findBookmark(firstImport))?.latest_version, 1);
   assert.equal((await findBookmark(firstImport))?.last_check_changed, false);
@@ -706,9 +713,8 @@ https://example.dev/parallel`,
   );
 
   assert.equal(await queueCapture(firstImport), true);
-  await runArticleCapture(
-    (await claimCapture())!,
-    (url) => downloadArticle(url, paragraph + "An additional sentence."),
+  await runArticleCapture((await claimCapture())!, (url) =>
+    downloadArticle(url, paragraph + "An additional sentence."),
   );
   assert.equal((await findBookmark(firstImport))?.latest_version, 2);
   assert.equal((await findBookmark(firstImport))?.last_check_changed, true);
@@ -736,9 +742,8 @@ https://example.dev/parallel`,
 
   await queueCapture(firstImport);
   const failedManual = await claimCapture();
-  await runArticleCapture(
-    failedManual!,
-    () => Promise.reject(new PublicDownloadError("http_429", "Rate limited")),
+  await runArticleCapture(failedManual!, () =>
+    Promise.reject(new PublicDownloadError("http_429", "Rate limited")),
   );
   const failure = await db.query(
     "SELECT state, error_code FROM jobs WHERE id = $1",
@@ -764,13 +769,13 @@ https://example.dev/parallel`,
   });
   const health = await libraryHealth();
   assert.ok(
-    health.blocked.some(({ id, error_code }) =>
-      id === firstImport && error_code === "http_429"
+    health.blocked.some(
+      ({ id, error_code }) => id === firstImport && error_code === "http_429",
     ),
   );
   assert.ok(
     health.duplicates.some(({ entries }) =>
-      entries.some(({ id }) => id === duplicate.id)
+      entries.some(({ id }) => id === duplicate.id),
     ),
   );
   await changeBookmarkLifecycle(duplicate.id, "trash");
@@ -782,7 +787,7 @@ https://example.dev/parallel`,
   });
   assert.equal(
     (await libraryHealth()).duplicates.some(({ entries }) =>
-      entries.some(({ id }) => id === duplicate.id)
+      entries.some(({ id }) => id === duplicate.id),
     ),
     false,
   );
@@ -798,9 +803,9 @@ https://example.dev/parallel`,
   );
   await saveReadingProgress(firstImport, 2, 250);
   const confirmation = { version: 2, highlights: 1, notes: 0 };
-  const versionPassage = (await listHighlights(firstImport)).find((
-    { version },
-  ) => version === 2)!;
+  const versionPassage = (await listHighlights(firstImport)).find(
+    ({ version }) => version === 2,
+  )!;
   assert.equal(
     await setHighlightNote(firstImport, versionPassage.id, "Version note"),
     true,
@@ -823,9 +828,8 @@ https://example.dev/parallel`,
   assert.equal(passagesAfterDelete.length, 1);
   assert.equal(passagesAfterDelete[0].note, "Live note");
   assert.equal(await queueCapture(firstImport), true);
-  await runArticleCapture(
-    (await claimCapture())!,
-    (url) => downloadArticle(url, paragraph),
+  await runArticleCapture((await claimCapture())!, (url) =>
+    downloadArticle(url, paragraph),
   );
   assert.equal((await findBookmark(firstImport))?.latest_version, 3);
 
@@ -834,9 +838,8 @@ https://example.dev/parallel`,
     assert.equal(await queueCapture(id), true);
     const job = await claimCapture();
     assert.equal(job?.id, id);
-    await runArticleCapture(
-      job!,
-      () => Promise.reject(new PublicDownloadError(code, code)),
+    await runArticleCapture(job!, () =>
+      Promise.reject(new PublicDownloadError(code, code)),
     );
     return id;
   };
@@ -860,12 +863,13 @@ https://example.dev/parallel`,
   await runArticleCapture(retried!, (url) => downloadArticle(url, paragraph));
   assert.equal((await findBookmark(slow))?.capture_state, "ready");
 
-  const { rows: [{ id: suspendedOwner }] } = await db.query<{ id: string }>(
+  const {
+    rows: [{ id: suspendedOwner }],
+  } = await db.query<{ id: string }>(
     "INSERT INTO app_users (name, disabled_at) VALUES ('Suspended test', now()) RETURNING id",
   );
-  const suspendedBookmark = await withLibrary(
-    suspendedOwner,
-    () => saveBookmark({ url: "https://example.org/suspended-capture" }),
+  const suspendedBookmark = await withLibrary(suspendedOwner, () =>
+    saveBookmark({ url: "https://example.org/suspended-capture" }),
   );
   assert.equal(
     await updateBookmarkTags(suspendedBookmark.id, ["foreign"]),
@@ -911,10 +915,13 @@ https://example.dev/parallel`,
     tags: ["remove-me", "keep"],
   });
   await updateDetails(duplicate.id, { tags: ["remove-me"], notes: "" });
-  assert.deepEqual((await tagCounts()).find(({ tag }) => tag === "remove-me"), {
-    tag: "remove-me",
-    count: 1,
-  });
+  assert.deepEqual(
+    (await tagCounts()).find(({ tag }) => tag === "remove-me"),
+    {
+      tag: "remove-me",
+      count: 1,
+    },
+  );
   assert.equal(await removeTag("remove-me"), 2);
   assert.deepEqual((await findBookmark(tagged.id))?.tags, ["keep"]);
   assert.deepEqual((await findBookmark(duplicate.id))?.tags, []);
@@ -928,10 +935,9 @@ https://example.net/still-paused`,
     ).bookmarks,
   );
   assert.equal(await claimCapture(), undefined);
-  const target = (await listBookmarks(filters("host=example.org"))).bookmarks
-    .find(
-      ({ url }) => url === "https://example.org/priority",
-    )!;
+  const target = (
+    await listBookmarks(filters("host=example.org"))
+  ).bookmarks.find(({ url }) => url === "https://example.org/priority")!;
   await db.query(
     `WITH targets AS (
        UPDATE bookmarks SET capture_state = 'pending', import_capture = true
@@ -973,7 +979,10 @@ https://example.net/still-paused`,
     filters("q=pagination&tag=count-fixture"),
     2,
   );
-  assert.deepEqual(expanded.bookmarks.map(({ id }) => id), rankedIds);
+  assert.deepEqual(
+    expanded.bookmarks.map(({ id }) => id),
+    rankedIds,
+  );
   assert.equal(expanded.hasNext, false);
   assert.equal(expanded.matchingCount, 26);
   const secondPage = await listBookmarks(filters("tag=count-fixture&page=2"));
@@ -993,7 +1002,8 @@ https://example.net/still-paused`,
   );
   assert.deepEqual(
     (await listBookmarks(filters("tag=count-fixture", "/trash"))).bookmarks
-      .map(({ id }) => id).sort(),
+      .map(({ id }) => id)
+      .sort(),
     ids.toSorted(),
   );
   for (const id of ids) {

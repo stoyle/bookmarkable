@@ -12,8 +12,7 @@ const unprotected = `
  AND NOT EXISTS (SELECT FROM bookmark_versions v WHERE v.bookmark_id=b.id)
  AND NOT EXISTS (SELECT FROM jobs pending WHERE pending.bookmark_id=b.id AND pending.state IN ('queued','running'))
 `;
-const latestJob =
-  `(SELECT latest.id FROM jobs latest WHERE latest.bookmark_id=b.id
+const latestJob = `(SELECT latest.id FROM jobs latest WHERE latest.bookmark_id=b.id
     AND latest.type IN ('article_capture','bookmark_metadata')
     ORDER BY latest.finished_at DESC NULLS FIRST, latest.created_at DESC,latest.id LIMIT 1)`;
 const eligible = `${unprotected} AND j.id=${latestJob}
@@ -54,9 +53,9 @@ export async function reviewGone(
   );
   const hasNext = result.rows.length > 25;
   return {
-    items: result.rows.slice(0, 25).map(({ position: _position, ...item }) =>
-      item
-    ),
+    items: result.rows
+      .slice(0, 25)
+      .map(({ position: _position, ...item }) => item),
     hasNext,
     nextCursor: hasNext ? result.rows[24].position : null,
   };
@@ -90,8 +89,7 @@ interface Candidate {
 }
 
 // Keep PostgreSQL timestamp precision and bind the review to both row versions.
-const candidates =
-  `SELECT b.id,b.url,coalesce(b.title_override,b.title) AS title,
+const candidates = `SELECT b.id,b.url,coalesce(b.title_override,b.title) AS title,
   concat_ws(':',b.xmin,j.id,j.xmin) AS revision,
   CASE WHEN j.state='failed' AND j.finished_at IS NOT NULL
     AND (b.last_checked_at IS NULL OR b.last_checked_at<=j.finished_at)
@@ -103,9 +101,9 @@ const candidates =
 function privateReview(row: Candidate, domains: string[]) {
   const match = classifyPrivateLink(row.url, row.title, row.failure, domains);
   if (!match) return;
-  const fingerprint = createHash("sha256").update(
-    JSON.stringify([row.id, row.revision, match.reasons]),
-  ).digest("hex");
+  const fingerprint = createHash("sha256")
+    .update(JSON.stringify([row.id, row.revision, match.reasons]))
+    .digest("hex");
   return {
     ...match,
     id: row.id,
@@ -144,7 +142,9 @@ export async function reviewPrivateLinks(
 export function trashPrivateLink(review: string) {
   const [id] = review.split(":");
   return withLibraryWrite(async (client) => {
-    const { rows: [row] } = await client.query<Candidate>(
+    const {
+      rows: [row],
+    } = await client.query<Candidate>(
       `${candidates} AND b.id=$1 FOR UPDATE OF b`,
       [id],
     );
@@ -159,10 +159,10 @@ export function trashPrivateLink(review: string) {
     );
     return result.rowCount === 1
       ? {
-        moved: true,
-        id,
-        undo: "Restore from Trash within 24 hours unless emptied sooner.",
-      }
+          moved: true,
+          id,
+          undo: "Restore from Trash within 24 hours unless emptied sooner.",
+        }
       : { moved: false };
   });
 }

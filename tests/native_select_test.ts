@@ -11,13 +11,19 @@ function containsNativeSelect(node: unknown): boolean {
 
   if (
     "type" in node &&
-    ((node.type === "RegularElement" && "name" in node &&
+    ((node.type === "RegularElement" &&
+      "name" in node &&
       String(node.name).toLowerCase() === "select") ||
-      (node.type === "SvelteElement" && "tag" in node && node.tag &&
-        typeof node.tag === "object" && "type" in node.tag &&
-        node.tag.type === "Literal" && "value" in node.tag &&
+      (node.type === "SvelteElement" &&
+        "tag" in node &&
+        node.tag &&
+        typeof node.tag === "object" &&
+        "type" in node.tag &&
+        node.tag.type === "Literal" &&
+        "value" in node.tag &&
         String(node.tag.value).toLowerCase() === "select"))
-  ) return true;
+  )
+    return true;
 
   return Object.values(node).some(containsNativeSelect);
 }
@@ -49,8 +55,9 @@ test("native dropdown guard recognizes nested and static dynamic selects", () =>
 
 test("application templates use ChoicePicker instead of native selects", async () => {
   const sourceDir = fileURLToPath(new URL("../src/", import.meta.url));
-  const filenames = (await readdir(sourceDir, { recursive: true }))
-    .filter((filename) => /\.(svelte|html)$/.test(filename));
+  const filenames = (await readdir(sourceDir, { recursive: true })).filter(
+    (filename) => /\.(svelte|html)$/.test(filename),
+  );
   assert.ok(filenames.length > 0, "Expected application templates to check");
 
   const violations: string[] = [];

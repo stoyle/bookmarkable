@@ -110,14 +110,12 @@ test("residual scrolling does not veto a new deliberate horizontal swipe", () =>
 test("reader swipes yield to edges, scrolling, selection, links, and extra touches", () => {
   const { window, paragraph, main, actions, finger, fire } = fixture();
   try {
-    for (
-      const [target, x, end] of [
-        [paragraph, 10, 160],
-        [paragraph, 380, 220],
-        [main.querySelector("a")!, 250, 100],
-        [main.querySelector("div")!, 250, 100],
-      ] as const
-    ) {
+    for (const [target, x, end] of [
+      [paragraph, 10, 160],
+      [paragraph, 380, 220],
+      [main.querySelector("a")!, 250, 100],
+      [main.querySelector("div")!, 250, 100],
+    ] as const) {
       fire(target, "touchstart", [finger(x)]);
       fire(target, "touchend", [], [finger(end)]);
     }

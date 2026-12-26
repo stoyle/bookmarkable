@@ -93,10 +93,16 @@ test("a failed write can be retried and a missing item reverts its pending count
     if (++attempts === 1) return Promise.reject(new Error("Failed"));
     return Promise.resolve(ids.slice(0, 1));
   });
-  progress.setRead([{ id: "first", read: false }, {
-    id: "missing",
-    read: false,
-  }], true);
+  progress.setRead(
+    [
+      { id: "first", read: false },
+      {
+        id: "missing",
+        read: false,
+      },
+    ],
+    true,
+  );
   await progress.save();
   assert.deepEqual(get(progress), { unreadChange: -2, failed: true });
   await progress.save();

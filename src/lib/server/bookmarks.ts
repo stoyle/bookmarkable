@@ -38,8 +38,8 @@ interface BookmarkSummary {
   trashed_at: Date | null;
 }
 
-interface Bookmark extends
-  Omit<
+interface Bookmark
+  extends Omit<
     BookmarkSummary,
     "snippet" | "reading_minutes" | "has_reader" | "passage_count"
   > {
@@ -61,7 +61,9 @@ const pageSize = 24;
 const queued = "trashed_at IS NULL AND read_at IS NULL";
 
 export async function unreadCount() {
-  const { rows: [result] } = await libraryQuery<{ count: number }>(
+  const {
+    rows: [result],
+  } = await libraryQuery<{ count: number }>(
     `SELECT count(*)::int AS count FROM bookmarks WHERE ${queued}`,
   );
   return result.count;
@@ -72,8 +74,7 @@ export function bookmarkDigest(url: string) {
 }
 
 type BookmarkOrigin =
-  | { kind: "link" | "bookmarklet" | "iphone" }
-  | { kind: "feed"; title: string };
+  { kind: "link" | "bookmarklet" | "iphone" } | { kind: "feed"; title: string };
 
 export type BookmarkDevice = "desktop" | "mobile";
 
@@ -82,32 +83,33 @@ export function bookmarkDevice(headers: Headers): BookmarkDevice | null {
   if (
     headers.get("sec-ch-ua-mobile") === "?1" ||
     /Android|iPhone|iPad|iPod|Mobile/i.test(agent)
-  ) return "mobile";
+  )
+    return "mobile";
   return /Macintosh|Windows|X11|CrOS/i.test(agent) ? "desktop" : null;
 }
 
-export async function saveBookmark(
-  {
-    url,
-    title,
-    tags = [],
-    readLater = true,
-    origin = { kind: "link" },
-    device,
-  }: {
-    url: string;
-    title?: string;
-    tags?: string[];
-    readLater?: boolean;
-    origin?: BookmarkOrigin;
-    device?: BookmarkDevice | null;
-  },
-) {
+export async function saveBookmark({
+  url,
+  title,
+  tags = [],
+  readLater = true,
+  origin = { kind: "link" },
+  device,
+}: {
+  url: string;
+  title?: string;
+  tags?: string[];
+  readLater?: boolean;
+  origin?: BookmarkOrigin;
+  device?: BookmarkDevice | null;
+}) {
   const domain = new URL(url).hostname;
   const digest = bookmarkDigest(url);
   const githubTitle = title && githubItemTitle(url, title);
   const savedTitle = githubTitle
-    ? (githubTitle === githubItemTitle(url, "") ? url : githubTitle)
+    ? githubTitle === githubItemTitle(url, "")
+      ? url
+      : githubTitle
     : title || url;
   await libraryQuery(
     "DELETE FROM bookmarks WHERE url_digest = $1 AND trashed_at <= now() - interval '24 hours'",
@@ -143,10 +145,7 @@ export async function saveBookmark(
     }
     const existing = await libraryQuery<
       Pick<BookmarkSummary, "id" | "trashed_at">
-    >(
-      "SELECT id, trashed_at FROM bookmarks WHERE url_digest = $1",
-      [digest],
-    );
+    >("SELECT id, trashed_at FROM bookmarks WHERE url_digest = $1", [digest]);
     const bookmark = existing.rows[0];
     if (!bookmark) continue;
     return {
@@ -230,7 +229,7 @@ export async function searchBookmarkPage(
     null,
   );
   const { rows } = await libraryQuery<
-    & Pick<
+    Pick<
       BookmarkSummary,
       | "id"
       | "url"
@@ -241,8 +240,7 @@ export async function searchBookmarkPage(
       | "read_at"
       | "has_reader"
       | "passage_count"
-    >
-    & { position: { rank: number; at: string; id: string } }
+    > & { position: { rank: number; at: string; id: string } }
   >(
     `${bookmarkMatches}
     SELECT m.id,url,${bookmarkDisplayTitle} AS title,tags,starred,saved_at,read_at,
@@ -264,18 +262,20 @@ export async function searchBookmarkPage(
   );
   const hasNext = rows.length > pageSize;
   const matchingCount = includeCount
-    ? (await libraryQuery<{ count: number }>(
-      `${bookmarkMatches} SELECT count(*)::int AS count FROM matches`,
-      params,
-    )).rows[0].count
+    ? (
+        await libraryQuery<{ count: number }>(
+          `${bookmarkMatches} SELECT count(*)::int AS count FROM matches`,
+          params,
+        )
+      ).rows[0].count
     : undefined;
   return {
     matchingCount,
     hasNext,
     nextCursor: hasNext ? rows[pageSize - 1].position : null,
-    items: rows.slice(0, pageSize).map(({ position: _position, ...item }) =>
-      item
-    ),
+    items: rows
+      .slice(0, pageSize)
+      .map(({ position: _position, ...item }) => item),
   };
 }
 
@@ -318,12 +318,15 @@ export async function listBookmarks(filters: LibraryFilters, span = 1) {
   );
   const bookmarks = results.rows.slice(0, limit);
   const hasNext = results.rows.length > limit;
-  const matchingCount = hasNext || (offset > 0 && !bookmarks.length)
-    ? (await libraryQuery<{ count: number }>(
-      `${bookmarkMatches} SELECT count(*)::int AS count FROM matches`,
-      params,
-    )).rows[0].count
-    : offset + bookmarks.length;
+  const matchingCount =
+    hasNext || (offset > 0 && !bookmarks.length)
+      ? (
+          await libraryQuery<{ count: number }>(
+            `${bookmarkMatches} SELECT count(*)::int AS count FROM matches`,
+            params,
+          )
+        ).rows[0].count
+      : offset + bookmarks.length;
   return { bookmarks, hasNext, matchingCount };
 }
 
@@ -338,21 +341,22 @@ export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
       (m.sort_date = a.sort_date AND m.id ${idOperator} a.id))`;
     const bounds = ranked
       ? `m.rank ${
-        previous ? ">" : "<"
-      } a.rank OR (m.rank = a.rank AND ${withinRank})`
+          previous ? ">" : "<"
+        } a.rank OR (m.rank = a.rank AND ${withinRank})`
       : `m.sort_date ${dateOperator}= a.sort_date AND ${withinRank}`;
     return `(SELECT m.id FROM matches AS m WHERE ${bounds}
       ORDER BY ${bookmarkOrder(filters.sort, previous)} LIMIT 1)`;
   };
-  const { rows } = await libraryQuery<
-    { previous: string | null; next: string | null }
-  >(
+  const { rows } = await libraryQuery<{
+    previous: string | null;
+    next: string | null;
+  }>(
     `${bookmarkMatches}, anchor AS (
        SELECT id, rank, sort_date FROM matches WHERE id = $8
      )
-     SELECT ${neighbor(true)} AS previous, ${
-      neighbor(false)
-    } AS next FROM anchor AS a`,
+     SELECT ${neighbor(true)} AS previous, ${neighbor(
+       false,
+     )} AS next FROM anchor AS a`,
     bookmarkMatchParams(filters, id),
   );
   return rows[0] ?? { previous: null, next: null };
@@ -450,25 +454,31 @@ export async function bulkUpdateBookmarks(
 ) {
   if (action === "trash") return trashBookmarks(ids, []);
   const statements = {
-    read:
-      "SET read_at = now() WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND read_at IS NULL",
+    read: "SET read_at = now() WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND read_at IS NULL",
     unread:
       "SET read_at = NULL WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL AND read_at IS NOT NULL",
   };
   if (action !== "add-tags" && action !== "remove-tags") {
-    return (await libraryQuery(`UPDATE bookmarks ${statements[action]}`, [ids]))
-      .rowCount ?? 0;
+    return (
+      (await libraryQuery(`UPDATE bookmarks ${statements[action]}`, [ids]))
+        .rowCount ?? 0
+    );
   }
-  const nextTags = action === "add-tags"
-    ? "ARRAY(SELECT DISTINCT tag FROM unnest(b.tags || $2::text[]) tag ORDER BY tag)"
-    : "ARRAY(SELECT tag FROM unnest(b.tags) tag WHERE NOT (tag = ANY($2::text[])))";
-  return (await libraryQuery(
-    `UPDATE bookmarks AS b SET tags = ${nextTags}
+  const nextTags =
+    action === "add-tags"
+      ? "ARRAY(SELECT DISTINCT tag FROM unnest(b.tags || $2::text[]) tag ORDER BY tag)"
+      : "ARRAY(SELECT tag FROM unnest(b.tags) tag WHERE NOT (tag = ANY($2::text[])))";
+  return (
+    (
+      await libraryQuery(
+        `UPDATE bookmarks AS b SET tags = ${nextTags}
      WHERE id = ANY($1::uuid[]) AND trashed_at IS NULL
        AND tags IS DISTINCT FROM ${nextTags}
        AND cardinality(${nextTags}) <= 20`,
-    [ids, tags],
-  )).rowCount ?? 0;
+        [ids, tags],
+      )
+    ).rowCount ?? 0
+  );
 }
 
 export async function updateBookmarkTags(id: string, tags: string[]) {
@@ -537,9 +547,10 @@ export async function findReaderImage(
   version: number,
   index: number,
 ) {
-  const { rows } = await libraryQuery<
-    { source: string | null; legacy_html: string | null }
-  >(
+  const { rows } = await libraryQuery<{
+    source: string | null;
+    legacy_html: string | null;
+  }>(
     `SELECT v.reader_images[$3::int + 1] AS source,
        CASE WHEN v.reader_images IS NULL THEN v.article_html END AS legacy_html
      FROM bookmark_versions AS v JOIN bookmarks AS b ON b.id = v.bookmark_id
@@ -591,9 +602,9 @@ export async function deletePrivateCopy(
       [id, confirmation.version],
     );
     if (!locked.rowCount) return false;
-    const { rows: [loss] } = await client.query<
-      { highlights: number; notes: number }
-    >(
+    const {
+      rows: [loss],
+    } = await client.query<{ highlights: number; notes: number }>(
       `SELECT count(*)::int AS highlights, count(*) FILTER (WHERE note <> '')::int AS notes
        FROM bookmark_highlights WHERE bookmark_id = $1 AND version IS NOT NULL`,
       [id],
@@ -633,7 +644,7 @@ const captureSelection = `(
 )`;
 
 export async function queueCapture(id: string) {
-  return await queueCaptures([id], []) === 1;
+  return (await queueCaptures([id], [])) === 1;
 }
 
 export function retryTimedOutCaptures() {
@@ -686,7 +697,7 @@ export async function changeBookmarkLifecycle(
   id: string,
   action: LifecycleAction,
 ) {
-  if (action === "trash") return await trashBookmarks([id], []) === 1;
+  if (action === "trash") return (await trashBookmarks([id], [])) === 1;
   const result = await libraryQuery(
     "UPDATE bookmarks SET trashed_at = NULL WHERE id = $1 AND trashed_at > now() - interval '24 hours'",
     [id],

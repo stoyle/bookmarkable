@@ -4,15 +4,9 @@ import { onMount } from "svelte";
 import Icon from "./Icon.svelte";
 import ShortcutHelpControls from "./ShortcutHelpControls.svelte";
 import { dismissibleDialog } from "./popup-dismissal.ts";
-import {
-  commandPaletteEvent,
-  openCommandPalette,
-} from "./navigation-commands.ts";
+import { commandPaletteEvent, openCommandPalette } from "./navigation-commands.ts";
 import { assetModes } from "./reader-assets.ts";
-import {
-  readerFrameSwipeEvent,
-  type ReaderSwipeDirection,
-} from "./reader-swipe.ts";
+import { readerFrameSwipeEvent, type ReaderSwipeDirection } from "./reader-swipe.ts";
 import {
   bookmarkStarKey,
   bookmarkTrashKey,
@@ -145,17 +139,20 @@ const feedGroups = [
   groups[2],
 ];
 
-const feedListGroups = [{
-  name: "Feeds",
-  shortcuts: [
-    {
-      keys: ["↓", "↑"],
-      alternative: ["J", "K"],
-      label: "Next or previous feed item",
-    },
-    { keys: ["Enter"], label: "Open focused feed item" },
-  ],
-}, groups[2]];
+const feedListGroups = [
+  {
+    name: "Feeds",
+    shortcuts: [
+      {
+        keys: ["↓", "↑"],
+        alternative: ["J", "K"],
+        label: "Next or previous feed item",
+      },
+      { keys: ["Enter"], label: "Open focused feed item" },
+    ],
+  },
+  groups[2],
+];
 
 onMount(() => {
   try {
@@ -167,23 +164,13 @@ onMount(() => {
 
 function handle(event: KeyboardEvent) {
   const target = event.target;
-  const editing = target instanceof HTMLElement && (
-    target.isContentEditable ||
-    Boolean(
-      target.closest(
-        "input, textarea, select, [role='textbox'], [role='dialog']",
-      ),
-    )
-  );
-  const key = shortcutKey(
-    event,
-    editing,
-    Boolean(document.querySelector("dialog[open]")),
-  );
-  if (
-    (key === "ArrowLeft" || key === "ArrowRight") &&
-    window.getSelection()?.isCollapsed === false
-  ) return;
+  const editing =
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      Boolean(target.closest("input, textarea, select, [role='textbox'], [role='dialog']")));
+  const key = shortcutKey(event, editing, Boolean(document.querySelector("dialog[open]")));
+  if ((key === "ArrowLeft" || key === "ArrowRight") && window.getSelection()?.isCollapsed === false)
+    return;
   if (key && runShortcut(key)) event.preventDefault();
 }
 
@@ -198,9 +185,12 @@ function runShortcut(key: string) {
 
 function handleFrame(event: MessageEvent) {
   if (
-    !frame || event.source !== frame.contentWindow || event.origin !== "null" ||
+    !frame ||
+    event.source !== frame.contentWindow ||
+    event.origin !== "null" ||
     document.querySelector("dialog[open]")
-  ) return;
+  )
+    return;
   if (event.data?.type === commandPaletteEvent) {
     openCommandPalette();
     return;
@@ -210,15 +200,14 @@ function handleFrame(event: MessageEvent) {
     if (direction === "previous" || direction === "next") onSwipe?.(direction);
     return;
   }
-  if (
-    event.data?.type !== "bookmarkable-reader-shortcut" ||
-    typeof event.data.key !== "string"
-  ) return;
+  if (event.data?.type !== "bookmarkable-reader-shortcut" || typeof event.data.key !== "string")
+    return;
   if (
     !feedReader &&
     !savedReaderFrameKeys.includes(event.data.key) &&
     !assetModes.some(({ shortcut }) => shortcut === event.data.key)
-  ) return;
+  )
+    return;
   runShortcut(event.data.key);
 }
 </script>
@@ -229,17 +218,23 @@ function handleFrame(event: MessageEvent) {
   <ShortcutHelpControls {show} {mobilePalette} />
 {/if}
 
-<dialog class="app-dialog" aria-labelledby="shortcuts-heading"
-  bind:this={dialog} {@attach fromAction(dismissibleDialog)}>
+<dialog
+  class="app-dialog"
+  aria-labelledby="shortcuts-heading"
+  bind:this={dialog}
+  {@attach fromAction(dismissibleDialog)}>
   <header class="dialog-heading">
     <h2 id="shortcuts-heading">Keyboard shortcuts</h2>
-    <button class="button icon-only" type="button" aria-label="Close"
+    <button
+      class="button icon-only"
+      type="button"
+      aria-label="Close"
       onclick={() => dialog.close()}>
       <Icon name="close" size={17} />
     </button>
   </header>
 
-  {#each (feedReader ? feedGroups : feedList ? feedListGroups : groups) as group (group.name)}
+  {#each feedReader ? feedGroups : feedList ? feedListGroups : groups as group (group.name)}
     <section class="shortcut-group">
       <h3>{group.name}</h3>
       <dl>
@@ -247,10 +242,14 @@ function handleFrame(event: MessageEvent) {
           <div>
             <dt>{shortcut.label}</dt>
             <dd>
-              {#each shortcut.keys as key (key)}<kbd>{key}</kbd>{/each}
+              {#each shortcut.keys as key (key)}
+                <kbd>{key}</kbd>
+              {/each}
               {#if shortcut.alternative}
                 <span>or</span>
-                {#each shortcut.alternative as key (key)}<kbd>{key}</kbd>{/each}
+                {#each shortcut.alternative as key (key)}
+                  <kbd>{key}</kbd>
+                {/each}
               {/if}
             </dd>
           </div>
@@ -259,7 +258,9 @@ function handleFrame(event: MessageEvent) {
     </section>
   {/each}
   <label class="shortcut-setting">
-    <input type="checkbox" checked={singleKeys}
+    <input
+      type="checkbox"
+      checked={singleKeys}
       onchange={(event) => {
         singleKeys = event.currentTarget.checked;
         try {

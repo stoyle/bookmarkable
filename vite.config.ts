@@ -16,7 +16,8 @@ function watchMigrations(): Plugin {
       );
       const devUser = process.env.BOOKMARKABLE_DEV_USER;
       if (
-        devUser && devUser !== "off" &&
+        devUser &&
+        devUser !== "off" &&
         !["localhost", "127.0.0.1", "::1"].includes(
           String(server.config.server.host),
         )
@@ -29,20 +30,24 @@ function watchMigrations(): Plugin {
 
       function apply(file: string) {
         if (
-          dirname(file) !== directory || !/^\d+_.*\.sql$/.test(basename(file))
-        ) return;
-        pending = pending.then(async () => {
-          const { stdout } = await run("dbmate", [
-            "--migrations-dir",
-            directory,
-            "--no-dump-schema",
-            "migrate",
-          ]);
-          if (stdout.trim()) server.config.logger.info(stdout.trim());
-          server.ws.send({ type: "full-reload" });
-        }).catch((error) => {
-          server.config.logger.error(`Migration failed: ${String(error)}`);
-        });
+          dirname(file) !== directory ||
+          !/^\d+_.*\.sql$/.test(basename(file))
+        )
+          return;
+        pending = pending
+          .then(async () => {
+            const { stdout } = await run("dbmate", [
+              "--migrations-dir",
+              directory,
+              "--no-dump-schema",
+              "migrate",
+            ]);
+            if (stdout.trim()) server.config.logger.info(stdout.trim());
+            server.ws.send({ type: "full-reload" });
+          })
+          .catch((error) => {
+            server.config.logger.error(`Migration failed: ${String(error)}`);
+          });
       }
 
       server.watcher.add(directory).on("add", apply).on("change", apply);
@@ -71,9 +76,10 @@ export default defineConfig(({ command }) => ({
             "sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=",
           ],
           "font-src": ["self"],
-          "connect-src": command === "serve"
-            ? ["self", "ws://127.0.0.1:*", "ws://localhost:*"]
-            : ["self"],
+          "connect-src":
+            command === "serve"
+              ? ["self", "ws://127.0.0.1:*", "ws://localhost:*"]
+              : ["self"],
           "frame-src": ["self"],
           "base-uri": ["none"],
           "frame-ancestors": ["none"],

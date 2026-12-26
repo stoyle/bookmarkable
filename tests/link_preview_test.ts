@@ -44,13 +44,15 @@ test("link-only bookmarks keep preview metadata and an estimate from readable te
     contentType: "text/html",
   });
   assert.deepEqual(
-    readBookmarkMetadata(source(`
+    readBookmarkMetadata(
+      source(`
     <title>Fallback</title><meta property="og:title" content="The article">
     <meta property="og:description" content="Publisher teaser">
     <meta property="og:site_name" content="Example News">
     <meta property="og:image" content="/photo.jpg">
     <meta name="author" content="Example Author">
-    <main><article><p>${"readable words ".repeat(230)}</p></article></main>`)),
+    <main><article><p>${"readable words ".repeat(230)}</p></article></main>`),
+    ),
     {
       title: "The article",
       description: "Publisher teaser",
@@ -62,8 +64,10 @@ test("link-only bookmarks keep preview metadata and an estimate from readable te
   );
   assert.throws(
     () =>
-      readBookmarkMetadata(source(`
-    <meta name="robots" content="noarchive"><title>Publisher article</title>`)),
+      readBookmarkMetadata(
+        source(`
+    <meta name="robots" content="noarchive"><title>Publisher article</title>`),
+      ),
     /asks reading services not to save/,
   );
 });

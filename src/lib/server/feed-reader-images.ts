@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 
-const manifests = new Map<string, {
-  account: string;
-  item: string;
-  sources: (string | null)[];
-  expires: number;
-}>();
+const manifests = new Map<
+  string,
+  {
+    account: string;
+    item: string;
+    sources: (string | null)[];
+    expires: number;
+  }
+>();
 
 export function registerFeedImages(
   account: string,
@@ -23,7 +26,7 @@ export function registerFeedImages(
     account,
     item,
     sources: sources.map((source) =>
-      source && source.length <= 4096 ? source : null
+      source && source.length <= 4096 ? source : null,
     ),
     expires: now + 30 * 60_000,
   });
@@ -38,8 +41,11 @@ export function feedReaderImage(
 ) {
   const manifest = manifests.get(token);
   if (
-    !manifest || manifest.account !== account || manifest.item !== item ||
+    !manifest ||
+    manifest.account !== account ||
+    manifest.item !== item ||
     manifest.expires <= Date.now()
-  ) return null;
+  )
+    return null;
   return manifest.sources[index] ?? null;
 }

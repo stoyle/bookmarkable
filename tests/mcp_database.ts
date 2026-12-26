@@ -26,13 +26,16 @@ import {
 } from "../src/lib/server/mcp-auth.ts";
 
 const db = database();
-const first = randomUUID(), second = randomUUID();
+const first = randomUUID(),
+  second = randomUUID();
 try {
   await db.query(
     "INSERT INTO app_users (id,name,role) VALUES ($1,'MCP A','member'), ($2,'MCP B','member')",
     [first, second],
   );
-  const { rows: [session] } = await db.query<{ id: string }>(
+  const {
+    rows: [session],
+  } = await db.query<{ id: string }>(
     "INSERT INTO app_sessions (token_hash,user_id,expires_at) VALUES ($1,$2,now()+interval '1 hour') RETURNING id",
     [tokenHash(secretToken()), first],
   );
@@ -165,9 +168,10 @@ try {
   url.searchParams.set("scope", "read feeds-read organize feed-save");
   const expanded = authorization(url);
   assert.ok(expanded);
-  for (
-    const expected of ["read feeds-read", "read feeds-read organize feed-save"]
-  ) {
+  for (const expected of [
+    "read feeds-read",
+    "read feeds-read organize feed-save",
+  ]) {
     params.set("code", await issueCode(session.id, expanded, selection));
     const exchanged = await exchangeCode(params, resource);
     assert.equal(exchanged?.scope, expected);
@@ -213,12 +217,14 @@ try {
       user,
       permissions,
     );
-    const reply = z.object({
-      result: z.object({
-        content: z.array(z.object({ text: z.string() })),
-        isError: z.boolean().optional(),
-      }),
-    }).parse(await response.json());
+    const reply = z
+      .object({
+        result: z.object({
+          content: z.array(z.object({ text: z.string() })),
+          isError: z.boolean().optional(),
+        }),
+      })
+      .parse(await response.json());
     assert.equal(
       Boolean(reply.result.isError),
       expectError,
@@ -226,9 +232,8 @@ try {
     );
     return reply.result.content[0].text;
   };
-  const feed = await withLibrary(
-    first,
-    () => subscribeToFeed("https://example.org/news.xml"),
+  const feed = await withLibrary(first, () =>
+    subscribeToFeed("https://example.org/news.xml"),
   );
   const timeZone = "Europe/Oslo";
   const { start } = feedDay(timeZone);
@@ -265,11 +270,13 @@ try {
 
   const pageResult = z.object({
     items: z.array(z.object({ id: z.uuid() })),
-    nextCursor: z.object({
-      at: z.string(),
-      id: z.uuid(),
-      rank: z.number().optional(),
-    }).nullable(),
+    nextCursor: z
+      .object({
+        at: z.string(),
+        id: z.uuid(),
+        rank: z.number().optional(),
+      })
+      .nullable(),
     matchingCount: z.number().optional(),
   });
   const list = async (name: string, args: object) =>
@@ -349,14 +356,14 @@ try {
       "INSERT INTO bookmark_highlights(bookmark_id, quote) VALUES ($1,'Keep')",
       [highlighted],
     );
-    for (
-      const code of ["http_403", "timeout", "http_500", "robots_disallowed"]
-    ) await failure(code);
+    for (const code of ["http_403", "timeout", "http_500", "robots_disallowed"])
+      await failure(code);
     const review = await reviewGone(false, 1);
     assert.equal(review.items.length, 2);
-    assert.deepEqual((await reviewGone(true, 1)).items.map((i) => i.id), [
-      missing,
-    ]);
+    assert.deepEqual(
+      (await reviewGone(true, 1)).items.map((i) => i.id),
+      [missing],
+    );
     const selected = review.items.map((i) => i.review);
     await withLibrary(second, async () => {
       assert.equal((await reviewGone(false, 1)).items.length, 0);
@@ -366,7 +373,10 @@ try {
       changed,
     ]);
     const result = await trashReviewed(selected);
-    assert.deepEqual(result.moved.map((i) => i.id), [missing]);
+    assert.deepEqual(
+      result.moved.map((i) => i.id),
+      [missing],
+    );
     assert.equal(result.skipped, 1);
     assert.ok(await changeBookmarkLifecycle(missing, "restore"));
     assert.equal((await trashReviewed(selected)).moved.length, 0);
@@ -382,9 +392,8 @@ try {
       "UPDATE bookmarks SET title='Bookmarkable test',saved_at=now()",
     );
     for (const name of ["search_bookmarks", "list_read_later"]) {
-      const filters = name === "search_bookmarks"
-        ? { query: "Bookmarkable" }
-        : {};
+      const filters =
+        name === "search_bookmarks" ? { query: "Bookmarkable" } : {};
       const page = await list(name, { ...filters, includeCount: true });
       assert.ok(page.nextCursor);
       const next = await list(name, { ...filters, cursor: page.nextCursor });
@@ -420,15 +429,22 @@ try {
     await setStarred(protectedId, true);
     const permissions = ["read", "private-cleanup"];
     const review = async (cursor?: object) => {
-      const raw = await callTool(first, "review_private_links", {
-        importsOnly: true,
-        cursor,
-      }, ["read"]);
+      const raw = await callTool(
+        first,
+        "review_private_links",
+        {
+          importsOnly: true,
+          cursor,
+        },
+        ["read"],
+      );
       assert.doesNotMatch(raw, /SECRET|access_token|sensitive/);
-      return z.object({
-        items: z.array(z.object({ review: z.string(), id: z.uuid() })),
-        nextCursor: z.object({ at: z.string(), id: z.uuid() }).nullable(),
-      }).parse(JSON.parse(raw));
+      return z
+        .object({
+          items: z.array(z.object({ review: z.string(), id: z.uuid() })),
+          nextCursor: z.object({ at: z.string(), id: z.uuid() }).nullable(),
+        })
+        .parse(JSON.parse(raw));
     };
     const move = async (user: string, review: string) =>
       JSON.parse(
@@ -444,7 +460,10 @@ try {
     assert.equal(moved.id, chosen);
     assert.doesNotMatch(JSON.stringify(moved), /SECRET/);
     assert.deepEqual(await move(first, selected.review), { moved: false });
-    assert.deepEqual((await review()).items.map((i) => i.id), [other]);
+    assert.deepEqual(
+      (await review()).items.map((i) => i.id),
+      [other],
+    );
     await libraryQuery("UPDATE bookmarks SET title='Changed' WHERE id=$1", [
       other,
     ]);
@@ -487,7 +506,10 @@ try {
   for (const query of ["midnight", "project NEWS", "raspberry"]) {
     const args = { query, feed, ...today };
     const search = await list("search_feed_items", args);
-    assert.deepEqual(search.items.map((i) => i.id), [story]);
+    assert.deepEqual(
+      search.items.map((i) => i.id),
+      [story],
+    );
     assert.deepEqual(
       (await list("search_feed_items", { ...args, status: "unread" })).items,
       [],
@@ -564,10 +586,14 @@ try {
       await callTool(second, "review_duplicate_links", {}, library),
     );
     assert.deepEqual(
-      duplicates.pairs.map((
-        pair: { first: string; second: string },
-      ) => [pair.first, pair.second]),
-      [[a.id, b.id], [c.id, d.id]],
+      duplicates.pairs.map((pair: { first: string; second: string }) => [
+        pair.first,
+        pair.second,
+      ]),
+      [
+        [a.id, b.id],
+        [c.id, d.id],
+      ],
     );
     assert.equal(duplicates.bookmarks.length, 4);
     assert.deepEqual(
@@ -599,10 +625,15 @@ try {
     const tooMany = Array.from({ length: 20 }, (_, i) => "t" + i).join(",");
     assert.deepEqual(
       JSON.parse(
-        await callTool(second, "update_bookmark_tags", {
-          ...tags,
-          tags: tooMany,
-        }, organize),
+        await callTool(
+          second,
+          "update_bookmark_tags",
+          {
+            ...tags,
+            tags: tooMany,
+          },
+          organize,
+        ),
       ),
       { updated: 0, skipped: 2 },
     );
@@ -615,14 +646,22 @@ try {
       domain: "example.org",
       count: 3,
     });
-    assert.deepEqual(report.top_tags, [{ tag: "keep", count: 1 }, {
-      tag: "tech",
-      count: 1,
-    }]);
-    await callTool(second, "update_bookmark_tags", {
-      ...tags,
-      action: "remove",
-    }, organize);
+    assert.deepEqual(report.top_tags, [
+      { tag: "keep", count: 1 },
+      {
+        tag: "tech",
+        count: 1,
+      },
+    ]);
+    await callTool(
+      second,
+      "update_bookmark_tags",
+      {
+        ...tags,
+        action: "remove",
+      },
+      organize,
+    );
     assert.deepEqual((await stats()).top_tags, [{ tag: "keep", count: 1 }]);
   });
 } finally {

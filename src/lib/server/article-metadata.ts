@@ -11,11 +11,10 @@ export interface ArticleMetadata {
 
 function text(value: unknown, limit: number) {
   if (typeof value !== "string") return;
-  return value.replaceAll("\0", " ").replace(/\s+/g, " ").trim().slice(
-    0,
-    limit,
-  ) ||
-    undefined;
+  return (
+    value.replaceAll("\0", " ").replace(/\s+/g, " ").trim().slice(0, limit) ||
+    undefined
+  );
 }
 
 function publicationDay(value: unknown) {
@@ -37,8 +36,11 @@ function sourceUrl(value: string | null | undefined, base: string) {
     const url = new URL(value, base);
     if (
       (url.protocol === "https:" || url.protocol === "http:") &&
-      !url.username && !url.password && url.href.length <= 4000
-    ) return url.href;
+      !url.username &&
+      !url.password &&
+      url.href.length <= 4000
+    )
+      return url.href;
   } catch {
     // A malformed publisher URL is optional metadata.
   }
@@ -47,22 +49,23 @@ function sourceUrl(value: string | null | undefined, base: string) {
 type StructuredArticle = Record<string, unknown>;
 
 function structuredArticle(head: HTMLElement | undefined) {
-  for (
-    const script
-      of head?.querySelectorAll('script[type="application/ld+json"]') ?? []
-  ) {
+  for (const script of head?.querySelectorAll(
+    'script[type="application/ld+json"]',
+  ) ?? []) {
     try {
       const data = JSON.parse(script.textContent || "");
       const nodes: StructuredArticle[] = Array.isArray(data)
         ? data
         : Array.isArray(data?.["@graph"])
-        ? data["@graph"]
-        : [data];
+          ? data["@graph"]
+          : [data];
       const article = nodes.find((node) =>
-        [node?.["@type"]].flat().some((type) =>
-          typeof type === "string" &&
-          /(?:Article|BlogPosting)$/.test(type)
-        )
+        [node?.["@type"]]
+          .flat()
+          .some(
+            (type) =>
+              typeof type === "string" && /(?:Article|BlogPosting)$/.test(type),
+          ),
       );
       if (article) return article;
     } catch {
@@ -81,32 +84,36 @@ export function articleMetadata(
   },
 ): ArticleMetadata {
   const meta = (name: string) =>
-    head?.querySelector(
-      `meta[property="${name}"], meta[name="${name}"], meta[itemprop="${name}"]`,
-    )
+    head
+      ?.querySelector(
+        `meta[property="${name}"], meta[name="${name}"], meta[itemprop="${name}"]`,
+      )
       ?.getAttribute("content");
   const structured = structuredArticle(head);
   return {
     publisher: text(article.siteName || meta("og:site_name"), 200),
-    publishedOn: publicationDay(article.publishedTime) ??
+    publishedOn:
+      publicationDay(article.publishedTime) ??
       publicationDay(structured?.datePublished) ??
       publicationDay(meta("datePublished")),
-    updatedOn: publicationDay(meta("article:modified_time")) ??
+    updatedOn:
+      publicationDay(meta("article:modified_time")) ??
       publicationDay(structured?.dateModified) ??
       publicationDay(meta("dateModified")) ??
       publicationDay(meta("og:updated_time")),
     language: text(
       article.lang || structured?.inLanguage || meta("og:locale"),
       40,
-    )
-      ?.replaceAll("_", "-"),
+    )?.replaceAll("_", "-"),
     section: text(meta("article:section") || structured?.articleSection, 160),
     description: text(
       meta("description") || meta("og:description") || structured?.description,
       500,
     ),
     canonicalUrl: sourceUrl(
-      head?.querySelector('link[rel~="canonical" i]')?.getAttribute("href")
+      head
+        ?.querySelector('link[rel~="canonical" i]')
+        ?.getAttribute("href")
         ?.trim(),
       url,
     ),

@@ -85,13 +85,15 @@ function update(feed: Feed, source: string) {
 
 export async function refreshPublisherDomains() {
   // Refresh separately so an unavailable source cannot erase either last good list.
-  await Promise.all((["threats", "trackers"] as const).map(async (feed) => {
-    try {
-      update(feed, await downloadDomainFeed(domainFeeds[feed]));
-    } catch {
-      console.warn(`Publisher domain feed unavailable: ${feed}`);
-    }
-  }));
+  await Promise.all(
+    (["threats", "trackers"] as const).map(async (feed) => {
+      try {
+        update(feed, await downloadDomainFeed(domainFeeds[feed]));
+      } catch {
+        console.warn(`Publisher domain feed unavailable: ${feed}`);
+      }
+    }),
+  );
 }
 
 export async function loadPublisherDomains(

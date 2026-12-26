@@ -7,15 +7,18 @@ export function captureBookmarklet(
   target: "popup" | "new-tab" = "popup",
 ) {
   const captureUrl = JSON.stringify(origin + "/capture#");
-  const navigate = target === "popup"
-    ? `window.open(${captureUrl}+p,"bookmarkable-capture","popup,noopener,noreferrer,width=460,height=260")`
-    : 'const a=document.createElement("a");' +
-      `a.href=${captureUrl}+p;a.target="_blank";a.rel="noopener noreferrer";` +
-      "a.hidden=true;document.documentElement.append(a);a.click();a.remove()";
-  const script = "(()=>{" +
+  const navigate =
+    target === "popup"
+      ? `window.open(${captureUrl}+p,"bookmarkable-capture","popup,noopener,noreferrer,width=460,height=260")`
+      : 'const a=document.createElement("a");' +
+        `a.href=${captureUrl}+p;a.target="_blank";a.rel="noopener noreferrer";` +
+        "a.hidden=true;document.documentElement.append(a);a.click();a.remove()";
+  const script =
+    "(()=>{" +
     "const p=new URLSearchParams({url:location.href,title:document.title.slice(0,500)});" +
     'const q=String(window.getSelection()||"").trim().slice(0,2000);if(q)p.set("quote",q);' +
-    navigate + "})()";
+    navigate +
+    "})()";
   // Keep the capture URL's hash inside the script when browsers store the bookmark.
   return "javascript:" + encodeURIComponent(script);
 }

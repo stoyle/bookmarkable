@@ -3,7 +3,12 @@ import type { Snippet } from "svelte";
 import Icon from "./Icon.svelte";
 import type { PublisherNotice } from "./publisher-capture-notice.ts";
 
-let { notice, hint, originalUrl, technicalDetails }: {
+let {
+  notice,
+  hint,
+  originalUrl,
+  technicalDetails,
+}: {
   notice: PublisherNotice;
   hint?: string;
   originalUrl?: string;
@@ -12,19 +17,30 @@ let { notice, hint, originalUrl, technicalDetails }: {
 </script>
 
 <div class="publisher-notice">
-  <span class="notice-icon"
-    aria-hidden="true"><Icon name="info" size={18} /></span>
+  <span class="notice-icon" aria-hidden="true"><Icon name="info" size={18} /></span>
   <div class="notice-content">
     <strong>{notice.title}</strong>
     <p>{notice.detail}</p>
-    {#if hint}<p>{hint}</p>{/if}
-    {#if originalUrl}<p><a class="original-link" href={originalUrl} target="_blank" rel="noreferrer">Open original</a></p>{/if}
+    {#if hint}
+      <p>{hint}</p>
+    {/if}
+    {#if originalUrl}
+      <p>
+        <a class="original-link" href={originalUrl} target="_blank" rel="noreferrer"
+          >Open original</a
+        >
+      </p>
+    {/if}
     {#if technicalDetails}
       {@render technicalDetails()}
     {:else if notice.technical}
       <details>
         <summary>Technical details</summary>
-        <p>{#if notice.technical.directive}<code>{notice.technical.directive}</code>{" · "}{/if}{notice.technical.source}</p>
+        <p>
+          {#if notice.technical.directive}
+            <code>{notice.technical.directive}</code>{" · "}
+          {/if}{notice.technical.source}
+        </p>
       </details>
     {/if}
   </div>
@@ -41,7 +57,7 @@ let { notice, hint, originalUrl, technicalDetails }: {
   border-radius: 10px;
   background: var(--surface);
   color: var(--ink);
-  font-size: .875rem;
+  font-size: 0.875rem;
 }
 .notice-icon {
   display: grid;

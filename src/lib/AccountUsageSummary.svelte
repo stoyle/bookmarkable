@@ -17,6 +17,12 @@ function formatStorage(bytes: number) {
 }
 </script>
 
-<span>{countFormat.format(usage.bookmarks)} {usage.bookmarks === 1 ? "bookmark" : "bookmarks"} · {formatStorage(usage.bytes)}</span>
+<span
+  >{countFormat.format(usage.bookmarks)} {usage.bookmarks === 1 ? "bookmark" : "bookmarks"} ·
+  {formatStorage(usage.bytes)}</span
+>
 <br>
-<span>{countFormat.format(usage.feeds)} {usage.feeds === 1 ? "feed" : "feeds"} · {formatStorage(usage.feed_bytes)}</span>
+<span
+  >{countFormat.format(usage.feeds)} {usage.feeds === 1 ? "feed" : "feeds"} ·
+  {formatStorage(usage.feed_bytes)}</span
+>

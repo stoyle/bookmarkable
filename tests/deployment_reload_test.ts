@@ -10,14 +10,17 @@ test("a detected deployment reloads only after navigation to the destination", a
     "utf8",
   );
   const { instance } = parse(source, { modern: true });
-  const registration = instance?.content.body.find((statement) =>
-    statement.type === "ExpressionStatement" &&
-    statement.expression.type === "CallExpression" &&
-    statement.expression.callee.type === "Identifier" &&
-    statement.expression.callee.name === "afterNavigate"
+  const registration = instance?.content.body.find(
+    (statement) =>
+      statement.type === "ExpressionStatement" &&
+      statement.expression.type === "CallExpression" &&
+      statement.expression.callee.type === "Identifier" &&
+      statement.expression.callee.name === "afterNavigate",
   );
   assert.ok(
-    registration && "start" in registration && "end" in registration &&
+    registration &&
+      "start" in registration &&
+      "end" in registration &&
       typeof registration.start === "number" &&
       typeof registration.end === "number",
   );
@@ -33,7 +36,7 @@ test("a detected deployment reloads only after navigation to the destination", a
   type Navigate = (navigation: { type: string }) => void;
   let navigate: Navigate | undefined;
   runInNewContext(source.slice(registration.start, registration.end), {
-    afterNavigate: (callback: Navigate) => navigate = callback,
+    afterNavigate: (callback: Navigate) => (navigate = callback),
     updated,
     location,
   });
@@ -43,14 +46,12 @@ test("a detected deployment reloads only after navigation to the destination", a
   navigate({ type: "enter" });
   assert.deepEqual(reloaded, []);
 
-  for (
-    const [type, href] of [
-      ["link", "/feeds"],
-      ["goto", "/library?q=example"],
-      ["form", "/library?q=second"],
-      ["popstate", "/read-later"],
-    ]
-  ) {
+  for (const [type, href] of [
+    ["link", "/feeds"],
+    ["goto", "/library?q=example"],
+    ["form", "/library?q=second"],
+    ["popstate", "/read-later"],
+  ]) {
     location.href = href;
     navigate({ type });
     assert.equal(reloaded.at(-1), href);

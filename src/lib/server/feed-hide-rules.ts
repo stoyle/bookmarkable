@@ -1,5 +1,5 @@
 import type { FeedHideDraft } from "../feed-hide-rules.ts";
-import { parseFeedHideDraft } from "../feed-hide-rules.ts";
+import type { parseFeedHideDraft } from "../feed-hide-rules.ts";
 import { feedDay } from "./feed-day.ts";
 import { libraryQuery, withLibraryWrite } from "./library-db.ts";
 
@@ -58,7 +58,9 @@ type ValidRule = Exclude<
 >;
 
 export async function previewFeedHideRule(rule: ValidRule, titleOnly: boolean) {
-  const { rows: [result] } = await libraryQuery<{
+  const {
+    rows: [result],
+  } = await libraryQuery<{
     valid: boolean;
     count: number;
     unread: number;
@@ -108,8 +110,11 @@ export function saveFeedHideRule(
   timeZone: string | null,
 ) {
   const expiresAt = draft.expiresOn
-    ? Temporal.PlainDate.from(draft.expiresOn).add({ days: 1 })
-      .toZonedDateTime(feedDay(timeZone).zone).toInstant().toString()
+    ? Temporal.PlainDate.from(draft.expiresOn)
+        .add({ days: 1 })
+        .toZonedDateTime(feedDay(timeZone).zone)
+        .toInstant()
+        .toString()
     : null;
   const values = [
     rule.feedIds,
@@ -126,7 +131,9 @@ export function saveFeedHideRule(
     await client.query(
       "SELECT pg_advisory_xact_lock(hashtextextended('feed-hide-rules:' || library_user_id()::text, 0))",
     );
-    const { rows: [scope] } = await client.query<{ valid: boolean }>(
+    const {
+      rows: [scope],
+    } = await client.query<{ valid: boolean }>(
       `SELECT ${validScope} AS valid`,
       [rule.feedIds, rule.folderIds],
     );

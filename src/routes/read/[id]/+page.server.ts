@@ -63,12 +63,17 @@ function validId(value: string) {
   return id.data;
 }
 
-export const load: PageServerLoad = async (
-  { params, url, depends, cookies, locals },
-) => {
+export const load: PageServerLoad = async ({
+  params,
+  url,
+  depends,
+  cookies,
+  locals,
+}) => {
   depends("app:reader");
   const id = validId(params.id);
-  const privateView = url.searchParams.get("assets") === "private" ||
+  const privateView =
+    url.searchParams.get("assets") === "private" ||
     (url.searchParams.get("resume") === "1" &&
       url.searchParams.get("style") === "reader");
   const preferredMode = preferredReaderAssets(cookies);
@@ -97,9 +102,8 @@ export const load: PageServerLoad = async (
   } = await withLibraryRead(async () => {
     const bookmark = await findBookmark(id);
     if (!bookmark) error(404, "Bookmark not found");
-    const selected = requested === null
-      ? bookmark.latest_version
-      : versionNumber(requested);
+    const selected =
+      requested === null ? bookmark.latest_version : versionNumber(requested);
     if (
       requested !== null &&
       (!selected || selected > (bookmark.latest_version ?? 0))
@@ -108,26 +112,31 @@ export const load: PageServerLoad = async (
     }
     const article = selected
       ? await findVersion(
-        id,
-        selected,
-        style === "original" ? "unless-original" : "reader",
-      )
+          id,
+          selected,
+          style === "original" ? "unless-original" : "reader",
+        )
       : null;
     if (selected && !article) error(404, "Version not found");
-    const previous = selected && compared && compared < selected
-      ? await findVersion(id, compared, "omit")
-      : null;
-    const trackPosition = filters.view === "queue" && !bookmark.read_at &&
-      !bookmark.trashed_at && !previous;
+    const previous =
+      selected && compared && compared < selected
+        ? await findVersion(id, compared, "omit")
+        : null;
+    const trackPosition =
+      filters.view === "queue" &&
+      !bookmark.read_at &&
+      !bookmark.trashed_at &&
+      !previous;
     const neighbors = back.startsWith("/feeds")
       ? { previous: null, next: null }
       : await bookmarkNeighbors(filters, id);
     return {
       bookmark,
       trackPosition,
-      captureFailureCode: bookmark.capture_state === "unavailable"
-        ? await latestCaptureFailureCode(id)
-        : null,
+      captureFailureCode:
+        bookmark.capture_state === "unavailable"
+          ? await latestCaptureFailureCode(id)
+          : null,
       selected,
       article,
       previous,
@@ -141,94 +150,101 @@ export const load: PageServerLoad = async (
       highlights: await listHighlights(id),
       unread: await unreadCount(),
       neighbors,
-      liveNeighbors: neighbors.previous || neighbors.next
-        ? await liveBookmarkIds([neighbors.previous, neighbors.next])
-        : new Set<string>(),
+      liveNeighbors:
+        neighbors.previous || neighbors.next
+          ? await liveBookmarkIds([neighbors.previous, neighbors.next])
+          : new Set<string>(),
     };
   });
 
   let comparison = null;
   if (previous && article) {
     const text = (version: typeof article) =>
-      [version.title, version.byline, version.article_text].filter(Boolean)
+      [version.title, version.byline, version.article_text]
+        .filter(Boolean)
         .join("\n\n");
     const before = text(previous);
     const after = text(article);
     const matches = before === after;
-    const changes = matches ? undefined : diffWordsWithSpace(before, after, {
-      timeout: 100,
-      maxEditLength: 4000,
-    });
+    const changes = matches
+      ? undefined
+      : diffWordsWithSpace(before, after, {
+          timeout: 100,
+          maxEditLength: 4000,
+        });
     comparison = {
       previous: previous.version,
       matches,
-      changes: changes?.map((change, index) => {
-        if (change.added || change.removed || change.value.length <= 320) {
-          return change;
-        }
-        const start = index === 0 ? "" : change.value.slice(0, 140).trimEnd();
-        const end = index === changes.length - 1
-          ? ""
-          : change.value.slice(-140).trimStart();
-        return {
-          ...change,
-          value: [start, "…", end].filter(Boolean).join("\n\n"),
-        };
-      }) ?? null,
+      changes:
+        changes?.map((change, index) => {
+          if (change.added || change.removed || change.value.length <= 320) {
+            return change;
+          }
+          const start = index === 0 ? "" : change.value.slice(0, 140).trimEnd();
+          const end =
+            index === changes.length - 1
+              ? ""
+              : change.value.slice(-140).trimStart();
+          return {
+            ...change,
+            value: [start, "…", end].filter(Boolean).join("\n\n"),
+          };
+        }) ?? null,
     };
   }
 
-  const readerHtml = comparison ? null : article?.article_html ?? null;
+  const readerHtml = comparison ? null : (article?.article_html ?? null);
   const reader = readerHtml
     ? renderSavedReader(readerHtml, {
-      account: locals.account?.id,
-      id,
-      version: selected,
-      source: bookmark.url,
-      mode: "private",
-      filterTrackers: trackerFiltering,
-    })
+        account: locals.account?.id,
+        id,
+        version: selected,
+        source: bookmark.url,
+        mode: "private",
+        filterTrackers: trackerFiltering,
+      })
     : null;
-  const youtubeVideo = selected === null &&
-    youtubeVideoId(bookmark.url) !== null;
-  const liveArticle = !bookmark.trashed_at && selected === null &&
-    !youtubeVideo;
+  const youtubeVideo =
+    selected === null && youtubeVideoId(bookmark.url) !== null;
+  const liveArticle =
+    !bookmark.trashed_at && selected === null && !youtubeVideo;
   const liveOriginal = liveArticle && style === "original";
   return {
     bookmark,
     youtubeVideo,
-    copyFailure: bookmark.capture_state === "unavailable"
-      ? issueExplanation(captureFailureCode ?? null)
-      : null,
+    copyFailure:
+      bookmark.capture_state === "unavailable"
+        ? issueExplanation(captureFailureCode ?? null)
+        : null,
     liveArticle,
     liveOriginal,
     article: article
       ? {
-        title: article.title,
-        byline: article.byline,
-        captured_at: article.captured_at,
-        metadata: article.metadata,
-        article_html: reader?.html ?? readerHtml,
-        has_reader: article.has_reader,
-        has_original: !privateReader && article.has_original,
-      }
+          title: article.title,
+          byline: article.byline,
+          captured_at: article.captured_at,
+          metadata: article.metadata,
+          article_html: reader?.html ?? readerHtml,
+          has_reader: article.has_reader,
+          has_original: !privateReader && article.has_original,
+        }
       : {
-        title: bookmark.title,
-        byline: bookmark.byline,
-        article_html: null,
-        has_reader: false,
-        has_original: false,
-        captured_at: null,
-        metadata: null,
-      },
+          title: bookmark.title,
+          byline: bookmark.byline,
+          article_html: null,
+          has_reader: false,
+          has_original: false,
+          captured_at: null,
+          metadata: null,
+        },
     versions,
     selected,
     historical: requested !== null && selected !== bookmark.latest_version,
     comparison,
     suggestedTags,
     highlights,
-    passageId: bookmarkId.safeParse(url.searchParams.get("passage")).data ??
-      null,
+    passageId:
+      bookmarkId.safeParse(url.searchParams.get("passage")).data ?? null,
     showPassages: url.searchParams.get("passages") === "1",
     style,
     privateView,
@@ -247,21 +263,24 @@ export const load: PageServerLoad = async (
       ? readerUrl(neighbors.previous, back)
       : null,
     nextArticle: neighbors.next ? readerUrl(neighbors.next, back) : null,
-    previousLive: neighbors.previous && liveNeighbors.has(neighbors.previous)
-      ? `/read/${neighbors.previous}/live`
-      : null,
-    nextLive: neighbors.next && liveNeighbors.has(neighbors.next)
-      ? `/read/${neighbors.next}/live`
-      : null,
+    previousLive:
+      neighbors.previous && liveNeighbors.has(neighbors.previous)
+        ? `/read/${neighbors.previous}/live`
+        : null,
+    nextLive:
+      neighbors.next && liveNeighbors.has(neighbors.next)
+        ? `/read/${neighbors.next}/live`
+        : null,
     trackPosition,
     resumePosition: comparison
       ? null
-      : positions.find(({ layout }) =>
-        layout ===
-          (style === "original" && (article?.has_original || liveOriginal)
-            ? "original"
-            : "reader")
-      ) ?? null,
+      : (positions.find(
+          ({ layout }) =>
+            layout ===
+            (style === "original" && (article?.has_original || liveOriginal)
+              ? "original"
+              : "reader"),
+        ) ?? null),
     showProgress: cookies.get(readerProgressCookie) !== "off",
     wordCount: readingWordCount(article?.article_text),
     estimatedMinutes: comparison
@@ -284,7 +303,7 @@ export const actions: Actions = {
       if (preferredReaderAssets(cookies) !== "proxied") {
         return fail(409, { error: "This view is no longer using the proxy." });
       }
-      if (!await findOriginalSnapshot(id, version)) {
+      if (!(await findOriginalSnapshot(id, version))) {
         error(404, "Original layout unavailable");
       }
       query.set(originalDirectParam, allowOriginalAssets(cookies, id));
@@ -317,7 +336,7 @@ export const actions: Actions = {
     if (!action.success) {
       return fail(400, { error: "Choose a valid bookmark action." });
     }
-    if (!await changeBookmarkLifecycle(validId(params.id), action.data)) {
+    if (!(await changeBookmarkLifecycle(validId(params.id), action.data))) {
       return fail(409, { error: "This bookmark has already changed." });
     }
     if (action.data === "trash") {
@@ -328,13 +347,15 @@ export const actions: Actions = {
 
   capture: async ({ params }) => {
     const id = validId(params.id);
-    if (!await queueCapture(id)) {
+    if (!(await queueCapture(id))) {
       const bookmark = await findBookmark(id);
       if (
-        bookmark && !bookmark.trashed_at &&
+        bookmark &&
+        !bookmark.trashed_at &&
         (bookmark.capture_state === "pending" ||
           bookmark.capture_state === "fetching")
-      ) return {};
+      )
+        return {};
       return fail(409, {
         copyError: "The private copy request is no longer available.",
       });
@@ -350,13 +371,17 @@ export const actions: Actions = {
     const highlights = Number(form.get("highlights"));
     const notes = Number(form.get("notes"));
     if (
-      form.get("confirm") !== "yes" || !version ||
-      !Number.isSafeInteger(highlights) || highlights < 0 ||
-      !Number.isSafeInteger(notes) || notes < 0 || notes > highlights
+      form.get("confirm") !== "yes" ||
+      !version ||
+      !Number.isSafeInteger(highlights) ||
+      highlights < 0 ||
+      !Number.isSafeInteger(notes) ||
+      notes < 0 ||
+      notes > highlights
     ) {
       return fail(400, { copyError: "Confirm removal of the private copy." });
     }
-    if (!await deletePrivateCopy(id, { version, highlights, notes })) {
+    if (!(await deletePrivateCopy(id, { version, highlights, notes }))) {
       return fail(409, {
         copyError:
           "The private copy or its passages changed. Review them and try again.",
@@ -373,7 +398,7 @@ export const actions: Actions = {
       return fail(400, { error: "Confirm which older version to delete." });
     }
     const id = validId(params.id);
-    if (!await deleteOlderVersion(id, version)) {
+    if (!(await deleteOlderVersion(id, version))) {
       return fail(409, { error: "This older version is no longer available." });
     }
     redirect(303, readerUrl(id, readerReturn(url.searchParams.get("from"))));
@@ -388,10 +413,11 @@ export const actions: Actions = {
     const id = validId(params.id);
     const back = readerReturn(url.searchParams.get("from"));
     const filters = readLibraryFilters(new URL(back, url));
-    const queue = state === "next" && filters.view === "queue"
-      ? await bookmarkNeighbors(filters, id)
-      : null;
-    if (!await setRead(id, state !== "unread")) {
+    const queue =
+      state === "next" && filters.view === "queue"
+        ? await bookmarkNeighbors(filters, id)
+        : null;
+    if (!(await setRead(id, state !== "unread"))) {
       error(404, "Bookmark not found");
     }
     if (queue) {
@@ -421,7 +447,7 @@ export const actions: Actions = {
         title: typeof title === "string" ? title : "",
       });
     }
-    if (!await updateDetails(validId(params.id), details.data)) {
+    if (!(await updateDetails(validId(params.id), details.data))) {
       error(404, "Bookmark not found");
     }
     return { message: "Bookmark updated." };

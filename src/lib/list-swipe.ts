@@ -5,19 +5,21 @@ const threshold = 36;
 
 export function listSwipe(list: HTMLUListElement, enabled: boolean) {
   const document = list.ownerDocument;
-  const view = document.defaultView!;
+  const view = document.defaultView ?? window;
   const mobile = view.matchMedia("(max-width: 700px)");
   let open: HTMLElement | undefined;
-  let drag: {
-    row: HTMLElement;
-    pointer: number;
-    x: number;
-    y: number;
-    offset: number;
-    left: boolean;
-    right: boolean;
-    moving: boolean;
-  } | undefined;
+  let drag:
+    | {
+        row: HTMLElement;
+        pointer: number;
+        x: number;
+        y: number;
+        offset: number;
+        left: boolean;
+        right: boolean;
+        moving: boolean;
+      }
+    | undefined;
   let suppressClick = false;
 
   function close() {
@@ -42,17 +44,19 @@ export function listSwipe(list: HTMLUListElement, enabled: boolean) {
     }
     if (drag || (open && !open.contains(target))) close();
     if (
-      event.button !== 0 || event.clientX < 32 ||
+      event.button !== 0 ||
+      event.clientX < 32 ||
       event.clientX > document.documentElement.clientWidth - 32 ||
       (view.visualViewport?.scale ?? 1) !== 1 ||
       document.getSelection()?.isCollapsed === false ||
-      target.closest(
-        "button, input, summary, details, .row-action",
-      )
-    ) return;
+      target.closest("button, input, summary, details, .row-action")
+    )
+      return;
     const row = target.closest<HTMLElement>(".swipe-item");
     if (
-      !row || row.parentElement !== list || row.querySelector("details[open]")
+      !row ||
+      row.parentElement !== list ||
+      row.querySelector("details[open]")
     ) {
       return;
     }
@@ -61,9 +65,8 @@ export function listSwipe(list: HTMLUListElement, enabled: boolean) {
       pointer: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      offset: row === open
-        ? (row.dataset.reveal === "trash" ? width : -width)
-        : 0,
+      offset:
+        row === open ? (row.dataset.reveal === "trash" ? width : -width) : 0,
       left: !!row.querySelector('[data-swipe-action="state"]'),
       right: !!row.querySelector('[data-swipe-action="trash"]'),
       moving: false,
@@ -145,7 +148,7 @@ export function listSwipe(list: HTMLUListElement, enabled: boolean) {
     else changeState(row);
   }
 
-  function escape(event: KeyboardEvent) {
+  function handleEscape(event: KeyboardEvent) {
     if (event.key !== "Escape" || !open) return;
     event.preventDefault();
     open.querySelector<HTMLElement>("[data-item-id]")?.focus({
@@ -168,7 +171,7 @@ export function listSwipe(list: HTMLUListElement, enabled: boolean) {
   list.addEventListener("pointerup", end);
   list.addEventListener("pointercancel", close);
   list.addEventListener("click", click, true);
-  document.addEventListener("keydown", escape);
+  document.addEventListener("keydown", handleEscape);
   mobile.addEventListener("change", configure);
   return {
     update(value: boolean) {
@@ -184,7 +187,7 @@ export function listSwipe(list: HTMLUListElement, enabled: boolean) {
       list.removeEventListener("pointerup", end);
       list.removeEventListener("pointercancel", close);
       list.removeEventListener("click", click, true);
-      document.removeEventListener("keydown", escape);
+      document.removeEventListener("keydown", handleEscape);
       mobile.removeEventListener("change", configure);
     },
   };

@@ -6,29 +6,27 @@ import { youtubeVideoId } from "../src/lib/youtube.ts";
 const id = "dQw4w9WgXcQ";
 
 test("YouTube metadata recognizes video links across share formats", () => {
-  for (
-    const url of [
-      `https://www.youtube.com/watch?list=abc&v=${id}&t=30`,
-      `https://youtu.be/${id}?si=shared&t=30`,
-      `https://m.youtube.com/shorts/${id}`,
-      `https://youtube.com/live/${id}`,
-      `https://music.youtube.com/watch?v=${id}`,
-      `https://www.youtube.com/embed/${id}`,
-    ]
-  ) assert.equal(youtubeVideoId(url), id);
+  for (const url of [
+    `https://www.youtube.com/watch?list=abc&v=${id}&t=30`,
+    `https://youtu.be/${id}?si=shared&t=30`,
+    `https://m.youtube.com/shorts/${id}`,
+    `https://youtube.com/live/${id}`,
+    `https://music.youtube.com/watch?v=${id}`,
+    `https://www.youtube.com/embed/${id}`,
+  ])
+    assert.equal(youtubeVideoId(url), id);
 
-  for (
-    const url of [
-      "https://www.youtube.com/@channel",
-      "https://www.youtube.com/playlist?list=abc",
-      "https://www.youtube.com/watch?v=invalid",
-      "https://www.youtube.com/watch?list=abc",
-      `https://youtu.be/${id}/something-else`,
-      `https://www.youtube.com.example/watch?v=${id}`,
-      `https://www.youtube.com@example.org/watch?v=${id}`,
-      `https://www.youtube.com:8443/watch?v=${id}`,
-    ]
-  ) assert.equal(youtubeVideoId(url), null);
+  for (const url of [
+    "https://www.youtube.com/@channel",
+    "https://www.youtube.com/playlist?list=abc",
+    "https://www.youtube.com/watch?v=invalid",
+    "https://www.youtube.com/watch?list=abc",
+    `https://youtu.be/${id}/something-else`,
+    `https://www.youtube.com.example/watch?v=${id}`,
+    `https://www.youtube.com@example.org/watch?v=${id}`,
+    `https://www.youtube.com:8443/watch?v=${id}`,
+  ])
+    assert.equal(youtubeVideoId(url), null);
 });
 
 test("YouTube metadata keeps the title, channel and thumbnail", () => {

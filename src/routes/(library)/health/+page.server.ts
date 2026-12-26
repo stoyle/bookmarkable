@@ -16,15 +16,16 @@ export const load: PageServerLoad = async ({ url, depends }) => {
   const report = await libraryHealth();
   const view =
     healthViews.find(({ id }) => id === url.searchParams.get("view"))?.id ??
-      "gone";
+    "gone";
   const counts = Object.fromEntries(
     healthViews.map(({ id }) => [id, report[id].length]),
   );
   const pages = Math.ceil(counts[view] / 25);
   const requested = Number(url.searchParams.get("page"));
-  const page = Number.isSafeInteger(requested) && requested > 0
-    ? Math.min(requested, pages || 1)
-    : 1;
+  const page =
+    Number.isSafeInteger(requested) && requested > 0
+      ? Math.min(requested, pages || 1)
+      : 1;
   const start = (page - 1) * 25;
   return {
     view,
@@ -32,9 +33,8 @@ export const load: PageServerLoad = async ({ url, depends }) => {
     page,
     pages,
     issues: view === "duplicates" ? [] : report[view].slice(start, start + 25),
-    duplicates: view === "duplicates"
-      ? report.duplicates.slice(start, start + 25)
-      : [],
+    duplicates:
+      view === "duplicates" ? report.duplicates.slice(start, start + 25) : [],
   };
 };
 
@@ -42,7 +42,7 @@ export const actions: Actions = {
   retry: async ({ request }) => {
     const id = bookmarkId.safeParse((await request.formData()).get("id"));
     if (!id.success) return fail(400, { error: "Choose a bookmark to retry." });
-    if (!await queueCapture(id.data)) {
+    if (!(await queueCapture(id.data))) {
       return fail(409, {
         error: "This bookmark is already queued or unavailable.",
       });
@@ -55,7 +55,7 @@ export const actions: Actions = {
     if (!id.success) {
       return fail(400, { error: "Choose a bookmark to move to Trash." });
     }
-    if (!await changeBookmarkLifecycle(id.data, "trash")) {
+    if (!(await changeBookmarkLifecycle(id.data, "trash"))) {
       return fail(409, {
         error: "This bookmark is no longer in your library.",
       });
@@ -66,21 +66,23 @@ export const actions: Actions = {
     const count = await retryTimedOutCaptures();
     if (count > 0) void captureNext();
     return {
-      message: count === 0
-        ? "No timed-out captures to retry."
-        : count === 1
-        ? "One capture queued."
-        : `${count} captures queued.`,
+      message:
+        count === 0
+          ? "No timed-out captures to retry."
+          : count === 1
+            ? "One capture queued."
+            : `${count} captures queued.`,
     };
   },
   trashGone: async () => {
     const count = await trashGoneBookmarks();
     return {
-      message: count === 0
-        ? "No gone bookmarks to move to Trash."
-        : count === 1
-        ? "One bookmark moved to Trash."
-        : `${count} bookmarks moved to Trash.`,
+      message:
+        count === 0
+          ? "No gone bookmarks to move to Trash."
+          : count === 1
+            ? "One bookmark moved to Trash."
+            : `${count} bookmarks moved to Trash.`,
     };
   },
 };

@@ -71,7 +71,9 @@ export async function accountUsage() {
 }
 
 export async function ownStorageUsage() {
-  const { rows: [usage] } = await libraryQuery<StorageUsage>(
+  const {
+    rows: [usage],
+  } = await libraryQuery<StorageUsage>(
     `${storageTotals}
      SELECT ${storageColumns}
      FROM (SELECT library_user_id() AS id) AS u ${storageJoins}`,

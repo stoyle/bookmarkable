@@ -5,16 +5,23 @@ import { preferredTrackerFiltering } from "#lib/server/reader-assets.ts";
 import { readCachedRaster } from "#lib/server/reader-images.ts";
 import type { RequestHandler } from "./$types";
 
-export const GET: RequestHandler = async (
-  { url, params, locals, request, cookies },
-) => {
+export const GET: RequestHandler = async ({
+  url,
+  params,
+  locals,
+  request,
+  cookies,
+}) => {
   const missing = () => new Response(null, { status: 404 });
   const site = request.headers.get("sec-fetch-site");
   const token = url.searchParams.get("token");
   if (
-    !locals.account || !token || !/^\d{1,3}$/.test(params.index) ||
+    !locals.account ||
+    !token ||
+    !/^\d{1,3}$/.test(params.index) ||
     (site && site !== "same-origin" && site !== "none")
-  ) return missing();
+  )
+    return missing();
   const source = feedReaderImage(
     locals.account.id,
     params.id,

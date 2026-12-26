@@ -1,11 +1,15 @@
 function pageType(type: unknown): boolean {
-  return typeof type === "string" &&
-    /(?:Article|BlogPosting|WebPage|WebPageElement|CreativeWork)$/.test(type);
+  return (
+    typeof type === "string" &&
+    /(?:Article|BlogPosting|WebPage|WebPageElement|CreativeWork)$/.test(type)
+  );
 }
 
 function restricted(value: unknown) {
-  return value === false ||
-    (typeof value === "string" && value.trim().toLowerCase() === "false");
+  return (
+    value === false ||
+    (typeof value === "string" && value.trim().toLowerCase() === "false")
+  );
 }
 
 // Only follow page content. A paid offer, event or recommendation elsewhere
@@ -36,22 +40,19 @@ function restrictedPage(root: unknown) {
 }
 
 export function hasSubscriptionRestriction(document: Document) {
-  for (
-    const meta of document.querySelectorAll(
-      'meta[itemprop~="isAccessibleForFree" i],meta[name="isAccessibleForFree" i]',
-    )
-  ) {
+  for (const meta of document.querySelectorAll(
+    'meta[itemprop~="isAccessibleForFree" i],meta[name="isAccessibleForFree" i]',
+  )) {
     const scope = meta.closest("[itemscope]")?.getAttribute("itemtype");
     if (
       (!scope || scope.split(/\s+/).some(pageType)) &&
       restricted(meta.getAttribute("content"))
-    ) return true;
-  }
-  for (
-    const script of document.querySelectorAll(
-      'script[type^="application/ld+json" i]',
     )
-  ) {
+      return true;
+  }
+  for (const script of document.querySelectorAll(
+    'script[type^="application/ld+json" i]',
+  )) {
     try {
       if (restrictedPage(JSON.parse(script.textContent ?? ""))) return true;
     } catch {

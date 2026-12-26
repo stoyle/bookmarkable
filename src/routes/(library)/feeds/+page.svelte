@@ -42,20 +42,14 @@ let { data, form }: PageProps = $props();
 const itemAction = listAction("item");
 let source = $derived(data.subscriptions.find(({ id }) => id === data.feed));
 let sources = $derived(
-  new Map(
-    data.subscriptions.map((
-      feed,
-    ) => [feed.id, feed.title || new URL(feed.url).hostname]),
-  ),
+  new Map(data.subscriptions.map((feed) => [feed.id, feed.title || new URL(feed.url).hostname])),
 );
 let folderName = $derived(
-  data.folder === "unfiled"
-    ? "Unfiled"
-    : data.folders.find(({ id }) => id === data.folder)?.name,
+  data.folder === "unfiled" ? "Unfiled" : data.folders.find(({ id }) => id === data.folder)?.name,
 );
 let scopedFeeds = $derived(
-  data.subscriptions.filter((feed) =>
-    !data.folder || (feed.folder_id ?? "unfiled") === data.folder
+  data.subscriptions.filter(
+    (feed) => !data.folder || (feed.folder_id ?? "unfiled") === data.folder,
   ),
 );
 let feedOptions = $derived([
@@ -76,15 +70,15 @@ let feedOptions = $derived([
 ]);
 let topicOptions = $derived([
   { value: "", label: "All topics" },
-  ...data.topics.filter(({ count }) => count > 0).map(({ topic, count }) => ({
-    value: topic,
-    label: `${topic} (${count})`,
-  })),
+  ...data.topics
+    .filter(({ count }) => count > 0)
+    .map(({ topic, count }) => ({
+      value: topic,
+      label: `${topic} (${count})`,
+    })),
 ]);
 let emptyTopic = $derived(data.topics.find(({ count }) => count === 0)?.topic);
-let sourceIcons = $derived(
-  new Map(data.subscriptions.map((feed) => [feed.id, feedIcon(feed)])),
-);
+let sourceIcons = $derived(new Map(data.subscriptions.map((feed) => [feed.id, feedIcon(feed)])));
 
 function feedIcon(feed: { id: string; icon_key: string | null }) {
   return data.assetMode !== "private" && feed.icon_key
@@ -103,8 +97,7 @@ const dateLabels: Record<FeedDate, string> = {
 };
 let filters = $derived({ status: data.status, date: data.date });
 let canReset = $derived(
-  data.feed || data.folder || data.hidden || data.status !== "unread" ||
-    data.date !== "any",
+  data.feed || data.folder || data.hidden || data.status !== "unread" || data.date !== "any",
 );
 
 $effect(() => {
@@ -112,9 +105,10 @@ $effect(() => {
   const query = feedFilterQuery(data);
   // Save only after display. Link preloading must not change preferences.
   try {
-    document.cookie = `${feedFilterCookie}=${
-      encodeURIComponent(query)
-    }; Path=/feeds; SameSite=Lax; Max-Age=${query ? 31536000 : 0}`;
+    // biome-ignore lint/suspicious/noDocumentCookie: The server reads this UI preference before rendering.
+    document.cookie = `${feedFilterCookie}=${encodeURIComponent(
+      query,
+    )}; Path=/feeds; SameSite=Lax; Max-Age=${query ? 31536000 : 0}`;
   } catch {
     // Explicit filter URLs still work when cookies are blocked.
   }
@@ -128,16 +122,14 @@ const dateOptions = feedDates.map((value) => ({
   value,
   label: dateLabels[value],
 }));
-let issues = $derived(
-  (source ? [source] : scopedFeeds).filter((feed) => feed.refresh_error),
+let issues = $derived((source ? [source] : scopedFeeds).filter((feed) => feed.refresh_error));
+let latestCheck = $derived(
+  scopedFeeds.reduce<Date | null>((latest, feed) => {
+    const checked = feed.last_checked_at ?? feed.refreshed_at;
+    return checked && (!latest || checked > latest) ? checked : latest;
+  }, null),
 );
-let latestCheck = $derived(scopedFeeds.reduce<Date | null>((latest, feed) => {
-  const checked = feed.last_checked_at ?? feed.refreshed_at;
-  return checked && (!latest || checked > latest) ? checked : latest;
-}, null));
-let refreshTime = $derived(
-  source ? source.last_checked_at ?? source.refreshed_at : latestCheck,
-);
+let refreshTime = $derived(source ? (source.last_checked_at ?? source.refreshed_at) : latestCheck);
 const phone = new MediaQuery("(max-width: 700px)");
 const feedRefresh = getFeedRefresh();
 let refreshing = $state(false);
@@ -215,9 +207,7 @@ function filtersUrl(
   return query ? `/feeds?${query}` : "/feeds?view=unread";
 }
 
-let currentList = $derived(
-  listWindowUrl(filtersUrl(filters, data.page), data.span),
-);
+let currentList = $derived(listWindowUrl(filtersUrl(filters, data.page), data.span));
 
 function action(name: string) {
   const params = parameters();
@@ -240,8 +230,8 @@ function moveItem(step: 1 | -1) {
   const active = document.activeElement;
   const links = items?.querySelectorAll<HTMLAnchorElement>(".feed-open");
   return Boolean(
-    links && (active === document.body ||
-      Array.prototype.includes.call(links, active)) &&
+    links &&
+      (active === document.body || Array.prototype.includes.call(links, active)) &&
       focusAdjacent(links, step, active),
   );
 }
@@ -255,9 +245,7 @@ const shortcuts = {
 
 const scrollKey = "bookmarkable.feed-return";
 function feedLinks() {
-  return Array.from(
-    items?.querySelectorAll<HTMLAnchorElement>(".feed-open") ?? [],
-  );
+  return Array.from(items?.querySelectorAll<HTMLAnchorElement>(".feed-open") ?? []);
 }
 
 afterNavigate(({ from, to }) => {
@@ -266,16 +254,13 @@ afterNavigate(({ from, to }) => {
   const previous = from?.url ?? URL.parse(document.referrer);
   if (
     previous?.origin !== to.url.origin ||
-    (!previous.pathname.startsWith("/feeds/read/") &&
-      !previous.pathname.startsWith("/read/"))
-  ) return;
+    (!previous.pathname.startsWith("/feeds/read/") && !previous.pathname.startsWith("/read/"))
+  )
+    return;
   try {
     const saved = JSON.parse(sessionStorage.getItem(scrollKey) ?? "null");
     const path = currentList;
-    if (
-      saved?.path === path && Number.isFinite(saved.offset) &&
-      Array.isArray(saved.order)
-    ) {
+    if (saved?.path === path && Number.isFinite(saved.offset) && Array.isArray(saved.order)) {
       sessionStorage.removeItem(scrollKey);
       void tick().then(() => {
         requestAnimationFrame(() => {
@@ -290,9 +275,7 @@ afterNavigate(({ from, to }) => {
   }
 });
 
-function rememberPosition(
-  event: MouseEvent & { currentTarget: HTMLAnchorElement },
-) {
+function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   try {
     const links = feedLinks();
@@ -304,9 +287,7 @@ function rememberPosition(
         opened,
         order: links.map((link) => link.dataset.itemId ?? ""),
         offset: window.scrollY,
-        rowTop: listRowTop(
-          links.find((link) => link.dataset.itemId === opened),
-        ),
+        rowTop: listRowTop(links.find((link) => link.dataset.itemId === opened)),
       }),
     );
   } catch {
@@ -320,31 +301,60 @@ function rememberPosition(
 </svelte:head>
 
 {#snippet refreshControls()}
-    {#if scopedFeeds.length}
-      <section class="feed-refresh" aria-label="Feed refresh">
-        <div class="feed-refresh-summary">
-          {#if !source?.refresh_error}
-            <form class="feed-check-action" method="POST" action={action("refresh")} {@attach fromAction(enhance, () => refreshForm)}>
-              <button class="button quiet" disabled={checking}>{#if phone.current}<Icon name="refresh" size={16} />{/if}{source ? "Refresh feed" : "Check feeds"}</button>
-            </form>
-          {/if}
-          {#key data.feed ?? data.folder}
-            <FeedCheckStatus {issues} {checking} {refreshTime} formatDate={feedRefresh.formatDate}
-              action={action("refresh")} enhanceForm={fromAction(enhance, () => refreshForm)} />
-          {/key}
-        </div>
-        {#if !checking && form?.refreshMessage}<p class="status" role="status">{form.refreshMessage}</p>{/if}
-      </section>
-    {/if}
+  {#if scopedFeeds.length}
+    <section class="feed-refresh" aria-label="Feed refresh">
+      <div class="feed-refresh-summary">
+        {#if !source?.refresh_error}
+          <form
+            class="feed-check-action"
+            method="POST"
+            action={action("refresh")}
+            {@attach fromAction(enhance, () => refreshForm)}>
+            <button type="submit" class="button quiet" disabled={checking}>
+              {#if phone.current}
+                <Icon name="refresh" size={16} />
+              {/if}{source ? "Refresh feed" : "Check feeds"}
+            </button>
+          </form>
+        {/if}
+        {#key data.feed ?? data.folder}
+          <FeedCheckStatus
+            {issues}
+            {checking}
+            {refreshTime}
+            formatDate={feedRefresh.formatDate}
+            action={action("refresh")}
+            enhanceForm={fromAction(enhance, () => refreshForm)} />
+        {/key}
+      </div>
+      {#if !checking && form?.refreshMessage}
+        <p class="status" role="status">{form.refreshMessage}</p>
+      {/if}
+    </section>
+  {/if}
 {/snippet}
 
 <main class="library feed-page">
-  <PageHeader title={data.hidden ? "Hidden feed items" : "Feeds"}
-    back={data.hidden ? { label: "Back to Feeds", href: filtersUrl({ ...filters, status: "unread" }, 1, data.feed, data.folder, data.topic, false) } : undefined}>
+  <PageHeader
+    title={data.hidden ? "Hidden feed items" : "Feeds"}
+    back={data.hidden
+      ? {
+          label: "Back to Feeds",
+          href: filtersUrl(
+            { ...filters, status: "unread" },
+            1,
+            data.feed,
+            data.folder,
+            data.topic,
+            false,
+          ),
+        }
+      : undefined}>
     <div class="utility-nav feed-title-actions">
       {#if !data.hidden && data.subscriptions.length}
-        <a class="button quiet" href={readingViewUrl}
-          data-sveltekit-preload-data="false"><Icon name="book" size={16} /> Reading view</a>
+        <a class="button quiet" href={readingViewUrl} data-sveltekit-preload-data="false"
+          ><Icon name="book" size={16} /> Reading view</a
+        >
       {/if}
       <ShortcutHelp actions={shortcuts} feedList />
       <details class="feed-menu" bind:this={feedMenu} {@attach fromAction(dismissiblePopup)}>
@@ -356,29 +366,64 @@ function rememberPosition(
             {@render refreshControls()}
             <hr>
           {/if}
-          <button type="button" class="button quiet" aria-expanded={adding} aria-controls="feed-subscribe"
-            onclick={toggleSetup}><Icon name="plus" size={16} /> Add feed</button>
-          <a class="button quiet" href="/feeds/popular"><Icon name="rss" size={16} /> Popular feeds</a>
-          <a class="button quiet" href="/feeds/manage"><Icon name="settings" size={16} /> Manage feeds</a>
+          <button
+            type="button"
+            class="button quiet"
+            aria-expanded={adding}
+            aria-controls="feed-subscribe"
+            onclick={toggleSetup}>
+            <Icon name="plus" size={16} /> Add feed
+          </button>
+          <a class="button quiet" href="/feeds/popular"
+            ><Icon name="rss" size={16} /> Popular feeds</a
+          >
+          <a class="button quiet" href="/feeds/manage"
+            ><Icon name="settings" size={16} /> Manage feeds</a
+          >
           <hr>
-          <a class="button quiet" href="/feeds/rules?new=1"><Icon name="add-rule" size={16} /> Create hide rule</a>
-          <a class="button quiet" href="/feeds/rules"><Icon name="rules" size={16} /> Manage hide rules</a>
+          <a class="button quiet" href="/feeds/rules?new=1"
+            ><Icon name="add-rule" size={16} /> Create hide rule</a
+          >
+          <a class="button quiet" href="/feeds/rules"
+            ><Icon name="rules" size={16} /> Manage hide rules</a
+          >
           {#if !data.hidden}
-            <a class="button quiet" href={filtersUrl({ ...filters, status: "all" }, 1, data.feed, data.folder, data.topic, true)}><Icon name="hide" size={16} /> Hidden items</a>
+            <a
+              class="button quiet"
+              href={filtersUrl(
+                { ...filters, status: "all" },
+                1,
+                data.feed,
+                data.folder,
+                data.topic,
+                true,
+              )}
+              ><Icon name="hide" size={16} /> Hidden items</a
+            >
           {/if}
           <hr>
           <form method="POST" action={action("unreadBadge")} {@attach fromAction(enhance)}>
-            <button class="button quiet" name="badge" value={data.showUnreadBadge ? "off" : "on"}
-              role="switch" aria-checked={data.showUnreadBadge}>
+            <button
+              type="submit"
+              class="button quiet"
+              name="badge"
+              value={data.showUnreadBadge ? "off" : "on"}
+              role="switch"
+              aria-checked={data.showUnreadBadge}>
               <span>Show unread count in navigation</span>
               <span class="badge-switch" aria-hidden="true"></span>
             </button>
           </form>
-          {#if data.matchingUnread || source}<hr>{/if}
+          {#if data.matchingUnread || source}
+            <hr>
+          {/if}
           {#if data.matchingUnread}
             <details class="feed-bulk" bind:this={bulkMenu} {@attach fromAction(dismissiblePopup)}>
               <summary class="button quiet"><Icon name="check" size={16} /> Mark all read</summary>
-              <form class="feed-confirmation" method="POST" action={action("markAll")}
+              <form
+                class="feed-confirmation"
+                method="POST"
+                action={action("markAll")}
                 {@attach fromAction(enhance, () => () => async ({ result, update }) => {
                   await update();
                   if (result.type === "success" || result.type === "redirect") {
@@ -386,14 +431,28 @@ function rememberPosition(
                     closeFeedOptions();
                   }
                 })}>
-                <p>Mark {data.matchingUnread} unread {data.matchingUnread === 1 ? "item" : "items"}{data.date === "today" ? " from today" : data.date === "earlier" ? " from before today" : ""}
-                  {source ? ` in ${sources.get(source.id)}` : folderName ? ` in ${folderName}` : " across all feeds"}{data.topic ? ` under ${data.topic}` : ""} as read?</p>
+                <p>
+                  Mark {data.matchingUnread} unread
+                  {data.matchingUnread === 1 ? "item" : "items"}{data.date === "today"
+                    ? " from today"
+                    : data.date === "earlier"
+                      ? " from before today"
+                      : ""}
+                  {source
+                    ? ` in ${sources.get(source.id)}`
+                    : folderName
+                      ? ` in ${folderName}`
+                      : " across all feeds"}{data.topic ? ` under ${data.topic}` : ""} as read?
+                </p>
                 <ConfirmationActions label="Mark all read" destructive={false} />
               </form>
             </details>
           {/if}
           {#if source}
-            <FeedUnsubscribe id={source.id} title={sources.get(source.id) ?? source.url} action={action("unsubscribe")} />
+            <FeedUnsubscribe
+              id={source.id}
+              title={sources.get(source.id) ?? source.url}
+              action={action("unsubscribe")} />
           {/if}
         </div>
       </details>
@@ -401,14 +460,32 @@ function rememberPosition(
   </PageHeader>
 
   {#if adding}
-    <form id="feed-subscribe" class="feed-subscribe" method="POST" action={action("subscribe")} onsubmit={() => validating = true}>
+    <form
+      id="feed-subscribe"
+      class="feed-subscribe"
+      method="POST"
+      action={action("subscribe")}
+      onsubmit={() => (validating = true)}>
       <div class="utility-nav">
         <label for="feed-url">Feed or website URL</label>
         <a class="button quiet" href="/feeds/popular">Browse popular feeds</a>
       </div>
       <div class="utility-nav">
-        <input id="feed-url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" autocapitalize="off" required maxlength="4096" placeholder="https://example.com/feed.xml" value={form?.sourceUrl ?? ""}>
-        <button class="button primary">{validating ? "Checking…" : "Follow feed"}</button>
+        <input
+          id="feed-url"
+          name="url"
+          type="text"
+          inputmode="url"
+          autocomplete="url"
+          spellcheck="false"
+          autocapitalize="off"
+          required
+          maxlength="4096"
+          placeholder="https://example.com/feed.xml"
+          value={form?.sourceUrl ?? ""}>
+        <button type="submit" class="button primary">
+          {validating ? "Checking…" : "Follow feed"}
+        </button>
       </div>
     </form>
     {#if form?.choices?.length}
@@ -418,8 +495,10 @@ function rememberPosition(
           <li>
             <form method="POST" action={action("subscribe")}>
               <input type="hidden" name="url" value={choice.url}>
-              <button class="button quiet">{choice.title || choice.url}</button>
-              {#if choice.title}<small>{choice.url}</small>{/if}
+              <button type="submit" class="button quiet">{choice.title || choice.url}</button>
+              {#if choice.title}
+                <small>{choice.url}</small>
+              {/if}
             </form>
           </li>
         {/each}
@@ -431,27 +510,53 @@ function rememberPosition(
   {#if data.subscriptions.length || data.folders.length}
     <div class="feed-controls utility-nav">
       <div class="feed-picker">
-        <ChoicePicker name="feed" label="Feed or folder" options={feedOptions} value={data.feed ? `feed:${data.feed}` : data.folder ? `folder:${data.folder}` : ""}
+        <ChoicePicker
+          name="feed"
+          label="Feed or folder"
+          options={feedOptions}
+          value={data.feed ? `feed:${data.feed}` : data.folder ? `folder:${data.folder}` : ""}
           searchPlaceholder={feedOptions.length > 8 ? "Find a feed or folder" : undefined}
           hrefFor={(choice) => {
             const [kind, id] = choice.split(":");
-            return filtersUrl(filters, 1, kind === "feed" ? id : null, kind === "folder" ? id : null);
+            return filtersUrl(
+              filters,
+              1,
+              kind === "feed" ? id : null,
+              kind === "folder" ? id : null,
+            );
           }} />
       </div>
-      <ReaderAssetsPicker action={action("readerAssets")} mode={data.assetMode} filtering={data.trackerFiltering} />
+      <ReaderAssetsPicker
+        action={action("readerAssets")}
+        mode={data.assetMode}
+        filtering={data.trackerFiltering} />
       <nav aria-label="Feed filters" class="feed-filters">
-        <ChoicePicker name="view" label="Reading status" options={statusOptions}
-          value={data.status} count={data.matchingCount}
+        <ChoicePicker
+          name="view"
+          label="Reading status"
+          options={statusOptions}
+          value={data.status}
+          count={data.matchingCount}
           hrefFor={(status) => filtersUrl({ ...filters, status }, 1)} />
-        <ChoicePicker name="date" label="Date" options={dateOptions} value={data.date}
+        <ChoicePicker
+          name="date"
+          label="Date"
+          options={dateOptions}
+          value={data.date}
           hrefFor={(date) => filtersUrl({ ...filters, date }, 1)} />
         {#if canReset}
-          <a href="/feeds?view=unread" class="reset-filters" aria-label="Reset all feed filters">Reset</a>
+          <a href="/feeds?view=unread" class="reset-filters" aria-label="Reset all feed filters"
+            >Reset</a
+          >
         {/if}
       </nav>
       {#if topicOptions.length > 1 || emptyTopic}
         <div class="topic-picker">
-          <ChoicePicker name="topic" label="Topic" options={topicOptions} value={data.topic ?? ""}
+          <ChoicePicker
+            name="topic"
+            label="Topic"
+            options={topicOptions}
+            value={data.topic ?? ""}
             emptySelectionLabel={emptyTopic ? `${emptyTopic} (0)` : undefined}
             searchPlaceholder={topicOptions.length > 8 ? "Find a topic" : undefined}
             hrefFor={(topic) => filtersUrl(filters, 1, data.feed, data.folder, topic || null)} />
@@ -467,104 +572,219 @@ function rememberPosition(
       {@render refreshControls()}
     {/if}
 
-    <InfiniteList page={data.page} span={data.span} hasNext={data.hasNext}
-      hrefFor={(page) => filtersUrl(filters, page)} paused={itemAction.pending.size > 0 || refreshing}>
-    {#if data.items.length}
-      <ul class="feed-items" aria-label="Feed items" bind:this={items} {@attach fromAction(focusListItem)} {@attach fromAction(listSwipe, () => true)}>
-        {#each data.items as item (item.id)}
-          {const thumbnail = $derived(item.thumbnail_key && data.assetMode !== "private"
-            ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}` : undefined)}
-          <li data-list-row class={{ "feed-unread": !item.read_at, "swipe-item": !item.read_at }} data-swipe-immediate>
-            {#if !item.read_at}
-              <span class="swipe-action" data-swipe-action="state" aria-hidden="true">
-                <Icon name="check" size={23} />Mark read
-              </span>
-            {/if}
-            <div class="bookmark-row feed-row">
-              <div class="bookmark-leading">
-                <ListThumbnail fallback="rss" compact={!thumbnail} src={thumbnail ?? sourceIcons.get(item.feed_id)} />
-              </div>
-              <div class="bookmark-content">
-                <div class="bookmark-meta">
-                  <a class="feed-source" href={filtersUrl(filters, 1, item.feed_id, null)}>{sources.get(item.feed_id)}</a>
-                  <span aria-hidden="true">·</span>
-                  <time datetime={item.displayed_at.toISOString()}>{date.format(item.displayed_at)}</time>
-                  {#if item.byline}<span aria-hidden="true">·</span><span>{item.byline}</span>{/if}
-                  {#if !item.read_at}<span class="unread-indicator">Unread</span>{/if}
+    <InfiniteList
+      page={data.page}
+      span={data.span}
+      hasNext={data.hasNext}
+      hrefFor={(page) => filtersUrl(filters, page)}
+      paused={itemAction.pending.size > 0 || refreshing}>
+      {#if data.items.length}
+        <ul
+          class="feed-items"
+          aria-label="Feed items"
+          bind:this={items}
+          {@attach fromAction(focusListItem)}
+          {@attach fromAction(listSwipe, () => true)}>
+          {#each data.items as item (item.id)}
+            {const thumbnail = $derived(
+              item.thumbnail_key && data.assetMode !== "private"
+                ? `/feeds/thumbnail/${item.id}?v=${item.thumbnail_key}`
+                : undefined,
+            )}
+            <li
+              data-list-row
+              class={{ "feed-unread": !item.read_at, "swipe-item": !item.read_at }}
+              data-swipe-immediate>
+              {#if !item.read_at}
+                <span class="swipe-action" data-swipe-action="state" aria-hidden="true">
+                  <Icon name="check" size={23} />Mark read
+                </span>
+              {/if}
+              <div class="bookmark-row feed-row">
+                <div class="bookmark-leading">
+                  <ListThumbnail
+                    fallback="rss"
+                    compact={!thumbnail}
+                    src={thumbnail ?? sourceIcons.get(item.feed_id)} />
                 </div>
-                <h2><a class="feed-open" data-item-id={item.id} href={feedReaderUrl(item.id)}
-                  data-sveltekit-reload onclick={rememberPosition}>{item.title}</a></h2>
-                {#if item.summary || (data.hidden && item.hidden_by?.length)}
-                  <div class="feed-summary">
-                    {#if item.summary}<p>{item.summary}</p>{/if}
-                    {#if data.hidden && item.hidden_by?.length}
-                      <small class="feed-hide-reason">Hidden by {item.hidden_by.join(", ")}</small>
+                <div class="bookmark-content">
+                  <div class="bookmark-meta">
+                    <a class="feed-source" href={filtersUrl(filters, 1, item.feed_id, null)}
+                      >{sources.get(item.feed_id)}</a
+                    >
+                    <span aria-hidden="true">·</span>
+                    <time datetime={item.displayed_at.toISOString()}
+                      >{date.format(item.displayed_at)}</time
+                    >
+                    {#if item.byline}
+                      <span aria-hidden="true">·</span><span>{item.byline}</span>
+                    {/if}
+                    {#if !item.read_at}
+                      <span class="unread-indicator">Unread</span>
                     {/if}
                   </div>
-                {/if}
-              </div>
-              <div class="row-action">
-                <a class="button icon-only feed-external-link" href={item.url} target="_blank" rel="noreferrer"
-                  aria-label={`Open original: ${item.title}`} title="Open original">
-                  <Icon name="external" size={16} />
-                </a>
-                {#if item.discussion_url}
-                  <a class="button icon-only feed-external-link" href={item.discussion_url} target="_blank" rel="noreferrer"
-                    aria-label={`${discussionLabel(item.discussion_count)}: ${item.title}`} title={discussionLabel(item.discussion_count)}>
-                    <Icon name="discussion" size={16} />
-                    {#if item.discussion_count !== null}
-                      <small class="feed-discussion-count" aria-hidden="true">{compactDiscussionCount.format(item.discussion_count)}</small>
-                    {/if}
+                  <h2>
+                    <a
+                      class="feed-open"
+                      data-item-id={item.id}
+                      href={feedReaderUrl(item.id)}
+                      data-sveltekit-reload
+                      onclick={rememberPosition}
+                      >{item.title}</a
+                    >
+                  </h2>
+                  {#if item.summary || (data.hidden && item.hidden_by?.length)}
+                    <div class="feed-summary">
+                      {#if item.summary}
+                        <p>{item.summary}</p>
+                      {/if}
+                      {#if data.hidden && item.hidden_by?.length}
+                        <small class="feed-hide-reason"
+                          >Hidden by {item.hidden_by.join(", ")}</small
+                        >
+                      {/if}
+                    </div>
+                  {/if}
+                </div>
+                <div class="row-action">
+                  <a
+                    class="button icon-only feed-external-link"
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Open original: ${item.title}`}
+                    title="Open original">
+                    <Icon name="external" size={16} />
                   </a>
-                {/if}
-                {#if item.bookmark_id}
-                  {const savedLabel = $derived(item.bookmark_trashed_at ? "In Trash" : item.bookmark_read_at ? "In Library" : "In Read later")}
-                  <a class="button icon-only" href={readerUrl(item.bookmark_id, currentList)} data-item-id={item.id} onclick={rememberPosition} aria-label={`${savedLabel}: ${item.title}`} title={savedLabel}>
-                    <Icon name={item.bookmark_trashed_at ? "trash" : item.bookmark_read_at ? "bookmark" : "clock"} size={17} />
-                  </a>
-                {:else}
-                  <form method="POST" action={action("save")} {@attach fromAction(enhance, () => itemAction.submit)}>
+                  {#if item.discussion_url}
+                    <a
+                      class="button icon-only feed-external-link"
+                      href={item.discussion_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${discussionLabel(item.discussion_count)}: ${item.title}`}
+                      title={discussionLabel(item.discussion_count)}>
+                      <Icon name="discussion" size={16} />
+                      {#if item.discussion_count !== null}
+                        <small class="feed-discussion-count" aria-hidden="true"
+                          >{compactDiscussionCount.format(item.discussion_count)}</small
+                        >
+                      {/if}
+                    </a>
+                  {/if}
+                  {#if item.bookmark_id}
+                    {const savedLabel = $derived(
+                      item.bookmark_trashed_at
+                        ? "In Trash"
+                        : item.bookmark_read_at
+                          ? "In Library"
+                          : "In Read later",
+                    )}
+                    <a
+                      class="button icon-only"
+                      href={readerUrl(item.bookmark_id, currentList)}
+                      data-item-id={item.id}
+                      onclick={rememberPosition}
+                      aria-label={`${savedLabel}: ${item.title}`}
+                      title={savedLabel}>
+                      <Icon
+                        name={item.bookmark_trashed_at
+                          ? "trash"
+                          : item.bookmark_read_at
+                            ? "bookmark"
+                            : "clock"}
+                        size={17} />
+                    </a>
+                  {:else}
+                    <form
+                      method="POST"
+                      action={action("save")}
+                      {@attach fromAction(enhance, () => itemAction.submit)}>
+                      <input type="hidden" name="item" value={item.id}>
+                      <button
+                        type="submit"
+                        class="button icon-only"
+                        name="destination"
+                        value="queue"
+                        aria-label={`Save to Read later: ${item.title}`}
+                        title="Save to Read later"
+                        disabled={itemAction.pending.has(item.id)}>
+                        <Icon name="clock" size={17} />
+                      </button>
+                      <button
+                        type="submit"
+                        class="button icon-only"
+                        name="destination"
+                        value="library"
+                        aria-label={`Add to Library: ${item.title}`}
+                        title="Add to Library"
+                        disabled={itemAction.pending.has(item.id)}>
+                        <Icon name="bookmark-plus" size={17} />
+                      </button>
+                    </form>
+                  {/if}
+                  <form
+                    method="POST"
+                    action={action("mark")}
+                    {@attach fromAction(enhance, () => itemAction.submit)}>
                     <input type="hidden" name="item" value={item.id}>
-                    <button class="button icon-only" name="destination" value="queue" aria-label={`Save to Read later: ${item.title}`} title="Save to Read later"
-                      disabled={itemAction.pending.has(item.id)}>
-                      <Icon name="clock" size={17} />
+                    <button
+                      type="submit"
+                      class="button icon-only"
+                      data-swipe-state={!item.read_at ? "" : undefined}
+                      name="state"
+                      value={item.read_at ? "unread" : "read"}
+                      disabled={itemAction.pending.has(item.id)}
+                      aria-label={`${item.read_at ? "Mark unread" : "Mark read"}: ${item.title}`}
+                      title={item.read_at ? "Mark unread" : "Mark read"}>
+                      <Icon name={item.read_at ? "unread" : "check"} size={18} />
                     </button>
-                    <button class="button icon-only" name="destination" value="library" aria-label={`Add to Library: ${item.title}`} title="Add to Library"
-                      disabled={itemAction.pending.has(item.id)}>
-                      <Icon name="bookmark-plus" size={17} />
-                    </button>
                   </form>
-                {/if}
-                <form method="POST" action={action("mark")} {@attach fromAction(enhance, () => itemAction.submit)}>
-                  <input type="hidden" name="item" value={item.id}>
-                  <button class="button icon-only" data-swipe-state={!item.read_at ? "" : undefined} name="state" value={item.read_at ? "unread" : "read"}
-                    disabled={itemAction.pending.has(item.id)}
-                    aria-label={`${item.read_at ? "Mark unread" : "Mark read"}: ${item.title}`} title={item.read_at ? "Mark unread" : "Mark read"}>
-                    <Icon name={item.read_at ? "unread" : "check"} size={18} />
-                  </button>
-                </form>
-                {#if data.hidden}
-                  <form method="POST" action={action("visibility")} {@attach fromAction(enhance, () => itemAction.submit)}>
-                    <input type="hidden" name="item" value={item.id}>
-                    <button class="button quiet" name="visible" value="yes"
-                      aria-label={`Show this item: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Show this item</button>
-                  </form>
-                {:else if item.keep_visible}
-                  <form method="POST" action={action("visibility")} {@attach fromAction(enhance, () => itemAction.submit)}>
-                    <input type="hidden" name="item" value={item.id}>
-                    <button class="button quiet" name="visible" value="rules"
-                      aria-label={`Apply hide rules again: ${item.title}`} disabled={itemAction.pending.has(item.id)}>Apply hide rules again</button>
-                  </form>
-                {/if}
+                  {#if data.hidden}
+                    <form
+                      method="POST"
+                      action={action("visibility")}
+                      {@attach fromAction(enhance, () => itemAction.submit)}>
+                      <input type="hidden" name="item" value={item.id}>
+                      <button
+                        type="submit"
+                        class="button quiet"
+                        name="visible"
+                        value="yes"
+                        aria-label={`Show this item: ${item.title}`}
+                        disabled={itemAction.pending.has(item.id)}>
+                        Show this item
+                      </button>
+                    </form>
+                  {:else if item.keep_visible}
+                    <form
+                      method="POST"
+                      action={action("visibility")}
+                      {@attach fromAction(enhance, () => itemAction.submit)}>
+                      <input type="hidden" name="item" value={item.id}>
+                      <button
+                        type="submit"
+                        class="button quiet"
+                        name="visible"
+                        value="rules"
+                        aria-label={`Apply hide rules again: ${item.title}`}
+                        disabled={itemAction.pending.has(item.id)}>
+                        Apply hide rules again
+                      </button>
+                    </form>
+                  {/if}
+                </div>
               </div>
-            </div>
-          </li>
-        {/each}
-      </ul>
-    {:else}
-      <EmptyState compact icon="rss" title={`No ${data.hidden ? "hidden " : ""}${data.status === "all" ? "" : data.status + " "}items${data.date === "today" ? " today" : data.date === "earlier" ? " from before today" : ""}.`} />
-      <ContinueFeeds links={data.more} />
-    {/if}
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <EmptyState
+          compact
+          icon="rss"
+          title={`No ${data.hidden ? "hidden " : ""}${data.status === "all" ? "" : data.status + " "}items${data.date === "today" ? " today" : data.date === "earlier" ? " from before today" : ""}.`} />
+        <ContinueFeeds links={data.more} />
+      {/if}
     </InfiniteList>
   {:else}
     <EmptyState icon="rss" title="No feeds followed yet">
@@ -629,7 +849,7 @@ function rememberPosition(
 }
 .feed-confirmation p {
   margin: 0 0 8px;
-  font-size: .9rem;
+  font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
 .feed-menu-panel hr {
@@ -731,7 +951,7 @@ function rememberPosition(
 }
 .feed-source {
   color: var(--green);
-  text-underline-offset: .15em;
+  text-underline-offset: 0.15em;
 }
 .feed-filters :global(.choice-panel) {
   inset-inline: 0 auto;

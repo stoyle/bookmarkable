@@ -18,15 +18,21 @@ export interface LiveArticle {
 }
 
 export function liveReaderCache() {
-  const entries = new Map<string, {
-    article: LiveArticle;
-    timer: ReturnType<typeof setTimeout>;
-  }>();
-  const pending = new Map<string, {
-    controller: AbortController;
-    result: Promise<LiveArticle>;
-    speculative: boolean;
-  }>();
+  const entries = new Map<
+    string,
+    {
+      article: LiveArticle;
+      timer: ReturnType<typeof setTimeout>;
+    }
+  >();
+  const pending = new Map<
+    string,
+    {
+      controller: AbortController;
+      result: Promise<LiveArticle>;
+      speculative: boolean;
+    }
+  >();
 
   function remove(url: string) {
     const item = entries.get(url);
@@ -50,15 +56,17 @@ export function liveReaderCache() {
     }
 
     const controller = new AbortController();
-    const result = fetchLiveArticle(url, controller.signal, speculative).then(
-      (article) => {
+    const result = fetchLiveArticle(url, controller.signal, speculative)
+      .then((article) => {
         const lifetime = Math.min(
           liveArticleCacheMs,
           (article.cacheUntil ?? 0) - Date.now(),
         );
         if (
-          !controller.signal.aborted && article.html &&
-          article.html.length <= 512 * 1024 && lifetime > 0
+          !controller.signal.aborted &&
+          article.html &&
+          article.html.length <= 512 * 1024 &&
+          lifetime > 0
         ) {
           remove(url);
           entries.set(url, {
@@ -67,10 +75,10 @@ export function liveReaderCache() {
           });
         }
         return article;
-      },
-    ).finally(() => {
-      if (pending.get(url)?.controller === controller) pending.delete(url);
-    });
+      })
+      .finally(() => {
+        if (pending.get(url)?.controller === controller) pending.delete(url);
+      });
     pending.set(url, { controller, result, speculative });
     return result;
   }

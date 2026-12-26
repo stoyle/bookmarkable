@@ -46,10 +46,12 @@ export function readingOffset(value: unknown) {
   if (
     typeof value !== "number" &&
     (typeof value !== "string" || !/^\d+$/.test(value))
-  ) return null;
+  )
+    return null;
   const pixels = Number(value);
-  return Number.isSafeInteger(pixels) && pixels >= 0 &&
-      pixels <= maximumReadingOffset
+  return Number.isSafeInteger(pixels) &&
+    pixels >= 0 &&
+    pixels <= maximumReadingOffset
     ? pixels
     : null;
 }
@@ -62,7 +64,7 @@ export function restoredOffset(
   const { offset, extent: savedExtent } = position;
   if (
     savedExtent &&
-    Math.abs(savedExtent - extent) > Math.max(120, savedExtent * .12)
+    Math.abs(savedExtent - extent) > Math.max(120, savedExtent * 0.12)
   ) {
     return Math.round(Math.min(1, offset / savedExtent) * extent);
   }
@@ -71,7 +73,7 @@ export function restoredOffset(
 
 export function progressPercent(offset: number, extent: number) {
   if (extent <= 0) return 0;
-  return Math.max(0, Math.min(100, Math.round(offset / extent * 100)));
+  return Math.max(0, Math.min(100, Math.round((offset / extent) * 100)));
 }
 
 export function readingWordCount(text: string | null | undefined) {
@@ -89,6 +91,9 @@ export function scrolledToEnd(
   viewport: number,
   documentHeight: number,
 ) {
-  return current > previous && viewport < documentHeight &&
-    current + viewport >= documentHeight - 4;
+  return (
+    current > previous &&
+    viewport < documentHeight &&
+    current + viewport >= documentHeight - 4
+  );
 }
