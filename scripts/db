@@ -3,7 +3,7 @@ set -eu
 
 name=bookmarkable-dev-db
 volume=bookmarkable-dev-pgdata
-image=docker.io/library/postgres:18
+image=docker.io/library/postgres:${BOOKMARKABLE_POSTGRES_MAJOR:-18}
 port=55432
 
 if [ "${1:-}" = url ]; then

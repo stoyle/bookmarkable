@@ -20,6 +20,7 @@ From a fresh checkout, create a `.env` file for this instance:
   set -C
   cat > .env <<EOF
 ORIGIN=https://bookmarks.example.org
+BOOKMARKABLE_POSTGRES_MAJOR=19
 DATABASE_PASSWORD=$(openssl rand -hex 32)
 BOOKMARKABLE_SETUP_TOKEN=$(openssl rand -hex 32)
 EOF
@@ -164,10 +165,23 @@ docker compose --env-file .env -f docs/compose.yaml exec -T db \
   pg_dump -U bookmarkable --format=custom bookmarkable > ../bookmarkable.dump
 ```
 
+The quickstart chooses PostgreSQL 19 for a new database. Compose keeps the
+PostgreSQL 18 default for existing installations without
+`BOOKMARKABLE_POSTGRES_MAJOR`. Keep the image major version aligned with your
+data volume. To change major versions, use a
+[PostgreSQL upgrade procedure](https://www.postgresql.org/docs/current/upgrading.html)
+or your database provider’s upgrade service.
+
+For a dump and restore, confirm the destination has the restricted
+`bookmarkable_library` role (`NOLOGIN NOSUPERUSER NOBYPASSRLS`) **before**
+restoring. A single-database `pg_dump` omits cluster roles. The app login
+must be allowed to assume this role, and the restore must preserve the grants
+and row-level security policies. Test this on a separate cluster before
+upgrading a live database.
+
 Before upgrading, back up the database and stop the old app before applying
-incompatible migrations. Rolling back the image keeps any database changes. On a
-new database cluster, provision `bookmarkable_library` before restoring the
-database’s policies and grants. Before admitting traffic to a restored instance,
+incompatible migrations. Rolling back the image keeps any database changes. Before
+admitting traffic to a restored instance,
 reconcile deleted and suspended accounts and removed passkeys. Invalidate
 restored sessions, unused invites, and passkey challenges. Keep the same public
 hostname so existing passkeys can still be used.
