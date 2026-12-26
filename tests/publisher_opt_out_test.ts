@@ -145,6 +145,34 @@ test("article and preview extraction honor publisher archive directives", () => 
   }
 });
 
+test("archive opt-outs in the page body block storage but allow live reading", () => {
+  for (
+    const [name, directive] of [["robots", "noarchive"], [
+      "Bookmarkable",
+      "nocache",
+    ]]
+  ) {
+    const page = {
+      source: Buffer.from(
+        `<html><head><title>News</title></head><body><article><p>${
+          "Readable article text. ".repeat(30)
+        }</p></article>
+          <meta name="${name}" content="${directive}"></body></html>`,
+      ),
+      url: "https://example.org/article",
+      contentType: "text/html",
+    };
+    const code = `publisher_archive_meta_${directive}`;
+    for (
+      const extract of [extractArticle, extractOriginalArticle, readLinkPreview]
+    ) {
+      assert.throws(() => extract(page), { code });
+    }
+    assert.equal(extractLiveArticle(page).archiveRestriction, code);
+    assert.equal(extractLiveOriginalArticle(page).archiveRestriction, code);
+  }
+});
+
 test("unrestricted live articles can include images when requested", () => {
   const page = {
     source: Buffer.from(

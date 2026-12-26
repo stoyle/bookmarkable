@@ -31,7 +31,7 @@ export function archiveDirectiveInHeaders(rawHeaders: string[]) {
 }
 
 export function archiveDirectiveInMeta(document: Document) {
-  const tags = document.head?.querySelectorAll("meta[name][content]") ?? [];
+  const tags = document.querySelectorAll("meta[name][content]");
   for (const tag of tags) {
     const name = tag.getAttribute("name")?.trim().toLowerCase();
     if (name !== "robots" && !isReadingService(name ?? "")) continue;

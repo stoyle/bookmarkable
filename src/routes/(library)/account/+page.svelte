@@ -51,13 +51,14 @@ async function addPasskey() {
     <h2>Private copies</h2>
     <form method="POST" action="?/automaticCopies" {@attach fromAction(enhance)}>
       <button class="button quiet copy-setting" role="switch" aria-checked={data.automaticCopies}
-        aria-describedby="copy-description" name="enabled" value={data.automaticCopies ? "off" : "on"}>
+        aria-describedby="copy-description copy-copyright" name="enabled" value={data.automaticCopies ? "off" : "on"}>
         Save private copies automatically
         <span class="badge-switch" aria-hidden="true"></span>
       </button>
     </form>
-    <p id="copy-description">For faster reading, save articles in your account when you bookmark or import them, and when you open older bookmarks. Only articles the publisher allows can be saved.</p>
-    <p>Turning this off keeps existing copies. If you remove a copy, it stays removed until you save it again.</p>
+    <p id="copy-description">For faster reading, save articles when you bookmark or import them and when you open older bookmarks.</p>
+    <p id="copy-copyright"><strong>Respect copyright.</strong> Only save articles for personal reading when you have permission or the law allows it. Bookmarkable respects publisher restrictions but can’t detect them all. <a href="/legal/terms">Terms of service</a></p>
+    <p>Turning this off keeps existing copies. Removed copies stay removed until you save them again.</p>
     <ActionFeedback result={{ error: form?.copyError, message: form?.copyMessage }} />
   </section>
   <section class="account-section">
