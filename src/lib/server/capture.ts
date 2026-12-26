@@ -1,3 +1,4 @@
+import { liveProgressVersion } from "../reading-progress.ts";
 import { env } from "node:process";
 import { captureConcurrency, claimCapture } from "./capture-queue.ts";
 import { database } from "./db.ts";
@@ -107,11 +108,10 @@ export async function runArticleCapture(
   let page: Parameters<typeof extractArticle>[0] | undefined;
   try {
     const policy = publisherDomainPolicy();
-    const cached =
-      !download && policy.fetchAllowed && job.source === "refresh" &&
+    const cached = !download && policy.fetchAllowed &&
         job.latest_version === null
-        ? cachedLiveArticleSource(job.owner_id, job.url, policy.key)
-        : undefined;
+      ? cachedLiveArticleSource(job.owner_id, job.url, policy.key)
+      : undefined;
     page = cached ??
       await (download
         ? download(job.url)
@@ -181,6 +181,12 @@ export async function runArticleCapture(
           (b.title, b.byline, v.article_html, b.article_text)
           IS DISTINCT FROM (coalesce(nullif($3, ''), b.title), $4, $6, $7)
         RETURNING version
+      ), resumed AS (
+        INSERT INTO reading_progress (bookmark_id, version, layout, offset_px, extent_px, updated_at, observed_at)
+        SELECT p.bookmark_id, v.version, p.layout, p.offset_px, p.extent_px, p.updated_at, p.observed_at
+        FROM reading_progress AS p CROSS JOIN new_version AS v
+        WHERE $13 AND v.version = 1 AND p.bookmark_id = $1 AND p.version = $14
+        ON CONFLICT DO NOTHING
       ), updated_version AS (
         UPDATE bookmark_versions AS v SET original_html = coalesce(v.original_html, $8), metadata = $11, reader_images = $12
         FROM current_capture AS b
@@ -210,6 +216,8 @@ export async function runArticleCapture(
         job.job_id,
         article.metadata,
         article.readerImages,
+        job.source === "save" || job.source === "import",
+        liveProgressVersion,
       ],
     );
   } catch (error) {

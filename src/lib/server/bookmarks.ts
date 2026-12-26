@@ -1,3 +1,4 @@
+import { automaticCopiesForWrite } from "./capture-queue.ts";
 import { createHash } from "node:crypto";
 import { liveProgressVersion } from "../reading-progress.ts";
 import type { BulkAction, LifecycleAction } from "../bookmark-input.ts";
@@ -50,6 +51,7 @@ interface Bookmark extends
   added_feed_title: string | null;
   imported_at: Date | null;
   latest_version: number | null;
+  auto_copy_on_open: boolean;
   last_checked_at: Date | null;
   last_check_changed: boolean | null;
 }
@@ -113,8 +115,9 @@ export async function saveBookmark(
   // Emptying Trash can remove a conflicting row between the insert and lookup.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const saved = await libraryQuery<{ id: string }>(
-      `INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at, added_via, added_feed_title, added_device)
-       VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN NULL ELSE now() END, $7, $8, $9)
+      `INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at, added_via, added_feed_title, added_device, capture_state)
+       VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN NULL ELSE now() END, $7, $8, $9,
+         CASE WHEN $10 AND ${automaticCopiesForWrite} THEN 'pending' ELSE 'live' END)
        ON CONFLICT (owner_id, url_digest) DO NOTHING RETURNING id`,
       [
         url,
@@ -126,6 +129,7 @@ export async function saveBookmark(
         origin.kind,
         origin.kind === "feed" ? origin.title : null,
         device ?? null,
+        !youtubeVideoId(url),
       ],
     );
     if (saved.rows[0]) {
@@ -400,7 +404,10 @@ export async function findBookmark(id: string) {
       link_metadata->>'publisher' AS publisher, md5(${bookmarkThumbnail}) AS thumbnail_key, notes, tags,
       saved_at, read_at, starred, capture_state, import_capture, trashed_at,
       added_via, added_feed_title, added_device, imported_at,
-      latest_version, last_checked_at, last_check_changed
+      latest_version, last_checked_at, last_check_changed,
+      capture_state = 'live' AND latest_version IS NULL AND last_removed_version IS NULL
+        AND trashed_at IS NULL AND EXISTS (SELECT FROM import_capture_control WHERE automatic_copies)
+        AS auto_copy_on_open
      FROM bookmarks WHERE id = $1
        AND (trashed_at IS NULL OR trashed_at > now() - interval '24 hours')`,
     [id],

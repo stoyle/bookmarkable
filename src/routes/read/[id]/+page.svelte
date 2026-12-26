@@ -119,7 +119,21 @@ $effect(() => {
   if (!endpoint) return;
   let active = true;
   void liveCache.load(endpoint).then((article) => {
-    if (active) liveResult = { endpoint, article };
+    if (!active || endpoint !== liveEndpoint) return;
+    liveResult = { endpoint, article };
+    // Only the displayed article qualifies, including one warmed as a neighbor.
+    if (
+      (bookmark.auto_copy_on_open || bookmark.capture_state === "pending") &&
+      article.html && !article.restriction &&
+      !article.publisherRestriction
+    ) {
+      void fetch(`/read/${bookmark.id}/capture`, {
+        method: "POST",
+        keepalive: true,
+      }).catch(() => {
+        // Keep reading live if the request cannot reach Bookmarkable.
+      });
+    }
   }).catch(() => {
     if (active) liveResult = { endpoint, article: { error: liveFailure } };
   });

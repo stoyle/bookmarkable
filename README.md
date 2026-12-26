@@ -202,6 +202,14 @@ Select text in **Private mode** and choose **Highlight selection** to save the
 quote and its position in a live article. Open **Passages** to read saved
 quotes, jump to highlights when the article matches, and edit passage notes.
 
+In **Account → Private copies**, turn on **Save private copies automatically**
+to keep new bookmarks and imports, and older articles as you open them. This is
+off by default. Prefetching a neighboring article does not save it. Publisher
+restrictions and account storage limits apply. The filled bookmark icon in
+Library and Read later means a private copy is stored on the server. It does not
+indicate a device download. Turning the setting off cancels unfinished automatic
+copies and keeps completed ones. Removed copies stay removed.
+
 Choose **Save private copy** in the reader toolbar to keep the full article.
 Open **Private copy saved** there to refresh or remove it. Removal deletes all
 saved versions and their annotations. The bookmark and its live passages remain

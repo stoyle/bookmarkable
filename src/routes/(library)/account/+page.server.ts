@@ -3,6 +3,10 @@ import { dev } from "$app/env";
 import { error, fail, redirect } from "@sveltejs/kit";
 import { bookmarkId } from "#lib/bookmark-input.ts";
 import { deleteMemberAccount } from "#lib/server/account-deletion.ts";
+import {
+  automaticCopiesEnabled,
+  setAutomaticCopies,
+} from "#lib/server/capture-queue.ts";
 import { ownStorageUsage } from "#lib/server/account-usage.ts";
 import {
   accountCookieOptions,
@@ -20,16 +24,18 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
   depends("app:library", "app:feeds");
   const account = locals.account;
   if (!account) error(401, "Sign in to Bookmarkable.");
-  const [usage, { rows }, sessions, passkeys, assistants] = await Promise.all([
-    ownStorageUsage(),
-    database().query<{ bytes: number }>(
-      `SELECT coalesce((SELECT bytes FROM capture_storage WHERE owner_id = $1), 0)::float8 AS bytes`,
-      [account.id],
-    ),
-    activeSessions(account),
-    account.sessionId ? listPasskeys(account.id) : [],
-    account.sessionId ? connections(account.id) : [],
-  ]);
+  const [usage, { rows }, sessions, passkeys, assistants, automaticCopies] =
+    await Promise.all([
+      ownStorageUsage(),
+      database().query<{ bytes: number }>(
+        `SELECT coalesce((SELECT bytes FROM capture_storage WHERE owner_id = $1), 0)::float8 AS bytes`,
+        [account.id],
+      ),
+      activeSessions(account),
+      account.sessionId ? listPasskeys(account.id) : [],
+      account.sessionId ? connections(account.id) : [],
+      automaticCopiesEnabled(),
+    ]);
   return {
     account,
     developmentRole: locals.developmentRole,
@@ -38,10 +44,26 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
     captureBytes: rows[0].bytes,
     sessions,
     assistants,
+    automaticCopies,
   };
 };
 
 export const actions: Actions = {
+  automaticCopies: async ({ locals, request, url }) => {
+    if (!locals.account || request.headers.get("origin") !== url.origin) {
+      error(403, "Sign in first.");
+    }
+    const value = (await request.formData()).get("enabled");
+    if (value !== "on" && value !== "off") {
+      return fail(400, { copyError: "Choose whether to save private copies." });
+    }
+    await setAutomaticCopies(value === "on");
+    return {
+      copyMessage: value === "on"
+        ? "Automatic copies enabled."
+        : "Automatic copies turned off.",
+    };
+  },
   developmentRole: async ({ cookies, locals, request, url }) => {
     if (!dev || !locals.developmentRole) error(404, "Page not found.");
     if (request.headers.get("origin") !== url.origin) {

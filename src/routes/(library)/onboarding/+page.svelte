@@ -94,7 +94,7 @@ let matches = $derived(
           <p>Links you save go to <strong>Read later</strong>. Mark an article read to clear it from the queue and keep it in <strong>Library</strong>. You can mark it unread to put it back.</p>
         {:else if data.step === "read"}
           <p>Use the reader menu to switch between <strong>Reader view</strong> and <strong>Original layout</strong> when available. <strong>Private</strong> shows text without publisher assets, <strong>Proxied</strong> loads supported assets through Bookmarkable, and <strong>Direct</strong> loads them from the publisher.</p>
-          <p>Bookmarks open as live text. In <strong>Private</strong> mode, select text and choose <strong>Highlight selection</strong> to keep a passage. Choose <strong>Save private copy</strong> when you want to keep the full article.</p>
+          <p>Bookmarks open as live text by default. Enable automatic private copies in <a href="/account#private-copies">Account</a> for faster reading. In <strong>Private</strong> mode, select text and choose <strong>Highlight selection</strong> to keep a passage. Choose <strong>Save private copy</strong> when you want to keep the full article.</p>
         {:else if data.step === "feeds"}
           <p>Follow RSS and Atom feeds or bring your subscriptions over from an OPML file on the <strong>Import</strong> page. Use <strong>Unread</strong> or <strong>New today</strong> to catch up.</p>
           <p>Opening an item shows the feed text and marks it read. Choose <strong>Load full article</strong> or press <kbd>F</kbd> to fetch the publisher’s article. Choose <strong>Save to Read later</strong> to queue the linked article, or <strong>Add to Library</strong> to keep it there. Both save a bookmark to the publisher’s article.</p>

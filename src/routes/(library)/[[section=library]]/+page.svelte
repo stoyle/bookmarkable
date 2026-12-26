@@ -698,9 +698,16 @@ function actionUrl(name: string) {
                     name="ids" value={bookmark.id} bind:group={selection} disabled={applyingBulk}
                     aria-label={`Select: ${label}`}>
                 {/if}
-                <ListThumbnail fallback={bookmark.has_reader ? "book" : "link"}
-                  src={bookmark.thumbnail_key && data.assetMode !== "private"
-                    ? `/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}` : undefined} />
+                <div class="bookmark-preview">
+                  <ListThumbnail fallback={bookmark.has_reader ? "book" : "link"}
+                    src={bookmark.thumbnail_key && data.assetMode !== "private"
+                      ? `/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}` : undefined} />
+                  {#if bookmark.has_reader}
+                    <span class="local-copy" role="img" aria-label="Private copy saved in Bookmarkable" title="Private copy saved in Bookmarkable">
+                      <Icon name="bookmark" size={14} />
+                    </span>
+                  {/if}
+                </div>
               </div>
               <div class="bookmark-content">
                 <div class="bookmark-meta">

@@ -47,6 +47,19 @@ async function addPasskey() {
 <main class="reader account-page">
   <PageHeader title="Account" />
   <p>Signed in as {data.account.name}.</p>
+  <section class="account-section" id="private-copies">
+    <h2>Private copies</h2>
+    <form method="POST" action="?/automaticCopies" {@attach fromAction(enhance)}>
+      <button class="button quiet copy-setting" role="switch" aria-checked={data.automaticCopies}
+        aria-describedby="copy-description" name="enabled" value={data.automaticCopies ? "off" : "on"}>
+        Save private copies automatically
+        <span class="badge-switch" aria-hidden="true"></span>
+      </button>
+    </form>
+    <p id="copy-description">For faster reading, save articles in your account when you bookmark or import them, and when you open older bookmarks. Only articles the publisher allows can be saved.</p>
+    <p>Turning this off keeps existing copies. If you remove a copy, it stays removed until you save it again.</p>
+    <ActionFeedback result={{ error: form?.copyError, message: form?.copyMessage }} />
+  </section>
   <section class="account-section">
     <h2>Library and feed usage</h2>
     <p><AccountUsageSummary usage={data.usage} /></p>
@@ -195,6 +208,12 @@ async function addPasskey() {
 </main>
 
 <style>
+.copy-setting {
+  min-height: 44px;
+  text-align: start;
+  white-space: normal;
+  gap: 16px;
+}
 .account-delete {
   padding: 16px;
   margin-block-end: 20px;

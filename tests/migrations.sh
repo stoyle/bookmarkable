@@ -27,7 +27,7 @@ migrate_database() {
 
 migrate_database "$fresh"
 test "$(psql_in_container -d "$fresh" -c "SELECT to_regclass('bookmark_versions')")" = bookmark_versions
-for suite in starred_bookmark run_bookmark accounts beta_accounts feeds contact_messages mcp; do
+for suite in starred_bookmark automatic_copies run_bookmark accounts beta_accounts feeds contact_messages mcp; do
   DATABASE_URL="postgres://bookmarkable:bookmarkable-dev@127.0.0.1:55432/$fresh?sslmode=disable" \
     node --permission --allow-net --allow-worker --allow-fs-read=node_modules \
       --allow-fs-read=src --allow-fs-read=tests --allow-fs-read=package.json "tests/${suite}_database.ts"

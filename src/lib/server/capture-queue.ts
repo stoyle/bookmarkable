@@ -1,7 +1,61 @@
-import { libraryQuery } from "./library-db.ts";
+import { libraryQuery, withLibraryWrite } from "./library-db.ts";
 import { database } from "./db.ts";
 
 export const captureConcurrency = 4;
+
+// Hold the preference until the new job commits so that turning it off
+// can also cancel saves and imports that raced with the change.
+export const automaticCopiesForWrite = `EXISTS (
+  SELECT FROM import_capture_control WHERE automatic_copies FOR SHARE
+)`;
+
+export async function automaticCopiesEnabled() {
+  const { rows } = await libraryQuery<{ enabled: boolean }>(
+    "SELECT EXISTS (SELECT FROM import_capture_control WHERE automatic_copies) AS enabled",
+  );
+  return rows[0].enabled;
+}
+
+export async function setAutomaticCopies(enabled: boolean) {
+  await withLibraryWrite(async (client) => {
+    await client.query(
+      `INSERT INTO import_capture_control (automatic_copies) VALUES ($1)
+       ON CONFLICT (owner_id) DO UPDATE SET automatic_copies = excluded.automatic_copies
+       WHERE import_capture_control.automatic_copies IS DISTINCT FROM excluded.automatic_copies`,
+      [enabled],
+    );
+    if (enabled) return;
+    await client.query(
+      `WITH stopped AS (
+         UPDATE bookmarks AS b SET capture_state = 'live', import_capture = false,
+           claimed_at = NULL, claim_id = NULL
+         FROM jobs AS j WHERE j.bookmark_id = b.id AND j.type = 'article_capture'
+           AND j.source IN ('save', 'import') AND j.state IN ('queued', 'running')
+           AND b.capture_state IN ('pending', 'fetching') AND b.latest_version IS NULL
+         RETURNING j.id
+       )
+       UPDATE jobs AS j SET state = 'failed', claim_id = NULL, finished_at = now(),
+         error_code = 'automatic_copy_disabled'
+       FROM stopped WHERE j.id = stopped.id AND j.state IN ('queued', 'running')`,
+    );
+  });
+}
+
+export async function queueOpenedArticle(id: string) {
+  const result = await libraryQuery(
+    `WITH eligible AS (
+       UPDATE bookmarks SET capture_state = 'pending'
+       WHERE id = $1 AND capture_state = 'live' AND trashed_at IS NULL
+         AND latest_version IS NULL AND last_removed_version IS NULL
+         AND ${automaticCopiesForWrite}
+       RETURNING id
+     )
+     INSERT INTO jobs (type, bookmark_id, source, requested_at)
+     SELECT 'article_capture', id, 'save', now() FROM eligible`,
+    [id],
+  );
+  return result.rowCount === 1;
+}
 
 interface CaptureJob {
   id: string;

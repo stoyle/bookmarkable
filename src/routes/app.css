@@ -905,6 +905,24 @@ summary.button::-webkit-details-marker {
 [aria-checked="true"] .badge-switch::after {
   margin-inline-start: auto;
 }
+.bookmark-preview {
+  position: relative;
+}
+.local-copy {
+  position: absolute;
+  inset-inline-end: -4px;
+  inset-block-end: -4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--green);
+}
+.local-copy svg {
+  fill: currentColor;
+}
 .bookmark-passages {
   color: var(--green);
   font-weight: 600;

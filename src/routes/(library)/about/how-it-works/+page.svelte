@@ -16,6 +16,7 @@
 
 <section>
   <h2>Read and preserve</h2>
+  <p>For faster reading, turn on <strong>Save private copies automatically</strong> in <a href="/account#private-copies">Account</a>. Bookmarkable saves eligible articles when you add or import them, and older articles when you open them. A filled bookmark in Library or Read later means your account has a saved copy.</p>
   <p>Use <strong>Save private copy</strong> to keep the full article where the publisher permits it. A saved copy can show the publisher’s styling in <strong>Original layout</strong> without running publisher scripts. Highlight text in <strong>Private</strong> mode for a live article, or in <strong>Reader view</strong> for a saved copy. Saved highlights and bookmarklet quotes appear under <strong>Passages</strong>.</p>
   <p>Choose reader privacy in the library or from the layout dropdown in the reader toolbar. <strong>Proxied</strong> is the default and loads supported publisher assets through Bookmarkable without forwarding browser cookies. Some assets may be unavailable. <strong>Private</strong> shows text and skips link thumbnails and publisher assets. <strong>Direct</strong> lets your browser load publisher assets from their source.</p>
   <p>If assets are missing in a Proxied Original view, you can allow the browser to load them directly for that view. Choose <strong>Use proxy</strong> to return to proxied loading.</p>

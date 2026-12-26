@@ -79,6 +79,6 @@ $effect(() => {
       <div><dt>Link only</dt><dd>{queue.unavailable.toLocaleString()}</dd></div>
     </dl>
 
-    <p class="queue-help">This page shows earlier import capture activity. New imports save links. Open a bookmark and choose <strong>Save private copy</strong> to keep an article.</p>
+    <p class="queue-help">Turn on <a href="/account#private-copies">automatic private copies</a> to queue eligible articles when importing bookmarks. You can also choose <strong>Save private copy</strong> in the reader.</p>
   </div>
 </main>

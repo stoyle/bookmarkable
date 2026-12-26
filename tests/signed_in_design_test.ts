@@ -165,3 +165,17 @@ test("compact feed controls keep issue details and the options menu accessible o
   );
   assert.match(mobile, /summary,\s*\.button \{\s*min-height: 44px/);
 });
+
+test("library thumbnail badges require a stored reader version", async () => {
+  const page = await readFile(
+    new URL(
+      "../src/routes/(library)/[[section=library]]/+page.svelte",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(
+    page,
+    /\{#if bookmark\.has_reader\}\s*<span class="local-copy" role="img" aria-label="Private copy saved in Bookmarkable"/,
+  );
+});
