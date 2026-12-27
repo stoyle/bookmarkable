@@ -1384,7 +1384,7 @@ mark {
   font-size: clamp(42px, 8vw, 76px);
   overflow-wrap: anywhere;
 }
-.reader-tags {
+.reader-heading .tags {
   margin-top: 20px;
 }
 .article-body {
@@ -1469,6 +1469,7 @@ mark {
 }
 .bookmark-details form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   margin: 10px 0 0;
 }

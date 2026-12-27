@@ -56,3 +56,12 @@ test("link-only bookmark labels fall back to a readable slug or domain", () => {
     "blåbær",
   );
 });
+
+test("reader details accept Unfiled and reject invalid collection IDs", () => {
+  const input = { tags: "", notes: "" };
+  assert.equal(detailsInput.parse({ ...input, collection: "" }).collection, "");
+  assert.equal(
+    detailsInput.safeParse({ ...input, collection: "unfiled" }).success,
+    false,
+  );
+});

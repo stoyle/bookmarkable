@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { nestedCollectionCounts } from "../src/lib/collections.ts";
 import { database } from "../src/lib/server/db.ts";
 import { withLibrary } from "../src/lib/server/library-db.ts";
 import {
@@ -21,6 +22,7 @@ import {
   reorderPins,
   saveBookmark,
   updateCapture,
+  updateDetails,
 } from "../src/lib/server/bookmarks.ts";
 import { parseImportFile } from "../src/lib/server/import-file.ts";
 import { importBookmarks } from "../src/lib/server/library-import.ts";
@@ -288,6 +290,81 @@ try {
         .length,
       16,
     );
+
+    const [parent, articles] = folders;
+    const deep = await saveCollection({
+      ...input,
+      name: "Technology",
+      parent: articles.id,
+    });
+    assert.ok(deep.id);
+    const fresh = await saveBookmark({
+      url: "https://example.org/tree",
+      collection: deep.id,
+    });
+    const scope = { ...board, collection: parent.id, tree: true };
+    const direct = await listBookmarks({ ...scope, tree: false });
+    assert.equal(direct.matchingCount, 0);
+    assert.deepEqual(direct.recent, []);
+    const branch = await listBookmarks(scope);
+    assert.equal(branch.matchingCount, 1);
+    assert.equal(branch.bookmarks[0].title, "Three");
+    assert.deepEqual(
+      branch.recent.map((item) => item.id),
+      [fresh.id],
+    );
+    assert.equal(
+      (await bookmarkNeighbors(scope, branch.bookmarks[0].id)).next,
+      fresh.id,
+    );
+    assert.equal(
+      (await listBookmarks({ ...scope, host: "example.org" })).matchingCount,
+      2,
+    );
+    assert.equal(
+      (await listBookmarks({ ...scope, layout: undefined })).matchingCount,
+      2,
+    );
+    assert.deepEqual(
+      nestedCollectionCounts(await listCollections(), await collectionCounts()),
+      { [parent.id]: 2, [articles.id]: 1 },
+    );
+    await withLibrary(other.id, async () => {
+      assert.equal((await listBookmarks(scope)).matchingCount, 0);
+      const elsewhere = await saveBookmark({
+        url: "https://example.com/foreign-details",
+      });
+      assert.equal(
+        await updateDetails(elsewhere.id, {
+          collection: deep.id,
+          tags: ["foreign"],
+          notes: "foreign",
+        }),
+        false,
+      );
+      assert.deepEqual((await findBookmark(elsewhere.id))?.tags, []);
+    });
+    assert.ok(
+      await updateDetails(fresh.id, {
+        collection: parent.id,
+        tags: ["reader"],
+        notes: "Filed",
+      }),
+    );
+    const filed = await findBookmark(fresh.id);
+    assert.equal(filed?.collection_id, parent.id);
+    assert.deepEqual(filed?.tags, ["reader"]);
+    assert.equal(filed?.notes, "Filed");
+    assert.ok(await updateDetails(fresh.id, { tags: [], notes: "Changed" }));
+    assert.equal((await findBookmark(fresh.id))?.collection_id, parent.id);
+    assert.ok(
+      await updateDetails(fresh.id, {
+        collection: "",
+        tags: [],
+        notes: "Unfiled",
+      }),
+    );
+    assert.equal((await findBookmark(fresh.id))?.collection_id, null);
   });
 } finally {
   await db.query("DELETE FROM app_users WHERE id=ANY($1::uuid[])", [

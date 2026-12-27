@@ -4,6 +4,8 @@ import { fromAction } from "svelte/attachments";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { afterNavigate, beforeNavigate, goto, invalidate } from "$app/navigation";
 import { onMount, tick } from "svelte";
+import BookmarkLabels from "#lib/BookmarkLabels.svelte";
+import { collectionChoices } from "#lib/collections.ts";
 import BookmarkActions from "#lib/BookmarkActions.svelte";
 import BookmarkStar from "#lib/BookmarkStar.svelte";
 import {
@@ -67,6 +69,17 @@ import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let bookmark = $derived(data.bookmark);
+const destinations = $derived(collectionChoices(data.collections));
+const currentCollection = $derived(
+  data.collections.find((item) => item.id === bookmark.collection_id),
+);
+let destination = $derived(
+  (form && "collection" in form && typeof form.collection === "string"
+    ? form.collection
+    : undefined) ??
+    bookmark.collection_id ??
+    "",
+);
 let article = $derived(data.article);
 let liveEndpoint = $derived(data.liveArticle ? `/read/${bookmark.id}/live` : null);
 let liveResult = $state<{ endpoint: string; article: LiveArticle }>();
@@ -1670,13 +1683,7 @@ $effect(() => {
         <h1 lang={data.historical || !bookmark.title_override ? articleLanguage : undefined}>
           {displayTitle}
         </h1>
-        {#if bookmark.tags.length}
-          <ul class="tags reader-tags" aria-label="Tags">
-            {#each bookmark.tags as tag (tag)}
-              <li><a href={libraryUrl({ tags: [tag] })}>{tag}</a></li>
-            {/each}
-          </ul>
-        {/if}
+        <BookmarkLabels collection={currentCollection} tags={bookmark.tags} />
       </header>
 
       <ReaderAssetNotice blocked={liveArticle?.blocked ?? data.blockedAssets} />
@@ -1970,18 +1977,22 @@ $effect(() => {
 
 {#snippet bookmarkDetails()}
   <details class="bookmark-details" bind:open={detailsOpen}>
-    <summary aria-keyshortcuts="T">Title, tags and notes</summary>
+    <summary aria-keyshortcuts="T">Title, collection, tags and notes</summary>
     <form
       method="POST"
       action={`?/details&${viewParams}`}
-      {@attach enhance(() => async ({ result, update }) => {
-        await update({ reset: false });
-        if (result.type === "success") {
-          tagOverride = undefined;
-          toolsOpen = false;
-          detailsOpen = false;
-          toolsMenu.querySelector("summary")?.focus();
-        }
+      {@attach enhance(({ formData }) => {
+        if (formData.get("collection") === (bookmark.collection_id ?? ""))
+          formData.delete("collection");
+        return async ({ result, update }) => {
+          await update({ reset: false });
+          if (result.type === "success") {
+            tagOverride = undefined;
+            toolsOpen = false;
+            detailsOpen = false;
+            toolsMenu.querySelector("summary")?.focus();
+          }
+        };
       })}>
       {#if form?.error}
         <p class="status failure" role="alert">{form.error}</p>
@@ -1993,6 +2004,15 @@ $effect(() => {
         maxlength="500"
         placeholder={article.title === bookmark.url ? displayTitle : article.title}
         value={form && "title" in form ? form.title : (bookmark.title_override ?? "")}>
+      <strong>Collection</strong>
+      <ChoicePicker
+        name="collection"
+        label="Collection"
+        options={destinations}
+        bind:value={destination}
+        searchPlaceholder={destinations.length > 8 ? "Find collection" : undefined}
+        pageSize={30}
+        inline />
       <label for="tags">Tags <span>Press Enter or type a comma to add a tag</span></label>
       <TagInput
         id="tags"

@@ -27,6 +27,19 @@ export type Collection = {
   path: string[];
 };
 
+export function nestedCollectionCounts(
+  items: Collection[],
+  counts: Record<string, number>,
+) {
+  const nested: Record<string, number> = {};
+  for (const item of items) {
+    for (const ancestor of item.ancestors) {
+      nested[ancestor] = (nested[ancestor] ?? 0) + (counts[item.id] ?? 0);
+    }
+  }
+  return nested;
+}
+
 export function hiddenCollectionCount(total: number) {
   const extra = total - 8;
   return extra >= 3 ? extra : 0;

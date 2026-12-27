@@ -13,11 +13,13 @@ import ConfirmationActions from "./ConfirmationActions.svelte";
 let {
   items,
   counts,
+  nested,
   filters,
   actionUrl,
 }: {
   items: Collection[];
   counts: Record<string, number>;
+  nested: Record<string, number>;
   filters: LibraryFilters;
   actionUrl: (action: string) => string;
 } = $props();
@@ -100,11 +102,11 @@ const submit: SubmitFunction = ({ cancel }) => {
       label="Collection"
       {options}
       value={filters.collection ?? ""}
-      hrefFor={(collection) => libraryUrl({ ...filters, collection, page: 1 })}
+      hrefFor={(collection) => libraryUrl({ ...filters, collection, tree: undefined, page: 1 })}
       searchPlaceholder={items.length > 8 ? "Find collection" : undefined}
       pageSize={30}>
       {#snippet linkAction(option, close)}
-        <small class="count">{counts[option.value] ?? 0}</small>
+        <small class="count">{(counts[option.value] ?? 0) + (nested[option.value] ?? 0)}</small>
         {#if option.value && option.value !== "unfiled"}
           <button
             type="button"

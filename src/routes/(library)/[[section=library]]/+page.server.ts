@@ -1,4 +1,8 @@
-import { collectionId, collectionInput } from "#lib/collections.ts";
+import {
+  collectionId,
+  collectionInput,
+  nestedCollectionCounts,
+} from "#lib/collections.ts";
 import {
   collectionCounts,
   listCollections,
@@ -84,17 +88,31 @@ export const load: PageServerLoad = async ({
     filters.layout = "bookmarks";
   const span = listSpan(url.searchParams);
   depends("app:library");
-  const { library, ...libraryDetails } = await withLibraryRead(async () => ({
-    library: await listBookmarks(filters, span),
-    tags: await listTags(),
-    collections: await listCollections(),
-    collectionCounts:
-      filters.view === "library" ? await collectionCounts() : {},
-    hosts: await listHosts(filters.view),
-    resume: filters.view === "queue" ? await findReadingProgress() : null,
-    captureQueued: await hasImportCaptureWork(),
-    savedSearches: await listSavedSearches(6),
-  }));
+  const { library, ...libraryDetails } = await withLibraryRead(async () => {
+    const collections = await listCollections();
+    const counts: Record<string, number> =
+      filters.view === "library" ? await collectionCounts() : {};
+    const nested = nestedCollectionCounts(collections, counts);
+    if (
+      filters.collection &&
+      filters.tree === undefined &&
+      !counts[filters.collection] &&
+      nested[filters.collection]
+    ) {
+      filters.tree = true;
+    }
+    return {
+      library: await listBookmarks(filters, span),
+      tags: await listTags(),
+      collections,
+      collectionCounts: counts,
+      nested,
+      hosts: await listHosts(filters.view),
+      resume: filters.view === "queue" ? await findReadingProgress() : null,
+      captureQueued: await hasImportCaptureWork(),
+      savedSearches: await listSavedSearches(6),
+    };
+  });
   return {
     ...library,
     ...libraryDetails,
@@ -192,7 +210,12 @@ export const actions: Actions = {
     if (input.data.id) return { message: "Collection updated." };
     redirect(
       303,
-      libraryUrl({ ...readLibraryFilters(url), collection: saved.id, page: 1 }),
+      libraryUrl({
+        ...readLibraryFilters(url),
+        collection: saved.id,
+        tree: undefined,
+        page: 1,
+      }),
     );
   },
   removeCollection: async ({ request, url }) => {

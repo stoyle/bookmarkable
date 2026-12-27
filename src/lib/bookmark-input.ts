@@ -66,6 +66,7 @@ export const saveInput = z.object({
 });
 
 export const detailsInput = z.object({
+  collection: collectionId.optional(),
   title: title.optional(),
   tags: bookmarkTags,
   notes: z

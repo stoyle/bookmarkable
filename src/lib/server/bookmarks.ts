@@ -210,7 +210,24 @@ const boardRank = `CASE WHEN b.pinned THEN 1.0::float8 / (1.0 + coalesce(b.pin_p
   WHEN $9 <> '' AND b.id NOT IN (${recentIds}) THEN 0
   ELSE -1 END`;
 
-function bookmarkMatches(scope: "list" | "older" | "board" = "list") {
+function collectionMatch(parameter: "$1" | "$9", tree = false) {
+  const id = `nullif(nullif(${parameter}::text,'unfiled'),'')::uuid`;
+  const selected = tree
+    ? `b.collection_id IN (
+    WITH RECURSIVE branch(id) AS (
+      SELECT id FROM collections WHERE id=${id}
+      UNION ALL
+      SELECT c.id FROM collections c JOIN branch p ON c.parent_id=p.id
+    ) SELECT id FROM branch
+  )`
+    : `b.collection_id = ${id}`;
+  return `${parameter}::text = '' OR (${parameter} = 'unfiled' AND b.collection_id IS NULL) OR ${selected}`;
+}
+
+function bookmarkMatches(
+  scope: "list" | "older" | "board" = "list",
+  tree = false,
+) {
   return `WITH search AS (
        SELECT CASE WHEN $4
          THEN (NULLIF(plainto_tsquery('simple', $2)::text, '') || ':*')::tsquery
@@ -231,8 +248,7 @@ function bookmarkMatches(scope: "list" | "older" | "board" = "list") {
          AND tags @> $3::text[]
          AND ($5 = '' OR domain = $5)
          ${scope === "older" ? `AND NOT b.pinned AND b.id NOT IN (${recentIds})` : ""}
-         AND (${scope === "board" ? "b.pinned OR " : ""}$9::text = '' OR ($9 = 'unfiled' AND collection_id IS NULL)
-              OR collection_id = nullif(nullif($9,'unfiled'),'')::uuid)
+         AND (${scope === "board" ? "b.pinned OR " : ""}${collectionMatch("$9", tree)})
          AND ($6 = '' OR (read_at IS NOT NULL) = ($6 = 'read') OR b.id = $8)
      )`;
 }
@@ -297,7 +313,7 @@ export async function searchBookmarkPage(
       | "passage_count"
     > & { position: { rank: number; at: string; id: string } }
   >(
-    `${bookmarkMatches()}
+    `${bookmarkMatches("list", filters.tree)}
     SELECT m.id,url,${bookmarkDisplayTitle} AS title,tags,collection_id,starred,saved_at,read_at,
       EXISTS(SELECT FROM bookmark_versions v WHERE v.bookmark_id=m.id AND v.version=m.latest_version AND v.article_html IS NOT NULL) AS has_reader,
       (SELECT count(*)::int FROM bookmark_highlights h WHERE h.bookmark_id=m.id) AS passage_count,
@@ -319,7 +335,7 @@ export async function searchBookmarkPage(
   const matchingCount = includeCount
     ? (
         await libraryQuery<{ count: number }>(
-          `${bookmarkMatches()} SELECT count(*)::int AS count FROM matches`,
+          `${bookmarkMatches("list", filters.tree)} SELECT count(*)::int AS count FROM matches`,
           params,
         )
       ).rows[0].count
@@ -351,14 +367,14 @@ type BoardBookmark = Pick<
 const boardColumns = `b.id, url, domain, ${bookmarkDisplayTitle} AS title, tags, starred, pinned, collection_id, trashed_at,
   EXISTS (SELECT FROM bookmark_versions v WHERE v.bookmark_id=b.id AND v.version=b.latest_version AND v.article_html IS NOT NULL) AS has_reader`;
 
-async function listRecent(collection?: string) {
+async function listRecent(filters: LibraryFilters) {
   const { rows } = await libraryQuery<BoardBookmark>(
     `SELECT ${boardColumns} FROM bookmarks b WHERE id IN (${recentIds})
+       AND (${collectionMatch("$1", filters.tree)})
      ORDER BY saved_at DESC, id`,
+    [filters.collection ?? ""],
   );
-  return collection
-    ? rows.filter((row) => (row.collection_id ?? "unfiled") === collection)
-    : rows;
+  return rows;
 }
 
 async function listPins(
@@ -377,8 +393,8 @@ async function listPins(
 
 export async function listBookmarks(filters: LibraryFilters, span = 1) {
   const pins = showSections(filters) ? await listPins(filters.pinPage) : null;
-  const recent = pins ? await listRecent(filters.collection) : [];
-  const matches = bookmarkMatches(pins ? "older" : "list");
+  const recent = pins ? await listRecent(filters) : [];
+  const matches = bookmarkMatches(pins ? "older" : "list", filters.tree);
   const limit = pageSize * span;
   const offset = (filters.page - 1) * pageSize;
   const params = bookmarkMatchParams(filters, null);
@@ -470,7 +486,7 @@ export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
     previous: string | null;
     next: string | null;
   }>(
-    `${bookmarkMatches(showSections(filters) ? "board" : "list")}, anchor AS (
+    `${bookmarkMatches(showSections(filters) ? "board" : "list", filters.tree)}, anchor AS (
        SELECT id, rank, sort_date FROM matches WHERE id = $8
      )
      SELECT ${neighbor(true)} AS previous, ${neighbor(
@@ -744,13 +760,28 @@ export async function updateCapture({
 
 export async function updateDetails(
   id: string,
-  { title, tags, notes }: { title?: string; tags: string[]; notes: string },
+  {
+    title,
+    tags,
+    notes,
+    collection,
+  }: { title?: string; tags: string[]; notes: string; collection?: string },
 ) {
   const result = await libraryQuery(
-    `UPDATE bookmarks SET tags = $2, notes = $3,
-        title_override = CASE WHEN $4::text IS NULL THEN title_override ELSE nullif($4, '') END
-      WHERE id = $1`,
-    [id, tags, notes, title ?? null],
+    `WITH destination AS MATERIALIZED (SELECT id FROM collections WHERE id=$5 FOR KEY SHARE)
+    UPDATE bookmarks SET tags = $2, notes = $3,
+        title_override = CASE WHEN $4::text IS NULL THEN title_override ELSE nullif($4, '') END,
+        collection_id=CASE WHEN $6::boolean THEN $5 ELSE collection_id END
+      WHERE id = $1 AND (NOT $6::boolean OR trashed_at IS NULL)
+         AND ($5::uuid IS NULL OR EXISTS (SELECT FROM destination))`,
+    [
+      id,
+      tags,
+      notes,
+      title ?? null,
+      collection || null,
+      collection !== undefined,
+    ],
   );
   return result.rowCount === 1;
 }

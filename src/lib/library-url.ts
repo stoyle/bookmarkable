@@ -9,6 +9,7 @@ export type LibrarySort = "" | "oldest";
 export interface LibraryFilters {
   view: LibraryView;
   collection?: string;
+  tree?: boolean;
   layout?: "bookmarks";
   pinPage?: number;
   older?: boolean;
@@ -59,6 +60,7 @@ function readFilters(
   view: LibraryView,
 ): LibraryFilters {
   const collection = params.get("collection") ?? "";
+  const tree = params.get("tree");
   const status = params.get("status");
   const page = Number(params.get("page"));
   const pinPage = Number(params.get("pins"));
@@ -66,7 +68,12 @@ function readFilters(
     view,
     ...(view === "library" &&
     /^(?:unfiled|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.test(collection)
-      ? { collection: collection.toLowerCase() }
+      ? {
+          collection: collection.toLowerCase(),
+          ...(collection !== "unfiled" && (tree === "1" || tree === "0")
+            ? { tree: tree === "1" }
+            : {}),
+        }
       : {}),
     ...(view === "library" && params.get("layout") === "bookmarks"
       ? { layout: "bookmarks" }
@@ -111,6 +118,7 @@ function readFilters(
 export function libraryUrl({
   view = "library",
   collection,
+  tree,
   layout,
   pinPage = 1,
   older = true,
@@ -134,7 +142,11 @@ export function libraryUrl({
     page === 1
   )
     params.set("older", "0");
-  if (collection && view === "library") params.set("collection", collection);
+  if (collection && view === "library") {
+    params.set("collection", collection);
+    if (collection !== "unfiled" && tree !== undefined)
+      params.set("tree", tree ? "1" : "0");
+  }
   if (query) params.set("q", query);
   for (const tag of tags) params.append("tag", tag);
   if (host) params.set("host", host);

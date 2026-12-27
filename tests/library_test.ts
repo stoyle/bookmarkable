@@ -196,3 +196,32 @@ test("the collection list collapses only when hiding three or more entries", () 
     [0, 0, 0, 0, 3, 6],
   );
 });
+
+test("nested collection scope survives search, reader returns and explicit opt-out", () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  for (const tree of [true, false]) {
+    const href = libraryUrl({
+      layout: "bookmarks",
+      collection: id,
+      tree,
+      query: "reference",
+      page: 2,
+    });
+    assert.equal(libraryReturn(href), href);
+    assert.equal(readLibraryFilters(url(href)).tree, tree);
+    assert.equal(
+      savedSearchPath(href),
+      libraryUrl({
+        layout: "bookmarks",
+        collection: id,
+        tree,
+        query: "reference",
+      }),
+    );
+  }
+  assert.equal(libraryReturn("/library?tree=1"), "/library");
+  assert.equal(
+    libraryReturn("/library?collection=unfiled&tree=1"),
+    "/library?collection=unfiled",
+  );
+});

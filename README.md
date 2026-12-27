@@ -201,8 +201,13 @@ or use **Select bookmarks** to move several at once.
 Use **Reorder** beside **Collections** to arrange folders at the current
 level. Nested collections stay with their parent. The saved order also
 appears in the collection menus. **Unfiled** stays at the end of the board.
-Counts include pinned bookmarks filed directly in each collection and exclude
-Trash. Bookmark lists and saved feed stories show collection links beside tags.
+Folder counts include pinned bookmarks and all subcollections, excluding
+Trash. Use **Include subcollections** to see bookmarks from every level.
+It starts checked when a folder has bookmarks only in subcollections.
+
+Bookmark lists, saved feed stories and Reader show collection links beside
+tags. In Reader, open **Article options** and expand **Title, collection,
+tags and notes**. Pick a collection or **Unfiled**, then choose **Save details**.
 
 Click the pencil beside a folder in Bookmarks or in the collection menu to
 rename it, change its parent, pick an icon or remove it. Choose the folder

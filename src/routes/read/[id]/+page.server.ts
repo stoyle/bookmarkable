@@ -39,6 +39,7 @@ import {
   unreadCount,
   updateDetails,
 } from "#lib/server/bookmarks.ts";
+import { listCollections } from "#lib/server/collections.ts";
 import { listHighlights } from "#lib/server/highlights.ts";
 import {
   estimatedReadingMinutes,
@@ -99,6 +100,7 @@ export const load: PageServerLoad = async ({
     positions,
     trackPosition,
     suggestedTags,
+    collections,
     highlights,
     unread,
     neighbors,
@@ -175,6 +177,7 @@ export const load: PageServerLoad = async ({
         ? await readingPositions(id, selected ?? liveProgressVersion)
         : [],
       suggestedTags: await listTags(),
+      collections: await listCollections(),
       highlights: await listHighlights(id),
       unread: await unreadCount(),
       neighbors,
@@ -277,6 +280,7 @@ export const load: PageServerLoad = async ({
     historical: requested !== null && selected !== bookmark.latest_version,
     comparison,
     suggestedTags,
+    collections,
     highlights,
     passageId:
       bookmarkId.safeParse(url.searchParams.get("passage")).data ?? null,
@@ -473,17 +477,26 @@ export const actions: Actions = {
     const title = form.get("title") ?? undefined;
     const tags = String(form.get("tags") || "");
     const notes = String(form.get("notes") || "");
-    const details = detailsInput.safeParse({ title, tags, notes });
+    const collection = form.get("collection") ?? undefined;
+    const details = detailsInput.safeParse({ title, tags, notes, collection });
+    const draft = {
+      tags,
+      notes,
+      title: typeof title === "string" ? title : "",
+    };
     if (!details.success) {
       return fail(400, {
+        ...draft,
+        collection: typeof collection === "string" ? collection : undefined,
         error: details.error.issues[0].message,
-        tags,
-        notes,
-        title: typeof title === "string" ? title : "",
       });
     }
     if (!(await updateDetails(validId(params.id), details.data))) {
-      error(404, "Bookmark not found");
+      return fail(409, {
+        ...draft,
+        error:
+          "This bookmark or collection is no longer available. Check the collection and try again.",
+      });
     }
     return { message: "Bookmark updated." };
   },

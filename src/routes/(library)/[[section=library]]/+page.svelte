@@ -418,7 +418,15 @@ const visibleBookmarks = $derived(
 type TileBookmark = (typeof visibleBookmarks)[number];
 
 function canSelect(bookmark: TileBookmark) {
-  return !filters.collection || (bookmark.collection_id ?? "unfiled") === filters.collection;
+  return (
+    !filters.collection ||
+    (bookmark.collection_id ?? "unfiled") === filters.collection ||
+    Boolean(
+      filters.tree &&
+        bookmark.collection_id &&
+        byId.get(bookmark.collection_id)?.ancestors.includes(filters.collection),
+    )
+  );
 }
 
 const selectableBookmarks = $derived(
@@ -581,6 +589,7 @@ function actionUrl(name: string) {
       bind:this={tools}
       items={data.collections}
       counts={data.collectionCounts}
+      nested={data.nested}
       {filters}
       {actionUrl} />
     {#if filters.view === "library"}
@@ -611,6 +620,20 @@ function actionUrl(name: string) {
       </form>
     {/if}
   </div>
+  {#if currentCollection && children.length}
+    {const nested = $derived(data.nested[currentCollection.id] ?? 0)}
+    <label class="include-children">
+      <input
+        type="checkbox"
+        checked={filters.tree ?? false}
+        onchange={(event) =>
+          void goto(libraryUrl({ ...filters, tree: event.currentTarget.checked, page: 1 }), {
+            reset: false,
+          })}>
+      Include subcollections
+      <span>{number.format(nested)} {nested === 1 ? "bookmark" : "bookmarks"}</span>
+    </label>
+  {/if}
   <SaveLinkDialog
     choices={destinations}
     initialCollection={currentCollection?.id ?? ""}
@@ -720,6 +743,9 @@ function actionUrl(name: string) {
     }}>
     {#if filters.collection}
       <input type="hidden" name="collection" value={filters.collection}>
+      {#if filters.tree !== undefined}
+        <input type="hidden" name="tree" value={filters.tree ? "1" : "0"}>
+      {/if}
     {/if}
     <label class="visually-hidden" for="search">Search bookmarks</label>
     <div class="input-group">
@@ -1045,54 +1071,65 @@ function actionUrl(name: string) {
         <ReorderDialog {actionUrl} kind="collections" parent={currentCollection?.id ?? ""} />
       {/if}
     </div>
-    <nav class="folders" aria-label="Browse collections">
-      {#each folders.slice(
-        0,
-        expanded ? folders.length : folders.length - hiddenFolders,
-      ) as folder (folder.id)}
-        <div
-          class={[
-            "folder",
-            { over: dropTarget === folder.id && Boolean(dragging) && Boolean(folder.id) },
-          ]}
-          {@attach dropZone(folder.id)}>
-          <a
-            href={libraryUrl({ ...filters, collection: folder.id, page: 1 })}
-            aria-current={folder.id === filters.collection ? "page" : undefined}
-            title={folder.name}>
-            {#if folder.icon}
-              <span aria-hidden="true">{folder.icon}</span>
-            {:else}
-              <Icon name={folder.up ? "arrow-up" : "folder"} size={17} />
+    {#key currentCollection?.id}
+      <nav class="folders" aria-label="Browse collections">
+        {#each folders.slice(
+          0,
+          expanded ? folders.length : folders.length - hiddenFolders,
+        ) as folder (folder.id)}
+          <div
+            class={[
+              "folder",
+              { over: dropTarget === folder.id && Boolean(dragging) && Boolean(folder.id) },
+            ]}
+            {@attach dropZone(folder.id)}>
+            <a
+              href={libraryUrl({ ...filters, collection: folder.id, tree: undefined, page: 1 })}
+              aria-current={folder.id === filters.collection ? "page" : undefined}
+              title={folder.name}>
+              {#if folder.icon}
+                <span aria-hidden="true">{folder.icon}</span>
+              {:else}
+                <Icon name={folder.up ? "arrow-up" : "folder"} size={17} />
+              {/if}
+              <span class="folder-name">{folder.name}</span>
+              <small
+                >{number.format(
+                  (data.collectionCounts[folder.id] ?? 0) + (data.nested[folder.id] ?? 0),
+                )}</small
+              >
+            </a>
+            {#if !folder.up && folder.id !== "unfiled"}
+              <button
+                type="button"
+                title="Edit collection"
+                aria-label={`Edit collection: ${folder.name}`}
+                onclick={() => tools.edit(folder.id)}>
+                <Icon name="edit" size={15} />
+              </button>
             {/if}
-            <span class="folder-name">{folder.name}</span>
-            <small>{number.format(data.collectionCounts[folder.id] ?? 0)}</small>
-          </a>
-          {#if !folder.up && folder.id !== "unfiled"}
-            <button
-              type="button"
-              title="Edit collection"
-              aria-label={`Edit collection: ${folder.name}`}
-              onclick={() => tools.edit(folder.id)}>
-              <Icon name="edit" size={15} />
-            </button>
-          {/if}
-        </div>
-      {/each}
-      {#if hiddenFolders}
-        <button
-          class="button quiet"
-          type="button"
-          aria-expanded={expanded}
-          onclick={() => (expandedParent = expanded ? undefined : (currentCollection?.id ?? ""))}>
-          {expanded ? "Show fewer" : `+ ${hiddenFolders} more`}
-        </button>
-      {/if}
-    </nav>
+          </div>
+        {/each}
+        {#if hiddenFolders}
+          <button
+            class="button quiet"
+            type="button"
+            aria-expanded={expanded}
+            onclick={() => (expandedParent = expanded ? undefined : (currentCollection?.id ?? ""))}>
+            {expanded ? "Show fewer" : `+ ${hiddenFolders} more`}
+          </button>
+        {/if}
+      </nav>
+    {/key}
     {#if filters.collection}
       <div class="board-heading">
         <h2>{filterLabel}</h2>
-        <span role="status">{number.format(data.collectionCounts[filters.collection] ?? 0)}</span>
+        <span role="status"
+          >{number.format(
+            (data.collectionCounts[filters.collection] ?? 0) +
+              (filters.tree ? (data.nested[filters.collection] ?? 0) : 0),
+          )}</span
+        >
         <a
           href={libraryUrl({ view: filters.view, layout: filters.layout })}
           aria-label="Reset library filters"
@@ -1379,6 +1416,24 @@ function actionUrl(name: string) {
 </main>
 
 <style>
+.include-children {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.include-children input {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+}
+.include-children span {
+  font-size: 13px;
+  color: var(--muted);
+}
 .library-options:has(.layout) {
   display: flex;
   align-items: center;
