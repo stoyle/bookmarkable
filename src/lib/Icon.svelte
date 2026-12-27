@@ -1,5 +1,7 @@
 <script module lang="ts">
 import Activity from "@lucide/svelte/icons/activity";
+import ArrowDown from "@lucide/svelte/icons/arrow-down";
+import GripVertical from "@lucide/svelte/icons/grip-vertical";
 import ArrowLeft from "@lucide/svelte/icons/arrow-left";
 import ArrowRight from "@lucide/svelte/icons/arrow-right";
 import ArrowRightLeft from "@lucide/svelte/icons/arrow-right-left";
@@ -77,6 +79,8 @@ const icons = {
   "arrow-left": ArrowLeft,
   "arrow-right": ArrowRight,
   "arrow-up": ArrowUp,
+  "arrow-down": ArrowDown,
+  grip: GripVertical,
   "chevron-down": ChevronDown,
   external: ExternalLink,
   download: Download,

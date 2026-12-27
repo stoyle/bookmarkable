@@ -8,6 +8,7 @@ let {
   page,
   span,
   hasNext,
+  automatic = true,
   paused = false,
   hrefFor,
   children,
@@ -15,6 +16,7 @@ let {
   page: number;
   span: number;
   hasNext: boolean;
+  automatic?: boolean;
   paused?: boolean;
   hrefFor: (page: number) => string;
   children: Snippet;
@@ -88,7 +90,7 @@ async function load(direction: Direction, manual = false) {
 }
 
 $effect(() => {
-  if (loading || paused || !("IntersectionObserver" in window)) return;
+  if (!automatic || loading || paused || !("IntersectionObserver" in window)) return;
   const earlier = start;
   const later = end;
   // Only prepend on the way back up. Direct page links should open where

@@ -180,7 +180,12 @@ icon for Reader. **Pinned** keeps shortcuts visible across collections. Pins
 are independent of stars. **Compact** shows just the site icon and title.
 Choose **Full** to see domains and actions, and swipe sideways on mobile to
 browse full cards. The layout is remembered on this device.
-Use **Collections** to choose which links appear in **Recently saved**.
+Choose **Reorder** (the six-dot button on mobile), drag the handles or use
+the arrows, then choose **Save order**. Your order applies on every device.
+
+**Recently saved** shows the six newest unpinned bookmarks across your
+library. Choose **Show older bookmarks** for the rest. Inside a collection,
+older bookmarks come first, followed by any of those six that belong there.
 Pinned links appear only once. Searching or filtering shows matching bookmarks
 in a single grid, including matching pins. Search still ranks by relevance.
 Site icons use the same private proxy as thumbnails. In private asset mode

@@ -11,6 +11,7 @@ export interface LibraryFilters {
   collection?: string;
   layout?: "bookmarks";
   pinPage?: number;
+  older?: boolean;
   query: string;
   tags: string[];
   host: string;
@@ -77,6 +78,11 @@ function readFilters(
     pinPage <= 10000
       ? { pinPage }
       : {}),
+    ...(view === "library" &&
+    params.get("layout") === "bookmarks" &&
+    params.get("older") === "1"
+      ? { older: true }
+      : {}),
     query: libraryQuery(params.get("q") || ""),
     tags: [
       ...new Set(
@@ -107,6 +113,7 @@ export function libraryUrl({
   collection,
   layout,
   pinPage = 1,
+  older = false,
   query = "",
   tags = [],
   host = "",
@@ -119,6 +126,8 @@ export function libraryUrl({
     params.set("layout", layout);
   if (view === "library" && layout === "bookmarks" && pinPage > 1)
     params.set("pins", String(pinPage));
+  if (view === "library" && layout === "bookmarks" && older && !collection)
+    params.set("older", "1");
   if (collection && view === "library") params.set("collection", collection);
   if (query) params.set("q", query);
   for (const tag of tags) params.append("tag", tag);

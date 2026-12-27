@@ -14,6 +14,8 @@ import {
   changeBookmarkLifecycle,
   bookmarkNeighbors,
   listBookmarks,
+  listPinOrder,
+  reorderPins,
   saveBookmark,
   updateCapture,
 } from "../src/lib/server/bookmarks.ts";
@@ -69,7 +71,7 @@ try {
         [first.id],
       );
       assert.deepEqual(
-        result.bookmarks.map((item) => item.id),
+        result.recent.map((item) => item.id),
         filters.collection === root.id ? [] : [second.id],
       );
       assert.equal(result.matchingCount, result.bookmarks.length);
@@ -149,15 +151,74 @@ try {
     const later = await listBookmarks({ ...board, page: 2, pinPage: 2 });
     assert.equal(later.pins?.items[0].id, first.id);
     assert.equal(later.bookmarks.length, 0);
-    assert.equal(later.matchingCount, 2);
+    assert.equal(later.matchingCount, 0);
+    assert.equal(later.recent.length, 2);
     assert.equal((await listBookmarks(board)).pins?.hasNext, true);
+    const before = await listPinOrder();
+    const ids = before.items.map((item) => item.id).reverse();
+    assert.equal(
+      await reorderPins([ids[0], ...ids.slice(0, -1)], before.revision),
+      false,
+    );
+    assert.equal(
+      await reorderPins([second.id, ...ids.slice(1)], before.revision),
+      false,
+    );
+    await withLibrary(other.id, async () => {
+      assert.equal(await reorderPins(ids, before.revision), false);
+    });
+    assert.equal(await reorderPins(ids, before.revision), true);
+    assert.equal(await reorderPins([...ids].reverse(), before.revision), false);
+    assert.deepEqual(
+      (await listBookmarks(unfiled)).pins?.items.map((row) => row.id),
+      ids.slice(0, 6),
+    );
+    assert.equal(
+      (await listBookmarks({ ...board, pinPage: 2 })).pins?.items[0].id,
+      ids[6],
+    );
+    assert.equal((await bookmarkNeighbors(board, ids[5])).next, ids[6]);
+    assert.equal((await bookmarkNeighbors(board, ids[1])).previous, ids[0]);
     await setPinned(first.id, false);
     const after = await listBookmarks({ ...board, pinPage: 2 });
     assert.equal(after.pins?.page, 1);
-    assert.equal(after.matchingCount, 3);
+    assert.equal(after.matchingCount, 0);
+    assert.equal(after.recent.length, 3);
     assert.equal(
-      after.bookmarks.some((b) => b.id === first.id),
+      after.recent.some((b) => b.id === first.id),
       true,
+    );
+    const latest: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      const item = await saveBookmark({
+        url: `https://example.org/recent-${i}`,
+      });
+      latest.unshift(item.id);
+    }
+    const home = await listBookmarks(board);
+    assert.deepEqual(
+      home.recent.map((row) => row.id),
+      latest.slice(0, 6),
+    );
+    assert.equal(home.matchingCount, 5);
+    assert.deepEqual(home.bookmarks, []);
+    const all = await listBookmarks({ ...board, older: true });
+    assert.equal(all.bookmarks[0].id, latest[6]);
+    const folder = await listBookmarks(unfiled);
+    assert.equal(folder.bookmarks.length, 4);
+    assert.equal(folder.recent.length, 6);
+    assert.equal(
+      (await bookmarkNeighbors(unfiled, folder.bookmarks[3].id)).next,
+      latest[0],
+    );
+    assert.equal((await bookmarkNeighbors(board, latest[5])).next, latest[6]);
+    const old = await listBookmarks({ ...board, collection: folders[1].id });
+    assert.deepEqual(old.recent, []);
+    assert.equal(old.bookmarks[0].title, "Three");
+    assert.equal(
+      (await listBookmarks({ ...unfiled, host: "example.org" })).bookmarks
+        .length,
+      16,
     );
   });
 } finally {

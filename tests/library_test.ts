@@ -176,6 +176,9 @@ test("pinned pages survive reader return independently of recent saves", () => {
     "/library?layout=bookmarks&collection=unfiled",
   );
   assert.equal(libraryReturn("/library?pins=2"), "/library");
+  const older = "/library?layout=bookmarks&older=1&page=2";
+  assert.equal(libraryReturn(older), older);
+  assert.equal(savedSearchPath(older), null);
   assert.equal(
     libraryReturn("/library?layout=bookmarks&pins=-1"),
     "/library?layout=bookmarks",

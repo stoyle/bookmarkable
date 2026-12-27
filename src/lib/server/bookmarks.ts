@@ -184,9 +184,18 @@ function showSections(filters: LibraryFilters) {
   );
 }
 
-// The reader follows the visible order across both grids. Only the recent
-// grid is paginated by the library's scrolling window.
-function bookmarkMatches(scope: "list" | "recent" | "board" = "list") {
+// Apply the cutoff before the collection filter so old folders stay old.
+const recentIds = `SELECT id FROM bookmarks WHERE NOT pinned AND trashed_at IS NULL
+  ORDER BY saved_at DESC, id LIMIT 6`;
+const pinOrder = "pin_position NULLS FIRST, saved_at DESC, id";
+
+// Reader uses descending rank. New pins precede manually ordered pins,
+// followed by older collection items and finally the matching recent saves.
+const boardRank = `CASE WHEN b.pinned THEN 1.0::float8 / (1.0 + coalesce(b.pin_position, 0))
+  WHEN $9 <> '' AND b.id NOT IN (${recentIds}) THEN 0
+  ELSE -1 END`;
+
+function bookmarkMatches(scope: "list" | "older" | "board" = "list") {
   return `WITH search AS (
        SELECT CASE WHEN $4
          THEN (NULLIF(plainto_tsquery('simple', $2)::text, '') || ':*')::tsquery
@@ -194,7 +203,7 @@ function bookmarkMatches(scope: "list" | "recent" | "board" = "list") {
        END AS terms
      ), matches AS NOT MATERIALIZED (
        SELECT b.*,
-         CASE WHEN $2 <> '' AND NOT $7 THEN ts_rank(search_vector, search.terms) ELSE ${scope === "board" ? "b.pinned::int" : "0"} END AS rank,
+         CASE WHEN $2 <> '' AND NOT $7 THEN ts_rank(search_vector, search.terms) ELSE ${scope === "board" ? boardRank : "0"} END AS rank,
          CASE WHEN $1 = 'trash' THEN trashed_at ELSE saved_at END AS sort_date
        FROM bookmarks AS b CROSS JOIN search
        WHERE CASE $1
@@ -206,7 +215,7 @@ function bookmarkMatches(scope: "list" | "recent" | "board" = "list") {
          AND ($2 = '' OR search_vector @@ search.terms)
          AND tags @> $3::text[]
          AND ($5 = '' OR domain = $5)
-         ${scope === "recent" ? "AND NOT b.pinned" : ""}
+         ${scope === "older" ? `AND NOT b.pinned AND b.id NOT IN (${recentIds})` : ""}
          AND (${scope === "board" ? "b.pinned OR " : ""}$9::text = '' OR ($9 = 'unfiled' AND collection_id IS NULL)
               OR collection_id = nullif(nullif($9,'unfiled'),'')::uuid)
          AND ($6 = '' OR (read_at IS NOT NULL) = ($6 = 'read') OR b.id = $8)
@@ -309,7 +318,7 @@ export async function searchBookmarkPage(
   };
 }
 
-type PinnedBookmark = Pick<
+type BoardBookmark = Pick<
   BookmarkSummary,
   | "id"
   | "title"
@@ -323,16 +332,27 @@ type PinnedBookmark = Pick<
   | "trashed_at"
 >;
 
+const boardColumns = `b.id, url, domain, ${bookmarkDisplayTitle} AS title, tags, starred, pinned, collection_id, trashed_at,
+  EXISTS (SELECT FROM bookmark_versions v WHERE v.bookmark_id=b.id AND v.version=b.latest_version AND v.article_html IS NOT NULL) AS has_reader`;
+
+async function listRecent(collection?: string) {
+  const { rows } = await libraryQuery<BoardBookmark>(
+    `SELECT ${boardColumns} FROM bookmarks b WHERE id IN (${recentIds})
+     ORDER BY saved_at DESC, id`,
+  );
+  return collection
+    ? rows.filter((row) => (row.collection_id ?? "unfiled") === collection)
+    : rows;
+}
+
 async function listPins(
   page = 1,
-): Promise<{ page: number; items: PinnedBookmark[]; hasNext: boolean }> {
+): Promise<{ page: number; items: BoardBookmark[]; hasNext: boolean }> {
   const size = 6;
-  const { rows } = await libraryQuery<PinnedBookmark>(
-    `SELECT b.id, url, domain, ${bookmarkDisplayTitle} AS title, tags, starred, pinned, collection_id, trashed_at,
-      EXISTS (SELECT FROM bookmark_versions v WHERE v.bookmark_id=b.id AND v.version=b.latest_version AND v.article_html IS NOT NULL) AS has_reader
-     FROM bookmarks b
+  const { rows } = await libraryQuery<BoardBookmark>(
+    `SELECT ${boardColumns} FROM bookmarks b
      WHERE pinned AND trashed_at IS NULL
-     ORDER BY saved_at DESC, b.id LIMIT $1 OFFSET $2`,
+     ORDER BY ${pinOrder} LIMIT $1 OFFSET $2`,
     [size + 1, (page - 1) * size],
   );
   if (page > 1 && !rows.length) return listPins(1);
@@ -341,10 +361,24 @@ async function listPins(
 
 export async function listBookmarks(filters: LibraryFilters, span = 1) {
   const pins = showSections(filters) ? await listPins(filters.pinPage) : null;
-  const matches = bookmarkMatches(pins ? "recent" : "list");
+  const recent = pins ? await listRecent(filters.collection) : [];
+  const matches = bookmarkMatches(pins ? "older" : "list");
   const limit = pageSize * span;
   const offset = (filters.page - 1) * pageSize;
   const params = bookmarkMatchParams(filters, null);
+  if (pins && !filters.collection && !filters.older && filters.page === 1) {
+    const count = await libraryQuery<{ count: number }>(
+      `${matches} SELECT count(*)::int AS count FROM matches`,
+      params,
+    );
+    return {
+      bookmarks: [],
+      hasNext: false,
+      matchingCount: count.rows[0].count,
+      pins,
+      recent,
+    };
+  }
   // Paginate before computing excerpts, reading time and passage counts.
   // Otherwise PostgreSQL evaluates those expressions for skipped rows too.
   const results = await libraryQuery<BookmarkSummary>(
@@ -389,7 +423,7 @@ export async function listBookmarks(filters: LibraryFilters, span = 1) {
           )
         ).rows[0].count
       : offset + bookmarks.length;
-  return { bookmarks, hasNext, matchingCount, pins };
+  return { bookmarks, hasNext, matchingCount, pins, recent };
 }
 
 export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
@@ -536,12 +570,63 @@ export async function fillMissingBookmarkTitle(
   }
 }
 
+const lockPinOrder =
+  "SELECT pg_advisory_xact_lock(hashtext('pin-order'),hashtext(library_user_id()::text))";
+
 export async function setPinned(id: string, pinned: boolean) {
-  const result = await libraryQuery(
-    "UPDATE bookmarks SET pinned=$2 WHERE id=$1 AND trashed_at IS NULL",
-    [id, pinned],
+  return withLibraryWrite(async (client) => {
+    await client.query(lockPinOrder);
+    const result = await client.query(
+      `UPDATE bookmarks SET pinned=$2,
+        pin_position=CASE WHEN pinned=$2 THEN pin_position END
+       WHERE id=$1 AND trashed_at IS NULL`,
+      [id, pinned],
+    );
+    return result.rowCount === 1;
+  });
+}
+
+function pinRevision(rows: { id: string }[]) {
+  return createHash("sha256")
+    .update(rows.map((row) => row.id).join(","))
+    .digest("hex");
+}
+
+export async function listPinOrder() {
+  const { rows } = await libraryQuery<{
+    id: string;
+    title: string;
+    domain: string;
+  }>(
+    `SELECT id, left(${bookmarkDisplayTitle}, 180) AS title, domain FROM bookmarks
+     WHERE pinned AND trashed_at IS NULL ORDER BY ${pinOrder}`,
   );
-  return result.rowCount === 1;
+  return { items: rows, revision: pinRevision(rows) };
+}
+
+export function reorderPins(ids: string[], revision: string) {
+  return withLibraryWrite(async (client) => {
+    await client.query(lockPinOrder);
+    const { rows } = await client.query<{ id: string }>(
+      `SELECT id FROM bookmarks WHERE pinned AND trashed_at IS NULL ORDER BY ${pinOrder} FOR UPDATE`,
+    );
+    const requested = new Set(ids);
+    if (
+      rows.length !== ids.length ||
+      requested.size !== ids.length ||
+      pinRevision(rows) !== revision ||
+      rows.some((row) => !requested.has(row.id))
+    )
+      return false;
+    await client.query(
+      `UPDATE bookmarks AS b SET pin_position=p.pos::int
+       FROM unnest($1::uuid[]) WITH ORDINALITY AS p(id,pos)
+       WHERE b.id=p.id AND b.pinned AND b.trashed_at IS NULL
+         AND b.pin_position IS DISTINCT FROM p.pos`,
+      [ids],
+    );
+    return true;
+  });
 }
 
 export async function bookmarkFavicon(id: string) {

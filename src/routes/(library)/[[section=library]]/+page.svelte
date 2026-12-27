@@ -1,4 +1,5 @@
 <script lang="ts">
+import PinOrder from "#lib/PinOrder.svelte";
 import BookmarkTile from "#lib/BookmarkTile.svelte";
 import CollectionTools from "#lib/CollectionTools.svelte";
 import { collectionChoices } from "#lib/collections.ts";
@@ -409,7 +410,7 @@ let bulkCommand = $state<(typeof bulkActions)[number]["value"]>("read");
 let bulkTags = $state("");
 let applyingBulk = $state(false);
 const visibleBookmarks = $derived(
-  data.pins ? [...data.pins.items, ...data.bookmarks] : data.bookmarks,
+  data.pins ? [...data.pins.items, ...data.recent, ...data.bookmarks] : data.bookmarks,
 );
 type TileBookmark = (typeof visibleBookmarks)[number];
 
@@ -517,6 +518,24 @@ function actionUrl(name: string) {
       beforeChange={() => restoreAfterTrash(bookmark.id)}
       editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
   </li>
+{/snippet}
+
+{#snippet recentBookmarks()}
+  <div class="board-heading">
+    <h2>Recently saved</h2>
+    <span>{data.recent.length}</span>
+  </div>
+  {#if data.recent.length}
+    <ul class="bookmark-list board" aria-label="Recently saved" {@attach fromAction(focusListItem)}>
+      {#each data.recent as bookmark (bookmark.id)}
+        {@render tile(bookmark, bookmarkTitle(bookmark.title, bookmark.url))}
+      {/each}
+    </ul>
+  {:else}
+    <p class="board-hint">
+      {data.pins?.items.length ? "All your bookmarks are pinned." : "Save a link to get started."}
+    </p>
+  {/if}
 {/snippet}
 
 <main class="library" bind:this={libraryRoot}>
@@ -965,6 +984,9 @@ function actionUrl(name: string) {
           </button>
         </div>
       {/if}
+      {#if data.pins.items.length > 1 || data.pins.page > 1}
+        <PinOrder {actionUrl} />
+      {/if}
       {#if data.pins.page > 1 || data.pins.hasNext}
         <nav aria-label="Pinned pages">
           {#if data.pins.page > 1}
@@ -1050,19 +1072,41 @@ function actionUrl(name: string) {
         </button>
       {/if}
     </nav>
-    <div class="board-heading">
-      <h2>Recently saved</h2>
-      <span role="status"
-        >{filterLabel ? `${filterLabel} · ` : ""}{number.format(data.matchingCount)}</span
-      >
-      {#if filters.collection}
+    {#if filters.collection}
+      <div class="board-heading">
+        <h2>{filterLabel}</h2>
+        <span role="status">{number.format(data.matchingCount + data.recent.length)}</span>
         <a
           href={libraryUrl({ view: filters.view, layout: filters.layout })}
           aria-label="Reset library filters"
           >Reset</a
         >
+      </div>
+      {#if !data.matchingCount && !data.recent.length}
+        <p class="board-hint">No unpinned bookmarks in this collection.</p>
       {/if}
-    </div>
+    {:else}
+      {@render recentBookmarks()}
+      {#if data.matchingCount}
+        {#if filters.older || filters.page > 1}
+          <div class="board-heading">
+            <h2>Older bookmarks</h2>
+            <span>{number.format(data.matchingCount)}</span>
+            <a href={libraryUrl({ ...filters, older: false, page: 1 })} data-sveltekit-reset="false"
+              >Hide</a
+            >
+          </div>
+        {:else}
+          <a
+            class="button quiet older-link"
+            data-sveltekit-reset="false"
+            href={libraryUrl({ ...filters, older: true })}>
+            Show older bookmarks ({number.format(data.matchingCount)})
+            <Icon name="chevron-down" size={16} />
+          </a>
+        {/if}
+      {/if}
+    {/if}
   {:else}
     <div class="filter-summary">
       <span role="status">
@@ -1080,6 +1124,7 @@ function actionUrl(name: string) {
   {/if}
 
   <InfiniteList
+    automatic={!filters.collection || !data.recent.length}
     page={filters.page}
     span={data.span}
     hasNext={data.hasNext}
@@ -1091,7 +1136,7 @@ function actionUrl(name: string) {
     {#if data.bookmarks.length}
       <ul
         class={["bookmark-list", { board }]}
-        aria-label={data.pins ? "Recently saved" : "Bookmarks"}
+        aria-label={data.pins ? "Older bookmarks" : "Bookmarks"}
         {@attach fromAction(focusListItem)}
         {@attach fromAction(listSwipe, () => swipeEnabled)}>
         {#each data.bookmarks as bookmark (bookmark.id)}
@@ -1278,15 +1323,7 @@ function actionUrl(name: string) {
           {/if}
         {/each}
       </ul>
-    {:else if data.pins && !data.matchingCount}
-      <p class="board-hint">
-        {filters.collection
-          ? "No unpinned bookmarks in this collection."
-          : data.pins.items.length
-            ? "All your bookmarks are pinned."
-            : "Save a link to get started."}
-      </p>
-    {:else}
+    {:else if !data.pins || (data.matchingCount && filters.page > 1)}
       <EmptyState
         icon={hasFilters
           ? "search"
@@ -1324,6 +1361,9 @@ function actionUrl(name: string) {
       </EmptyState>
     {/if}
   </InfiniteList>
+  {#if data.pins && filters.collection && data.recent.length}
+    {@render recentBookmarks()}
+  {/if}
 </main>
 
 <style>
@@ -1383,6 +1423,9 @@ function actionUrl(name: string) {
 }
 .board-heading nav {
   display: flex;
+}
+.older-link {
+  margin-top: 16px;
 }
 .board-hint {
   color: var(--muted);
@@ -1509,11 +1552,19 @@ function actionUrl(name: string) {
   .board-heading:has(.pin-layout) {
     column-gap: 6px;
   }
-  .board-heading:has(nav) .pin-scope {
+  .board-heading:has(.pin-layout) .pin-scope {
     display: none;
   }
   .pin-layout button {
     padding-inline: 6px;
+  }
+}
+@media (max-width: 360px) {
+  .board-heading:has(.pin-layout) {
+    column-gap: 3px;
+  }
+  .pin-layout button {
+    padding-inline: 4px;
   }
 }
 @media (max-width: 550px), (min-width: 701px) and (max-width: 900px) {

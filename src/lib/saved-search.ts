@@ -14,7 +14,7 @@ export const savedSearchName = z
 export function savedSearchPath(input: unknown) {
   const filters = libraryReturnFilters(input);
   if (!filters || filters.view === "trash") return null;
-  const result = libraryUrl({ ...filters, pinPage: 1, page: 1 });
+  const result = libraryUrl({ ...filters, pinPage: 1, older: false, page: 1 });
   return result === libraryUrl({ layout: filters.layout }) ||
     result.length > 8000
     ? null

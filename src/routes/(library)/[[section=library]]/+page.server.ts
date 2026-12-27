@@ -37,6 +37,8 @@ import {
   changeBookmarkLifecycle,
   emptyTrash,
   listBookmarks,
+  listPinOrder,
+  reorderPins,
   listHosts,
   listTags,
   saveBookmark,
@@ -118,6 +120,23 @@ export const actions: Actions = {
         layout: layout === "bookmarks" ? layout : undefined,
       }),
     );
+  },
+  pinOrder: async () => ({ pinOrder: await listPinOrder() }),
+  reorderPins: async ({ request }) => {
+    const form = await request.formData();
+    const ids = form.get("ids");
+    const revision = form.get("revision");
+    const order = bookmarkId
+      .array()
+      .min(2)
+      .safeParse(typeof ids === "string" ? ids.split(",") : []);
+    if (!order.success || typeof revision !== "string")
+      return fail(400, { error: "Invalid pin order." });
+    if (!(await reorderPins(order.data, revision)))
+      return fail(409, {
+        error: "Your pins have changed. Close and reopen to refresh the order.",
+      });
+    return { message: "Pin order saved." };
   },
   pin: async ({ request }) => {
     const form = await request.formData();
