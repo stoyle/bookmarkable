@@ -1,9 +1,58 @@
 import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
+import { registerHooks } from "node:module";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { render } from "svelte/server";
 import { loadComponent } from "./svelte-component.ts";
+
+test("compact pins keep the original link and hide secondary actions", async () => {
+  const hooks = registerHooks({
+    resolve(specifier, context, next) {
+      return specifier === "$app/forms"
+        ? {
+            url: "data:text/javascript,export function enhance(){}",
+            shortCircuit: true,
+          }
+        : next(specifier, context);
+    },
+  });
+  const tile = await loadComponent("BookmarkTile.svelte", "server").finally(
+    () => hooks.deregister(),
+  );
+  const url = "https://example.org/notes";
+  for (const compact of [true, false]) {
+    const ui = JSDOM.fragment(
+      render(tile, {
+        props: {
+          bookmark: {
+            id: "one",
+            url,
+            domain: "example.org",
+            pinned: true,
+            starred: false,
+            has_reader: false,
+          },
+          label: "Notes",
+          compact,
+          reader: "/read/one",
+          from: "/library",
+          actionUrl: (action: string) => `?/${action}`,
+        },
+      }).body,
+    );
+    const link = ui.querySelector(".bookmark-title");
+    assert.equal(link?.getAttribute("href"), url);
+    assert.equal(link?.querySelector("strong")?.textContent, "Notes");
+    assert.equal(link?.querySelector(".site")?.textContent.trim(), "E");
+    assert.equal(
+      link?.querySelector("small")?.textContent,
+      compact ? undefined : "example.org",
+    );
+    assert.equal(ui.querySelector("footer")?.hidden, compact);
+    assert.ok(ui.querySelector("[data-bookmark-star]"));
+  }
+});
 
 test("linked choices show current counts on the trigger and keep clear option labels", async () => {
   const picker = await loadComponent("ChoicePicker.svelte", "server");

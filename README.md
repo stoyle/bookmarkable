@@ -177,7 +177,9 @@ works on the development Mac.
 **Library** remembers the **List** or **Bookmarks** layout on this device.
 In Bookmarks, click a title to open the original in a new tab, or use the book
 icon for Reader. **Pinned** keeps shortcuts visible across collections. Pins
-are independent of stars. On mobile, swipe sideways to browse your pins.
+are independent of stars. **Compact** shows just the site icon and title.
+Choose **Full** to see domains and actions, and swipe sideways on mobile to
+browse full cards. The layout is remembered on this device.
 Use **Collections** to choose which links appear in **Recently saved**.
 Pinned links appear only once. Searching or filtering shows matching bookmarks
 in a single grid, including matching pins. Search still ranks by relevance.

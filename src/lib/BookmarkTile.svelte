@@ -7,6 +7,7 @@ import BookmarkStar from "./BookmarkStar.svelte";
 
 let {
   bookmark,
+  compact = false,
   label,
   reader,
   from,
@@ -26,6 +27,7 @@ let {
     pinned: boolean;
     has_reader: boolean;
   };
+  compact?: boolean;
   label: string;
   reader: string;
   from: string;
@@ -41,14 +43,14 @@ let busy = $state(false);
 const domain = $derived(bookmark.domain.replace(/^www\./, ""));
 </script>
 
-<div class={["tile", { pinned: bookmark.pinned }]}>
+<div class={["tile", { pinned: bookmark.pinned, compact }]}>
   <a
     class="bookmark-title"
     data-item-id={bookmark.id}
     href={bookmark.url}
     rel="noreferrer"
     target="_blank"
-    title={bookmark.url}
+    title={compact ? `${label} · ${bookmark.url}` : bookmark.url}
     ondragstart={(event) => {
       if (event.dataTransfer) event.dataTransfer.effectAllowed = "copyMove";
       drag(bookmark.id);
@@ -70,9 +72,13 @@ const domain = $derived(bookmark.domain.replace(/^www\./, ""));
         {/key}
       {/if}
     </span>
-    <span class="text"><strong>{label}</strong><small>{domain}</small></span>
+    <span class="text"
+      ><strong>{label}</strong>{#if !compact}
+        <small>{domain}</small>
+      {/if}</span
+    >
   </a>
-  <footer>
+  <footer hidden={compact}>
     <form
       method="POST"
       action={actionUrl("pin")}
@@ -204,7 +210,33 @@ small,
   color: var(--muted);
   font-size: 13px;
 }
-footer {
+.compact {
+  border-radius: 9px;
+}
+.compact .bookmark-title {
+  align-items: center;
+  min-height: 44px;
+  padding: 7px 9px;
+  gap: 8px;
+}
+.compact .site {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.compact .site img {
+  inset: 4px;
+  width: 18px;
+  height: 18px;
+}
+.compact strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+footer:not([hidden]) {
   display: flex;
   align-items: center;
   padding: 0 5px 5px;

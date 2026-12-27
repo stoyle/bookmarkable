@@ -92,6 +92,7 @@ export const load: PageServerLoad = async ({
     ...libraryDetails,
     span,
     filters,
+    compactPins: cookies.get("pin-layout") !== "full",
     assetMode: preferredReaderAssets(cookies),
     trackerFiltering: preferredTrackerFiltering(cookies),
   };

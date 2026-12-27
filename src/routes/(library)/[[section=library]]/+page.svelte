@@ -325,6 +325,18 @@ function typeSearch(value: string) {
 
 let selecting = $state(false);
 const board = $derived(filters.layout === "bookmarks");
+let compactPins = $derived(data.compactPins);
+
+function setCompactPins(compact: boolean) {
+  compactPins = compact;
+  try {
+    // biome-ignore lint/suspicious/noDocumentCookie: Render the chosen layout on the first request.
+    document.cookie = `pin-layout=${compact ? "compact" : "full"}; Path=/library; SameSite=Lax; Max-Age=31536000${location.protocol === "https:" ? "; Secure" : ""}`;
+  } catch {
+    // Switching layouts still works when browser storage is blocked.
+  }
+}
+
 const byId = $derived(new Map(data.collections.map((c) => [c.id, c])));
 let dragging = $state("");
 let dropTarget = $state("");
@@ -471,7 +483,7 @@ function actionUrl(name: string) {
   <meta name="description" content="Your private library for bookmarks and saved articles.">
 </svelte:head>
 
-{#snippet tile(bookmark: TileBookmark, label: string)}
+{#snippet tile(bookmark: TileBookmark, label: string, compact = false)}
   <li data-list-row class="bookmark-row tile-row">
     {#if selecting && canSelect(bookmark)}
       <input
@@ -489,6 +501,7 @@ function actionUrl(name: string) {
         aria-label={`Select: ${label}`}>
     {/if}
     <BookmarkTile
+      {compact}
       {bookmark}
       {label}
       reader={readUrl(bookmark.id)}
@@ -940,7 +953,17 @@ function actionUrl(name: string) {
     <div class="board-heading">
       <h2>Pinned</h2>
       {#if filters.collection}
-        <span>All collections</span>
+        <span class="pin-scope">All collections</span>
+      {/if}
+      {#if data.pins.items.length}
+        <div class="layout pin-layout" role="group" aria-label="Pinned card layout">
+          <button type="button" aria-pressed={compactPins} onclick={() => setCompactPins(true)}>
+            Compact
+          </button>
+          <button type="button" aria-pressed={!compactPins} onclick={() => setCompactPins(false)}>
+            Full
+          </button>
+        </div>
       {/if}
       {#if data.pins.page > 1 || data.pins.hasNext}
         <nav aria-label="Pinned pages">
@@ -974,11 +997,11 @@ function actionUrl(name: string) {
     {#if data.pins.items.length}
       {#key data.pins.page}
         <ul
-          class="bookmark-list board pins"
+          class={["bookmark-list board pins", { compact: compactPins }]}
           aria-label="Pinned bookmarks"
           {@attach fromAction(focusListItem)}>
           {#each data.pins.items as bookmark (bookmark.id)}
-            {@render tile(bookmark, bookmarkTitle(bookmark.title, bookmark.url))}
+            {@render tile(bookmark, bookmarkTitle(bookmark.title, bookmark.url), compactPins)}
           {/each}
         </ul>
       {/key}
@@ -1352,9 +1375,14 @@ function actionUrl(name: string) {
   font: 400 28px / 1.1 var(--serif);
   color: var(--ink);
 }
+.pin-layout {
+  margin-left: auto;
+}
+.pin-layout button {
+  font-size: 13px;
+}
 .board-heading nav {
   display: flex;
-  margin-left: auto;
 }
 .board-hint {
   color: var(--muted);
@@ -1419,6 +1447,10 @@ function actionUrl(name: string) {
   gap: 12px;
   margin-top: 12px;
 }
+.pins.compact {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 185px), 1fr));
+  gap: 8px;
+}
 .board .tile-row {
   display: flex;
   align-items: stretch;
@@ -1454,7 +1486,10 @@ function actionUrl(name: string) {
     max-width: 75%;
     scroll-snap-align: start;
   }
-  .pins:has(li + li) {
+  .pins.compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pins:not(.compact):has(li + li) {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x proximity;
@@ -1462,12 +1497,23 @@ function actionUrl(name: string) {
     padding: 3px;
     margin-inline: -3px;
   }
-  .pins .tile-row {
+  .pins:not(.compact) .tile-row {
     flex: 0 0 min(88%, 310px);
     scroll-snap-align: start;
   }
   .board {
     gap: 8px;
+  }
+}
+@media (max-width: 470px) {
+  .board-heading:has(.pin-layout) {
+    column-gap: 6px;
+  }
+  .board-heading:has(nav) .pin-scope {
+    display: none;
+  }
+  .pin-layout button {
+    padding-inline: 6px;
   }
 }
 @media (max-width: 550px), (min-width: 701px) and (max-width: 900px) {
