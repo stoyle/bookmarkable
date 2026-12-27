@@ -41,6 +41,7 @@ import {
   listTags,
   saveBookmark,
   setRead,
+  setPinned,
   updateBookmarkTags,
 } from "#lib/server/bookmarks.ts";
 import { findReadingProgress } from "#lib/server/reading-progress.ts";
@@ -69,6 +70,12 @@ export const load: PageServerLoad = async ({
   }
   if (url.pathname === "/") redirect(303, libraryUrl({ view: "queue" }));
   const filters = readLibraryFilters(url);
+  if (
+    filters.view === "library" &&
+    !url.searchParams.has("layout") &&
+    cookies.get("library-layout") === "bookmarks"
+  )
+    filters.layout = "bookmarks";
   const span = listSpan(url.searchParams);
   depends("app:library");
   const { library, ...libraryDetails } = await withLibraryRead(async () => ({
@@ -92,6 +99,38 @@ export const load: PageServerLoad = async ({
 
 export const actions: Actions = {
   star: starBookmark,
+  layout: async ({ request, cookies, url }) => {
+    const layout = (await request.formData()).get("layout");
+    if (layout !== "list" && layout !== "bookmarks")
+      return fail(400, { error: "Choose a library layout." });
+    cookies.set("library-layout", layout, {
+      path: "/",
+      maxAge: 31536000,
+      sameSite: "lax",
+      secure: url.protocol === "https:",
+    });
+    redirect(
+      303,
+      libraryUrl({
+        ...readLibraryFilters(url),
+        page: 1,
+        layout: layout === "bookmarks" ? layout : undefined,
+      }),
+    );
+  },
+  pin: async ({ request }) => {
+    const form = await request.formData();
+    const id = bookmarkId.safeParse(form.get("id"));
+    const pinned = form.get("pinned");
+    if (!id.success || (pinned !== "true" && pinned !== "false"))
+      return fail(400, { error: "Choose a valid bookmark." });
+    if (!(await setPinned(id.data, pinned === "true")))
+      return fail(404, { error: "Bookmark not found." });
+    return {
+      message:
+        pinned === "true" ? "Pinned to Bookmarks." : "Bookmark unpinned.",
+    };
+  },
   collection: async ({ request, url }) => {
     const input = collectionInput.safeParse(
       Object.fromEntries(await request.formData()),
@@ -100,6 +139,7 @@ export const actions: Actions = {
       return fail(400, { error: input.error.issues[0].message });
     const saved = await saveCollection(input.data);
     if ("error" in saved) return fail(409, { error: saved.error });
+    if (input.data.id) return { message: "Collection updated." };
     redirect(
       303,
       libraryUrl({ ...readLibraryFilters(url), collection: saved.id, page: 1 }),
@@ -112,10 +152,10 @@ export const actions: Actions = {
       return fail(400, { error: "Confirm collection removal." });
     if (!(await removeCollection(id.data)))
       return fail(409, { error: "Move or remove nested collections first." });
-    redirect(
-      303,
-      libraryUrl({ ...readLibraryFilters(url), collection: "", page: 1 }),
-    );
+    const filters = readLibraryFilters(url);
+    if (filters.collection !== id.data)
+      return { message: "Collection removed." };
+    redirect(303, libraryUrl({ ...filters, collection: "", page: 1 }));
   },
   move: async ({ request }) => {
     const form = await request.formData();

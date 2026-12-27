@@ -223,7 +223,7 @@ async function loadPreview() {
       <input type="hidden" name="title" value={preview.title}>
     {/if}
     {#if choices.length > 1}
-      <span class="bookmark-meta">Collection</span>
+      <span class="field-label">Collection</span>
       <ChoicePicker
         inline
         name="collection"

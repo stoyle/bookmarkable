@@ -9,6 +9,8 @@ import {
 } from "../src/lib/server/collections.ts";
 import {
   findBookmark,
+  setPinned,
+  bookmarkNeighbors,
   listBookmarks,
   saveBookmark,
   updateCapture,
@@ -53,12 +55,21 @@ try {
         )
       ).bookmarks;
     assert.equal((await list("unfiled"))[0].id, second.id);
+    const board = readLibraryFilters(
+      new URL("http://localhost/library?layout=bookmarks"),
+    );
+    assert.equal(await setPinned(first.id, true), true);
+    assert.equal((await listBookmarks(board)).bookmarks[0].id, first.id);
+    assert.equal((await bookmarkNeighbors(board, first.id)).next, second.id);
+    assert.equal((await findBookmark(first.id))?.starred, false);
+    assert.equal((await list(""))[0].id, second.id);
     assert.equal(await moveBookmarks([first.id, second.id], child.id), 2);
     assert.equal((await list(child.id)).length, 2);
     assert.equal(await updateCapture({ id: second.id, collection: "" }), true);
     assert.equal((await findBookmark(second.id))?.collection_id, null);
     await withLibrary(other.id, async () => {
       assert.deepEqual(await listCollections(), []);
+      assert.equal(await setPinned(first.id, false), false);
       assert.equal(await removeCollection(child.id), false);
       const foreign = await saveBookmark({
         url: "https://example.org/foreign",

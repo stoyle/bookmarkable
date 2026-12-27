@@ -298,3 +298,33 @@ test("cancel resets a confirmation without submitting and focuses its trigger", 
     },
   );
 });
+
+test("collection icons support presets, custom values and restoring the folder", async () => {
+  await withPickerDom("<form></form>", async (window) => {
+    const target = window.document.querySelector("form")!;
+    const Picker = await loadComponent("CollectionIconPicker.svelte", "client");
+    const { mount, flushSync, unmount } = await loadSvelteClient();
+    const instance = mount(Picker, { target, props: { initial: "🚲" } });
+    try {
+      flushSync();
+      const saved = () => new window.FormData(target).getAll("icon");
+      const choose = (label: string) => {
+        target
+          .querySelector<HTMLInputElement>(
+            `input[type=radio][aria-label="${label}"]`,
+          )!
+          .click();
+        flushSync();
+      };
+      assert.deepEqual(saved(), ["🚲"]);
+      choose("Books");
+      assert.deepEqual(saved(), ["📚"]);
+      choose("Custom icon");
+      assert.deepEqual(saved(), ["🚲"]);
+      choose("Default folder");
+      assert.deepEqual(saved(), [""]);
+    } finally {
+      await unmount(instance);
+    }
+  });
+});

@@ -28,8 +28,12 @@ import Menu from "@lucide/svelte/icons/menu";
 import MessageSquareText from "@lucide/svelte/icons/message-square-text";
 import Palette from "@lucide/svelte/icons/palette";
 import PanelLeft from "@lucide/svelte/icons/panel-left";
+import Pin from "@lucide/svelte/icons/pin";
+import List from "@lucide/svelte/icons/list";
+import Grid from "@lucide/svelte/icons/layout-grid";
 import Pencil from "@lucide/svelte/icons/pencil";
 import Plus from "@lucide/svelte/icons/plus";
+import Puzzle from "@lucide/svelte/icons/puzzle";
 import Quote from "@lucide/svelte/icons/quote";
 import RefreshCw from "@lucide/svelte/icons/refresh-cw";
 import Rss from "@lucide/svelte/icons/rss";
@@ -46,7 +50,12 @@ import User from "@lucide/svelte/icons/user";
 import X from "@lucide/svelte/icons/x";
 
 const icons = {
+  extension: Puzzle,
   edit: Pencil,
+  list: List,
+  grid: Grid,
+  pin: Pin,
+  "pin-filled": Pin,
   "add-rule": ListPlus,
   rules: ListFilter,
   hide: EyeOff,
@@ -103,5 +112,5 @@ const Glyph = $derived(icons[name]);
 <Glyph
   {size}
   strokeWidth={1.65}
-  fill={name === "star-filled" ? "currentColor" : "none"}
+  fill={name === "pin-filled" || name === "star-filled" ? "currentColor" : "none"}
   aria-hidden="true" />

@@ -9,6 +9,7 @@ export type LibrarySort = "" | "oldest";
 export interface LibraryFilters {
   view: LibraryView;
   collection?: string;
+  layout?: "bookmarks";
   query: string;
   tags: string[];
   host: string;
@@ -64,6 +65,9 @@ function readFilters(
     /^(?:unfiled|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.test(collection)
       ? { collection: collection.toLowerCase() }
       : {}),
+    ...(view === "library" && params.get("layout") === "bookmarks"
+      ? { layout: "bookmarks" }
+      : {}),
     query: libraryQuery(params.get("q") || ""),
     tags: [
       ...new Set(
@@ -92,6 +96,7 @@ function readFilters(
 export function libraryUrl({
   view = "library",
   collection,
+  layout,
   query = "",
   tags = [],
   host = "",
@@ -100,6 +105,8 @@ export function libraryUrl({
   page = 1,
 }: Partial<LibraryFilters> = {}) {
   const params = new URLSearchParams();
+  if (layout === "bookmarks" && view === "library")
+    params.set("layout", layout);
   if (collection && view === "library") params.set("collection", collection);
   if (query) params.set("q", query);
   for (const tag of tags) params.append("tag", tag);

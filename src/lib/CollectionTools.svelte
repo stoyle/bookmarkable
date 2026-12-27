@@ -7,6 +7,7 @@ import { collectionChoices, type Collection } from "./collections.ts";
 import { libraryUrl, type LibraryFilters } from "./library-url.ts";
 import Icon from "./Icon.svelte";
 import ChoicePicker from "./ChoicePicker.svelte";
+import CollectionIconPicker from "./CollectionIconPicker.svelte";
 import ConfirmationActions from "./ConfirmationActions.svelte";
 
 let {
@@ -25,6 +26,8 @@ let dialog: HTMLDialogElement;
 let revision = $state(0);
 let mode = $state<"create" | "edit" | "remove" | "move">("create");
 let target = $state("");
+let editId = $state("");
+const editing = $derived(items.find((item) => item.id === editId));
 let destination = $state("");
 let error = $state("");
 let busy = $state(false);
@@ -37,10 +40,7 @@ const titles = {
 const parents = $derived(
   collectionChoices(
     items.filter(
-      (item) =>
-        mode !== "edit" ||
-        !active ||
-        (item.id !== active.id && !item.ancestors.includes(active.id)),
+      (item) => mode !== "edit" || (item.id !== editId && !item.ancestors.includes(editId)),
     ),
     "Top level",
   ),
@@ -50,10 +50,15 @@ async function open(next: typeof mode) {
   revision++;
   mode = next;
   error = "";
-  if (next === "edit") destination = active?.parent_id ?? "";
+  if (next === "edit") destination = editing?.parent_id ?? "";
   if (next === "create") destination = active?.id ?? "";
   await tick();
   if (!dialog.open) dialog.showModal();
+}
+
+export function edit(id: string) {
+  editId = id;
+  void open("edit");
 }
 
 export function move(id: string, current: string | null) {
@@ -92,15 +97,31 @@ const submit: SubmitFunction = ({ cancel }) => {
       value={filters.collection ?? ""}
       hrefFor={(collection) => libraryUrl({ ...filters, collection, page: 1 })}
       searchPlaceholder={items.length > 8 ? "Find collection" : undefined}
-      pageSize={30} />
+      pageSize={30}>
+      {#snippet linkAction(option, close)}
+        {#if option.value && option.value !== "unfiled"}
+          <button
+            type="button"
+            class="button icon-only edit-option"
+            aria-label={`Edit collection: ${option.label}`}
+            title="Edit collection"
+            onclick={() => {
+              close();
+              edit(option.value);
+            }}>
+            <Icon name="edit" size={15} />
+          </button>
+        {/if}
+      {/snippet}
+    </ChoicePicker>
     {#if active}
       <button
-        class="button icon-only"
+        class="button quiet"
         type="button"
         title="Edit collection"
         aria-label="Edit collection"
-        onclick={() => open("edit")}>
-        <Icon name="edit" size={16} />
+        onclick={() => active && edit(active.id)}>
+        <Icon name="edit" size={16} /><span>Edit</span>
       </button>
     {/if}
     <button
@@ -150,10 +171,10 @@ const submit: SubmitFunction = ({ cancel }) => {
           pageSize={30} />
         <button type="submit" class="button primary" disabled={busy}>Move</button>
       {:else if mode === "remove"}
-        <input type="hidden" name="id" value={active?.id}>
+        <input type="hidden" name="id" value={editId}>
         <p>
-          Bookmarks in <strong>{active?.name}</strong> will move to Unfiled. All links and tags will
-          be kept.
+          Bookmarks in <strong>{editing?.name}</strong> will move to Unfiled. All links and tags
+          will be kept.
         </p>
         <ConfirmationActions
           label="Remove collection"
@@ -162,26 +183,17 @@ const submit: SubmitFunction = ({ cancel }) => {
           disabled={busy}
           oncancel={() => open("edit")} />
       {:else}
-        <input type="hidden" name="id" value={mode === "edit" ? active?.id : ""}>
-        <div class="name">
-          <label
-            >Name<input
-              type="text"
-              name="name"
-              value={mode === "edit" ? active?.name : ""}
-              required
-              maxlength="160"></label
-          >
-          <label
-            >Icon<input
-              type="text"
-              name="icon"
-              value={mode === "edit" ? active?.icon : ""}
-              placeholder="📁"
-              maxlength="12"></label
-          >
-        </div>
-        <span class="bookmark-meta">Parent collection</span>
+        <input type="hidden" name="id" value={mode === "edit" ? editId : ""}>
+        <label class="name"
+          >Name<input
+            type="text"
+            name="name"
+            value={mode === "edit" ? editing?.name : ""}
+            required
+            maxlength="160"></label
+        >
+        <CollectionIconPicker initial={mode === "edit" ? editing?.icon : ""} />
+        <span class="field-label">Parent collection</span>
         <ChoicePicker
           name="parent"
           label="Parent collection"
@@ -225,10 +237,15 @@ const submit: SubmitFunction = ({ cancel }) => {
 .collections :global(.choice-panel) {
   inset-inline: 0 auto;
 }
-.name {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 70px;
-  gap: 10px;
+.collections .edit-option {
+  border-color: transparent;
+  flex: none;
+}
+@media (max-width: 700px) {
+  .collections button {
+    min-height: 40px;
+    min-width: 40px;
+  }
 }
 .name input {
   display: block;

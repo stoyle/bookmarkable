@@ -76,7 +76,8 @@ export function listThumbnail(findUrl: (id: string) => Promise<string | null>) {
           ),
         );
       } catch {
-        // A failed source uses the list thumbnail placeholder.
+        // A known item with an unavailable image uses the local placeholder.
+        return new Response(null, { status: 204 });
       }
     }
     return new Response(null, { status: 404 });

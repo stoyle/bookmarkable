@@ -79,6 +79,7 @@ const sidebarGroups = [
       { href: "/health", label: "Library health", icon: "health" },
       { href: "/import", label: "Import", icon: "upload" },
       { href: "/export", label: "Export library", icon: "download" },
+      { href: "/capture/extension", label: "Browser extension", icon: "extension" },
       { href: "/capture/iphone", label: "Save from iPhone", icon: "phone" },
       { href: "/connecting-ai", label: "Connecting AI", icon: "bot" },
     ],

@@ -35,6 +35,11 @@ const destinations = [
   { label: "Tags", href: "/tags", terms: "labels" },
   { label: "Library health", href: "/health", terms: "links problems" },
   { label: "Import", href: "/import", terms: "upload bookmarks feeds opml" },
+  {
+    label: "Browser extension",
+    href: "/capture/extension",
+    terms: "install add-on toolbar chromium chrome helium firefox zen",
+  },
   { label: "Export library", href: "/export", terms: "download opml backup" },
   {
     label: "Connecting AI",

@@ -163,7 +163,7 @@ onMount(() => {
             readonly={saving}>
         </div>
         {#if editor.choices.length > 1}
-          <span class="bookmark-meta">Collection</span>
+          <span class="field-label">Collection</span>
           <ChoicePicker
             inline
             name="collection"

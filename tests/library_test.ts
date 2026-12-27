@@ -155,3 +155,14 @@ test("reader links retain bounded windows, while saved searches start at the beg
   assert.equal(readerReturn("/feeds?span=400"), "/feeds");
   assert.equal(listWindowUrl("/library", 2), "/library?span=2");
 });
+
+test("bookmark views keep their collection through search and reader return", () => {
+  const path = "/library?layout=bookmarks&collection=unfiled";
+  assert.equal(libraryReturn(path + "&q=dogs"), path + "&q=dogs");
+  assert.equal(
+    libraryReturn("/read-later?layout=bookmarks&collection=unfiled"),
+    "/read-later",
+  );
+  assert.equal(libraryReturn("/library?collection=unknown"), "/library");
+  assert.equal(savedSearchPath("/library?layout=bookmarks"), null);
+});

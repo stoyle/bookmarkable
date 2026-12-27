@@ -548,6 +548,8 @@ const rasterTypes = [
   "image/gif",
   "image/webp",
   "image/avif",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
 ];
 
 function mimeType(header: string) {
@@ -574,6 +576,20 @@ export function matchesRasterType(source: Uint8Array, type: string) {
     source.byteLength,
   );
   switch (type) {
+    case "image/x-icon":
+    case "image/vnd.microsoft.icon": {
+      if (bytes.length < 22 || bytes.readUInt32LE(0) !== 65536) return false;
+      const count = bytes.readUInt16LE(4);
+      const end = 6 + 16 * count;
+      if (!count || end > bytes.length) return false;
+      for (let i = 6; i < end; i += 16) {
+        const offset = bytes.readUInt32LE(i + 12);
+        const length = bytes.readUInt32LE(i + 8);
+        if (offset < end || length < 8 || offset + length > bytes.length)
+          return false;
+      }
+      return true;
+    }
     case "image/jpeg":
       return bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
     case "image/png":

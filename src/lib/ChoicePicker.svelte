@@ -1,4 +1,5 @@
 <script lang="ts" generics="Value extends string">
+import type { Snippet } from "svelte";
 import { hideBrokenImage } from "#lib/image-error.ts";
 import { fromAction } from "svelte/attachments";
 import Icon from "./Icon.svelte";
@@ -13,6 +14,7 @@ let {
   value = $bindable(),
   onchange,
   hrefFor,
+  linkAction,
   searchPlaceholder,
   pageSize,
   emptySelectionLabel,
@@ -26,6 +28,7 @@ let {
   value: Value;
   onchange?: (value: Value) => void;
   hrefFor?: (value: Value) => string;
+  linkAction?: Snippet<[Choice<Value>, () => void]>;
   searchPlaceholder?: string;
   pageSize?: number;
   emptySelectionLabel?: string;
@@ -184,6 +187,7 @@ function handleKey(event: KeyboardEvent) {
               {/if}
               <span>{option.label}</span><Icon name="check" size={15} />
             </a>
+            {@render linkAction?.(option, close)}
           </div>
         {:else}
           <label class="choice-option">
@@ -329,6 +333,14 @@ function handleKey(event: KeyboardEvent) {
 .choice-option {
   display: block;
   position: relative;
+}
+div.choice-option {
+  display: flex;
+  align-items: center;
+}
+.choice-option > a {
+  min-width: 0;
+  flex: 1;
 }
 .choice-option > input {
   position: absolute;

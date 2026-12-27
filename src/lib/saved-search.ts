@@ -15,5 +15,8 @@ export function savedSearchPath(input: unknown) {
   const filters = libraryReturnFilters(input);
   if (!filters || filters.view === "trash") return null;
   const result = libraryUrl({ ...filters, page: 1 });
-  return result === libraryUrl() || result.length > 8000 ? null : result;
+  return result === libraryUrl({ layout: filters.layout }) ||
+    result.length > 8000
+    ? null
+    : result;
 }

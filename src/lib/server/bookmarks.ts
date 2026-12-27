@@ -173,14 +173,15 @@ export async function saveBookmark({
   });
 }
 
-const bookmarkMatches = `WITH search AS (
+function bookmarkMatches(filters: Pick<LibraryFilters, "layout">) {
+  return `WITH search AS (
        SELECT CASE WHEN $4
          THEN (NULLIF(plainto_tsquery('simple', $2)::text, '') || ':*')::tsquery
          ELSE websearch_to_tsquery('simple', $2)
        END AS terms
      ), matches AS NOT MATERIALIZED (
        SELECT b.*,
-         CASE WHEN $2 <> '' AND NOT $7 THEN ts_rank(search_vector, search.terms) ELSE 0 END AS rank,
+         CASE WHEN $2 <> '' AND NOT $7 THEN ts_rank(search_vector, search.terms) ELSE ${filters.layout === "bookmarks" ? "b.pinned::int" : "0"} END AS rank,
          CASE WHEN $1 = 'trash' THEN trashed_at ELSE saved_at END AS sort_date
        FROM bookmarks AS b CROSS JOIN search
        WHERE CASE $1
@@ -196,6 +197,7 @@ const bookmarkMatches = `WITH search AS (
               OR collection_id = nullif(nullif($9,'unfiled'),'')::uuid)
          AND ($6 = '' OR (read_at IS NOT NULL) = ($6 = 'read') OR b.id = $8)
      )`;
+}
 
 function bookmarkMatchParams(filters: LibraryFilters, anchorId: string | null) {
   const { view, query, tags, host, status, sort } = filters;
@@ -256,7 +258,7 @@ export async function searchBookmarkPage(
       | "passage_count"
     > & { position: { rank: number; at: string; id: string } }
   >(
-    `${bookmarkMatches}
+    `${bookmarkMatches(filters)}
     SELECT m.id,url,${bookmarkDisplayTitle} AS title,tags,starred,saved_at,read_at,
       EXISTS(SELECT FROM bookmark_versions v WHERE v.bookmark_id=m.id AND v.version=m.latest_version AND v.article_html IS NOT NULL) AS has_reader,
       (SELECT count(*)::int FROM bookmark_highlights h WHERE h.bookmark_id=m.id) AS passage_count,
@@ -278,7 +280,7 @@ export async function searchBookmarkPage(
   const matchingCount = includeCount
     ? (
         await libraryQuery<{ count: number }>(
-          `${bookmarkMatches} SELECT count(*)::int AS count FROM matches`,
+          `${bookmarkMatches(filters)} SELECT count(*)::int AS count FROM matches`,
           params,
         )
       ).rows[0].count
@@ -300,7 +302,7 @@ export async function listBookmarks(filters: LibraryFilters, span = 1) {
   // Paginate before computing excerpts, reading time and passage counts.
   // Otherwise PostgreSQL evaluates those expressions for skipped rows too.
   const results = await libraryQuery<BookmarkSummary>(
-    `${bookmarkMatches}
+    `${bookmarkMatches(filters)}
      SELECT m.id, url, domain, ${bookmarkDisplayTitle} AS title, ${bookmarkExcerpt} AS excerpt,
        link_metadata->>'publisher' AS publisher, md5(${bookmarkThumbnail}) AS thumbnail_key, tags,
        saved_at, read_at, starred, collection_id, pinned, capture_state, m.import_capture, trashed_at,
@@ -336,7 +338,7 @@ export async function listBookmarks(filters: LibraryFilters, span = 1) {
     hasNext || (offset > 0 && !bookmarks.length)
       ? (
           await libraryQuery<{ count: number }>(
-            `${bookmarkMatches} SELECT count(*)::int AS count FROM matches`,
+            `${bookmarkMatches(filters)} SELECT count(*)::int AS count FROM matches`,
             params,
           )
         ).rows[0].count
@@ -347,7 +349,8 @@ export async function listBookmarks(filters: LibraryFilters, span = 1) {
 export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
   // Keep the open bookmark as the anchor when marking it read or unread
   // removes it from the originating view.
-  const ranked = Boolean(filters.query) && filters.sort !== "oldest";
+  const ranked =
+    Boolean(filters.query || filters.layout) && filters.sort !== "oldest";
   const neighbor = (previous: boolean) => {
     const dateOperator = (filters.sort === "oldest") !== previous ? ">" : "<";
     const idOperator = previous ? "<" : ">";
@@ -365,7 +368,7 @@ export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
     previous: string | null;
     next: string | null;
   }>(
-    `${bookmarkMatches}, anchor AS (
+    `${bookmarkMatches(filters)}, anchor AS (
        SELECT id, rank, sort_date FROM matches WHERE id = $8
      )
      SELECT ${neighbor(true)} AS previous, ${neighbor(
@@ -484,6 +487,24 @@ export async function fillMissingBookmarkTitle(
     // A failed label update must not interrupt live reading.
     logServerError("bookmark.title_update", error);
   }
+}
+
+export async function setPinned(id: string, pinned: boolean) {
+  const result = await libraryQuery(
+    "UPDATE bookmarks SET pinned=$2 WHERE id=$1 AND trashed_at IS NULL",
+    [id, pinned],
+  );
+  return result.rowCount === 1;
+}
+
+export async function bookmarkFavicon(id: string) {
+  const {
+    rows: [row],
+  } = await libraryQuery<{ url: string }>(
+    "SELECT url FROM bookmarks WHERE id=$1 AND trashed_at IS NULL",
+    [id],
+  );
+  return row ? new URL("/favicon.ico", row.url).href : null;
 }
 
 export async function setStarred(id: string, starred: boolean) {

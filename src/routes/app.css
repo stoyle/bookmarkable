@@ -1834,7 +1834,8 @@ mark {
   display: grid;
   gap: 8px;
 }
-.save-form label {
+.save-form label,
+.save-form .field-label {
   font-size: 14px;
   font-weight: 650;
 }
@@ -3025,8 +3026,10 @@ mark {
   .bookmark-content {
     display: contents;
   }
-  .bookmark-meta {
+  .bookmark-row .bookmark-meta {
     grid-area: meta;
+  }
+  .bookmark-meta {
     font-size: 12px;
     gap: 2px 5px;
     overflow-wrap: anywhere;

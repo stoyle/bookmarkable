@@ -71,3 +71,13 @@ test("thumbnail downloads use the public address restrictions", async () => {
     /not public/,
   );
 });
+
+test("site icon directory entries must fit within the downloaded image", () => {
+  const ico = new Uint8Array(30);
+  ico.set([0, 0, 1, 0, 1, 0]);
+  ico[14] = 8;
+  ico[18] = 22;
+  assert.equal(matchesRasterType(ico, "image/x-icon"), true);
+  ico[18] = 23;
+  assert.equal(matchesRasterType(ico, "image/vnd.microsoft.icon"), false);
+});

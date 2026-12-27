@@ -1,4 +1,5 @@
 <script lang="ts">
+import BookmarkTile from "#lib/BookmarkTile.svelte";
 import CollectionTools from "#lib/CollectionTools.svelte";
 import { collectionChoices } from "#lib/collections.ts";
 import EmptyState from "#lib/EmptyState.svelte";
@@ -323,7 +324,65 @@ function typeSearch(value: string) {
 }
 
 let selecting = $state(false);
-let swipeEnabled = $derived(!selecting && (filters.view === "queue" || filters.view === "library"));
+const board = $derived(filters.layout === "bookmarks");
+const byId = $derived(new Map(data.collections.map((c) => [c.id, c])));
+let dragging = $state("");
+let dropTarget = $state("");
+let dropForm = $state<HTMLFormElement>();
+let dropId = $state("");
+let dropCollection = $state("");
+let expanded = $state(false);
+const children = $derived(
+  data.collections.filter((c) => c.parent_id === (currentCollection?.id ?? null)),
+);
+const folders = $derived([
+  ...(currentCollection
+    ? [
+        {
+          id: currentCollection.parent_id ?? "",
+          icon: "",
+          name: byId.get(currentCollection.parent_id ?? "")?.name ?? "All collections",
+          up: true,
+        },
+      ]
+    : []),
+  ...children.map((c) => ({ ...c, up: false })),
+  { id: "unfiled", icon: "", name: "Unfiled", up: false },
+]);
+function dropZone(id: string) {
+  return (element: HTMLElement) => {
+    function over(event: DragEvent) {
+      if (!dragging || !id) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      dropTarget = id;
+    }
+    function leave() {
+      dropTarget = "";
+    }
+    async function drop(event: DragEvent) {
+      if (!dragging || !id) return;
+      event.preventDefault();
+      dropId = dragging;
+      dropCollection = id === "unfiled" ? "" : id;
+      leave();
+      dragging = "";
+      await tick();
+      dropForm?.requestSubmit();
+    }
+    element.addEventListener("dragover", over);
+    element.addEventListener("dragleave", leave);
+    element.addEventListener("drop", drop);
+    return () => {
+      element.removeEventListener("dragover", over);
+      element.removeEventListener("dragleave", leave);
+      element.removeEventListener("drop", drop);
+    };
+  };
+}
+let swipeEnabled = $derived(
+  !board && !selecting && (filters.view === "queue" || filters.view === "library"),
+);
 let selection = $state<string[]>([]);
 let selectionUrl = "";
 const bulkActions = [
@@ -437,6 +496,33 @@ function actionUrl(name: string) {
 
   <div class="library-options">
     <CollectionTools bind:this={tools} items={data.collections} {filters} {actionUrl} />
+    {#if filters.view === "library"}
+      <form
+        class="layout"
+        method="POST"
+        action={actionUrl("layout")}
+        aria-label="Library view"
+        {@attach enhance()}>
+        <button
+          type="submit"
+          name="layout"
+          value="list"
+          aria-label="List"
+          aria-pressed={!board}
+          title="List">
+          <Icon name="list" size={16} /><span>List</span>
+        </button>
+        <button
+          type="submit"
+          name="layout"
+          value="bookmarks"
+          aria-label="Bookmarks"
+          aria-pressed={board}
+          title="Bookmarks">
+          <Icon name="grid" size={16} /><span>Bookmarks</span>
+        </button>
+      </form>
+    {/if}
   </div>
   <SaveLinkDialog
     choices={destinations}
@@ -539,7 +625,7 @@ function actionUrl(name: string) {
   <form
     method="GET"
     action={libraryUrl({ view: filters.view })}
-    class="search-form"
+    class={["search-form", { "library-search": filters.view === "library" }]}
     role="search"
     onsubmit={(event) => {
       event.preventDefault();
@@ -732,6 +818,54 @@ function actionUrl(name: string) {
     </a>
   {/if}
 
+  {#if board}
+    <form method="POST" hidden action={actionUrl("move")} bind:this={dropForm} {@attach enhance()}>
+      <input type="hidden" name="ids" value={dropId}>
+      <input type="hidden" name="collection" value={dropCollection}>
+    </form>
+    {#if data.collections.length && !filters.query}
+      <nav class="folders" aria-label="Browse collections">
+        {#each folders.slice(0, expanded ? folders.length : 8) as folder (folder.id)}
+          <div
+            class={[
+              "folder",
+              { over: dropTarget === folder.id && Boolean(dragging) && Boolean(folder.id) },
+            ]}
+            {@attach dropZone(folder.id)}>
+            <a
+              href={libraryUrl({ ...filters, collection: folder.id, page: 1 })}
+              aria-current={folder.id === filters.collection ? "page" : undefined}
+              title={folder.name}>
+              {#if folder.icon}
+                <span aria-hidden="true">{folder.icon}</span>
+              {:else}
+                <Icon name={folder.up ? "arrow-up" : "folder"} size={17} />
+              {/if}
+              <span>{folder.name}</span>
+            </a>
+            {#if !folder.up && folder.id !== "unfiled"}
+              <button
+                type="button"
+                title="Edit collection"
+                aria-label={`Edit collection: ${folder.name}`}
+                onclick={() => tools.edit(folder.id)}>
+                <Icon name="edit" size={15} />
+              </button>
+            {/if}
+          </div>
+        {/each}
+        {#if folders.length > 8}
+          <button
+            class="button quiet"
+            type="button"
+            aria-expanded={expanded}
+            onclick={() => (expanded = !expanded)}>
+            {expanded ? "Show fewer" : `+ ${folders.length - 8} more`}
+          </button>
+        {/if}
+      </nav>
+    {/if}
+  {/if}
   <div class="filter-summary">
     <span role="status">
       {number.format(data.matchingCount)}
@@ -739,7 +873,7 @@ function actionUrl(name: string) {
     </span>
     {#if hasFilters}
       <a
-        href={libraryUrl({ view: filters.view, sort: filters.sort })}
+        href={libraryUrl({ view: filters.view, sort: filters.sort, layout: filters.layout })}
         aria-label="Reset library filters"
         >Reset</a
       >
@@ -824,183 +958,220 @@ function actionUrl(name: string) {
         </form>
       {/if}
       <ul
-        class="bookmark-list"
+        class={["bookmark-list", { board }]}
         aria-label="Bookmarks"
         bind:this={bookmarkList}
         {@attach fromAction(focusListItem)}
         {@attach fromAction(listSwipe, () => swipeEnabled)}>
         {#each data.bookmarks as bookmark (bookmark.id)}
           {const label = $derived(bookmarkTitle(bookmark.title, bookmark.url))}
-          <li data-list-row class={{ "swipe-item": swipeEnabled }}>
-            {#if swipeEnabled}
-              {#if filters.view === "queue" || bookmark.read_at}
-                <button
-                  type="button"
-                  class="swipe-action"
-                  data-swipe-action="state"
-                  disabled={readingAction.pending.has(bookmark.id)}>
-                  {#if bookmark.read_at}
-                    <Icon name="clock" size={23} />Read later
-                  {:else}
-                    <Icon name="check" size={23} />Mark read
-                  {/if}
+          {#if board}
+            <li data-list-row class="bookmark-row tile-row">
+              {#if selecting}
+                <input
+                  class="bookmark-selection"
+                  type="checkbox"
+                  form="bulk-bookmarks"
+                  name="ids"
+                  value={bookmark.id}
+                  bind:group={selection}
+                  disabled={applyingBulk}
+                  aria-label={`Select: ${label}`}>
+              {/if}
+              <BookmarkTile
+                {bookmark}
+                {label}
+                reader={readUrl(bookmark.id)}
+                from={activeUrl}
+                {actionUrl}
+                folder={byId.get(bookmark.collection_id ?? "")?.name}
+                icon={data.assetMode === "private" ? undefined : `/site-icon/${bookmark.id}`}
+                drag={(id) => {
+                  dragging = id;
+                  dropTarget = "";
+                }}
+                move={() => tools.move(bookmark.id, bookmark.collection_id)}
+                beforeChange={() => restoreAfterTrash(bookmark.id)}
+                editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
+            </li>
+          {:else}
+            <li data-list-row class={{ "swipe-item": swipeEnabled }}>
+              {#if swipeEnabled}
+                {#if filters.view === "queue" || bookmark.read_at}
+                  <button
+                    type="button"
+                    class="swipe-action"
+                    data-swipe-action="state"
+                    disabled={readingAction.pending.has(bookmark.id)}>
+                    {#if bookmark.read_at}
+                      <Icon name="clock" size={23} />Read later
+                    {:else}
+                      <Icon name="check" size={23} />Mark read
+                    {/if}
+                  </button>
+                {/if}
+                <button type="button" class="swipe-action" data-swipe-action="trash">
+                  <Icon name="trash" size={22} />Trash
                 </button>
               {/if}
-              <button type="button" class="swipe-action" data-swipe-action="trash">
-                <Icon name="trash" size={22} />Trash
-              </button>
-            {/if}
-            <div class="bookmark-row">
-              <div class="bookmark-leading">
-                {#if selecting && filters.view !== "trash"}
-                  <input
-                    class="bookmark-selection"
-                    type="checkbox"
-                    form="bulk-bookmarks"
-                    name="ids"
-                    value={bookmark.id}
-                    bind:group={selection}
-                    disabled={applyingBulk}
-                    aria-label={`Select: ${label}`}>
-                {/if}
-                <div class="bookmark-preview">
-                  <ListThumbnail
-                    fallback={bookmark.has_reader ? "book" : "link"}
-                    src={bookmark.thumbnail_key && data.assetMode !== "private"
-                      ? `/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}`
-                      : undefined} />
-                  {#if bookmark.has_reader}
-                    <span
-                      class="local-copy"
-                      role="img"
-                      aria-label="Private copy saved in Bookmarkable"
-                      title="Private copy saved in Bookmarkable">
-                      <Icon name="bookmark" size={14} />
-                    </span>
+              <div class="bookmark-row">
+                <div class="bookmark-leading">
+                  {#if selecting && filters.view !== "trash"}
+                    <input
+                      class="bookmark-selection"
+                      type="checkbox"
+                      form="bulk-bookmarks"
+                      name="ids"
+                      value={bookmark.id}
+                      bind:group={selection}
+                      disabled={applyingBulk}
+                      aria-label={`Select: ${label}`}>
+                  {/if}
+                  <div class="bookmark-preview">
+                    <ListThumbnail
+                      fallback={bookmark.has_reader ? "book" : "link"}
+                      src={bookmark.thumbnail_key && data.assetMode !== "private"
+                        ? `/thumbnail/${bookmark.id}?v=${bookmark.thumbnail_key}`
+                        : undefined} />
+                    {#if bookmark.has_reader}
+                      <span
+                        class="local-copy"
+                        role="img"
+                        aria-label="Private copy saved in Bookmarkable"
+                        title="Private copy saved in Bookmarkable">
+                        <Icon name="bookmark" size={14} />
+                      </span>
+                    {/if}
+                  </div>
+                </div>
+                <div class="bookmark-content">
+                  <div class="bookmark-meta">
+                    {#if !bookmark.read_at && !bookmark.trashed_at && filters.view !== "queue"}
+                      <span class="unread-indicator">Unread</span>
+                    {/if}
+                    <span title={bookmark.domain}>{bookmark.publisher || bookmark.domain}</span>
+                    <span aria-hidden="true">·</span>
+                    <time datetime={bookmark.saved_at.toISOString()}
+                      >Added {date.format(bookmark.saved_at)}</time
+                    >
+                    {#if bookmark.reading_minutes}
+                      <span aria-hidden="true">·</span
+                      ><span>{bookmark.reading_minutes} min read</span>
+                    {/if}
+                    {#if bookmark.passage_count}
+                      <span aria-hidden="true">·</span>
+                      <a class="bookmark-passages" href={readUrl(bookmark.id, true)}>
+                        {bookmark.passage_count}
+                        {bookmark.passage_count === 1 ? "passage" : "passages"}
+                      </a>
+                    {/if}
+                    {#if bookmark.trashed_at}
+                      <span aria-hidden="true">·</span>
+                      <time datetime={bookmark.trashed_at.toISOString()}
+                        >Trashed {date.format(bookmark.trashed_at)}</time
+                      >
+                    {/if}
+                    {#if !bookmark.trashed_at &&
+                      (bookmark.capture_state === "pending" ||
+                        bookmark.capture_state === "fetching")}
+                      <span aria-hidden="true">·</span
+                      ><span
+                        >{bookmark.capture_state === "pending" && bookmark.import_capture
+                          ? "Reader queued"
+                          : "Preparing reader…"}</span
+                      >
+                    {:else if bookmark.capture_state === "unavailable" && !bookmark.has_reader}
+                      <span aria-hidden="true">·</span><span>Link only</span>
+                    {/if}
+                  </div>
+                  <h2>
+                    <a
+                      class="bookmark-title"
+                      data-item-id={bookmark.id}
+                      href={readUrl(bookmark.id)}
+                      title={label}
+                      >{label}</a
+                    >
+                  </h2>
+                  {#if bookmark.snippet}
+                    <p class="excerpt search-match">
+                      {#each bookmark.snippet.split(
+                        new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g"),
+                      ) as part}
+                        {#if part.startsWith(snippetStart) && part.endsWith(snippetEnd)}
+                          <mark>{part.slice(1, -1)}</mark>
+                        {:else}
+                          {part}
+                        {/if}
+                      {/each}
+                    </p>
+                  {:else if bookmark.excerpt}
+                    <p class="excerpt">{bookmark.excerpt}</p>
+                  {/if}
+                  {#if bookmark.tags.length}
+                    <ul class="tags" aria-label="Tags">
+                      {#each bookmark.tags as tag (tag)}
+                        <li>
+                          <a href={libraryUrl({ ...filters, tags: [tag], page: 1 })}>{tag}</a>
+                        </li>
+                      {/each}
+                    </ul>
                   {/if}
                 </div>
-              </div>
-              <div class="bookmark-content">
-                <div class="bookmark-meta">
-                  {#if !bookmark.read_at && !bookmark.trashed_at && filters.view !== "queue"}
-                    <span class="unread-indicator">Unread</span>
-                  {/if}
-                  <span title={bookmark.domain}>{bookmark.publisher || bookmark.domain}</span>
-                  <span aria-hidden="true">·</span>
-                  <time datetime={bookmark.saved_at.toISOString()}
-                    >Added {date.format(bookmark.saved_at)}</time
-                  >
-                  {#if bookmark.reading_minutes}
-                    <span aria-hidden="true">·</span
-                    ><span>{bookmark.reading_minutes} min read</span>
-                  {/if}
-                  {#if bookmark.passage_count}
-                    <span aria-hidden="true">·</span>
-                    <a class="bookmark-passages" href={readUrl(bookmark.id, true)}>
-                      {bookmark.passage_count}
-                      {bookmark.passage_count === 1 ? "passage" : "passages"}
-                    </a>
-                  {/if}
-                  {#if bookmark.trashed_at}
-                    <span aria-hidden="true">·</span>
-                    <time datetime={bookmark.trashed_at.toISOString()}
-                      >Trashed {date.format(bookmark.trashed_at)}</time
-                    >
-                  {/if}
-                  {#if !bookmark.trashed_at &&
-                    (bookmark.capture_state === "pending" || bookmark.capture_state === "fetching")}
-                    <span aria-hidden="true">·</span
-                    ><span
-                      >{bookmark.capture_state === "pending" && bookmark.import_capture
-                        ? "Reader queued"
-                        : "Preparing reader…"}</span
-                    >
-                  {:else if bookmark.capture_state === "unavailable" && !bookmark.has_reader}
-                    <span aria-hidden="true">·</span><span>Link only</span>
-                  {/if}
-                </div>
-                <h2>
+                <div class="row-action">
                   <a
-                    class="bookmark-title"
-                    data-item-id={bookmark.id}
-                    href={readUrl(bookmark.id)}
-                    title={label}
-                    >{label}</a
-                  >
-                </h2>
-                {#if bookmark.snippet}
-                  <p class="excerpt search-match">
-                    {#each bookmark.snippet.split(
-                      new RegExp(`(${snippetStart}[^${snippetEnd}]*${snippetEnd})`, "g"),
-                    ) as part}
-                      {#if part.startsWith(snippetStart) && part.endsWith(snippetEnd)}
-                        <mark>{part.slice(1, -1)}</mark>
-                      {:else}
-                        {part}
-                      {/if}
-                    {/each}
-                  </p>
-                {:else if bookmark.excerpt}
-                  <p class="excerpt">{bookmark.excerpt}</p>
-                {/if}
-                {#if bookmark.tags.length}
-                  <ul class="tags" aria-label="Tags">
-                    {#each bookmark.tags as tag (tag)}
-                      <li><a href={libraryUrl({ ...filters, tags: [tag], page: 1 })}>{tag}</a></li>
-                    {/each}
-                  </ul>
-                {/if}
-              </div>
-              <div class="row-action">
-                <a
-                  class="button icon-only"
-                  href={bookmark.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  title="Open original"
-                  aria-label={`Open original: ${label}`}>
-                  <Icon name="external" size={16} />
-                </a>
-                {#if !bookmark.trashed_at}
-                  <BookmarkStar
+                    class="button icon-only"
+                    href={bookmark.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Open original"
+                    aria-label={`Open original: ${label}`}>
+                    <Icon name="external" size={16} />
+                  </a>
+                  {#if !bookmark.trashed_at}
+                    <BookmarkStar
+                      id={bookmark.id}
+                      {label}
+                      starred={bookmark.starred}
+                      action={actionUrl("star")}
+                      beforeSave={() => restoreFocusAfterUnstar(bookmark.id)} />
+                  {/if}
+                  <BookmarkActions
                     id={bookmark.id}
                     {label}
-                    starred={bookmark.starred}
-                    action={actionUrl("star")}
-                    beforeSave={() => restoreFocusAfterUnstar(bookmark.id)} />
-                {/if}
-                <BookmarkActions
-                  id={bookmark.id}
-                  {label}
-                  trashed={Boolean(bookmark.trashed_at)}
-                  action={actionUrl("lifecycle")}
-                  from={activeUrl}
-                  beforeChange={() => restoreAfterTrash(bookmark.id)}
-                  move={() => tools.move(bookmark.id, bookmark.collection_id)}
-                  editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
-                {#if !bookmark.trashed_at}
-                  <form
-                    method="POST"
-                    action={actionUrl("state")}
-                    aria-busy={readingAction.pending.has(bookmark.id)}
-                    {@attach enhance(readingAction.submit)}>
-                    <input type="hidden" name="id" value={bookmark.id}>
-                    <input type="hidden" name="state" value={bookmark.read_at ? "unread" : "read"}>
-                    <input type="hidden" name="from" value={activeUrl}>
-                    <button
-                      type="submit"
-                      class="button icon-only"
-                      data-swipe-state
-                      disabled={readingAction.pending.has(bookmark.id)}
-                      title={bookmark.read_at ? "Mark unread" : "Mark read"}
-                      aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${label}`}>
-                      <Icon name={bookmark.read_at ? "unread" : "check"} size={18} />
-                    </button>
-                  </form>
-                {/if}
+                    trashed={Boolean(bookmark.trashed_at)}
+                    action={actionUrl("lifecycle")}
+                    from={activeUrl}
+                    beforeChange={() => restoreAfterTrash(bookmark.id)}
+                    move={() => tools.move(bookmark.id, bookmark.collection_id)}
+                    editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
+                  {#if !bookmark.trashed_at}
+                    <form
+                      method="POST"
+                      action={actionUrl("state")}
+                      aria-busy={readingAction.pending.has(bookmark.id)}
+                      {@attach enhance(readingAction.submit)}>
+                      <input type="hidden" name="id" value={bookmark.id}>
+                      <input
+                        type="hidden"
+                        name="state"
+                        value={bookmark.read_at ? "unread" : "read"}>
+                      <input type="hidden" name="from" value={activeUrl}>
+                      <button
+                        type="submit"
+                        class="button icon-only"
+                        data-swipe-state
+                        disabled={readingAction.pending.has(bookmark.id)}
+                        title={bookmark.read_at ? "Mark unread" : "Mark read"}
+                        aria-label={`${bookmark.read_at ? "Mark unread" : "Mark read"}: ${label}`}>
+                        <Icon name={bookmark.read_at ? "unread" : "check"} size={18} />
+                      </button>
+                    </form>
+                  {/if}
+                </div>
               </div>
-            </div>
-          </li>
+            </li>
+          {/if}
         {/each}
       </ul>
     {:else}
@@ -1044,11 +1215,149 @@ function actionUrl(name: string) {
 </main>
 
 <style>
-.library-options:not(:empty) {
+.library-options:has(.layout) {
   display: flex;
   align-items: center;
   gap: 8px;
   justify-content: space-between;
   margin: 8px 0 12px;
+}
+.layout {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+  background: var(--surface);
+}
+.layout button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.layout button[aria-pressed="true"] {
+  background: var(--nav-active);
+  color: var(--green);
+}
+.folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: 7px;
+  margin: 16px 0;
+}
+.folder {
+  display: flex;
+  min-width: 0;
+  background: var(--accent);
+  border-radius: 9px;
+}
+.folder button {
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  flex: none;
+}
+.folder button:hover,
+.folder button:focus-visible {
+  background: var(--nav-active);
+  color: var(--green);
+}
+.folder a {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--green);
+  padding: 10px;
+  border-radius: 9px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.folders a :global(svg) {
+  flex: none;
+}
+.folders a span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.folder:is(.over, :has(a:hover), :has(a[aria-current])) {
+  background: var(--nav-active);
+  outline: 1px solid var(--green);
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.board .tile-row {
+  display: flex;
+  align-items: stretch;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.tile-row input {
+  align-self: center;
+}
+@media (max-width: 700px) {
+  .layout button {
+    padding: 4px 8px;
+    min-height: 36px;
+  }
+  .layout button span {
+    display: none;
+  }
+  .folders {
+    display: flex;
+    overflow-x: auto;
+    padding: 2px;
+    margin: 9px -2px;
+    scrollbar-width: thin;
+    scroll-snap-type: x proximity;
+  }
+  .folder button {
+    width: 40px;
+    min-height: 42px;
+  }
+  .folder {
+    flex: none;
+    max-width: 75%;
+    scroll-snap-align: start;
+  }
+  .board {
+    gap: 8px;
+  }
+}
+@media (max-width: 550px), (min-width: 701px) and (max-width: 900px) {
+  .search-form.library-search {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+  .library-search .input-group {
+    flex: 1;
+    min-width: 0;
+    padding-left: 8px;
+    gap: 5px;
+  }
+  .library-search .search-filters summary {
+    padding-inline: 7px;
+  }
 }
 </style>

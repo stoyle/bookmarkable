@@ -152,6 +152,16 @@ bookmark. Drag the bookmarklet over again to get the larger popup.
 If **Save to Bookmarkable** doesn't work, drag **Save in a new tab** to the
 bookmarks bar. It saves the page from a regular tab.
 
+For an optional toolbar button, choose **Browser extension** in the sidebar or visit `/capture/extension`. The site creates an unsigned ZIP
+for Chromium or Firefox with the site's address and no credentials. Unzip it
+and follow the manual installation steps on that page. Firefox temporary
+installs last until the browser restarts. Download a new ZIP for updates.
+
+**Alt+Shift+S** saves the active tab's URL and title in the same editor.
+**Alt+Shift+B** opens Bookmarks. Use Option instead of Alt on Mac. The
+extension does not import or sync browser bookmarks. Use the bookmarklet
+to include a selected passage.
+
 Public PDF links with selectable text open in Reader and can be saved as private
 text copies. Use **Open original** for the PDF layout or scanned pages. Public
 plain-text and Markdown links also open in Reader and support private copies.
@@ -164,10 +174,21 @@ sheet. The shortcut saves straight to Read later. Both workflows require a
 Bookmarkable address your iPhone can reach. The default localhost address only
 works on the development Mac.
 
+**Library** remembers the **List** or **Bookmarks** layout on this device.
+In Bookmarks, click a title to open the original in a new tab, or use the book
+icon for Reader. Pin links to the top independently of stars. Search still ranks
+by relevance. Site icons use the same private proxy as thumbnails. In private
+asset mode only the site's initial appears.
+
 In **Library**, choose **+ Collection** to create a collection inside the
 current one or at the top level. Each bookmark belongs to one collection or
-**Unfiled**. Move it from its menu, or use **Select bookmarks** to move several
-at once. Edit a collection to rename it, change its icon, move it or remove it.
+**Unfiled**. Drag it onto a visible folder in Bookmarks, move it from its menu,
+or use **Select bookmarks** to move several at once.
+
+Click the pencil beside a folder in Bookmarks or in the collection menu to
+rename it, change its parent, pick an icon or remove it. Choose the folder
+symbol to restore the default icon or the pencil in the icon grid to enter
+a custom emoji.
 Move nested collections out first. Removing a collection keeps its links in
 Unfiled.
 
