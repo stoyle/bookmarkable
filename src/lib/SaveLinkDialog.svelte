@@ -21,6 +21,7 @@ let dialog: HTMLDialogElement;
 let input: HTMLInputElement;
 let url = $state("");
 let tags = $state("");
+let readLater = $state(true);
 let saving = $state(false);
 let keyboard = $state(false);
 let loading = $state(false);
@@ -33,6 +34,7 @@ let request: AbortController | undefined;
 onDestroy(() => request?.abort());
 
 export function open() {
+  readLater = true;
   dialog.showModal();
 }
 
@@ -221,6 +223,16 @@ async function loadPreview() {
       readonly={saving}
       onedit={() => (saveError = "")}
       inline />
+    <label class="read-later-option">
+      <input
+        type="checkbox"
+        name="readLater"
+        value="yes"
+        bind:checked={readLater}
+        disabled={saving}>
+      Add to Read later
+    </label>
+    <input type="hidden" name="readLater" value="no">
     {#if saveError}
       <p class="status failure" role="alert">{saveError}</p>
     {/if}

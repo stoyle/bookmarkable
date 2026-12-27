@@ -67,6 +67,7 @@ import {
   setRead,
   trashGoneBookmarks,
   updateBookmarkTags,
+  updateCapture,
   updateDetails,
 } from "../src/lib/server/bookmarks.ts";
 import { actions as readerActions } from "../src/routes/read/[id]/+page.server.ts";
@@ -902,6 +903,10 @@ https://example.dev/parallel`,
     saveBookmark({ url: "https://example.org/suspended-capture" }),
   );
   assert.equal(
+    await updateCapture({ id: suspendedBookmark.id, readLater: false }),
+    false,
+  );
+  assert.equal(
     await updateBookmarkTags(suspendedBookmark.id, ["foreign"]),
     false,
   );
@@ -1023,8 +1028,35 @@ https://example.net/still-paused`,
   assert.equal(outsidePage.bookmarks.length, 0);
   assert.equal(outsidePage.matchingCount, 26);
 
+  const captureId = secondPage.bookmarks[0].id;
+  await updateDetails(captureId, {
+    tags: ["count-fixture"],
+    notes: "Private notes",
+  });
+  assert.equal(
+    await updateCapture({
+      id: captureId,
+      title: "Reference",
+      readLater: false,
+    }),
+    true,
+  );
+  const edited = await findBookmark(captureId);
+  assert.equal(edited?.title, "Reference");
+  assert.deepEqual(edited?.tags, ["count-fixture"]);
+  assert.ok(edited?.read_at);
+  await updateCapture({ id: captureId, tags: ["count-fixture", "example"] });
+  const taggedCapture = await findBookmark(captureId);
+  assert.deepEqual(taggedCapture?.read_at, edited.read_at);
+  assert.equal(taggedCapture?.title, "Reference");
+  assert.equal(taggedCapture?.notes, "Private notes");
+  assert.deepEqual(taggedCapture?.tags, ["count-fixture", "example"]);
+  await updateCapture({ id: captureId, readLater: true });
+  assert.equal((await findBookmark(captureId))?.read_at, null);
+
   const ids = secondPage.bookmarks.map(({ id }) => id);
   assert.equal(await bulkUpdateBookmarks(ids, "trash", []), 2);
+  assert.equal(await updateCapture({ id: captureId, title: "Trashed" }), false);
   assert.equal(await bulkUpdateBookmarks(ids, "trash", []), 0);
   assert.equal(
     (await listBookmarks(filters("tag=count-fixture"))).matchingCount,

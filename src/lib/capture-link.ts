@@ -9,7 +9,7 @@ export function captureBookmarklet(
   const captureUrl = JSON.stringify(origin + "/capture#");
   const navigate =
     target === "popup"
-      ? `window.open(${captureUrl}+p,"bookmarkable-capture","popup,noopener,noreferrer,width=460,height=260")`
+      ? `window.open(${captureUrl}+p,"bookmarkable-capture","popup,noopener,noreferrer,width=460,height=420")`
       : 'const a=document.createElement("a");' +
         `a.href=${captureUrl}+p;a.target="_blank";a.rel="noopener noreferrer";` +
         "a.hidden=true;document.documentElement.append(a);a.click();a.remove()";

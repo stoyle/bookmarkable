@@ -1838,6 +1838,14 @@ mark {
   font-size: 14px;
   font-weight: 650;
 }
+.read-later-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 36px;
+  cursor: pointer;
+}
 .save-form .status {
   margin: 0;
 }

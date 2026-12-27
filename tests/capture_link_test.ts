@@ -117,7 +117,7 @@ test("the default bookmarklet opens the capture popup and retains the original U
   assert.equal(calls.length, 1);
   const [href, name, features] = calls[0];
   assert.equal(name, "bookmarkable-capture");
-  assert.equal(features, "popup,noopener,noreferrer,width=460,height=260");
+  assert.equal(features, "popup,noopener,noreferrer,width=460,height=420");
   const destination = new URL(href);
   assert.equal(destination.origin, origin);
   assert.equal(destination.pathname, "/capture");

@@ -138,12 +138,16 @@ with `brew install podman`, run `podman machine init` once, then run
   separately to populate the dependency cache on a fresh checkout.
 - `mise run build` builds the standalone server, which runs on Node.js.
 
-Use **Save link** to paste a URL and optionally preview it before saving. For
-one-click capture, expand the sidebar, open **Browser bookmarklet**, and drag
+Use **Save link** to paste a URL and optionally preview it before saving.
+**Add to Read later** starts checked. Uncheck it to save only to Library.
+
+For one-click capture, expand the sidebar, open **Browser bookmarklet**, and drag
 **Save to Bookmarkable** to the browser's bookmarks bar. Click it while viewing
-a public page to save it from a small popup window. Select text before clicking
-to keep the passage with the bookmark. Drag the new bookmarklet over again to
-update an older copy. The app prepares the reader after saving.
+a page to save it immediately. The popup stays open so you can edit the title,
+tags and Read later status. Choose **Save changes** to apply edits, or close the
+window to keep the initial save. Existing bookmarks keep their current details
+until you edit them. Select text before clicking to keep a passage with the
+bookmark. Drag the bookmarklet over again to get the larger popup.
 
 If **Save to Bookmarkable** doesn't work, drag **Save in a new tab** to the
 bookmarks bar. It saves the page from a regular tab.

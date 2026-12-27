@@ -263,8 +263,8 @@ function closeMenuOnEscape(event: KeyboardEvent) {
           <details class="bookmarklet">
             <summary><Icon name="link" size={17} /> Browser bookmarklet</summary>
             <p>
-              Drag this link to your bookmarks bar. When clicked, it opens a small window to save
-              the page you’re viewing. Select text first to save a passage, too.
+              Drag this link to your bookmarks bar. Click it to save the page immediately, then edit
+              the title, tags or Read later status. Select text first to save a passage, too.
             </p>
             <a class="button quiet" href={bookmarklet} onclick={(event) => event.preventDefault()}>
               <Icon name="bookmark" size={15} /> Save to Bookmarkable

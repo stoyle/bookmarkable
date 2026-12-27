@@ -186,6 +186,8 @@ export const actions: Actions = {
 
   save: async ({ request }) => {
     const form = await request.formData();
+    // The unchecked checkbox leaves only the hidden fallback. Older forms omit both.
+    const readLater = form.get("readLater") !== "no";
     const result = saveInput.safeParse({
       url: form.get("url"),
       title: form.get("title") ?? undefined,
@@ -194,6 +196,7 @@ export const actions: Actions = {
     if (!result.success) {
       return fail(400, {
         error: result.error.issues[0].message,
+        readLater,
         input: String(form.get("url") || "").slice(0, 4096),
         tags: String(form.get("tags") || "").slice(0, bookmarkTagsTextLimit),
       });
@@ -202,6 +205,7 @@ export const actions: Actions = {
     try {
       const bookmark = await saveBookmark({
         ...result.data,
+        readLater,
         device: bookmarkDevice(request.headers),
       });
       return { message: bookmark.message, savedId: bookmark.id };
@@ -209,6 +213,7 @@ export const actions: Actions = {
       if (!isBookmarkCapError(error)) throw error;
       return fail(409, {
         error: bookmarkCapMessage,
+        readLater,
         input: result.data.url,
         tags: String(form.get("tags") ?? "").slice(0, bookmarkTagsTextLimit),
       });

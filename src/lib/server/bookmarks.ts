@@ -1,7 +1,11 @@
 import { automaticCopiesForWrite } from "./capture-queue.ts";
 import { createHash } from "node:crypto";
 import { liveProgressVersion } from "../reading-progress.ts";
-import type { BulkAction, LifecycleAction } from "../bookmark-input.ts";
+import type {
+  BulkAction,
+  CaptureEdit,
+  LifecycleAction,
+} from "../bookmark-input.ts";
 import { goneCaptureCodes, timeoutCaptureCodes } from "../library-health.ts";
 import { youtubeVideoId } from "../youtube.ts";
 import { githubItemTitle } from "../github-title.ts";
@@ -538,6 +542,23 @@ export async function updateBookmarkTags(id: string, tags: string[]) {
   const result = await libraryQuery(
     "UPDATE bookmarks SET tags = $2 WHERE id = $1 AND trashed_at IS NULL",
     [id, tags],
+  );
+  return result.rowCount === 1;
+}
+
+export async function updateCapture({
+  id,
+  title,
+  tags,
+  readLater,
+}: CaptureEdit) {
+  const result = await libraryQuery(
+    `UPDATE bookmarks SET
+       title_override = CASE WHEN $2::text IS NULL THEN title_override ELSE nullif($2, '') END,
+       tags = coalesce($3::text[], tags),
+       read_at = CASE $4::boolean WHEN true THEN NULL WHEN false THEN coalesce(read_at, now()) ELSE read_at END
+     WHERE id = $1 AND trashed_at IS NULL`,
+    [id, title ?? null, tags ?? null, readLater ?? null],
   );
   return result.rowCount === 1;
 }

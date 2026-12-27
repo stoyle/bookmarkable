@@ -76,6 +76,21 @@ export const detailsInput = z.object({
 
 export const bookmarkId = z.uuid();
 
+export const captureEditInput = z
+  .object({
+    id: bookmarkId,
+    title: title.optional(),
+    tags: bookmarkTags.optional(),
+    readLater: z.boolean().optional(),
+  })
+  .refine(
+    ({ title, tags, readLater }) =>
+      title !== undefined || tags !== undefined || readLater !== undefined,
+    "Choose a change to save.",
+  );
+
+export type CaptureEdit = z.output<typeof captureEditInput>;
+
 export const lifecycleAction = z.enum(["trash", "restore"]);
 export type LifecycleAction = z.infer<typeof lifecycleAction>;
 

@@ -504,6 +504,11 @@ function actionUrl(name: string) {
         type="text"
         maxlength={bookmarkTagsTextLimit}
         value={form && "tags" in form ? form.tags : ""}>
+      <label class="read-later-option">
+        <input type="checkbox" name="readLater" value="yes" checked={form?.readLater ?? true}>
+        Add to Read later
+      </label>
+      <input type="hidden" name="readLater" value="no">
       <button type="submit" class="button primary">Save link</button>
     </form>
   </noscript>
