@@ -166,3 +166,18 @@ test("bookmark views keep their collection through search and reader return", ()
   assert.equal(libraryReturn("/library?collection=unknown"), "/library");
   assert.equal(savedSearchPath("/library?layout=bookmarks"), null);
 });
+
+test("pinned pages survive reader return independently of recent saves", () => {
+  const url =
+    "/library?layout=bookmarks&pins=2&collection=unfiled&page=3&span=2";
+  assert.equal(libraryReturn(url), url);
+  assert.equal(
+    savedSearchPath(url),
+    "/library?layout=bookmarks&collection=unfiled",
+  );
+  assert.equal(libraryReturn("/library?pins=2"), "/library");
+  assert.equal(
+    libraryReturn("/library?layout=bookmarks&pins=-1"),
+    "/library?layout=bookmarks",
+  );
+});

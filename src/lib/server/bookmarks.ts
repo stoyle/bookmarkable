@@ -173,7 +173,20 @@ export async function saveBookmark({
   });
 }
 
-function bookmarkMatches(filters: Pick<LibraryFilters, "layout">) {
+function showSections(filters: LibraryFilters) {
+  return (
+    filters.view === "library" &&
+    filters.layout === "bookmarks" &&
+    !filters.query &&
+    !filters.host &&
+    !filters.status &&
+    !filters.tags.length
+  );
+}
+
+// The reader follows the visible order across both grids. Only the recent
+// grid is paginated by the library's scrolling window.
+function bookmarkMatches(scope: "list" | "recent" | "board" = "list") {
   return `WITH search AS (
        SELECT CASE WHEN $4
          THEN (NULLIF(plainto_tsquery('simple', $2)::text, '') || ':*')::tsquery
@@ -181,7 +194,7 @@ function bookmarkMatches(filters: Pick<LibraryFilters, "layout">) {
        END AS terms
      ), matches AS NOT MATERIALIZED (
        SELECT b.*,
-         CASE WHEN $2 <> '' AND NOT $7 THEN ts_rank(search_vector, search.terms) ELSE ${filters.layout === "bookmarks" ? "b.pinned::int" : "0"} END AS rank,
+         CASE WHEN $2 <> '' AND NOT $7 THEN ts_rank(search_vector, search.terms) ELSE ${scope === "board" ? "b.pinned::int" : "0"} END AS rank,
          CASE WHEN $1 = 'trash' THEN trashed_at ELSE saved_at END AS sort_date
        FROM bookmarks AS b CROSS JOIN search
        WHERE CASE $1
@@ -193,7 +206,8 @@ function bookmarkMatches(filters: Pick<LibraryFilters, "layout">) {
          AND ($2 = '' OR search_vector @@ search.terms)
          AND tags @> $3::text[]
          AND ($5 = '' OR domain = $5)
-         AND ($9::text = '' OR ($9 = 'unfiled' AND collection_id IS NULL)
+         ${scope === "recent" ? "AND NOT b.pinned" : ""}
+         AND (${scope === "board" ? "b.pinned OR " : ""}$9::text = '' OR ($9 = 'unfiled' AND collection_id IS NULL)
               OR collection_id = nullif(nullif($9,'unfiled'),'')::uuid)
          AND ($6 = '' OR (read_at IS NOT NULL) = ($6 = 'read') OR b.id = $8)
      )`;
@@ -258,7 +272,7 @@ export async function searchBookmarkPage(
       | "passage_count"
     > & { position: { rank: number; at: string; id: string } }
   >(
-    `${bookmarkMatches(filters)}
+    `${bookmarkMatches()}
     SELECT m.id,url,${bookmarkDisplayTitle} AS title,tags,starred,saved_at,read_at,
       EXISTS(SELECT FROM bookmark_versions v WHERE v.bookmark_id=m.id AND v.version=m.latest_version AND v.article_html IS NOT NULL) AS has_reader,
       (SELECT count(*)::int FROM bookmark_highlights h WHERE h.bookmark_id=m.id) AS passage_count,
@@ -280,7 +294,7 @@ export async function searchBookmarkPage(
   const matchingCount = includeCount
     ? (
         await libraryQuery<{ count: number }>(
-          `${bookmarkMatches(filters)} SELECT count(*)::int AS count FROM matches`,
+          `${bookmarkMatches()} SELECT count(*)::int AS count FROM matches`,
           params,
         )
       ).rows[0].count
@@ -295,14 +309,46 @@ export async function searchBookmarkPage(
   };
 }
 
+type PinnedBookmark = Pick<
+  BookmarkSummary,
+  | "id"
+  | "title"
+  | "url"
+  | "domain"
+  | "tags"
+  | "starred"
+  | "pinned"
+  | "collection_id"
+  | "has_reader"
+  | "trashed_at"
+>;
+
+async function listPins(
+  page = 1,
+): Promise<{ page: number; items: PinnedBookmark[]; hasNext: boolean }> {
+  const size = 6;
+  const { rows } = await libraryQuery<PinnedBookmark>(
+    `SELECT b.id, url, domain, ${bookmarkDisplayTitle} AS title, tags, starred, pinned, collection_id, trashed_at,
+      EXISTS (SELECT FROM bookmark_versions v WHERE v.bookmark_id=b.id AND v.version=b.latest_version AND v.article_html IS NOT NULL) AS has_reader
+     FROM bookmarks b
+     WHERE pinned AND trashed_at IS NULL
+     ORDER BY saved_at DESC, b.id LIMIT $1 OFFSET $2`,
+    [size + 1, (page - 1) * size],
+  );
+  if (page > 1 && !rows.length) return listPins(1);
+  return { page, items: rows.slice(0, size), hasNext: rows.length > size };
+}
+
 export async function listBookmarks(filters: LibraryFilters, span = 1) {
+  const pins = showSections(filters) ? await listPins(filters.pinPage) : null;
+  const matches = bookmarkMatches(pins ? "recent" : "list");
   const limit = pageSize * span;
   const offset = (filters.page - 1) * pageSize;
   const params = bookmarkMatchParams(filters, null);
   // Paginate before computing excerpts, reading time and passage counts.
   // Otherwise PostgreSQL evaluates those expressions for skipped rows too.
   const results = await libraryQuery<BookmarkSummary>(
-    `${bookmarkMatches(filters)}
+    `${matches}
      SELECT m.id, url, domain, ${bookmarkDisplayTitle} AS title, ${bookmarkExcerpt} AS excerpt,
        link_metadata->>'publisher' AS publisher, md5(${bookmarkThumbnail}) AS thumbnail_key, tags,
        saved_at, read_at, starred, collection_id, pinned, capture_state, m.import_capture, trashed_at,
@@ -338,19 +384,20 @@ export async function listBookmarks(filters: LibraryFilters, span = 1) {
     hasNext || (offset > 0 && !bookmarks.length)
       ? (
           await libraryQuery<{ count: number }>(
-            `${bookmarkMatches(filters)} SELECT count(*)::int AS count FROM matches`,
+            `${matches} SELECT count(*)::int AS count FROM matches`,
             params,
           )
         ).rows[0].count
       : offset + bookmarks.length;
-  return { bookmarks, hasNext, matchingCount };
+  return { bookmarks, hasNext, matchingCount, pins };
 }
 
 export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
   // Keep the open bookmark as the anchor when marking it read or unread
   // removes it from the originating view.
   const ranked =
-    Boolean(filters.query || filters.layout) && filters.sort !== "oldest";
+    (Boolean(filters.query) || showSections(filters)) &&
+    filters.sort !== "oldest";
   const neighbor = (previous: boolean) => {
     const dateOperator = (filters.sort === "oldest") !== previous ? ">" : "<";
     const idOperator = previous ? "<" : ">";
@@ -368,7 +415,7 @@ export async function bookmarkNeighbors(filters: LibraryFilters, id: string) {
     previous: string | null;
     next: string | null;
   }>(
-    `${bookmarkMatches(filters)}, anchor AS (
+    `${bookmarkMatches(showSections(filters) ? "board" : "list")}, anchor AS (
        SELECT id, rank, sort_date FROM matches WHERE id = $8
      )
      SELECT ${neighbor(true)} AS previous, ${neighbor(

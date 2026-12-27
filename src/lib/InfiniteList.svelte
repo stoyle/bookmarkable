@@ -117,7 +117,7 @@ $effect(() => {
       class="button quiet"
       href={hrefFor(page - 1)}
       bind:this={start}
-      data-sveltekit-preload-data="off"
+      data-sveltekit-preload-data="false"
       onclick={(event) => click(event, -1)}>
       {loading === -1 ? "Loading…" : failed === step(-1) ? "Retry previous" : "Load previous"}
     </a>
@@ -132,7 +132,7 @@ $effect(() => {
       class="button quiet"
       href={hrefFor(page + span)}
       bind:this={end}
-      data-sveltekit-preload-data="off"
+      data-sveltekit-preload-data="false"
       onclick={(event) => click(event, 1)}>
       {loading === 1 ? "Loading…" : failed === step(1) ? "Retry loading" : "Load more"}
     </a>

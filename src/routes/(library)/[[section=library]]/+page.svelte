@@ -59,7 +59,7 @@ const destinations = $derived(collectionChoices(data.collections));
 const currentCollection = $derived(data.collections.find((c) => c.id === data.filters.collection));
 let saveDialog: SaveLinkDialog;
 let searchInput: HTMLInputElement;
-let bookmarkList = $state<HTMLUListElement>();
+let libraryRoot: HTMLElement;
 let keyboardInput = false;
 let tagDialog: HTMLDialogElement;
 let tagTarget = $state<{ id: string; label: string }>();
@@ -70,7 +70,7 @@ const readingAction = listAction("id");
 let tagTrigger: HTMLElement | undefined;
 
 function bookmarkLinks() {
-  return Array.from(bookmarkList?.querySelectorAll<HTMLAnchorElement>(".bookmark-title") ?? []);
+  return Array.from(libraryRoot?.querySelectorAll<HTMLAnchorElement>(".bookmark-title") ?? []);
 }
 
 function bookmarkPosition(opened: string): ListReturn {
@@ -134,7 +134,7 @@ function moveBookmark(step: 1 | -1, arrow = false) {
 }
 
 async function editBookmarkTags(id: string, trigger: HTMLElement) {
-  const bookmark = data.bookmarks.find((item) => item.id === id);
+  const bookmark = visibleBookmarks.find((item) => item.id === id);
   if (!bookmark || bookmark.trashed_at || tagTarget) return;
   tagTarget = { id, label: bookmarkTitle(bookmark.title, bookmark.url) };
   tagTrigger = trigger;
@@ -396,11 +396,23 @@ const bulkActions = [
 let bulkCommand = $state<(typeof bulkActions)[number]["value"]>("read");
 let bulkTags = $state("");
 let applyingBulk = $state(false);
+const visibleBookmarks = $derived(
+  data.pins ? [...data.pins.items, ...data.bookmarks] : data.bookmarks,
+);
+type TileBookmark = (typeof visibleBookmarks)[number];
+
+function canSelect(bookmark: TileBookmark) {
+  return !filters.collection || (bookmark.collection_id ?? "unfiled") === filters.collection;
+}
+
+const selectableBookmarks = $derived(
+  data.pins ? visibleBookmarks.filter(canSelect) : data.bookmarks,
+);
 let selectedIds = $derived(
-  data.bookmarks.filter((item) => selection.includes(item.id)).map(({ id }) => id),
+  selectableBookmarks.filter((item) => selection.includes(item.id)).map(({ id }) => id),
 );
 let allSelected = $derived(
-  data.bookmarks.length > 0 && selectedIds.length === data.bookmarks.length,
+  selectableBookmarks.length > 0 && selectedIds.length === selectableBookmarks.length,
 );
 let editingTags = $derived(bulkCommand === "add-tags" || bulkCommand === "remove-tags");
 
@@ -459,7 +471,42 @@ function actionUrl(name: string) {
   <meta name="description" content="Your private library for bookmarks and saved articles.">
 </svelte:head>
 
-<main class="library">
+{#snippet tile(bookmark: TileBookmark, label: string)}
+  <li data-list-row class="bookmark-row tile-row">
+    {#if selecting && canSelect(bookmark)}
+      <input
+        class="bookmark-selection"
+        type="checkbox"
+        form="bulk-bookmarks"
+        name="ids"
+        value={bookmark.id}
+        checked={selection.includes(bookmark.id)}
+        onchange={(event) =>
+          (selection = event.currentTarget.checked
+            ? [...selection, bookmark.id]
+            : selection.filter((id) => id !== bookmark.id))}
+        disabled={applyingBulk}
+        aria-label={`Select: ${label}`}>
+    {/if}
+    <BookmarkTile
+      {bookmark}
+      {label}
+      reader={readUrl(bookmark.id)}
+      from={activeUrl}
+      {actionUrl}
+      folder={byId.get(bookmark.collection_id ?? "")?.name}
+      icon={data.assetMode === "private" ? undefined : `/site-icon/${bookmark.id}`}
+      drag={(id) => {
+        dragging = id;
+        dropTarget = "";
+      }}
+      move={() => tools.move(bookmark.id, bookmark.collection_id)}
+      beforeChange={() => restoreAfterTrash(bookmark.id)}
+      editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
+  </li>
+{/snippet}
+
+<main class="library" bind:this={libraryRoot}>
   <header class="library-heading">
     <div class="library-title">
       <h1>{title}</h1>
@@ -766,7 +813,7 @@ function actionUrl(name: string) {
         {/if}
       </div>
     </details>
-    {#if data.bookmarks.length && filters.view !== "trash"}
+    {#if (selecting || selectableBookmarks.length) && filters.view !== "trash"}
       <button
         type="button"
         class="button icon-only select-bookmarks"
@@ -818,67 +865,196 @@ function actionUrl(name: string) {
     </a>
   {/if}
 
+  {#if selecting && selectableBookmarks.length && filters.view !== "trash"}
+    <form
+      id="bulk-bookmarks"
+      class="bulk-form"
+      method="POST"
+      action={actionUrl(bulkCommand === "move" ? "move" : "bulk")}
+      {@attach enhance(() => {
+        applyingBulk = true;
+        return async ({ result, update }) => {
+          try {
+            await update({ reset: false });
+            if (result.type === "success") {
+              selection = [];
+              bulkTags = "";
+            }
+          } finally {
+            applyingBulk = false;
+          }
+        };
+      })}>
+      <label class="select-all">
+        <input
+          type="checkbox"
+          checked={allSelected}
+          disabled={applyingBulk}
+          onchange={(event) =>
+            (selection = event.currentTarget.checked
+              ? selectableBookmarks.map(({ id }) => id)
+              : [])}>
+        <span>Select loaded bookmarks</span>
+      </label>
+      <span role="status">{selectedIds.length} selected</span>
+      <ChoicePicker
+        name="action"
+        label="Bulk action"
+        options={bulkActions}
+        bind:value={bulkCommand}
+        disabled={applyingBulk} />
+      {#if bulkCommand === "move"}
+        <ChoicePicker
+          name="collection"
+          label="Destination"
+          options={destinations}
+          bind:value={bulkCollection}
+          disabled={applyingBulk}
+          searchPlaceholder={destinations.length > 8 ? "Find collection" : undefined}
+          pageSize={30} />
+      {:else if editingTags}
+        <label class="visually-hidden" for="bulk-tags">Tags</label>
+        <div class="bulk-tags-field">
+          <TagInput
+            id="bulk-tags"
+            tags={data.tags}
+            placeholder="Tags, separated by commas"
+            bind:value={bulkTags}
+            readonly={applyingBulk}
+            required />
+        </div>
+      {/if}
+      <button type="submit" class="button primary" disabled={!selectedIds.length || applyingBulk}>
+        {applyingBulk ? "Applying…" : bulkCommand === "trash" ? "Move to Trash" : "Apply"}
+      </button>
+    </form>
+  {/if}
+
   {#if board}
     <form method="POST" hidden action={actionUrl("move")} bind:this={dropForm} {@attach enhance()}>
       <input type="hidden" name="ids" value={dropId}>
       <input type="hidden" name="collection" value={dropCollection}>
     </form>
-    {#if data.collections.length && !filters.query}
-      <nav class="folders" aria-label="Browse collections">
-        {#each folders.slice(0, expanded ? folders.length : 8) as folder (folder.id)}
-          <div
-            class={[
-              "folder",
-              { over: dropTarget === folder.id && Boolean(dragging) && Boolean(folder.id) },
-            ]}
-            {@attach dropZone(folder.id)}>
-            <a
-              href={libraryUrl({ ...filters, collection: folder.id, page: 1 })}
-              aria-current={folder.id === filters.collection ? "page" : undefined}
-              title={folder.name}>
-              {#if folder.icon}
-                <span aria-hidden="true">{folder.icon}</span>
-              {:else}
-                <Icon name={folder.up ? "arrow-up" : "folder"} size={17} />
-              {/if}
-              <span>{folder.name}</span>
-            </a>
-            {#if !folder.up && folder.id !== "unfiled"}
-              <button
-                type="button"
-                title="Edit collection"
-                aria-label={`Edit collection: ${folder.name}`}
-                onclick={() => tools.edit(folder.id)}>
-                <Icon name="edit" size={15} />
-              </button>
-            {/if}
-          </div>
-        {/each}
-        {#if folders.length > 8}
-          <button
-            class="button quiet"
-            type="button"
-            aria-expanded={expanded}
-            onclick={() => (expanded = !expanded)}>
-            {expanded ? "Show fewer" : `+ ${folders.length - 8} more`}
-          </button>
-        {/if}
-      </nav>
-    {/if}
   {/if}
-  <div class="filter-summary">
-    <span role="status">
-      {number.format(data.matchingCount)}
-      {data.matchingCount === 1 ? "bookmark" : "bookmarks"}{hasFilters ? ` · ${filterLabel}` : ""}
-    </span>
-    {#if hasFilters}
-      <a
-        href={libraryUrl({ view: filters.view, sort: filters.sort, layout: filters.layout })}
-        aria-label="Reset library filters"
-        >Reset</a
-      >
+  {#if data.pins}
+    <div class="board-heading">
+      <h2>Pinned</h2>
+      {#if filters.collection}
+        <span>All collections</span>
+      {/if}
+      {#if data.pins.page > 1 || data.pins.hasNext}
+        <nav aria-label="Pinned pages">
+          {#if data.pins.page > 1}
+            <a
+              class="button icon-only"
+              aria-label="Previous pinned bookmarks"
+              data-sveltekit-reset="false"
+              href={listWindowUrl(
+                libraryUrl({ ...filters, pinPage: data.pins.page - 1 }),
+                data.span,
+              )}>
+              <Icon name="arrow-left" size={16} />
+            </a>
+          {/if}
+          {#if data.pins.hasNext}
+            <a
+              class="button icon-only"
+              aria-label="Next pinned bookmarks"
+              data-sveltekit-reset="false"
+              href={listWindowUrl(
+                libraryUrl({ ...filters, pinPage: data.pins.page + 1 }),
+                data.span,
+              )}>
+              <Icon name="arrow-right" size={16} />
+            </a>
+          {/if}
+        </nav>
+      {/if}
+    </div>
+    {#if data.pins.items.length}
+      {#key data.pins.page}
+        <ul
+          class="bookmark-list board pins"
+          aria-label="Pinned bookmarks"
+          {@attach fromAction(focusListItem)}>
+          {#each data.pins.items as bookmark (bookmark.id)}
+            {@render tile(bookmark, bookmarkTitle(bookmark.title, bookmark.url))}
+          {/each}
+        </ul>
+      {/key}
+    {:else}
+      <p class="board-hint">Use the pin on a bookmark to keep it here across collections.</p>
     {/if}
-  </div>
+
+    <div class="board-heading"><h2>Collections</h2></div>
+    <nav class="folders" aria-label="Browse collections">
+      {#each folders.slice(0, expanded ? folders.length : 8) as folder (folder.id)}
+        <div
+          class={[
+            "folder",
+            { over: dropTarget === folder.id && Boolean(dragging) && Boolean(folder.id) },
+          ]}
+          {@attach dropZone(folder.id)}>
+          <a
+            href={libraryUrl({ ...filters, collection: folder.id, page: 1 })}
+            aria-current={folder.id === filters.collection ? "page" : undefined}
+            title={folder.name}>
+            {#if folder.icon}
+              <span aria-hidden="true">{folder.icon}</span>
+            {:else}
+              <Icon name={folder.up ? "arrow-up" : "folder"} size={17} />
+            {/if}
+            <span>{folder.name}</span>
+          </a>
+          {#if !folder.up && folder.id !== "unfiled"}
+            <button
+              type="button"
+              title="Edit collection"
+              aria-label={`Edit collection: ${folder.name}`}
+              onclick={() => tools.edit(folder.id)}>
+              <Icon name="edit" size={15} />
+            </button>
+          {/if}
+        </div>
+      {/each}
+      {#if folders.length > 8}
+        <button
+          class="button quiet"
+          type="button"
+          aria-expanded={expanded}
+          onclick={() => (expanded = !expanded)}>
+          {expanded ? "Show fewer" : `+ ${folders.length - 8} more`}
+        </button>
+      {/if}
+    </nav>
+    <div class="board-heading">
+      <h2>Recently saved</h2>
+      <span role="status"
+        >{filterLabel ? `${filterLabel} · ` : ""}{number.format(data.matchingCount)}</span
+      >
+      {#if filters.collection}
+        <a
+          href={libraryUrl({ view: filters.view, layout: filters.layout })}
+          aria-label="Reset library filters"
+          >Reset</a
+        >
+      {/if}
+    </div>
+  {:else}
+    <div class="filter-summary">
+      <span role="status">
+        {number.format(data.matchingCount)}
+        {data.matchingCount === 1 ? "bookmark" : "bookmarks"}{hasFilters ? ` · ${filterLabel}` : ""}
+      </span>
+      {#if hasFilters}
+        <a
+          href={libraryUrl({ view: filters.view, sort: filters.sort, layout: filters.layout })}
+          aria-label="Reset library filters"
+          >Reset</a
+        >
+      {/if}
+    </div>
+  {/if}
 
   <InfiniteList
     page={filters.page}
@@ -890,110 +1066,15 @@ function actionUrl(name: string) {
       Boolean(tagTarget) ||
       readingAction.pending.size > 0}>
     {#if data.bookmarks.length}
-      {#if selecting && filters.view !== "trash"}
-        <form
-          id="bulk-bookmarks"
-          class="bulk-form"
-          method="POST"
-          action={actionUrl(bulkCommand === "move" ? "move" : "bulk")}
-          {@attach enhance(() => {
-            applyingBulk = true;
-            return async ({ result, update }) => {
-              try {
-                await update({ reset: false });
-                if (result.type === "success") {
-                  selection = [];
-                  bulkTags = "";
-                }
-              } finally {
-                applyingBulk = false;
-              }
-            };
-          })}>
-          <label class="select-all">
-            <input
-              type="checkbox"
-              checked={allSelected}
-              disabled={applyingBulk}
-              onchange={(event) =>
-                (selection = event.currentTarget.checked
-                  ? data.bookmarks.map(({ id }) => id)
-                  : [])}>
-            <span>Select loaded bookmarks</span>
-          </label>
-          <span role="status">{selectedIds.length} selected</span>
-          <ChoicePicker
-            name="action"
-            label="Bulk action"
-            options={bulkActions}
-            bind:value={bulkCommand}
-            disabled={applyingBulk} />
-          {#if bulkCommand === "move"}
-            <ChoicePicker
-              name="collection"
-              label="Destination"
-              options={destinations}
-              bind:value={bulkCollection}
-              disabled={applyingBulk}
-              searchPlaceholder={destinations.length > 8 ? "Find collection" : undefined}
-              pageSize={30} />
-          {:else if editingTags}
-            <label class="visually-hidden" for="bulk-tags">Tags</label>
-            <div class="bulk-tags-field">
-              <TagInput
-                id="bulk-tags"
-                tags={data.tags}
-                placeholder="Tags, separated by commas"
-                bind:value={bulkTags}
-                readonly={applyingBulk}
-                required />
-            </div>
-          {/if}
-          <button
-            type="submit"
-            class="button primary"
-            disabled={!selectedIds.length || applyingBulk}>
-            {applyingBulk ? "Applying…" : bulkCommand === "trash" ? "Move to Trash" : "Apply"}
-          </button>
-        </form>
-      {/if}
       <ul
         class={["bookmark-list", { board }]}
-        aria-label="Bookmarks"
-        bind:this={bookmarkList}
+        aria-label={data.pins ? "Recently saved" : "Bookmarks"}
         {@attach fromAction(focusListItem)}
         {@attach fromAction(listSwipe, () => swipeEnabled)}>
         {#each data.bookmarks as bookmark (bookmark.id)}
           {const label = $derived(bookmarkTitle(bookmark.title, bookmark.url))}
           {#if board}
-            <li data-list-row class="bookmark-row tile-row">
-              {#if selecting}
-                <input
-                  class="bookmark-selection"
-                  type="checkbox"
-                  form="bulk-bookmarks"
-                  name="ids"
-                  value={bookmark.id}
-                  bind:group={selection}
-                  disabled={applyingBulk}
-                  aria-label={`Select: ${label}`}>
-              {/if}
-              <BookmarkTile
-                {bookmark}
-                {label}
-                reader={readUrl(bookmark.id)}
-                from={activeUrl}
-                {actionUrl}
-                folder={byId.get(bookmark.collection_id ?? "")?.name}
-                icon={data.assetMode === "private" ? undefined : `/site-icon/${bookmark.id}`}
-                drag={(id) => {
-                  dragging = id;
-                  dropTarget = "";
-                }}
-                move={() => tools.move(bookmark.id, bookmark.collection_id)}
-                beforeChange={() => restoreAfterTrash(bookmark.id)}
-                editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
-            </li>
+            {@render tile(bookmark, label)}
           {:else}
             <li data-list-row class={{ "swipe-item": swipeEnabled }}>
               {#if swipeEnabled}
@@ -1174,6 +1255,14 @@ function actionUrl(name: string) {
           {/if}
         {/each}
       </ul>
+    {:else if data.pins && !data.matchingCount}
+      <p class="board-hint">
+        {filters.collection
+          ? "No unpinned bookmarks in this collection."
+          : data.pins.items.length
+            ? "All your bookmarks are pinned."
+            : "Save a link to get started."}
+      </p>
     {:else}
       <EmptyState
         icon={hasFilters
@@ -1248,11 +1337,35 @@ function actionUrl(name: string) {
   background: var(--nav-active);
   color: var(--green);
 }
+.board-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin: 22px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.board-heading h2 {
+  margin: 0;
+  font: 400 28px / 1.1 var(--serif);
+  color: var(--ink);
+}
+.board-heading nav {
+  display: flex;
+  margin-left: auto;
+}
+.board-hint {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 8px 0;
+}
 .folders {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
   gap: 7px;
-  margin: 16px 0;
+  margin: 10px 0;
 }
 .folder {
   display: flex;
@@ -1339,6 +1452,18 @@ function actionUrl(name: string) {
   .folder {
     flex: none;
     max-width: 75%;
+    scroll-snap-align: start;
+  }
+  .pins:has(li + li) {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding: 3px;
+    margin-inline: -3px;
+  }
+  .pins .tile-row {
+    flex: 0 0 min(88%, 310px);
     scroll-snap-align: start;
   }
   .board {

@@ -10,6 +10,7 @@ export interface LibraryFilters {
   view: LibraryView;
   collection?: string;
   layout?: "bookmarks";
+  pinPage?: number;
   query: string;
   tags: string[];
   host: string;
@@ -59,6 +60,7 @@ function readFilters(
   const collection = params.get("collection") ?? "";
   const status = params.get("status");
   const page = Number(params.get("page"));
+  const pinPage = Number(params.get("pins"));
   return {
     view,
     ...(view === "library" &&
@@ -67,6 +69,13 @@ function readFilters(
       : {}),
     ...(view === "library" && params.get("layout") === "bookmarks"
       ? { layout: "bookmarks" }
+      : {}),
+    ...(view === "library" &&
+    params.get("layout") === "bookmarks" &&
+    Number.isInteger(pinPage) &&
+    pinPage > 1 &&
+    pinPage <= 10000
+      ? { pinPage }
       : {}),
     query: libraryQuery(params.get("q") || ""),
     tags: [
@@ -97,6 +106,7 @@ export function libraryUrl({
   view = "library",
   collection,
   layout,
+  pinPage = 1,
   query = "",
   tags = [],
   host = "",
@@ -107,6 +117,8 @@ export function libraryUrl({
   const params = new URLSearchParams();
   if (layout === "bookmarks" && view === "library")
     params.set("layout", layout);
+  if (view === "library" && layout === "bookmarks" && pinPage > 1)
+    params.set("pins", String(pinPage));
   if (collection && view === "library") params.set("collection", collection);
   if (query) params.set("q", query);
   for (const tag of tags) params.append("tag", tag);

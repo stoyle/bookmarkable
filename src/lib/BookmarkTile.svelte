@@ -96,7 +96,7 @@ const domain = $derived(bookmark.domain.replace(/^www\./, ""));
         disabled={busy}
         aria-pressed={bookmark.pinned}
         aria-label={`Pin: ${label}`}
-        title={bookmark.pinned ? "Unpin" : "Pin to top"}>
+        title={bookmark.pinned ? "Unpin" : "Pin across collections"}>
         <Icon name={bookmark.pinned ? "pin-filled" : "pin"} size={16} />
       </button>
     </form>

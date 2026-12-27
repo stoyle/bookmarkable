@@ -176,9 +176,13 @@ works on the development Mac.
 
 **Library** remembers the **List** or **Bookmarks** layout on this device.
 In Bookmarks, click a title to open the original in a new tab, or use the book
-icon for Reader. Pin links to the top independently of stars. Search still ranks
-by relevance. Site icons use the same private proxy as thumbnails. In private
-asset mode only the site's initial appears.
+icon for Reader. **Pinned** keeps shortcuts visible across collections. Pins
+are independent of stars. On mobile, swipe sideways to browse your pins.
+Use **Collections** to choose which links appear in **Recently saved**.
+Pinned links appear only once. Searching or filtering shows matching bookmarks
+in a single grid, including matching pins. Search still ranks by relevance.
+Site icons use the same private proxy as thumbnails. In private asset mode
+only the site's initial appears.
 
 In **Library**, choose **+ Collection** to create a collection inside the
 current one or at the top level. Each bookmark belongs to one collection or

@@ -10,6 +10,8 @@ import {
 import {
   findBookmark,
   setPinned,
+  setStarred,
+  changeBookmarkLifecycle,
   bookmarkNeighbors,
   listBookmarks,
   saveBookmark,
@@ -59,7 +61,46 @@ try {
       new URL("http://localhost/library?layout=bookmarks"),
     );
     assert.equal(await setPinned(first.id, true), true);
-    assert.equal((await listBookmarks(board)).bookmarks[0].id, first.id);
+    const unfiled = { ...board, collection: "unfiled" };
+    for (const filters of [board, unfiled, { ...board, collection: root.id }]) {
+      const result = await listBookmarks(filters);
+      assert.deepEqual(
+        result.pins?.items.map((item) => item.id),
+        [first.id],
+      );
+      assert.deepEqual(
+        result.bookmarks.map((item) => item.id),
+        filters.collection === root.id ? [] : [second.id],
+      );
+      assert.equal(result.matchingCount, result.bookmarks.length);
+    }
+    assert.equal((await bookmarkNeighbors(unfiled, first.id)).next, second.id);
+    assert.equal(
+      (await bookmarkNeighbors(unfiled, second.id)).previous,
+      first.id,
+    );
+    assert.equal(
+      (
+        await listBookmarks({
+          ...board,
+          collection: child.id,
+          host: "example.org",
+        })
+      ).pins,
+      null,
+    );
+    assert.equal(
+      (await listBookmarks({ ...unfiled, query: "example" })).bookmarks.some(
+        (b) => b.id === first.id,
+      ),
+      false,
+    );
+    await setStarred(first.id, true);
+    await setStarred(first.id, false);
+    assert.equal((await findBookmark(first.id))?.pinned, true);
+    await changeBookmarkLifecycle(first.id, "trash");
+    assert.deepEqual((await listBookmarks(board)).pins?.items, []);
+    await changeBookmarkLifecycle(first.id, "restore");
     assert.equal((await bookmarkNeighbors(board, first.id)).next, second.id);
     assert.equal((await findBookmark(first.id))?.starred, false);
     assert.equal((await list(""))[0].id, second.id);
@@ -69,6 +110,7 @@ try {
     assert.equal((await findBookmark(second.id))?.collection_id, null);
     await withLibrary(other.id, async () => {
       assert.deepEqual(await listCollections(), []);
+      assert.deepEqual((await listBookmarks(board)).pins?.items, []);
       assert.equal(await setPinned(first.id, false), false);
       assert.equal(await removeCollection(child.id), false);
       const foreign = await saveBookmark({
@@ -98,6 +140,25 @@ try {
     assert.deepEqual(folders[1].path, ["Research", "Articles"]);
     assert.equal((await list(folders[1].id))[0].title, "Three");
     assert.equal((await findBookmark(first.id))?.collection_id, null);
+    for (let i = 0; i < 6; i++) {
+      const { id } = await saveBookmark({
+        url: `https://example.org/pin-${i}`,
+      });
+      await setPinned(id, true);
+    }
+    const later = await listBookmarks({ ...board, page: 2, pinPage: 2 });
+    assert.equal(later.pins?.items[0].id, first.id);
+    assert.equal(later.bookmarks.length, 0);
+    assert.equal(later.matchingCount, 2);
+    assert.equal((await listBookmarks(board)).pins?.hasNext, true);
+    await setPinned(first.id, false);
+    const after = await listBookmarks({ ...board, pinPage: 2 });
+    assert.equal(after.pins?.page, 1);
+    assert.equal(after.matchingCount, 3);
+    assert.equal(
+      after.bookmarks.some((b) => b.id === first.id),
+      true,
+    );
   });
 } finally {
   await db.query("DELETE FROM app_users WHERE id=ANY($1::uuid[])", [
