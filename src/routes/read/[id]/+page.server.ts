@@ -1,4 +1,3 @@
-import { saveTranscript } from "#lib/server/youtube-transcript.ts";
 import { diffWordsWithSpace } from "diff";
 import {
   layoutForReaderMode,
@@ -330,22 +329,6 @@ export const load: PageServerLoad = async ({
 
 export const actions: Actions = {
   star: starBookmark,
-  transcript: async ({ params, request }) => {
-    const id = validId(params.id);
-    const form = await request.formData();
-    const result = await saveTranscript(id, form.get("transcript"));
-    if (result === "invalid")
-      return fail(400, {
-        error: "Enter up to 100,000 characters of plain text.",
-      });
-    if (result === "limit")
-      return fail(409, { error: "Private copy storage is full." });
-    if (result !== "saved")
-      return fail(409, {
-        error: "This bookmark can no longer accept a transcript.",
-      });
-    return { message: "Transcript saved." };
-  },
   originalAssets: async ({ cookies, params, request, url }) => {
     const id = validId(params.id);
     const command = (await request.formData()).get("mode");

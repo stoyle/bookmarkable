@@ -97,6 +97,7 @@ const groups = [
       { keys: ["H"], label: "Toggle passages" },
       { keys: ["A"], label: "Toggle article options" },
       { keys: ["O"], label: "Open original" },
+      { keys: ["0"], label: "Toggle reader mode menu" },
       ...modeShortcuts,
       { keys: ["Esc"], label: "Return to the list" },
     ],

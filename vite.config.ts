@@ -1,3 +1,4 @@
+import { youtubePlayers } from "./src/lib/youtube.ts";
 import adapter from "@sveltejs/adapter-node";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { execFile } from "node:child_process";
@@ -80,7 +81,7 @@ export default defineConfig(({ command }) => ({
             command === "serve"
               ? ["self", "ws://127.0.0.1:*", "ws://localhost:*"]
               : ["self"],
-          "frame-src": ["self"],
+          "frame-src": ["self", ...Object.values(youtubePlayers)],
           "base-uri": ["none"],
           "frame-ancestors": ["none"],
           "form-action": ["self"],

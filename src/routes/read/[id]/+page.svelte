@@ -1073,6 +1073,7 @@ function editTags() {
 
 const shortcuts = {
   ...readerAssetShortcuts(() => layoutMenu),
+  "0": () => toggleReaderPopover(layoutMenu),
   m: () => activate(stateButton),
   n: () => browseArticle(data.nextArticle),
   p: () => browseArticle(data.previousArticle),
@@ -1214,7 +1215,7 @@ $effect(() => {
             <Icon name="book" size={17} /><span class="reader-layout-label">Article</span>
           </a>
         {/if}
-        {#if !data.youtubeVideo && !data.feedItem}
+        {#if !data.feedItem}
           <ReaderAssetsPicker
             action={`?/readerAssets&${viewParams}`}
             mode={originalView && !data.liveOriginal && data.originalDirect
@@ -1705,10 +1706,7 @@ $effect(() => {
             video={data.youtubeVideo}
             title={displayTitle}
             privateMode={data.privateReader}
-            saved={Boolean(articleHtml)}
-            importAction={bookmark.trashed_at || bookmark.copy_blocked || bookmark.latest_version
-              ? null
-              : `?/transcript&${viewParams}`} />
+            saved={Boolean(articleHtml)} />
         {/key}
       {/if}
       {#if articleHtml}

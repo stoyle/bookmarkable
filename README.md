@@ -49,14 +49,15 @@ article live. Choosing **Save private copy** stores a version in PostgreSQL.
 For YouTube bookmarks, **Load YouTube player** connects your browser directly
 to YouTube's privacy-enhanced player and requests captions when available.
 Private mode blocks the player. The server can still fetch video metadata and
-thumbnails when saving a link. To read a transcript on YouTube, open the video
-and choose **Show transcript** in its description if available.
+thumbnails when saving a link. Use **0** to open the reader mode menu,
+**1** for Private, **2** for Proxied or **3** for Direct. Even in Proxied
+mode the player connects directly to YouTube only when requested. If the
+privacy-enhanced player fails, expand **Player not loading?** to try the
+standard player, which may use YouTube cookies. This choice is never saved.
 
-**Import transcript** accepts pasted text or a plain text file of up to 100,000
-characters. Save only text you have permission to copy. Saved transcripts
-support search, highlights and reading through connected assistants with library
-access. Use **Remove private copy** to delete a saved transcript and its
-highlights before importing a replacement.
+To find a transcript, choose **Watch on YouTube**, expand the description
+below the video and look for **Show transcript**. Availability depends on
+captions. Existing saved transcripts remain readable in Bookmarkable.
 
 [Explore the data model](docs/database-schema.md) for account isolation, feed
 filters, capture jobs, article versions, sign-in and MCP grants.

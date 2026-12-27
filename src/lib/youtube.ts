@@ -31,8 +31,16 @@ export function youtubeVideoId(input: string): string | null {
   return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
 }
 
-export const transcriptLimit = 100_000;
+export const youtubePlayers = {
+  enhanced: "https://www.youtube-nocookie.com/embed/",
+  standard: "https://www.youtube.com/embed/",
+} satisfies Record<string, `https://${string}/embed/`>;
 
-export function youtubeEmbedUrl(id: string) {
-  return `https://www.youtube-nocookie.com/embed/${id}?cc_load_policy=1`;
+export type YouTubePlayer = keyof typeof youtubePlayers;
+
+export function youtubeEmbedUrl(
+  id: string,
+  player: YouTubePlayer = "enhanced",
+) {
+  return `${youtubePlayers[player]}${id}?cc_load_policy=1`;
 }
