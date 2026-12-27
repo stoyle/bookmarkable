@@ -1,4 +1,6 @@
 <script lang="ts">
+import CollectionTools from "#lib/CollectionTools.svelte";
+import { collectionChoices } from "#lib/collections.ts";
 import EmptyState from "#lib/EmptyState.svelte";
 import InfiniteList from "#lib/InfiniteList.svelte";
 import { listWindowUrl } from "#lib/list-window.ts";
@@ -50,6 +52,10 @@ import {
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
+let tools: CollectionTools;
+let bulkCollection = $state("");
+const destinations = $derived(collectionChoices(data.collections));
+const currentCollection = $derived(data.collections.find((c) => c.id === data.filters.collection));
 let saveDialog: SaveLinkDialog;
 let searchInput: HTMLInputElement;
 let bookmarkList = $state<HTMLUListElement>();
@@ -323,6 +329,7 @@ let selectionUrl = "";
 const bulkActions = [
   { value: "read", label: "Mark read" },
   { value: "unread", label: "Mark unread" },
+  { value: "move", label: "Move to collection" },
   { value: "add-tags", label: "Add tags" },
   { value: "remove-tags", label: "Remove tags" },
   { value: "trash", label: "Move to Trash" },
@@ -358,12 +365,15 @@ function readUrl(id: string, passages = false) {
 }
 
 let hasFilters = $derived(
-  Boolean(filters.query || filters.tags.length || filters.host || filters.status),
+  Boolean(
+    filters.collection || filters.query || filters.tags.length || filters.host || filters.status,
+  ),
 );
 let filterLabel = $derived(
   [
     filters.query ? `“${filters.query}”` : "",
     filters.host,
+    currentCollection?.name ?? (filters.collection === "unfiled" ? "Unfiled" : ""),
     ...filters.tags,
     filters.status === "unread" ? "Unread" : filters.status === "read" ? "Read" : "",
   ]
@@ -425,7 +435,15 @@ function actionUrl(name: string) {
     {/if}
   </header>
 
-  <SaveLinkDialog bind:this={saveDialog} action={actionUrl("save")} existingTags={data.tags} />
+  <div class="library-options">
+    <CollectionTools bind:this={tools} items={data.collections} {filters} {actionUrl} />
+  </div>
+  <SaveLinkDialog
+    choices={destinations}
+    initialCollection={currentCollection?.id ?? ""}
+    bind:this={saveDialog}
+    action={actionUrl("save")}
+    existingTags={data.tags} />
   <dialog
     class="app-dialog"
     bind:this={tagDialog}
@@ -505,7 +523,11 @@ function actionUrl(name: string) {
         maxlength={bookmarkTagsTextLimit}
         value={form && "tags" in form ? form.tags : ""}>
       <label class="read-later-option">
-        <input type="checkbox" name="readLater" value="yes" checked={form?.readLater ?? true}>
+        <input
+          type="checkbox"
+          name="readLater"
+          value="yes"
+          checked={form && "readLater" in form ? form.readLater !== false : true}>
         Add to Read later
       </label>
       <input type="hidden" name="readLater" value="no">
@@ -523,6 +545,9 @@ function actionUrl(name: string) {
       event.preventDefault();
       void updateSearch();
     }}>
+    {#if filters.collection}
+      <input type="hidden" name="collection" value={filters.collection}>
+    {/if}
     <label class="visually-hidden" for="search">Search bookmarks</label>
     <div class="input-group">
       <Icon name="search" size={18} />
@@ -736,7 +761,7 @@ function actionUrl(name: string) {
           id="bulk-bookmarks"
           class="bulk-form"
           method="POST"
-          action={actionUrl("bulk")}
+          action={actionUrl(bulkCommand === "move" ? "move" : "bulk")}
           {@attach enhance(() => {
             applyingBulk = true;
             return async ({ result, update }) => {
@@ -769,7 +794,16 @@ function actionUrl(name: string) {
             options={bulkActions}
             bind:value={bulkCommand}
             disabled={applyingBulk} />
-          {#if editingTags}
+          {#if bulkCommand === "move"}
+            <ChoicePicker
+              name="collection"
+              label="Destination"
+              options={destinations}
+              bind:value={bulkCollection}
+              disabled={applyingBulk}
+              searchPlaceholder={destinations.length > 8 ? "Find collection" : undefined}
+              pageSize={30} />
+          {:else if editingTags}
             <label class="visually-hidden" for="bulk-tags">Tags</label>
             <div class="bulk-tags-field">
               <TagInput
@@ -942,6 +976,7 @@ function actionUrl(name: string) {
                   action={actionUrl("lifecycle")}
                   from={activeUrl}
                   beforeChange={() => restoreAfterTrash(bookmark.id)}
+                  move={() => tools.move(bookmark.id, bookmark.collection_id)}
                   editTags={(trigger) => void editBookmarkTags(bookmark.id, trigger)} />
                 {#if !bookmark.trashed_at}
                   <form
@@ -1007,3 +1042,13 @@ function actionUrl(name: string) {
     {/if}
   </InfiniteList>
 </main>
+
+<style>
+.library-options:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin: 8px 0 12px;
+}
+</style>

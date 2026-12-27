@@ -1,0 +1,38 @@
+import { z } from "zod";
+
+export const collectionId = z.union([z.literal(""), z.uuid()]);
+export const collectionDepth = 24;
+export const collectionInput = z.object({
+  id: collectionId,
+  parent: collectionId,
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter a collection name.")
+    .max(160)
+    .regex(/^[^\p{Cc}]+$/u, "Choose a valid collection name."),
+  icon: z
+    .string()
+    .trim()
+    .max(12)
+    .regex(/^[^\p{Cc}]*$/u),
+});
+export type CollectionInput = z.infer<typeof collectionInput>;
+export type Collection = {
+  id: string;
+  name: string;
+  icon: string;
+  parent_id: string | null;
+  ancestors: string[];
+  path: string[];
+};
+
+export function collectionChoices(items: Collection[], empty = "Unfiled") {
+  return [
+    { value: "", label: empty },
+    ...items.map((item) => ({
+      value: item.id,
+      label: (item.icon ? item.icon + " " : "") + item.path.join(" › "),
+    })),
+  ];
+}

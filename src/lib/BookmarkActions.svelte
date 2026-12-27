@@ -11,6 +11,7 @@ let {
   action,
   from,
   label,
+  move,
   editTags,
   beforeChange,
   inline = false,
@@ -20,6 +21,7 @@ let {
   action: string;
   from: string;
   label?: string;
+  move?: () => void;
   editTags?: (trigger: HTMLElement) => void;
   beforeChange?: () => (() => void) | undefined;
   inline?: boolean;
@@ -66,6 +68,17 @@ let summary = $state<HTMLElement>();
     })}>
     <input type="hidden" name="id" value={id}>
     <input type="hidden" name="from" value={from}>
+    {#if move && !trashed}
+      <button
+        type="button"
+        class="button quiet"
+        onclick={() => {
+          open = false;
+          move?.();
+        }}>
+        <Icon name="folder" size={16} /> Move to collection
+      </button>
+    {/if}
     {#if editTags && !trashed && !inline}
       <button
         type="button"

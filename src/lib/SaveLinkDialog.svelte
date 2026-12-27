@@ -9,19 +9,25 @@ import Icon from "./Icon.svelte";
 import PublisherCaptureNotice from "./PublisherCaptureNotice.svelte";
 import { publisherCaptureNotice, type PublisherNotice } from "./publisher-capture-notice.ts";
 import { dismissibleDialog } from "./popup-dismissal.ts";
+import ChoicePicker from "./ChoicePicker.svelte";
 import TagInput from "./TagInput.svelte";
 
 let {
   action,
+  choices,
+  initialCollection,
   existingTags,
 }: {
   action: string;
+  choices: { value: string; label: string }[];
+  initialCollection: string;
   existingTags: readonly string[];
 } = $props();
 let dialog: HTMLDialogElement;
 let input: HTMLInputElement;
 let url = $state("");
 let tags = $state("");
+let collection = $state("");
 let readLater = $state(true);
 let saving = $state(false);
 let keyboard = $state(false);
@@ -35,6 +41,7 @@ let request: AbortController | undefined;
 onDestroy(() => request?.abort());
 
 export function open() {
+  collection = initialCollection;
   readLater = true;
   dialog.showModal();
 }
@@ -214,6 +221,18 @@ async function loadPreview() {
     </div>
     {#if preview && preview.title !== preview.domain}
       <input type="hidden" name="title" value={preview.title}>
+    {/if}
+    {#if choices.length > 1}
+      <span class="bookmark-meta">Collection</span>
+      <ChoicePicker
+        inline
+        name="collection"
+        label="Collection"
+        options={choices}
+        bind:value={collection}
+        disabled={saving}
+        searchPlaceholder={choices.length > 8 ? "Find collection" : undefined}
+        pageSize={30} />
     {/if}
     <label for="save-tags">Tags <span class="optional">(optional)</span></label>
     <TagInput

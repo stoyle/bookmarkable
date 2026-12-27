@@ -144,7 +144,7 @@ Use **Save link** to paste a URL and optionally preview it before saving.
 For one-click capture, expand the sidebar, open **Browser bookmarklet**, and drag
 **Save to Bookmarkable** to the browser's bookmarks bar. Click it while viewing
 a page to save it immediately. The popup stays open so you can edit the title,
-tags and Read later status. Choose **Save changes** to apply edits, or close the
+tags, collection and Read later status. Choose **Save changes** to apply edits, or close the
 window to keep the initial save. Existing bookmarks keep their current details
 until you edit them. Select text before clicking to keep a passage with the
 bookmark. Drag the bookmarklet over again to get the larger popup.
@@ -163,6 +163,13 @@ on your Home Screen and set up an Apple Shortcut to save links from the share
 sheet. The shortcut saves straight to Read later. Both workflows require a
 Bookmarkable address your iPhone can reach. The default localhost address only
 works on the development Mac.
+
+In **Library**, choose **+ Collection** to create a collection inside the
+current one or at the top level. Each bookmark belongs to one collection or
+**Unfiled**. Move it from its menu, or use **Select bookmarks** to move several
+at once. Edit a collection to rename it, change its icon, move it or remove it.
+Move nested collections out first. Removing a collection keeps its links in
+Unfiled.
 
 The library updates search results as you type. Use **Filters** to narrow
 results by website, tags, and reading status. Select several tags to match
@@ -285,7 +292,7 @@ the recorded reason. Retry or move individual bookmarks to Trash, retry all
 timed-out captures, or move all gone bookmarks to Trash together.
 
 **Export library** shows an estimated download size before you download the
-versioned JSON file. It includes bookmarks, tags, notes, reading state and
+versioned JSON file. It includes bookmarks, collections, tags, notes, reading state and
 progress, saved searches, saved article HTML and metadata, and passages. Items
 still in Trash are included. Publisher assets are referenced by URL.
 
@@ -319,8 +326,8 @@ The **Bookmarks** section of **Import** previews Pinboard JSON or XML, browser
 bookmark HTML, and plain URL lists. In Pinboard, choose **Settings → Backup →
 JSON** to preserve titles, notes, tags, saved dates, and the Read later flag.
 For browser bookmarks, export an HTML file from your browser's bookmark manager.
-Each containing folder adds a tag, and the import preview shows the tags on its
-sample bookmarks. Links without a reading status go straight to the library by
+Folders become nested collections, with up to 24 levels and 160 characters per name.
+The preview shows collection paths and tags separately. Links without a reading status go straight to the library by
 default. An import adds new links and leaves existing bookmarks alone.
 
 The PostgreSQL `jobs` table records requests and outcomes for private copies and

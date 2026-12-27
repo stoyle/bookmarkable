@@ -1,3 +1,4 @@
+import { collectionDepth } from "../collections.ts";
 import { JSDOM } from "jsdom";
 import { saveInput } from "../bookmark-input.ts";
 import { importMaxEntries } from "../import-file.ts";
@@ -6,6 +7,7 @@ export class ImportFileError extends Error {}
 
 interface SourceBookmark {
   url: unknown;
+  folders?: string[];
   title?: unknown;
   notes?: unknown;
   tags?: string[];
@@ -15,6 +17,7 @@ interface SourceBookmark {
 
 export interface ImportedBookmark {
   url: string;
+  folders?: string[];
   title: string;
   notes: string;
   tags: string[];
@@ -102,7 +105,7 @@ function pinboardXml(source: string): SourceBookmark[] {
   }
 }
 
-function bookmarkFolderTags(link: Element) {
+function bookmarkFolders(link: Element) {
   const tags: string[] = [];
   for (
     let list = link.closest("dl");
@@ -118,7 +121,15 @@ function bookmarkFolderTags(link: Element) {
     const name = folder?.matches("dt")
       ? folder.querySelector(":scope > h3")?.textContent
       : undefined;
-    if (name) tags.push(name);
+    const label = text(name)
+      .replace(/\p{Cc}/gu, " ")
+      .trim()
+      .toWellFormed();
+    if (label) tags.push(label);
+    if (tags.length > collectionDepth || label.length > 160)
+      throw new ImportFileError(
+        "Use up to 24 levels and 160 characters per folder name.",
+      );
   }
   return tags.reverse();
 }
@@ -140,10 +151,8 @@ function bookmarkHtml(source: string): SourceBookmark[] {
       title: link.textContent,
       notes:
         description?.localName === "dd" ? description.textContent : undefined,
-      tags: [
-        ...text(link.getAttribute("tags")).split(","),
-        ...bookmarkFolderTags(link),
-      ],
+      folders: bookmarkFolders(link),
+      tags: text(link.getAttribute("tags")).split(","),
       savedAt: link.getAttribute("add_date"),
       unread: link.getAttribute("toread"),
     };
@@ -222,6 +231,7 @@ export function parseImportFile(source: string, defaultUnread: boolean) {
       title: title.slice(0, 500).trimEnd().toWellFormed() || url,
       notes: notes.slice(0, 8000).trimEnd().toWellFormed(),
       tags: usableTags,
+      ...(entry.folders?.length ? { folders: entry.folders } : {}),
       savedAt: savedDate(entry.savedAt),
       unread: ["yes", "true", "1"].includes(status)
         ? true

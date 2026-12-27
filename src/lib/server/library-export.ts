@@ -18,6 +18,10 @@ function versionRows(textFields: string) {
 }
 
 const sections = {
+  collections: {
+    rows: "SELECT id, name, icon, parent_id FROM collections",
+    order: "ORDER BY id",
+  },
   savedSearches: {
     rows: "SELECT id, name, path, created_at FROM saved_searches",
     order: "ORDER BY created_at, id",
@@ -25,7 +29,7 @@ const sections = {
   bookmarks: {
     // Keep the retired field nullable in existing version 1 exports.
     rows: `SELECT id, url, domain, title, title_override, byline, excerpt,
-      notes, tags, saved_at, read_at, starred, NULL::timestamptz AS archived_at, trashed_at, capture_state,
+      notes, tags, collection_id, pinned, saved_at, read_at, starred, NULL::timestamptz AS archived_at, trashed_at, capture_state,
       latest_version, last_checked_at, last_check_changed, thumbnail_url, link_metadata,
       added_via, added_feed_title, added_device, imported_at,
       feed_snapshot - 'feed_url' - 'effective_url' AS feed_snapshot

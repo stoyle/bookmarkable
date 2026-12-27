@@ -100,14 +100,15 @@ test("browser HTML extracts bookmarks inside folders and ignores unrelated marku
       url: "https://example.net/a",
       title: "A & B",
       notes: "A description",
-      tags: ["one", "two", "a folder"],
+      tags: ["one", "two"],
+      folders: ["A folder"],
       savedAt: "2023-11-14T22:13:20.000Z",
       unread: false,
     },
   ]);
 });
 
-test("browser folder tags follow nested lists and stay within each folder", () => {
+test("browser collections follow nested lists and stay within each folder", () => {
   const { bookmarks } = parseImportFile(
     `<!DOCTYPE NETSCAPE-Bookmark-file-1>
     <H1>Bookmarks</H1>
@@ -126,12 +127,12 @@ test("browser folder tags follow nested lists and stay within each folder", () =
     false,
   );
   assert.deepEqual(
-    bookmarks.map(({ title, tags }) => [title, tags]),
+    bookmarks.map(({ title, tags, folders }) => [title, tags, folders]),
     [
-      ["Type", ["typography", "research & design"]],
-      ["Research", ["research & design"]],
-      ["Food", ["recipes"]],
-      ["Root", []],
+      ["Type", ["typography"], ["Research & Design", "Typography"]],
+      ["Research", [], ["Research & Design"]],
+      ["Food", [], ["Recipes"]],
+      ["Root", [], undefined],
     ],
   );
 });

@@ -80,7 +80,8 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
       existing: bookmarks.length - newBookmarks.length,
       remaining,
       unread: newBookmarks.filter(({ unread }) => unread).length,
-      sample: newBookmarks.slice(0, 5).map(({ url, title, tags }) => ({
+      sample: newBookmarks.slice(0, 5).map(({ url, title, tags, folders }) => ({
+        folders,
         url,
         title,
         tags,

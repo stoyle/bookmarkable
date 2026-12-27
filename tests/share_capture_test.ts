@@ -120,6 +120,8 @@ test("bookmarklet saves immediately, stays open and submits only changed fields"
           tags: "",
           readLater: true,
           suggestedTags: [],
+          collection: "",
+          choices: [],
         },
       }),
       Response.json({ error: "Try again." }, { status: 409 }),

@@ -2,6 +2,7 @@
 import { goto } from "$app/navigation";
 import { onMount } from "svelte";
 import { captureFragment } from "#lib/capture-link.ts";
+import ChoicePicker from "#lib/ChoicePicker.svelte";
 import TagInput from "#lib/TagInput.svelte";
 import { captureEditInput, type captureInput } from "#lib/bookmark-input.ts";
 import type { z } from "zod";
@@ -20,19 +21,26 @@ let editor = $state<{
   tags: string;
   readLater: boolean;
   suggestedTags: string[];
+  choices: { label: string; value: string }[];
+  collection: string;
 }>();
+let collection = $state("");
 let title = $state("");
 let tags = $state("");
 let readLater = $state(true);
 let editError = $state("");
 const changes = $derived({
   id: editor?.id,
+  collection: collection !== editor?.collection ? collection : undefined,
   title: title !== editor?.title ? title : undefined,
   tags: tags !== editor?.tags ? tags : undefined,
   readLater: readLater !== editor?.readLater ? readLater : undefined,
 });
 const changed = $derived(
-  changes.title !== undefined || changes.tags !== undefined || changes.readLater !== undefined,
+  changes.collection !== undefined ||
+    changes.title !== undefined ||
+    changes.tags !== undefined ||
+    changes.readLater !== undefined,
 );
 
 function leaveCapture() {
@@ -82,6 +90,7 @@ async function save() {
     link = `/read/${result.id}`;
     if (result.editor) {
       editor = { id: result.id, ...result.editor };
+      collection = result.editor.collection;
       title = result.editor.title;
       tags = result.editor.tags;
       readLater = result.editor.readLater;
@@ -153,6 +162,18 @@ onMount(() => {
             placeholder="Use original title"
             readonly={saving}>
         </div>
+        {#if editor.choices.length > 1}
+          <span class="bookmark-meta">Collection</span>
+          <ChoicePicker
+            inline
+            name="collection"
+            label="Collection"
+            options={editor.choices}
+            bind:value={collection}
+            disabled={saving}
+            searchPlaceholder={editor.choices.length > 8 ? "Find collection" : undefined}
+            pageSize={30} />
+        {/if}
         <label for="capture-tags">Tags</label>
         <TagInput
           id="capture-tags"

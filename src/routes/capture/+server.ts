@@ -3,6 +3,8 @@ import {
   isBookmarkCapError,
 } from "#lib/server/bookmark-cap.ts";
 import { captureEditInput, captureInput } from "#lib/bookmark-input.ts";
+import { listCollections } from "#lib/server/collections.ts";
+import { collectionChoices } from "#lib/collections.ts";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import {
   bookmarkDevice,
@@ -86,6 +88,8 @@ const capture: RequestHandler = async ({ request, url }) => {
             tags: saved.tags.join(", "),
             readLater: saved.read_at === null,
             suggestedTags: await listTags(),
+            collection: saved.collection_id ?? "",
+            choices: collectionChoices(await listCollections()),
           }
         : undefined;
     return Response.json(

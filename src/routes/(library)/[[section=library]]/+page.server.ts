@@ -1,3 +1,10 @@
+import { collectionId, collectionInput } from "#lib/collections.ts";
+import {
+  listCollections,
+  moveBookmarks,
+  saveCollection,
+  removeCollection,
+} from "#lib/server/collections.ts";
 import { listSpan } from "#lib/list-window.ts";
 import {
   bookmarkCapMessage,
@@ -12,6 +19,7 @@ import {
 } from "#lib/server/reader-assets.ts";
 import {
   bookmarkId,
+  bookmarkIds,
   bookmarkTags,
   bookmarkTagsTextLimit,
   bulkInput,
@@ -66,6 +74,7 @@ export const load: PageServerLoad = async ({
   const { library, ...libraryDetails } = await withLibraryRead(async () => ({
     library: await listBookmarks(filters, span),
     tags: await listTags(),
+    collections: await listCollections(),
     hosts: await listHosts(filters.view),
     resume: filters.view === "queue" ? await findReadingProgress() : null,
     captureQueued: await hasImportCaptureWork(),
@@ -83,6 +92,48 @@ export const load: PageServerLoad = async ({
 
 export const actions: Actions = {
   star: starBookmark,
+  collection: async ({ request, url }) => {
+    const input = collectionInput.safeParse(
+      Object.fromEntries(await request.formData()),
+    );
+    if (!input.success)
+      return fail(400, { error: input.error.issues[0].message });
+    const saved = await saveCollection(input.data);
+    if ("error" in saved) return fail(409, { error: saved.error });
+    redirect(
+      303,
+      libraryUrl({ ...readLibraryFilters(url), collection: saved.id, page: 1 }),
+    );
+  },
+  removeCollection: async ({ request, url }) => {
+    const form = await request.formData();
+    const id = bookmarkId.safeParse(form.get("id"));
+    if (!id.success || form.get("confirm") !== "yes")
+      return fail(400, { error: "Confirm collection removal." });
+    if (!(await removeCollection(id.data)))
+      return fail(409, { error: "Move or remove nested collections first." });
+    redirect(
+      303,
+      libraryUrl({ ...readLibraryFilters(url), collection: "", page: 1 }),
+    );
+  },
+  move: async ({ request }) => {
+    const form = await request.formData();
+    const ids = bookmarkIds.safeParse(form.getAll("ids"));
+    const destination = collectionId.safeParse(form.get("collection"));
+    if (!ids.success || !destination.success)
+      return fail(400, {
+        error: "Choose a collection and up to 100 bookmarks.",
+      });
+    const moved = await moveBookmarks(ids.data, destination.data);
+    if (!moved)
+      return fail(409, {
+        error: "Bookmark or collection no longer available.",
+      });
+    return {
+      message: moved === 1 ? "Bookmark moved." : `${moved} bookmarks moved.`,
+    };
+  },
   readerAssets: async ({ request, url, cookies }) => {
     if (!saveReaderPreferences(cookies, await request.formData())) {
       return fail(400, { error: "Choose a reader privacy setting." });
@@ -188,6 +239,9 @@ export const actions: Actions = {
     const form = await request.formData();
     // The unchecked checkbox leaves only the hidden fallback. Older forms omit both.
     const readLater = form.get("readLater") !== "no";
+    const destination = collectionId.safeParse(form.get("collection") ?? "");
+    if (!destination.success)
+      return fail(400, { error: "Choose a valid collection." });
     const result = saveInput.safeParse({
       url: form.get("url"),
       title: form.get("title") ?? undefined,
@@ -205,6 +259,7 @@ export const actions: Actions = {
     try {
       const bookmark = await saveBookmark({
         ...result.data,
+        collection: destination.data,
         readLater,
         device: bookmarkDevice(request.headers),
       });

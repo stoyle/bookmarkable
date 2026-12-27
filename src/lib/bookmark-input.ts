@@ -1,3 +1,4 @@
+import { collectionId } from "./collections.ts";
 import { z } from "zod";
 
 export const bookmarkUrl = z
@@ -81,11 +82,15 @@ export const captureEditInput = z
     id: bookmarkId,
     title: title.optional(),
     tags: bookmarkTags.optional(),
+    collection: collectionId.optional(),
     readLater: z.boolean().optional(),
   })
   .refine(
-    ({ title, tags, readLater }) =>
-      title !== undefined || tags !== undefined || readLater !== undefined,
+    ({ title, tags, readLater, collection }) =>
+      collection !== undefined ||
+      title !== undefined ||
+      tags !== undefined ||
+      readLater !== undefined,
     "Choose a change to save.",
   );
 
@@ -102,12 +107,13 @@ export const bulkAction = z.enum([
   "trash",
 ]);
 export type BulkAction = z.infer<typeof bulkAction>;
+export const bookmarkIds = z
+  .array(bookmarkId)
+  .min(1, "Select at least one bookmark.")
+  .max(100)
+  .transform((ids) => [...new Set(ids)]);
 export const bulkInput = z.object({
-  ids: z
-    .array(bookmarkId)
-    .min(1, "Select at least one bookmark.")
-    .max(100)
-    .transform((ids) => [...new Set(ids)]),
+  ids: bookmarkIds,
   action: bulkAction,
   tags: bookmarkTags,
 });

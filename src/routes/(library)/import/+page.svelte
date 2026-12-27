@@ -25,7 +25,7 @@ interface Summary {
 interface Preview extends Summary {
   unread: number;
   remaining: number | null;
-  sample: { url: string; title: string; tags: string[] }[];
+  sample: { folders?: string[]; url: string; title: string; tags: string[] }[];
 }
 
 let { form }: PageProps = $props();
@@ -129,8 +129,8 @@ async function run(operation: "preview" | "import") {
         URL per line.
       </p>
       <p class="import-hint">
-        Export your bookmarks as HTML from your browser’s bookmark manager. Folder names become
-        tags, including nested folders.
+        Export your bookmarks as HTML from your browser’s bookmark manager. Nested folders become
+        collections. Tags stay separate.
       </p>
       <p class="import-hint">
         For Pinboard, choose <strong>Settings → Backup → JSON</strong> for the most complete
@@ -181,6 +181,9 @@ async function run(operation: "preview" | "import") {
               {#each preview.sample as item (item.url)}
                 <li>
                   <strong>{item.title}</strong><small>{item.url}</small>
+                  {#if item.folders?.length}
+                    <small>{item.folders.join(" › ")}</small>
+                  {/if}
                   {#if item.tags.length}
                     <small>Tags: {item.tags.join(", ")}</small>
                   {/if}

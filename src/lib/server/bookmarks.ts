@@ -36,6 +36,8 @@ interface BookmarkSummary {
   saved_at: Date;
   read_at: Date | null;
   starred: boolean;
+  collection_id: string | null;
+  pinned: boolean;
   capture_state: CaptureState;
   has_reader: boolean;
   passage_count: number;
@@ -99,6 +101,7 @@ export async function saveBookmark({
   title,
   tags = [],
   readLater = true,
+  collection,
   origin = { kind: "link" },
   device,
 }: {
@@ -106,6 +109,7 @@ export async function saveBookmark({
   title?: string;
   tags?: string[];
   readLater?: boolean;
+  collection?: string;
   origin?: BookmarkOrigin;
   device?: BookmarkDevice | null;
 }) {
@@ -125,9 +129,9 @@ export async function saveBookmark({
     const {
       rows: [bookmark],
     } = await client.query<{ id: string; created: boolean; trashed: boolean }>(
-      `INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at, added_via, added_feed_title, added_device, capture_state)
+      `INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at, added_via, added_feed_title, added_device, capture_state, collection_id)
        VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN NULL ELSE now() END, $7, $8, $9,
-         CASE WHEN $10 AND ${automaticCopiesForWrite} THEN 'pending' ELSE 'live' END)
+         CASE WHEN $10 AND ${automaticCopiesForWrite} THEN 'pending' ELSE 'live' END, (SELECT id FROM collections WHERE id=$11 FOR KEY SHARE))
        ON CONFLICT (owner_id, url_digest) DO SELECT
        RETURNING id, OLD.id IS NULL AS created, trashed_at IS NOT NULL AS trashed`,
       [
@@ -141,6 +145,7 @@ export async function saveBookmark({
         origin.kind === "feed" ? origin.title : null,
         device ?? null,
         !youtubeVideoId(url),
+        collection || null,
       ],
     );
     if (bookmark.created && origin.kind === "feed") {
@@ -187,6 +192,8 @@ const bookmarkMatches = `WITH search AS (
          AND ($2 = '' OR search_vector @@ search.terms)
          AND tags @> $3::text[]
          AND ($5 = '' OR domain = $5)
+         AND ($9::text = '' OR ($9 = 'unfiled' AND collection_id IS NULL)
+              OR collection_id = nullif(nullif($9,'unfiled'),'')::uuid)
          AND ($6 = '' OR (read_at IS NOT NULL) = ($6 = 'read') OR b.id = $8)
      )`;
 
@@ -201,6 +208,7 @@ function bookmarkMatchParams(filters: LibraryFilters, anchorId: string | null) {
     status,
     sort === "oldest",
     anchorId,
+    filters.collection ?? "",
   ];
 }
 
@@ -254,9 +262,9 @@ export async function searchBookmarkPage(
       (SELECT count(*)::int FROM bookmark_highlights h WHERE h.bookmark_id=m.id) AS passage_count,
       json_build_object('rank',m.rank,'at',m.sort_date,'id',m.id) AS position
     FROM matches m
-    WHERE $9::real IS NULL OR m.rank<$9 OR (m.rank=$9 AND
-      (m.sort_date<$10::timestamptz OR (m.sort_date=$10 AND m.id>$11::uuid)))
-    ORDER BY ${bookmarkOrder("")} LIMIT $12 OFFSET $13`,
+    WHERE $10::real IS NULL OR m.rank<$10 OR (m.rank=$10 AND
+      (m.sort_date<$11::timestamptz OR (m.sort_date=$11 AND m.id>$12::uuid)))
+    ORDER BY ${bookmarkOrder("")} LIMIT $13 OFFSET $14`,
     [
       ...params,
       cursor?.rank ?? null,
@@ -295,7 +303,7 @@ export async function listBookmarks(filters: LibraryFilters, span = 1) {
     `${bookmarkMatches}
      SELECT m.id, url, domain, ${bookmarkDisplayTitle} AS title, ${bookmarkExcerpt} AS excerpt,
        link_metadata->>'publisher' AS publisher, md5(${bookmarkThumbnail}) AS thumbnail_key, tags,
-       saved_at, read_at, starred, capture_state, m.import_capture, trashed_at,
+       saved_at, read_at, starred, collection_id, pinned, capture_state, m.import_capture, trashed_at,
        EXISTS (
          SELECT FROM bookmark_versions AS v
          WHERE v.bookmark_id = m.id AND v.version = m.latest_version AND v.article_html IS NOT NULL
@@ -305,14 +313,14 @@ export async function listBookmarks(filters: LibraryFilters, span = 1) {
        CASE
          WHEN $2 = '' THEN NULL
          WHEN to_tsvector('simple', notes) @@ search.terms
-           THEN ts_headline('simple', notes, search.terms, $9)
+           THEN ts_headline('simple', notes, search.terms, $10)
          WHEN to_tsvector('simple', coalesce(article_text, '')) @@ search.terms
-           THEN ts_headline('simple', article_text, search.terms, $9)
+           THEN ts_headline('simple', article_text, search.terms, $10)
        END AS snippet
      FROM (
        SELECT * FROM matches AS m
        ORDER BY ${bookmarkOrder(filters.sort)}
-       LIMIT $10 OFFSET $11
+       LIMIT $11 OFFSET $12
      ) AS m CROSS JOIN search
      ORDER BY ${bookmarkOrder(filters.sort)}`,
     [
@@ -442,7 +450,7 @@ export async function findBookmark(id: string) {
     `SELECT id, url, domain, ${bookmarkDisplayTitle} AS title, title_override,
       coalesce(byline, link_metadata->>'byline') AS byline, ${bookmarkExcerpt} AS excerpt,
       link_metadata->>'publisher' AS publisher, md5(${bookmarkThumbnail}) AS thumbnail_key, notes, tags,
-      saved_at, read_at, starred, capture_state, import_capture, trashed_at,
+      saved_at, read_at, starred, collection_id, pinned, capture_state, import_capture, trashed_at,
       added_via, added_feed_title, added_device, imported_at,
       latest_version, last_checked_at, last_check_changed,
       copy_blocked(url) AS copy_blocked,
@@ -551,14 +559,24 @@ export async function updateCapture({
   title,
   tags,
   readLater,
+  collection,
 }: CaptureEdit) {
   const result = await libraryQuery(
-    `UPDATE bookmarks SET
+    `WITH destination AS MATERIALIZED (SELECT id FROM collections WHERE id=$5 FOR KEY SHARE)
+    UPDATE bookmarks SET
+       collection_id=CASE WHEN $6::boolean THEN $5 ELSE collection_id END,
        title_override = CASE WHEN $2::text IS NULL THEN title_override ELSE nullif($2, '') END,
        tags = coalesce($3::text[], tags),
        read_at = CASE $4::boolean WHEN true THEN NULL WHEN false THEN coalesce(read_at, now()) ELSE read_at END
-     WHERE id = $1 AND trashed_at IS NULL`,
-    [id, title ?? null, tags ?? null, readLater ?? null],
+     WHERE id = $1 AND trashed_at IS NULL AND ($5::uuid IS NULL OR EXISTS(SELECT FROM destination))`,
+    [
+      id,
+      title ?? null,
+      tags ?? null,
+      readLater ?? null,
+      collection || null,
+      collection !== undefined,
+    ],
   );
   return result.rowCount === 1;
 }
