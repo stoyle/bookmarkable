@@ -35,6 +35,7 @@ import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import { focusAdjacent, focusListItem } from "#lib/shortcuts.ts";
 import { dismissiblePopup } from "#lib/popup-dismissal.ts";
+import BookmarkLabels from "#lib/BookmarkLabels.svelte";
 import { readerUrl } from "#lib/library-url.ts";
 import { listRowTop, restoreListRow } from "#lib/library-return.ts";
 import type { PageProps } from "./$types";
@@ -640,6 +641,7 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
                       {/if}
                     </div>
                   {/if}
+                  <BookmarkLabels collection={item.collection} tags={item.bookmark_tags} />
                 </div>
                 <div class="row-action">
                   <a
@@ -1042,6 +1044,9 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
   gap: inherit;
 }
 @media (max-width: 700px) {
+  .feed-row:has(:global(.tags)) {
+    grid-template-areas: "thumb meta meta" "thumb title title" ". excerpt excerpt" ". tags tags" ". . actions";
+  }
   .feed-summary {
     grid-area: excerpt;
   }

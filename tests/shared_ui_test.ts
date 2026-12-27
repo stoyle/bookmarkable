@@ -6,6 +6,27 @@ import { JSDOM } from "jsdom";
 import { render } from "svelte/server";
 import { loadComponent } from "./svelte-component.ts";
 
+test("bookmark rows link to the collection even with no tags", async () => {
+  const labels = await loadComponent("BookmarkLabels.svelte", "server");
+  const collection = {
+    id: "00000000-0000-4000-8000-000000000001",
+    name: "Books",
+    icon: "",
+  };
+  for (const tags of [[], ["fiction"]]) {
+    const ui = JSDOM.fragment(
+      render(labels, { props: { collection, tags } }).body,
+    );
+    const links = Array.from(ui.querySelectorAll("a"));
+    assert.equal(links.length, tags.length + 1);
+    assert.equal(
+      links[0].getAttribute("href"),
+      `/library?collection=${collection.id}`,
+    );
+    if (tags.length)
+      assert.equal(links[1].getAttribute("href"), "/library?tag=fiction");
+  }
+});
 test("compact pins keep the original link and hide secondary actions", async () => {
   const hooks = registerHooks({
     resolve(specifier, context, next) {

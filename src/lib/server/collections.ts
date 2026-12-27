@@ -20,6 +20,16 @@ export async function listCollections() {
   return (await libraryQuery<Collection>(tree)).rows;
 }
 
+export async function collectionCounts() {
+  const { rows } = await libraryQuery<{ id: string; count: number }>(
+    `SELECT coalesce(collection_id::text,'unfiled') AS id, count(*)::int AS count
+     FROM bookmarks WHERE trashed_at IS NULL GROUP BY collection_id`,
+  );
+  const counts = Object.fromEntries(rows.map((row) => [row.id, row.count]));
+  counts[""] = rows.reduce((sum, row) => sum + row.count, 0);
+  return counts;
+}
+
 export async function collectionPage(page: number) {
   const size = 100;
   const { rows } = await libraryQuery<Collection>(

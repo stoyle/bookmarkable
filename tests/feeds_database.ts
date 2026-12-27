@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { isActionFailure } from "@sveltejs/kit";
+import { saveCollection } from "../src/lib/server/collections.ts";
 import { accountUsage } from "../src/lib/server/account-usage.ts";
 import { Buffer } from "node:buffer";
 import {
@@ -734,7 +735,28 @@ try {
       (await feedInbox(null, "all", 1, undefined, "unfiled")).items.length,
       2,
     );
-    const direct = await saveBookmark({ url: article, readLater: false });
+    const filed = await saveCollection({
+      id: "",
+      parent: "",
+      name: "News",
+      icon: "🗞️",
+    });
+    assert.ok(filed.id);
+    const direct = await saveBookmark({
+      url: article,
+      readLater: false,
+      collection: filed.id,
+      tags: ["daily"],
+    });
+    const savedStory = (await feedInbox(feed.id, "all", 1)).items.find(
+      (item) => item.bookmark_id === direct.id,
+    );
+    assert.deepEqual(savedStory?.collection, {
+      id: filed.id,
+      name: "News",
+      icon: "🗞️",
+    });
+    assert.deepEqual(savedStory?.bookmark_tags, ["daily"]);
     assert.ok((await findBookmark(direct.id))?.read_at);
     await database().query(
       "UPDATE feed_items SET reader_text='A permanent feed entry' WHERE id=$1",

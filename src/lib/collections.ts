@@ -27,6 +27,11 @@ export type Collection = {
   path: string[];
 };
 
+export function hiddenCollectionCount(total: number) {
+  const extra = total - 8;
+  return extra >= 3 ? extra : 0;
+}
+
 export function collectionChoices(items: Collection[], empty = "Unfiled") {
   return [
     { value: "", label: empty },

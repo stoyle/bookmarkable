@@ -229,7 +229,11 @@ export function feedInbox(
     });
     const scope = feedItemScopeParams(feed, day, folder, topic);
     const { rows } = await libraryQuery<
-      Item & { thumbnail_key: string | null }
+      Item & {
+        thumbnail_key: string | null;
+        bookmark_tags: string[];
+        collection: { id: string; name: string; icon: string } | null;
+      }
     >(
       `WITH ${activeFeedHideRules}, page AS MATERIALIZED (
          SELECT i.id, coalesce(i.published_at, i.discovered_at) AS displayed_at
@@ -247,10 +251,13 @@ export function feedInbox(
            ELSE ARRAY[]::text[] END AS hidden_by,
          p.displayed_at, i.published_at IS NOT NULL AS has_publication_date,
          b.id AS bookmark_id, b.read_at AS bookmark_read_at,
-         b.trashed_at AS bookmark_trashed_at
+         b.trashed_at AS bookmark_trashed_at,
+         CASE WHEN b.trashed_at IS NULL THEN coalesce(b.tags, ARRAY[]::text[]) ELSE ARRAY[]::text[] END AS bookmark_tags,
+         CASE WHEN c.id IS NOT NULL THEN json_build_object('id',c.id,'name',c.name,'icon',c.icon) END AS collection
        FROM page p JOIN feed_items i ON i.id = p.id JOIN feed_subscriptions f ON f.id = i.feed_id
        LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
          AND (b.trashed_at IS NULL OR b.trashed_at > now() - interval '24 hours')
+       LEFT JOIN collections c ON c.id = b.collection_id AND b.trashed_at IS NULL
        ORDER BY p.displayed_at DESC, p.id DESC`,
       [...scope, status, limit + 1, (page - 1) * pageSize, hidden],
     );

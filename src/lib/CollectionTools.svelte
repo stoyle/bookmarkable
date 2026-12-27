@@ -12,10 +12,15 @@ import ConfirmationActions from "./ConfirmationActions.svelte";
 
 let {
   items,
+  counts,
   filters,
   actionUrl,
-}: { items: Collection[]; filters: LibraryFilters; actionUrl: (action: string) => string } =
-  $props();
+}: {
+  items: Collection[];
+  counts: Record<string, number>;
+  filters: LibraryFilters;
+  actionUrl: (action: string) => string;
+} = $props();
 const active = $derived(items.find((item) => item.id === filters.collection));
 const options = $derived([
   { value: "", label: "All collections" },
@@ -99,6 +104,7 @@ const submit: SubmitFunction = ({ cancel }) => {
       searchPlaceholder={items.length > 8 ? "Find collection" : undefined}
       pageSize={30}>
       {#snippet linkAction(option, close)}
+        <small class="count">{counts[option.value] ?? 0}</small>
         {#if option.value && option.value !== "unfiled"}
           <button
             type="button"
@@ -236,6 +242,11 @@ const submit: SubmitFunction = ({ cancel }) => {
 }
 .collections :global(.choice-panel) {
   inset-inline: 0 auto;
+}
+.count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-inline: 6px;
 }
 .collections .edit-option {
   border-color: transparent;

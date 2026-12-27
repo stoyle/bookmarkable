@@ -185,8 +185,9 @@ Choose **Reorder** (the six-dot button on mobile), drag the handles or use
 the arrows, then choose **Save order**. Your order applies on every device.
 
 **Recently saved** shows the six newest unpinned bookmarks across your
-library. Choose **Show older bookmarks** for the rest. Inside a collection,
-older bookmarks come first, followed by any of those six that belong there.
+library. **Older bookmarks** starts open. Choose **Hide** to collapse it.
+Inside a collection, older bookmarks come first, followed by any of those
+six that belong there.
 Pinned links appear only once. Searching or filtering shows matching bookmarks
 in a single grid, including matching pins. Search still ranks by relevance.
 Site icons use the same private proxy as thumbnails. In private asset mode
@@ -200,6 +201,8 @@ or use **Select bookmarks** to move several at once.
 Use **Reorder** beside **Collections** to arrange folders at the current
 level. Nested collections stay with their parent. The saved order also
 appears in the collection menus. **Unfiled** stays at the end of the board.
+Counts include pinned bookmarks filed directly in each collection and exclude
+Trash. Bookmark lists and saved feed stories show collection links beside tags.
 
 Click the pencil beside a folder in Bookmarks or in the collection menu to
 rename it, change its parent, pick an icon or remove it. Choose the folder

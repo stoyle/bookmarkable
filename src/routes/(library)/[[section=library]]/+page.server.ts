@@ -1,5 +1,6 @@
 import { collectionId, collectionInput } from "#lib/collections.ts";
 import {
+  collectionCounts,
   listCollections,
   listCollectionOrder,
   reorderCollections,
@@ -87,6 +88,8 @@ export const load: PageServerLoad = async ({
     library: await listBookmarks(filters, span),
     tags: await listTags(),
     collections: await listCollections(),
+    collectionCounts:
+      filters.view === "library" ? await collectionCounts() : {},
     hosts: await listHosts(filters.view),
     resume: filters.view === "queue" ? await findReadingProgress() : null,
     captureQueued: await hasImportCaptureWork(),

@@ -3,6 +3,7 @@ import { database } from "../src/lib/server/db.ts";
 import { withLibrary } from "../src/lib/server/library-db.ts";
 import {
   listCollections,
+  collectionCounts,
   listCollectionOrder,
   reorderCollections,
   moveBookmarks,
@@ -120,6 +121,11 @@ try {
       new URL("http://localhost/library?layout=bookmarks"),
     );
     assert.equal(await setPinned(first.id, true), true);
+    assert.deepEqual(await collectionCounts(), {
+      "": 2,
+      [root.id]: 1,
+      unfiled: 1,
+    });
     const unfiled = { ...board, collection: "unfiled" };
     for (const filters of [board, unfiled, { ...board, collection: root.id }]) {
       const result = await listBookmarks(filters);
@@ -158,6 +164,7 @@ try {
     await setStarred(first.id, false);
     assert.equal((await findBookmark(first.id))?.pinned, true);
     await changeBookmarkLifecycle(first.id, "trash");
+    assert.deepEqual(await collectionCounts(), { "": 1, unfiled: 1 });
     assert.deepEqual((await listBookmarks(board)).pins?.items, []);
     await changeBookmarkLifecycle(first.id, "restore");
     assert.equal((await bookmarkNeighbors(board, first.id)).next, second.id);
@@ -165,10 +172,12 @@ try {
     assert.equal((await list(""))[0].id, second.id);
     assert.equal(await moveBookmarks([first.id, second.id], child.id), 2);
     assert.equal((await list(child.id)).length, 2);
+    assert.deepEqual(await collectionCounts(), { "": 2, [child.id]: 2 });
     assert.equal(await updateCapture({ id: second.id, collection: "" }), true);
     assert.equal((await findBookmark(second.id))?.collection_id, null);
     await withLibrary(other.id, async () => {
       assert.deepEqual(await listCollections(), []);
+      assert.deepEqual(await collectionCounts(), { "": 0 });
       assert.deepEqual((await listBookmarks(board)).pins?.items, []);
       assert.equal(await setPinned(first.id, false), false);
       assert.equal(await removeCollection(child.id), false);
@@ -258,9 +267,11 @@ try {
       latest.slice(0, 6),
     );
     assert.equal(home.matchingCount, 5);
-    assert.deepEqual(home.bookmarks, []);
-    const all = await listBookmarks({ ...board, older: true });
-    assert.equal(all.bookmarks[0].id, latest[6]);
+    assert.equal(home.bookmarks[0].id, latest[6]);
+    const hidden = await listBookmarks({ ...board, older: false });
+    assert.deepEqual(hidden.bookmarks, []);
+    assert.equal(hidden.matchingCount, 5);
+    assert.equal(hidden.hasNext, false);
     const folder = await listBookmarks(unfiled);
     assert.equal(folder.bookmarks.length, 4);
     assert.equal(folder.recent.length, 6);

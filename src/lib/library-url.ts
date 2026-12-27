@@ -80,8 +80,8 @@ function readFilters(
       : {}),
     ...(view === "library" &&
     params.get("layout") === "bookmarks" &&
-    params.get("older") === "1"
-      ? { older: true }
+    params.get("older") === "0"
+      ? { older: false }
       : {}),
     query: libraryQuery(params.get("q") || ""),
     tags: [
@@ -113,7 +113,7 @@ export function libraryUrl({
   collection,
   layout,
   pinPage = 1,
-  older = false,
+  older = true,
   query = "",
   tags = [],
   host = "",
@@ -126,8 +126,14 @@ export function libraryUrl({
     params.set("layout", layout);
   if (view === "library" && layout === "bookmarks" && pinPage > 1)
     params.set("pins", String(pinPage));
-  if (view === "library" && layout === "bookmarks" && older && !collection)
-    params.set("older", "1");
+  if (
+    view === "library" &&
+    layout === "bookmarks" &&
+    !older &&
+    !collection &&
+    page === 1
+  )
+    params.set("older", "0");
   if (collection && view === "library") params.set("collection", collection);
   if (query) params.set("q", query);
   for (const tag of tags) params.append("tag", tag);

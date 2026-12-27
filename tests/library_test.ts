@@ -14,6 +14,7 @@ import {
   readerUrl,
   readLibraryFilters,
 } from "../src/lib/library-url.ts";
+import { hiddenCollectionCount } from "../src/lib/collections.ts";
 import { savedSearchPath } from "../src/lib/saved-search.ts";
 import { canPrefixSearch } from "../src/lib/server/search-query.ts";
 
@@ -176,11 +177,22 @@ test("pinned pages survive reader return independently of recent saves", () => {
     "/library?layout=bookmarks&collection=unfiled",
   );
   assert.equal(libraryReturn("/library?pins=2"), "/library");
-  const older = "/library?layout=bookmarks&older=1&page=2";
-  assert.equal(libraryReturn(older), older);
-  assert.equal(savedSearchPath(older), null);
+  const hidden = "/library?layout=bookmarks&older=0";
+  assert.equal(libraryReturn(hidden), hidden);
+  assert.equal(savedSearchPath(hidden), null);
+  assert.equal(
+    libraryReturn("/library?layout=bookmarks&older=1&page=2"),
+    "/library?layout=bookmarks&page=2",
+  );
   assert.equal(
     libraryReturn("/library?layout=bookmarks&pins=-1"),
     "/library?layout=bookmarks",
+  );
+});
+
+test("the collection list collapses only when hiding three or more entries", () => {
+  assert.deepEqual(
+    [0, 8, 9, 10, 11, 14].map(hiddenCollectionCount),
+    [0, 0, 0, 0, 3, 6],
   );
 });

@@ -382,7 +382,12 @@ export async function listBookmarks(filters: LibraryFilters, span = 1) {
   const limit = pageSize * span;
   const offset = (filters.page - 1) * pageSize;
   const params = bookmarkMatchParams(filters, null);
-  if (pins && !filters.collection && !filters.older && filters.page === 1) {
+  if (
+    pins &&
+    !filters.collection &&
+    filters.older === false &&
+    filters.page === 1
+  ) {
     const count = await libraryQuery<{ count: number }>(
       `${matches} SELECT count(*)::int AS count FROM matches`,
       params,

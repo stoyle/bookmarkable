@@ -1,8 +1,9 @@
 <script lang="ts">
 import ReorderDialog from "#lib/ReorderDialog.svelte";
+import BookmarkLabels from "#lib/BookmarkLabels.svelte";
 import BookmarkTile from "#lib/BookmarkTile.svelte";
 import CollectionTools from "#lib/CollectionTools.svelte";
-import { collectionChoices } from "#lib/collections.ts";
+import { collectionChoices, hiddenCollectionCount } from "#lib/collections.ts";
 import EmptyState from "#lib/EmptyState.svelte";
 import InfiniteList from "#lib/InfiniteList.svelte";
 import { listWindowUrl } from "#lib/list-window.ts";
@@ -344,7 +345,8 @@ let dropTarget = $state("");
 let dropForm = $state<HTMLFormElement>();
 let dropId = $state("");
 let dropCollection = $state("");
-let expanded = $state(false);
+let expandedParent = $state<string>();
+const expanded = $derived(expandedParent === (currentCollection?.id ?? ""));
 const children = $derived(
   data.collections.filter((c) => c.parent_id === (currentCollection?.id ?? null)),
 );
@@ -362,6 +364,7 @@ const folders = $derived([
   ...children.map((c) => ({ ...c, up: false })),
   { id: "unfiled", icon: "", name: "Unfiled", up: false },
 ]);
+const hiddenFolders = $derived(hiddenCollectionCount(folders.length));
 function dropZone(id: string) {
   return (element: HTMLElement) => {
     function over(event: DragEvent) {
@@ -574,7 +577,12 @@ function actionUrl(name: string) {
   </header>
 
   <div class="library-options">
-    <CollectionTools bind:this={tools} items={data.collections} {filters} {actionUrl} />
+    <CollectionTools
+      bind:this={tools}
+      items={data.collections}
+      counts={data.collectionCounts}
+      {filters}
+      {actionUrl} />
     {#if filters.view === "library"}
       <form
         class="layout"
@@ -1038,7 +1046,10 @@ function actionUrl(name: string) {
       {/if}
     </div>
     <nav class="folders" aria-label="Browse collections">
-      {#each folders.slice(0, expanded ? folders.length : 8) as folder (folder.id)}
+      {#each folders.slice(
+        0,
+        expanded ? folders.length : folders.length - hiddenFolders,
+      ) as folder (folder.id)}
         <div
           class={[
             "folder",
@@ -1054,7 +1065,8 @@ function actionUrl(name: string) {
             {:else}
               <Icon name={folder.up ? "arrow-up" : "folder"} size={17} />
             {/if}
-            <span>{folder.name}</span>
+            <span class="folder-name">{folder.name}</span>
+            <small>{number.format(data.collectionCounts[folder.id] ?? 0)}</small>
           </a>
           {#if !folder.up && folder.id !== "unfiled"}
             <button
@@ -1067,20 +1079,20 @@ function actionUrl(name: string) {
           {/if}
         </div>
       {/each}
-      {#if folders.length > 8}
+      {#if hiddenFolders}
         <button
           class="button quiet"
           type="button"
           aria-expanded={expanded}
-          onclick={() => (expanded = !expanded)}>
-          {expanded ? "Show fewer" : `+ ${folders.length - 8} more`}
+          onclick={() => (expandedParent = expanded ? undefined : (currentCollection?.id ?? ""))}>
+          {expanded ? "Show fewer" : `+ ${hiddenFolders} more`}
         </button>
       {/if}
     </nav>
     {#if filters.collection}
       <div class="board-heading">
         <h2>{filterLabel}</h2>
-        <span role="status">{number.format(data.matchingCount + data.recent.length)}</span>
+        <span role="status">{number.format(data.collectionCounts[filters.collection] ?? 0)}</span>
         <a
           href={libraryUrl({ view: filters.view, layout: filters.layout })}
           aria-label="Reset library filters"
@@ -1093,7 +1105,7 @@ function actionUrl(name: string) {
     {:else}
       {@render recentBookmarks()}
       {#if data.matchingCount}
-        {#if filters.older || filters.page > 1}
+        {#if filters.older !== false || filters.page > 1}
           <div class="board-heading">
             <h2>Older bookmarks</h2>
             <span>{number.format(data.matchingCount)}</span>
@@ -1262,15 +1274,10 @@ function actionUrl(name: string) {
                   {:else if bookmark.excerpt}
                     <p class="excerpt">{bookmark.excerpt}</p>
                   {/if}
-                  {#if bookmark.tags.length}
-                    <ul class="tags" aria-label="Tags">
-                      {#each bookmark.tags as tag (tag)}
-                        <li>
-                          <a href={libraryUrl({ ...filters, tags: [tag], page: 1 })}>{tag}</a>
-                        </li>
-                      {/each}
-                    </ul>
-                  {/if}
+                  <BookmarkLabels
+                    collection={byId.get(bookmark.collection_id ?? "")}
+                    tags={bookmark.tags}
+                    {filters} />
                 </div>
                 <div class="row-action">
                   <a
@@ -1483,7 +1490,14 @@ function actionUrl(name: string) {
 .folders a :global(svg) {
   flex: none;
 }
-.folders a span:last-child {
+.folders a small {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.folders a .folder-name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
