@@ -55,8 +55,8 @@ $effect(() => {
       {#if both}
         <p>Choose what this app can read.</p>
         <label
-          ><input type="checkbox" name="read" bind:checked={library}> Library, saved article text,
-          notes and highlights</label
+          ><input type="checkbox" name="read" bind:checked={library}> Library, collections, saved
+          article text, notes and highlights</label
         >
         <label
           ><input type="checkbox" name="feeds-read" bind:checked={feeds}> Feed entries and their
@@ -66,7 +66,9 @@ $effect(() => {
           <p role="status">Select at least one read permission or cancel.</p>
         {/if}
       {:else if data.requested.includes("read")}
-        <p>This app can read your library, saved article text, notes and highlights.</p>
+        <p>
+          This app can read your library, collections, saved article text, notes and highlights.
+        </p>
       {:else}
         <p>This app can read your feed entries and their stored text.</p>
       {/if}
@@ -83,6 +85,12 @@ $effect(() => {
         <label
           ><input type="checkbox" name="organize"> Also allow adding and removing tags on selected
           bookmarks</label
+        >
+      {/if}
+      {#if library && data.requested.includes("collections")}
+        <label
+          ><input type="checkbox" name="collections"> Also allow creating, editing and reordering
+          collections, removing empty collections and moving bookmarks</label
         >
       {/if}
       {#if feeds && data.requested.includes("feed-save")}

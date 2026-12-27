@@ -1,5 +1,5 @@
 <script lang="ts">
-import PinOrder from "#lib/PinOrder.svelte";
+import ReorderDialog from "#lib/ReorderDialog.svelte";
 import BookmarkTile from "#lib/BookmarkTile.svelte";
 import CollectionTools from "#lib/CollectionTools.svelte";
 import { collectionChoices } from "#lib/collections.ts";
@@ -985,7 +985,7 @@ function actionUrl(name: string) {
         </div>
       {/if}
       {#if data.pins.items.length > 1 || data.pins.page > 1}
-        <PinOrder {actionUrl} />
+        <ReorderDialog {actionUrl} kind="pins" />
       {/if}
       {#if data.pins.page > 1 || data.pins.hasNext}
         <nav aria-label="Pinned pages">
@@ -1031,7 +1031,12 @@ function actionUrl(name: string) {
       <p class="board-hint">Use the pin on a bookmark to keep it here across collections.</p>
     {/if}
 
-    <div class="board-heading"><h2>Collections</h2></div>
+    <div class="board-heading collections-heading">
+      <h2>Collections</h2>
+      {#if children.length > 1}
+        <ReorderDialog {actionUrl} kind="collections" parent={currentCollection?.id ?? ""} />
+      {/if}
+    </div>
     <nav class="folders" aria-label="Browse collections">
       {#each folders.slice(0, expanded ? folders.length : 8) as folder (folder.id)}
         <div
@@ -1409,6 +1414,9 @@ function actionUrl(name: string) {
   color: var(--muted);
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+.collections-heading {
+  justify-content: space-between;
 }
 .board-heading h2 {
   margin: 0;

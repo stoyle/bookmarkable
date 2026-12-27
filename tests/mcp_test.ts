@@ -75,6 +75,8 @@ test("MCP requires configured clients, exact redirect, audience and S256", () =>
       "read feed-status",
       "feeds-read save",
       "feeds-read organize",
+      "feeds-read collections",
+      "collections",
       "read feed-save",
       "feeds-read cleanup",
       "feeds-read private-cleanup",
@@ -155,6 +157,31 @@ async function rpc(method: string, permissions: string[], params: object = {}) {
 test("tools are scoped per request and cannot be called by guessing their names", async () => {
   const readonly = await rpc("tools/list", ["read"]);
   assert.match(readonly, /review_broken_links/);
+  assert.match(readonly, /list_collections/);
+  assert.doesNotMatch(
+    await rpc("tools/list", ["feeds-read"]),
+    /list_collections/,
+  );
+  const tagAccess = await rpc("tools/list", ["read", "organize"]);
+  const collections = await rpc("tools/list", ["read", "collections"]);
+  for (const name of [
+    "create_collection",
+    "update_collection",
+    "delete_collection",
+    "move_bookmarks",
+    "reorder_collection",
+  ]) {
+    assert.ok(collections.includes(name));
+    assert.ok(!readonly.includes(name) && !tagAccess.includes(name));
+  }
+  assert.doesNotMatch(collections, /update_bookmark_tags|save_bookmark/);
+  assert.match(
+    await rpc("tools/call", ["read", "organize"], {
+      name: "delete_collection",
+      arguments: { id: "invalid" },
+    }),
+    /not found/i,
+  );
   assert.doesNotMatch(
     readonly,
     /save_bookmark|trash_broken_links|restore_bookmark/,
@@ -626,6 +653,25 @@ test("OAuth returns to the app through a link outside the consent form", async (
     return JSDOM.fragment(render(Page, { props: { data, form } }).body);
   }
   const consent = page(null);
+  assert.equal(consent.querySelector('input[name="collections"]'), null);
+  const access = JSDOM.fragment(
+    render(Page, {
+      props: {
+        data: { ...data, requested: ["read", "collections"] },
+        form: null,
+      },
+    }).body,
+  );
+  const checkbox = access.querySelector('input[name="collections"]');
+  assert.ok(checkbox);
+  assert.equal(checkbox.hasAttribute("checked"), false);
+  const choice = new FormData();
+  assert.deepEqual(approvedScopes(["read", "collections"], choice), ["read"]);
+  choice.set("collections", "on");
+  assert.deepEqual(approvedScopes(["read", "collections"], choice), [
+    "read",
+    "collections",
+  ]);
   assert.ok(consent.querySelector("form"));
   assert.equal(consent.querySelector("a"), null);
   for (const callback of [
@@ -735,6 +781,7 @@ test("every hidden tool has a matching step-up challenge and every visible tool 
     ["read"],
     ["feeds-read"],
     ["read", "cleanup", "organize"],
+    ["read", "collections"],
     ["read", "private-cleanup", "save"],
     ["feeds-read", "feed-save"],
     ["feeds-read", "feed-status"],

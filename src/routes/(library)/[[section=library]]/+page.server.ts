@@ -1,6 +1,8 @@
 import { collectionId, collectionInput } from "#lib/collections.ts";
 import {
   listCollections,
+  listCollectionOrder,
+  reorderCollections,
   moveBookmarks,
   saveCollection,
   removeCollection,
@@ -37,6 +39,7 @@ import {
   changeBookmarkLifecycle,
   emptyTrash,
   listBookmarks,
+  CollectionUnavailable,
   listPinOrder,
   reorderPins,
   listHosts,
@@ -121,8 +124,15 @@ export const actions: Actions = {
       }),
     );
   },
-  pinOrder: async () => ({ pinOrder: await listPinOrder() }),
-  reorderPins: async ({ request }) => {
+  pinOrder: async () => ({ order: await listPinOrder() }),
+  collectionOrder: async ({ request }) => {
+    const parent = collectionId.safeParse(
+      (await request.formData()).get("parent"),
+    );
+    if (!parent.success) return fail(400, { error: "Invalid parent." });
+    return { order: await listCollectionOrder(parent.data) };
+  },
+  reorder: async ({ request }) => {
     const form = await request.formData();
     const ids = form.get("ids");
     const revision = form.get("revision");
@@ -130,13 +140,30 @@ export const actions: Actions = {
       .array()
       .min(2)
       .safeParse(typeof ids === "string" ? ids.split(",") : []);
-    if (!order.success || typeof revision !== "string")
-      return fail(400, { error: "Invalid pin order." });
-    if (!(await reorderPins(order.data, revision)))
+    const kind = form.get("kind");
+    const parent = collectionId.safeParse(form.get("parent"));
+    if (
+      !order.success ||
+      typeof revision !== "string" ||
+      !parent.success ||
+      (kind !== "pins" && kind !== "collections")
+    )
+      return fail(400, { error: "Invalid order." });
+    const saved =
+      kind === "pins"
+        ? await reorderPins(order.data, revision)
+        : await reorderCollections({
+            parent: parent.data,
+            ids: order.data,
+            revision,
+          });
+    if (!saved)
       return fail(409, {
-        error: "Your pins have changed. Close and reopen to refresh the order.",
+        error: `Your ${kind} have changed. Close and reopen to refresh the order.`,
       });
-    return { message: "Pin order saved." };
+    return {
+      message: kind === "pins" ? "Pin order saved." : "Collection order saved.",
+    };
   },
   pin: async ({ request }) => {
     const form = await request.formData();
@@ -325,6 +352,13 @@ export const actions: Actions = {
       });
       return { message: bookmark.message, savedId: bookmark.id };
     } catch (error) {
+      if (error instanceof CollectionUnavailable)
+        return fail(409, {
+          error: "Collection not found.",
+          readLater,
+          input: result.data.url,
+          tags: String(form.get("tags") ?? "").slice(0, bookmarkTagsTextLimit),
+        });
       if (!isBookmarkCapError(error)) throw error;
       return fail(409, {
         error: bookmarkCapMessage,

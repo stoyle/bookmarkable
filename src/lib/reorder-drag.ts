@@ -1,5 +1,5 @@
 // Only a handle starts a drag, leaving the rest of the list free to scroll.
-export function pinDrag(
+export function reorderDrag(
   list: HTMLOListElement,
   move: (from: number, to: number) => void,
 ) {

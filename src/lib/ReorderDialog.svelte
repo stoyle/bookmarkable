@@ -5,16 +5,25 @@ import { tick } from "svelte";
 import { z } from "zod";
 import Icon from "./Icon.svelte";
 import { dismissibleDialog } from "./popup-dismissal.ts";
-import { pinDrag } from "./pin-drag.ts";
+import { reorderDrag } from "./reorder-drag.ts";
 
-let { actionUrl }: { actionUrl: (action: string) => string } = $props();
-const pinOrder = z.object({
+let {
+  actionUrl,
+  kind,
+  parent = "",
+}: {
+  actionUrl: (action: string) => string;
+  kind: "pins" | "collections";
+  parent?: string;
+} = $props();
+const heading = $derived(`Reorder ${kind}`);
+const orderSchema = z.object({
   revision: z.string(),
-  items: z.array(z.object({ id: z.uuid(), title: z.string(), domain: z.string() })),
+  items: z.array(z.object({ id: z.uuid(), title: z.string(), domain: z.string().optional() })),
 });
 let dialog: HTMLDialogElement;
 let list = $state<HTMLOListElement>();
-let order = $state.raw<z.infer<typeof pinOrder>>();
+let order = $state.raw<z.infer<typeof orderSchema>>();
 let loading = $state(false);
 let saving = $state(false);
 let error = $state("");
@@ -31,9 +40,9 @@ const open: SubmitFunction = ({ cancel }) => {
   return ({ result }) => {
     loading = false;
     if (!dialog.open) return;
-    const parsed = pinOrder.safeParse(result.type === "success" && result.data?.pinOrder);
+    const parsed = orderSchema.safeParse(result.type === "success" && result.data?.order);
     if (!parsed.success) {
-      error = "Could not load pins. Close and try again.";
+      error = `Could not load ${kind}. Close and try again.`;
       return;
     }
     order = parsed.data;
@@ -73,12 +82,16 @@ const save: SubmitFunction = ({ cancel }) => {
 };
 </script>
 
-<form method="POST" action={actionUrl("pinOrder")} {@attach enhance(open)}>
+<form
+  method="POST"
+  action={actionUrl(kind === "pins" ? "pinOrder" : "collectionOrder")}
+  {@attach enhance(open)}>
+  <input name="parent" type="hidden" value={parent}>
   <button
     type="submit"
     class="button quiet reorder"
-    title="Reorder pins"
-    aria-label="Reorder pins"
+    title={heading}
+    aria-label={heading}
     disabled={loading || saving}>
     <Icon name="grip" size={17} /><span>Reorder</span>
   </button>
@@ -87,14 +100,14 @@ const save: SubmitFunction = ({ cancel }) => {
 <dialog
   bind:this={dialog}
   class="app-dialog"
-  aria-labelledby="pin-order-heading"
+  aria-labelledby={`${kind}-order-heading`}
   onclose={() => {
     order = undefined;
     original = "";
   }}
   {@attach fromAction(dismissibleDialog, () => () => !saving)}>
   <header class="dialog-heading">
-    <h2 id="pin-order-heading">Reorder pins</h2>
+    <h2 id={`${kind}-order-heading`}>{heading}</h2>
     <button
       type="button"
       class="button icon-only"
@@ -105,18 +118,27 @@ const save: SubmitFunction = ({ cancel }) => {
     </button>
   </header>
   {#if loading}
-    <p role="status">Loading pins…</p>
+    <p role="status">Loading {kind}…</p>
   {:else if order}
-    <p>Drag the handles or use the arrows. This order applies across all collections.</p>
+    <p>
+      Drag the handles or use the arrows.
+      {kind === "pins"
+        ? "This order applies across all collections."
+        : "Nested collections stay with their parent."}
+    </p>
     <ol
       bind:this={list}
-      aria-label="Pinned bookmarks"
+      aria-label={kind === "pins" ? "Pinned bookmarks" : "Collections"}
       inert={saving}
-      {@attach (node) => pinDrag(node, move)}>
+      {@attach (node) => reorderDrag(node, move)}>
       {#each order.items as item, i (item.id)}
         <li>
           <span data-grip aria-hidden="true"><Icon name="grip" size={20} /></span>
-          <div title={item.title}><strong>{item.title}</strong><small>{item.domain}</small></div>
+          <div title={item.title}>
+            <strong>{item.title}</strong>{#if item.domain}
+              <small>{item.domain}</small>
+            {/if}
+          </div>
           <button
             type="button"
             class="button icon-only"
@@ -140,8 +162,10 @@ const save: SubmitFunction = ({ cancel }) => {
     <form
       method="POST"
       class="dialog-actions"
-      action={actionUrl("reorderPins")}
+      action={actionUrl("reorder")}
       {@attach enhance(save)}>
+      <input name="kind" type="hidden" value={kind}>
+      <input name="parent" type="hidden" value={parent}>
       <input name="revision" type="hidden" value={order.revision}>
       <input name="ids" type="hidden" value={ids}>
       <button type="button" class="button quiet" disabled={saving} onclick={() => dialog.close()}>

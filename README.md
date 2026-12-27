@@ -63,7 +63,8 @@ Open **Connecting AI** in the sidebar or the mobile **More** menu for
 step-by-step setup, copyable settings and example prompts. For that request,
 grant `feeds-read feed-status`. The assistant can read feed entries and change
 their read status without access to your bookmarks or notes. For library
-analysis, `read` alone covers statistics, search and cleanup reviews. Saving,
+analysis, `read` covers statistics, search, collections and cleanup reviews.
+Choose `read collections` to manage collections and move saved links. Saving,
 tagging and moving links to Trash require separate permissions.
 
 Administrators can enable user choice with `MCP_ENABLED=true`. See **AI server
@@ -195,6 +196,10 @@ In **Library**, choose **+ Collection** to create a collection inside the
 current one or at the top level. Each bookmark belongs to one collection or
 **Unfiled**. Drag it onto a visible folder in Bookmarks, move it from its menu,
 or use **Select bookmarks** to move several at once.
+
+Use **Reorder** beside **Collections** to arrange folders at the current
+level. Nested collections stay with their parent. The saved order also
+appears in the collection menus. **Unfiled** stays at the end of the board.
 
 Click the pencil beside a folder in Bookmarks or in the collection menu to
 rename it, change its parent, pick an icon or remove it. Choose the folder

@@ -11,10 +11,19 @@ import {
   bookmarkTagsTextLimit,
   saveInput,
 } from "../bookmark-input.ts";
+import { collectionInput } from "../collections.ts";
+import {
+  collectionPage,
+  saveCollection,
+  removeCollection,
+  reorderCollections,
+  moveBookmarks,
+} from "./collections.ts";
 import { feedDates, feedStatuses } from "../feed-view.ts";
 import { libraryQuery, withLibrary, withLibraryRead } from "./library-db.ts";
 import {
   bulkUpdateBookmarks,
+  CollectionUnavailable,
   changeBookmarkLifecycle,
   findBookmark,
   saveBookmark,
@@ -59,7 +68,13 @@ const position = z.object({
 const continuation =
   "Pass nextCursor unchanged with the same filters, omitting page.";
 const cursor = position.describe(continuation).optional();
+const collectionFilter = z
+  .union([bookmarkId, z.literal("unfiled")])
+  .describe(
+    "Collection ID from list_collections or unfiled. Matches direct members only.",
+  );
 const bookmarkPaging = {
+  collection: collectionFilter.optional(),
   page,
   cursor: position
     .extend({ rank: z.number().min(0).max(1e30) })
@@ -102,6 +117,116 @@ async function feedEntriesResult(
   );
 }
 
+function collectionTools(server: McpServer, writable: boolean) {
+  server.registerTool(
+    "list_collections",
+    {
+      description:
+        "Browse your collection tree in display order, 100 per page. Includes IDs, parent_id, path and icon. Unfiled is a separate filter.",
+      annotations: read,
+      inputSchema: { page },
+    },
+    async ({ page }) => result(await collectionPage(page)),
+  );
+  if (!writable) return;
+  const write = {
+    readOnlyHint: false,
+    destructiveHint: true,
+    openWorldHint: false,
+  };
+  const { name, icon } = collectionInput.shape;
+  server.registerTool(
+    "create_collection",
+    {
+      description:
+        "Create a named collection, optionally under a parent collection ID. Omit parent for the top level.",
+      annotations: { ...write, destructiveHint: false },
+      inputSchema: {
+        name,
+        icon: icon.optional(),
+        parent: bookmarkId.optional(),
+      },
+    },
+    async (input) => {
+      const saved = await saveCollection({ ...input, id: "" });
+      return result(saved, Boolean(saved.error));
+    },
+  );
+  server.registerTool(
+    "update_collection",
+    {
+      description:
+        "Change a collection's name, icon or parent. Omitted fields are unchanged. Use an empty icon to clear it or null parent to move to the top level. Nested collections move with it.",
+      annotations: { ...write, idempotentHint: true },
+      inputSchema: {
+        id: bookmarkId,
+        name: name.optional(),
+        icon: icon.optional(),
+        parent: bookmarkId.nullable().optional(),
+      },
+    },
+    async ({ id, name, icon, parent }) => {
+      if (name === undefined && icon === undefined && parent === undefined)
+        return result("Choose a name, icon or parent to update.", true);
+      const saved = await saveCollection({
+        id,
+        name,
+        icon,
+        parent: parent === null ? "" : parent,
+      });
+      return result(saved, Boolean(saved.error));
+    },
+  );
+  server.registerTool(
+    "reorder_collection",
+    {
+      description:
+        "Move one collection immediately before another under the same parent. Set before to null to place it last. Does not change the parent.",
+      annotations: { ...write, idempotentHint: true },
+      inputSchema: { id: bookmarkId, before: bookmarkId.nullable() },
+    },
+    async (change) =>
+      (await reorderCollections(change))
+        ? result({ reordered: true })
+        : result("Choose collections with the same parent.", true),
+  );
+  server.registerTool(
+    "move_bookmarks",
+    {
+      description:
+        "After approval, move up to 100 selected active bookmarks to an existing collection or unfiled. Leave tags, pins and reading status unchanged.",
+      annotations: { ...write, idempotentHint: true },
+      inputSchema: {
+        ids: z.array(bookmarkId).min(1).max(100),
+        collection: collectionFilter,
+      },
+    },
+    async ({ ids, collection }) => {
+      const selected = [...new Set(ids)];
+      const moved = await moveBookmarks(
+        selected,
+        collection === "unfiled" ? "" : collection,
+      );
+      return moved
+        ? result({ moved, skipped: selected.length - moved })
+        : result("No active bookmarks or destination available.", true);
+    },
+  );
+  server.registerTool(
+    "delete_collection",
+    {
+      description:
+        "Only after explicit confirmation, remove one empty collection. Refuses collections containing bookmarks (including Trash) or nested collections.",
+      annotations: write,
+      inputSchema: { id: bookmarkId },
+    },
+    async ({ id }) =>
+      (await removeCollection(id, true))
+        ? result({ removed: true })
+        : result("Collection unavailable or not empty.", true),
+  );
+}
+
 function tools(permissions: string[], origin: string) {
   const guide = accessGuide(origin, permissions);
   const server = new McpServer(
@@ -121,6 +246,7 @@ function tools(permissions: string[], origin: string) {
     () => result(guide),
   );
   if (permissions.includes("read")) {
+    collectionTools(server, permissions.includes("collections"));
     server.registerTool(
       "library_statistics",
       {
@@ -206,10 +332,10 @@ function tools(permissions: string[], origin: string) {
         annotations: read,
         inputSchema: bookmarkPaging,
       },
-      async ({ page, cursor, includeCount }) =>
+      async ({ page, cursor, includeCount, collection }) =>
         result(
           await searchBookmarkPage(
-            { view: "queue", query: "", host: "", tags: [], page },
+            { view: "queue", query: "", host: "", tags: [], page, collection },
             cursor,
             includeCount,
           ),
@@ -328,7 +454,7 @@ function tools(permissions: string[], origin: string) {
         "save_bookmark",
         {
           description:
-            "Save a new HTTP(S) link to Read later. Tags are comma-separated. Existing links are unchanged.",
+            "Save a new HTTP(S) link to Read later, optionally in an existing collection. Tags are comma-separated. Existing links are unchanged.",
           annotations: {
             readOnlyHint: false,
             destructiveHint: false,
@@ -338,6 +464,7 @@ function tools(permissions: string[], origin: string) {
             url: z.string().max(4096),
             title: z.string().max(500).optional(),
             tags: z.string().max(840).optional(),
+            collection: collectionFilter.optional(),
           },
         },
         async (input) => {
@@ -345,8 +472,16 @@ function tools(permissions: string[], origin: string) {
           if (!parsed.success)
             return result("Invalid URL, title or tags.", true);
           try {
-            return result(await saveBookmark(parsed.data));
+            return result(
+              await saveBookmark({
+                ...parsed.data,
+                collection:
+                  input.collection === "unfiled" ? undefined : input.collection,
+              }),
+            );
           } catch (error) {
+            if (error instanceof CollectionUnavailable)
+              return result("Collection not found.", true);
             return result(
               isBookmarkCapError(error) ? bookmarkCapMessage : "Save failed.",
               true,
@@ -479,6 +614,8 @@ function tools(permissions: string[], origin: string) {
                   },
             );
           } catch (error) {
+            if (error instanceof CollectionUnavailable)
+              return result("Collection not found.", true);
             return result(
               isBookmarkCapError(error) ? bookmarkCapMessage : "Save failed.",
               true,

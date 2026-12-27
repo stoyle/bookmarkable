@@ -37,6 +37,14 @@ export const assistantTasks = [
     access: "Add and remove tags on selected bookmarks.",
   },
   {
+    label: "Organise bookmarks into collections",
+    value: "read collections",
+    prompt:
+      "Review my collections and suggest where to file my unfiled bookmarks. Show me the proposed changes and wait for approval before making them.",
+    access:
+      "Create, edit and reorder collections, remove empty ones and move bookmarks.",
+  },
+  {
     label: "Save new links",
     value: "read save",
     prompt: "Save the next link I send to Read later with the tag research.",

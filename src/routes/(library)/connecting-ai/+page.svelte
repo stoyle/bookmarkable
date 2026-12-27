@@ -133,7 +133,7 @@ async function copy(value: string) {
     <p class="permissions" aria-live="polite">
       <strong>Access needed</strong>
       {#if task.value.split(" ").includes("read")}
-        Read your library, including saved text, notes and highlights.
+        Read your library, including collections, saved text, notes and highlights.
       {/if}
       {task.access ?? ""}
     </p>

@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { pinDrag } from "../src/lib/pin-drag.ts";
+import { reorderDrag } from "../src/lib/reorder-drag.ts";
 
-test("pin handles move only on drop and account for scrolling, cancellation and cleanup", () => {
+test("reorder handles move only on drop and account for scrolling, cancellation and cleanup", () => {
   const { window } = new JSDOM(
     `<ol>${"<li><span data-grip></span></li>".repeat(4)}</ol>`,
     { pretendToBeVisual: true },
@@ -24,7 +24,7 @@ test("pin handles move only on drop and account for scrolling, cancellation and 
     captured = false;
   };
   const moves: number[][] = [];
-  const destroy = pinDrag(list, (a, b) => moves.push([a, b]));
+  const destroy = reorderDrag(list, (a, b) => moves.push([a, b]));
   function fire(target: Element, name: string, clientY = 0) {
     const event = new window.MouseEvent(name, { bubbles: true, clientY });
     Object.assign(event, { pointerId: 1, isPrimary: true });

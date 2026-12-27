@@ -3,6 +3,8 @@ import { database } from "../src/lib/server/db.ts";
 import { withLibrary } from "../src/lib/server/library-db.ts";
 import {
   listCollections,
+  listCollectionOrder,
+  reorderCollections,
   moveBookmarks,
   saveCollection,
   removeCollection,
@@ -45,6 +47,61 @@ try {
     );
     assert.ok((await saveCollection({ ...input, name: "research" })).error);
     assert.equal(await removeCollection(root.id), false);
+    const spare = await saveCollection({ ...input, name: "Another" });
+    assert.ok(spare.id);
+    const nested = await saveCollection({
+      ...input,
+      name: "Articles",
+      parent: root.id,
+    });
+    assert.ok(nested.id);
+    const top = await listCollectionOrder("");
+    const inside = await listCollectionOrder(root.id);
+    const reorder = {
+      parent: "",
+      ids: [root.id, spare.id],
+      revision: top.revision,
+    };
+    assert.equal(
+      await reorderCollections({ ...reorder, ids: [root.id, root.id] }),
+      false,
+    );
+    assert.equal(
+      await reorderCollections({ ...reorder, ids: [root.id, nested.id] }),
+      false,
+    );
+    assert.equal(
+      await withLibrary(other.id, () => reorderCollections(reorder)),
+      false,
+    );
+    assert.ok(await reorderCollections(reorder));
+    assert.equal(
+      await reorderCollections({ ...reorder, ids: [spare.id, root.id] }),
+      false,
+    );
+    assert.ok(
+      await reorderCollections({
+        parent: root.id,
+        ids: [child.id, nested.id],
+        revision: inside.revision,
+      }),
+    );
+    assert.deepEqual(
+      (await listCollections()).map((c) => c.id),
+      [root.id, child.id, nested.id, spare.id],
+    );
+    await saveCollection({ id: spare.id, name: "Aardvark" });
+    assert.deepEqual(
+      (await listCollectionOrder("")).items.map((c) => c.id),
+      [root.id, spare.id],
+    );
+    await saveCollection({ id: spare.id, parent: root.id });
+    assert.deepEqual(
+      (await listCollectionOrder(root.id)).items.map((c) => c.id),
+      [child.id, nested.id, spare.id],
+    );
+    assert.ok(await removeCollection(spare.id));
+    assert.ok(await removeCollection(nested.id));
     const first = await saveBookmark({
       url: "https://example.org/one",
       collection: root.id,

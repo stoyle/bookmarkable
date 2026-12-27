@@ -1,3 +1,4 @@
+import { isCurrentOrder, orderRevision } from "./order.ts";
 import { automaticCopiesForWrite } from "./capture-queue.ts";
 import { createHash } from "node:crypto";
 import { liveProgressVersion } from "../reading-progress.ts";
@@ -96,6 +97,8 @@ export function bookmarkDevice(headers: Headers): BookmarkDevice | null {
   return /Macintosh|Windows|X11|CrOS/i.test(agent) ? "desktop" : null;
 }
 
+export class CollectionUnavailable extends Error {}
+
 export async function saveBookmark({
   url,
   title,
@@ -128,12 +131,17 @@ export async function saveBookmark({
     );
     const {
       rows: [bookmark],
-    } = await client.query<{ id: string; created: boolean; trashed: boolean }>(
+    } = await client.query<{
+      id: string;
+      created: boolean;
+      trashed: boolean;
+      collection_id: string | null;
+    }>(
       `INSERT INTO bookmarks (url, url_digest, domain, title, tags, read_at, added_via, added_feed_title, added_device, capture_state, collection_id)
        VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::boolean THEN NULL ELSE now() END, $7, $8, $9,
          CASE WHEN $10 AND ${automaticCopiesForWrite} THEN 'pending' ELSE 'live' END, (SELECT id FROM collections WHERE id=$11 FOR KEY SHARE))
        ON CONFLICT (owner_id, url_digest) DO SELECT
-       RETURNING id, OLD.id IS NULL AS created, trashed_at IS NOT NULL AS trashed`,
+       RETURNING id, OLD.id IS NULL AS created, trashed_at IS NOT NULL AS trashed, collection_id`,
       [
         url,
         digest,
@@ -148,6 +156,8 @@ export async function saveBookmark({
         collection || null,
       ],
     );
+    if (bookmark.created && collection && !bookmark.collection_id)
+      throw new CollectionUnavailable("Collection not found.");
     if (bookmark.created && origin.kind === "feed") {
       await client.query(
         `UPDATE bookmarks AS b SET feed_snapshot = jsonb_build_object(
@@ -169,7 +179,12 @@ export async function saveBookmark({
       : bookmark.trashed
         ? "Already in Trash."
         : "Already in your library.";
-    return { ...bookmark, message };
+    return {
+      id: bookmark.id,
+      created: bookmark.created,
+      trashed: bookmark.trashed,
+      message,
+    };
   });
 }
 
@@ -274,6 +289,7 @@ export async function searchBookmarkPage(
       | "url"
       | "title"
       | "tags"
+      | "collection_id"
       | "starred"
       | "saved_at"
       | "read_at"
@@ -282,7 +298,7 @@ export async function searchBookmarkPage(
     > & { position: { rank: number; at: string; id: string } }
   >(
     `${bookmarkMatches()}
-    SELECT m.id,url,${bookmarkDisplayTitle} AS title,tags,starred,saved_at,read_at,
+    SELECT m.id,url,${bookmarkDisplayTitle} AS title,tags,collection_id,starred,saved_at,read_at,
       EXISTS(SELECT FROM bookmark_versions v WHERE v.bookmark_id=m.id AND v.version=m.latest_version AND v.article_html IS NOT NULL) AS has_reader,
       (SELECT count(*)::int FROM bookmark_highlights h WHERE h.bookmark_id=m.id) AS passage_count,
       json_build_object('rank',m.rank,'at',m.sort_date,'id',m.id) AS position
@@ -586,12 +602,6 @@ export async function setPinned(id: string, pinned: boolean) {
   });
 }
 
-function pinRevision(rows: { id: string }[]) {
-  return createHash("sha256")
-    .update(rows.map((row) => row.id).join(","))
-    .digest("hex");
-}
-
 export async function listPinOrder() {
   const { rows } = await libraryQuery<{
     id: string;
@@ -601,7 +611,7 @@ export async function listPinOrder() {
     `SELECT id, left(${bookmarkDisplayTitle}, 180) AS title, domain FROM bookmarks
      WHERE pinned AND trashed_at IS NULL ORDER BY ${pinOrder}`,
   );
-  return { items: rows, revision: pinRevision(rows) };
+  return { items: rows, revision: orderRevision(rows) };
 }
 
 export function reorderPins(ids: string[], revision: string) {
@@ -610,14 +620,7 @@ export function reorderPins(ids: string[], revision: string) {
     const { rows } = await client.query<{ id: string }>(
       `SELECT id FROM bookmarks WHERE pinned AND trashed_at IS NULL ORDER BY ${pinOrder} FOR UPDATE`,
     );
-    const requested = new Set(ids);
-    if (
-      rows.length !== ids.length ||
-      requested.size !== ids.length ||
-      pinRevision(rows) !== revision ||
-      rows.some((row) => !requested.has(row.id))
-    )
-      return false;
+    if (!isCurrentOrder(rows, ids, revision)) return false;
     await client.query(
       `UPDATE bookmarks AS b SET pin_position=p.pos::int
        FROM unnest($1::uuid[]) WITH ORDINALITY AS p(id,pos)

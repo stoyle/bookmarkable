@@ -41,7 +41,7 @@ URL.
 3. Optionally set `MCP_CLIENTS` to a JSON object mapping fixed public client IDs
    to exact callbacks controlled by those clients. To allow only those clients,
    omit `MCP_ENABLED`. To disable MCP, unset both variables.
-4. Deploy with migration 061 and restart all replicas with identical settings.
+4. Apply all migrations through 068 or later and restart all replicas with identical settings.
    Use the container or `pnpm run start` for server-to-server token requests.
    Forward the Authorization header, `/mcp`, `/oauth/` and `/.well-known/`
    routes. Keep tokens, authorization codes and request bodies out of logs.
@@ -56,6 +56,7 @@ URL.
 | Read the library, notes, highlights and saved articles | `read`                   |
 | Review and move broken links to Trash                  | `read cleanup`           |
 | Review and move individual suspected private links     | `read private-cleanup`   |
+| Manage collections and move existing bookmarks         | `read collections`       |
 | Add or remove bookmark tags                            | `read organize`          |
 | Save links to Read later                               | `read save`              |
 | Read both the library and feeds                        | `read feeds-read`        |
@@ -235,6 +236,31 @@ existed. Add `feed-status` to also mark selected stories read.
 
 The new write permissions are unchecked by default. Reconnect to grant them.
 
+## Work with collections
+
+> Show my collections and suggest where to file my unfiled bookmarks. Wait
+> for my approval before creating collections or moving bookmarks.
+
+With `read`, call `list_collections` to see the tree in the same order as
+the Library. Each page contains up to 100 collections with IDs, paths, parent
+IDs and icons. Start at `page: 1` and continue while `hasNext` is true.
+`search_bookmarks` and `list_read_later` accept a `collection` ID for direct
+members, or `"unfiled"`. Omit it to search across collections. Both tools and
+`get_bookmark` return `collection_id`, which is null for unfiled bookmarks.
+
+To change collections, reconnect with `read collections` and approve the new
+permission. Existing tag permissions stay limited to tags.
+
+- `create_collection` takes a name and optional icon and parent ID.
+- `update_collection` takes an ID and only the fields to change. Set `parent`
+  to null to move to the top level, or `icon` to an empty string to clear it.
+- `reorder_collection` moves `id` before a sibling's ID in `before`. Pass
+  `before: null` to move it to the end. Descendants stay with their parent.
+- `move_bookmarks` takes up to 100 explicit bookmark `ids` and a destination
+  `collection` ID or `"unfiled"`. Tags, pins and read status stay unchanged.
+- `delete_collection` accepts only an empty collection. Nested collections
+  and bookmarks, including those in Trash, prevent removal.
+
 ## Review imported links
 
 > Show me up to 25 imported bookmarks with recorded 404 or 410 errors. Include
@@ -303,5 +329,6 @@ within 24 hours, before emptying it.
 - `list_highlights`, `list_tags` and `list_feed_items` read stored content
   without changing reading state.
 - With `save`, `save_bookmark` adds a link to Read later with an optional title
-  and comma-separated tags. Normal metadata processing applies. Existing
+  and comma-separated tags. An optional `collection` ID files the new link.
+  Normal metadata processing applies. Existing
   bookmarks keep their current state.

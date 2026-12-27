@@ -664,6 +664,184 @@ try {
     );
     assert.deepEqual((await stats()).top_tags, [{ tag: "keep", count: 1 }]);
   });
+
+  const manage = ["read", "collections"];
+  const save = ["read", "save"];
+  const created = z.object({ id: z.uuid() });
+  const create = async (name: string, parent?: string) =>
+    created.parse(
+      JSON.parse(
+        await callTool(
+          first,
+          "create_collection",
+          { name, parent, icon: "📚" },
+          manage,
+        ),
+      ),
+    ).id;
+  const catalog = async (user = first) =>
+    z
+      .object({
+        collections: z.array(
+          z.object({
+            id: z.uuid(),
+            name: z.string(),
+            icon: z.string(),
+            path: z.array(z.string()),
+          }),
+        ),
+        hasNext: z.boolean(),
+      })
+      .parse(JSON.parse(await callTool(user, "list_collections", {}, library)));
+  const books = await create("Books");
+  const travel = await create("Travel");
+  const guides = await create("Guides", travel);
+  await callTool(
+    first,
+    "update_collection",
+    { id: guides, name: "Maps" },
+    manage,
+  );
+  await callTool(
+    first,
+    "update_collection",
+    { id: travel, parent: guides },
+    manage,
+    true,
+  );
+  await callTool(
+    first,
+    "reorder_collection",
+    { id: travel, before: guides },
+    manage,
+    true,
+  );
+  await callTool(
+    first,
+    "reorder_collection",
+    { id: travel, before: books },
+    manage,
+  );
+  const ordered = await catalog();
+  assert.deepEqual(
+    ordered.collections.map((c) => c.id),
+    [travel, guides, books],
+  );
+  assert.equal(ordered.collections[1].icon, "📚");
+  assert.deepEqual(ordered.collections[1].path, ["Travel", "Maps"]);
+  assert.deepEqual((await catalog(second)).collections, []);
+  await callTool(
+    second,
+    "update_collection",
+    { id: travel, name: "Other" },
+    manage,
+    true,
+  );
+  await callTool(
+    second,
+    "reorder_collection",
+    { id: books, before: null },
+    manage,
+    true,
+  );
+  await callTool(first, "delete_collection", { id: travel }, manage, true);
+  const link = "https://example.org/collection-test";
+  const filed = created.parse(
+    JSON.parse(
+      await callTool(
+        first,
+        "save_bookmark",
+        { url: link, collection: guides },
+        save,
+      ),
+    ),
+  );
+  await callTool(
+    first,
+    "save_bookmark",
+    { url: link, collection: books },
+    save,
+  );
+  await callTool(
+    second,
+    "save_bookmark",
+    { url: link, collection: guides },
+    save,
+    true,
+  );
+  const matches = async (user: string, tool: string, collection?: string) =>
+    z
+      .object({
+        items: z.array(
+          z.object({ id: z.uuid(), collection_id: z.uuid().nullable() }),
+        ),
+        matchingCount: z.number(),
+      })
+      .parse(
+        JSON.parse(
+          await callTool(
+            user,
+            tool,
+            { collection, includeCount: true },
+            library,
+          ),
+        ),
+      );
+  for (const tool of ["list_read_later", "search_bookmarks"]) {
+    const found = await matches(first, tool, guides);
+    assert.deepEqual(found.items, [{ id: filed.id, collection_id: guides }]);
+    assert.equal(found.matchingCount, 1);
+    assert.equal((await matches(first, tool, travel)).matchingCount, 0);
+    assert.equal((await matches(second, tool, guides)).matchingCount, 0);
+  }
+  assert.equal((await matches(second, "search_bookmarks")).matchingCount, 4);
+  const details = async () =>
+    z
+      .object({ collection_id: z.uuid().nullable() })
+      .parse(
+        JSON.parse(
+          await callTool(first, "get_bookmark", { id: filed.id }, library),
+        ),
+      );
+  await callTool(first, "delete_collection", { id: guides }, manage, true);
+  await callTool(
+    second,
+    "move_bookmarks",
+    { ids: [filed.id], collection: "unfiled" },
+    manage,
+    true,
+  );
+  assert.equal((await details()).collection_id, guides);
+  await callTool(
+    first,
+    "move_bookmarks",
+    { ids: [filed.id, filed.id], collection: books },
+    manage,
+  );
+  assert.equal((await details()).collection_id, books);
+  await callTool(
+    first,
+    "move_bookmarks",
+    { ids: [filed.id], collection: "unfiled" },
+    manage,
+  );
+  assert.equal((await details()).collection_id, null);
+  assert.ok(
+    (await matches(first, "search_bookmarks", "unfiled")).items.some(
+      (item) => item.id === filed.id,
+    ),
+  );
+  await callTool(
+    first,
+    "update_collection",
+    { id: guides, parent: null },
+    manage,
+  );
+  await callTool(first, "delete_collection", { id: travel }, manage);
+  assert.deepEqual(
+    (await catalog()).collections.map((c) => c.id),
+    [books, guides],
+  );
 } finally {
   await db.query("DELETE FROM app_users WHERE id IN ($1,$2)", [first, second]);
   await db.end();
