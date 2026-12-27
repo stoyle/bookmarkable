@@ -3,7 +3,6 @@ import EmptyState from "#lib/EmptyState.svelte";
 import Icon from "#lib/Icon.svelte";
 import PageHeader from "#lib/PageHeader.svelte";
 import ActionFeedback from "#lib/ActionFeedback.svelte";
-import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import { libraryUrl } from "#lib/library-url.ts";
@@ -44,7 +43,7 @@ let removing = $state(false);
             method="POST"
             action="?/remove"
             class="tag-removal"
-            {@attach fromAction(enhance, () => () => {
+            {@attach enhance(() => {
               removing = true;
               return async ({ result, update }) => {
                 try {

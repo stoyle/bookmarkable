@@ -4,7 +4,6 @@ import Icon from "#lib/Icon.svelte";
 import PageHeader from "#lib/PageHeader.svelte";
 import ActionFeedback from "#lib/ActionFeedback.svelte";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
-import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import type { PageProps } from "./$types";
 
@@ -30,7 +29,7 @@ let { data, form }: PageProps = $props();
           class="utility-nav"
           action="?/rename"
           method="POST"
-          {@attach fromAction(enhance, () => ({ formElement }) => async ({ result, update }) => {
+          {@attach enhance(({ formElement }) => async ({ result, update }) => {
             await update({ reset: false });
             const details = formElement.closest("details");
             if (result.type === "success" && details) details.open = false;
@@ -49,7 +48,7 @@ let { data, form }: PageProps = $props();
         <summary class="button quiet" aria-label={`Remove saved search ${search.name}`}>
           <Icon name="trash" size={16} /> Remove
         </summary>
-        <form action="?/remove" method="POST" {@attach fromAction(enhance)}>
+        <form action="?/remove" method="POST" {@attach enhance()}>
           <input name="id" type="hidden" value={search.id}>
           <p>
             Remove “{search.name}” from saved searches? Your bookmarks will stay in the library.

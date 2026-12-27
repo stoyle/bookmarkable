@@ -939,7 +939,7 @@ const copyAction: SubmitFunction = ({ cancel }) => {
   changingCopy = true;
   return async ({ result, update }) => {
     try {
-      await update({ invalidateAll: false });
+      await update({ refreshAll: false });
       if (result.type === "success" || result.type === "failure") {
         await invalidate("app:reader");
       }
@@ -1237,10 +1237,7 @@ $effect(() => {
               >
             </summary>
             <div class="reader-tools-panel private-copy-panel">
-              <form
-                method="POST"
-                action={`?/capture&${viewParams}`}
-                {@attach fromAction(enhance, () => copyAction)}>
+              <form method="POST" action={`?/capture&${viewParams}`} {@attach enhance(copyAction)}>
                 <button type="submit" class="button quiet" disabled={working || changingCopy}>
                   {working ? "Refreshing private copy…" : "Refresh private copy"}
                 </button>
@@ -1248,7 +1245,7 @@ $effect(() => {
               <form
                 method="POST"
                 action={`?/deleteCopy&${viewParams}`}
-                {@attach fromAction(enhance, () => copyAction)}>
+                {@attach enhance(copyAction)}>
                 <p>
                   Removing the private copy deletes all saved versions, saved feed text and their
                   reading positions.
@@ -1284,10 +1281,7 @@ $effect(() => {
         {:else if bookmark.copy_blocked && !bookmark.trashed_at}
           <span class="bookmark-meta">Private copies disabled</span>
         {:else if data.liveArticle && liveArticle?.html && !liveNotice}
-          <form
-            method="POST"
-            action={`?/capture&${viewParams}`}
-            {@attach fromAction(enhance, () => copyAction)}>
+          <form method="POST" action={`?/capture&${viewParams}`} {@attach enhance(copyAction)}>
             <button
               type="submit"
               class="button quiet"
@@ -1443,7 +1437,7 @@ $effect(() => {
                   class="reading-state"
                   method="POST"
                   action={`?/state&${viewParams}`}
-                  {@attach fromAction(enhance, () => () => {
+                  {@attach enhance(() => {
                     changingState = true;
                     return async ({ update }) => {
                       try {
@@ -1980,7 +1974,7 @@ $effect(() => {
     <form
       method="POST"
       action={`?/details&${viewParams}`}
-      {@attach fromAction(enhance, () => () => async ({ result, update }) => {
+      {@attach enhance(() => async ({ result, update }) => {
         await update({ reset: false });
         if (result.type === "success") {
           tagOverride = undefined;
@@ -2136,7 +2130,7 @@ $effect(() => {
         This permanently removes this version and its Reader highlights, notes, and reading
         position. The bookmark and its other versions stay in your library.
       </p>
-      <form method="POST" action={`?/deleteVersion&${viewParams}`} {@attach fromAction(enhance)}>
+      <form method="POST" action={`?/deleteVersion&${viewParams}`} {@attach enhance()}>
         <input type="hidden" name="version" value={data.selected}>
         <ConfirmationActions label="Delete this version" name="confirm" value="yes" />
       </form>

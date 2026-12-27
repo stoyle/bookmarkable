@@ -304,7 +304,7 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
             class="feed-check-action"
             method="POST"
             action={action("refresh")}
-            {@attach fromAction(enhance, () => refreshForm)}>
+            {@attach enhance(refreshForm)}>
             <button type="submit" class="button quiet" disabled={checking}>
               {#if phone.current}
                 <Icon name="refresh" size={16} />
@@ -319,7 +319,7 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
             {refreshTime}
             formatDate={feedRefresh.formatDate}
             action={action("refresh")}
-            enhanceForm={fromAction(enhance, () => refreshForm)} />
+            enhanceForm={enhance(refreshForm)} />
         {/key}
       </div>
       {#if !checking && form?.refreshMessage}
@@ -397,7 +397,7 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
             >
           {/if}
           <hr>
-          <form method="POST" action={action("unreadBadge")} {@attach fromAction(enhance)}>
+          <form method="POST" action={action("unreadBadge")} {@attach enhance()}>
             <button
               type="submit"
               class="button quiet"
@@ -419,7 +419,7 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
                 class="feed-confirmation"
                 method="POST"
                 action={action("markAll")}
-                {@attach fromAction(enhance, () => () => async ({ result, update }) => {
+                {@attach enhance(() => async ({ result, update }) => {
                   await update();
                   if (result.type === "success" || result.type === "redirect") {
                     if (bulkMenu) bulkMenu.open = false;
@@ -694,7 +694,7 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
                     <form
                       method="POST"
                       action={action("save")}
-                      {@attach fromAction(enhance, () => itemAction.submit)}>
+                      {@attach enhance(itemAction.submit)}>
                       <input type="hidden" name="item" value={item.id}>
                       <button
                         type="submit"
@@ -718,10 +718,7 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
                       </button>
                     </form>
                   {/if}
-                  <form
-                    method="POST"
-                    action={action("mark")}
-                    {@attach fromAction(enhance, () => itemAction.submit)}>
+                  <form method="POST" action={action("mark")} {@attach enhance(itemAction.submit)}>
                     <input type="hidden" name="item" value={item.id}>
                     <button
                       type="submit"
@@ -739,7 +736,7 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
                     <form
                       method="POST"
                       action={action("visibility")}
-                      {@attach fromAction(enhance, () => itemAction.submit)}>
+                      {@attach enhance(itemAction.submit)}>
                       <input type="hidden" name="item" value={item.id}>
                       <button
                         type="submit"
@@ -755,7 +752,7 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
                     <form
                       method="POST"
                       action={action("visibility")}
-                      {@attach fromAction(enhance, () => itemAction.submit)}>
+                      {@attach enhance(itemAction.submit)}>
                       <input type="hidden" name="item" value={item.id}>
                       <button
                         type="submit"

@@ -17,7 +17,7 @@ let { id, title, action }: { id: string; title: string; action: string } = $prop
   <summary class="button quiet" aria-label={`Unsubscribe from ${title}`}>
     <Icon name="close" size={16} /> Unsubscribe
   </summary>
-  <form method="POST" {action} {@attach fromAction(enhance)}>
+  <form method="POST" {action} {@attach enhance()}>
     <input type="hidden" name="feed" value={id}>
     <p>
       Unsubscribing removes this feed and its items from Feeds. Saved bookmarks stay in your

@@ -1,7 +1,6 @@
 <script lang="ts">
 import PageHeader from "#lib/PageHeader.svelte";
 import ActionFeedback from "#lib/ActionFeedback.svelte";
-import { fromAction } from "svelte/attachments";
 import { enhance, type SubmitFunction } from "$app/forms";
 import {
   acceptsImportFile,
@@ -217,7 +216,7 @@ async function run(operation: "preview" | "import") {
         method="POST"
         enctype="multipart/form-data"
         action="?/importOpml"
-        {@attach fromAction(enhance, () => importFeeds)}>
+        {@attach enhance(importFeeds)}>
         <label class="import-file" for="opml-file">
           <span>OPML file <small id="opml-file-hint">.opml or .xml, up to 512 KiB</small></span>
           <input

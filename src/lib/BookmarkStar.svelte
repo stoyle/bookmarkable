@@ -1,5 +1,4 @@
 <script lang="ts">
-import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import Icon from "./Icon.svelte";
 
@@ -24,7 +23,7 @@ let saving = $state(false);
 <form
   method="POST"
   {action}
-  {@attach fromAction(enhance, () => ({ cancel }) => {
+  {@attach enhance(({ cancel }) => {
     if (saving) return cancel();
     saving = true;
     const restoreFocus = beforeSave?.();

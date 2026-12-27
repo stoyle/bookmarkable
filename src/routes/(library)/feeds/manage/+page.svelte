@@ -98,7 +98,7 @@ const move: SubmitFunction = ({ cancel }) => {
           method="POST"
           action="?/move"
           class="move-bar"
-          {@attach fromAction(enhance, () => move)}>
+          {@attach enhance(move)}>
           <span class="selection-status" role="status">
             {selectedCount ? `${selectedCount} selected` : "Select feeds to move"}
             {#if selectedCount}
@@ -227,7 +227,7 @@ const move: SubmitFunction = ({ cancel }) => {
 
     <section id="feed-folders" class="folders" aria-labelledby="folders-heading" tabindex="-1">
       <h2 id="folders-heading">Folders</h2>
-      <form method="POST" action="?/create" class="folder-form" {@attach fromAction(enhance)}>
+      <form method="POST" action="?/create" class="folder-form" {@attach enhance()}>
         <label class="visually-hidden" for="folder-name">New folder name</label>
         <input id="folder-name" name="name" placeholder="New folder name" required maxlength="160">
         <button type="submit" class="button quiet">
@@ -248,11 +248,7 @@ const move: SubmitFunction = ({ cancel }) => {
                   Edit
                 </summary>
                 <div class="folder-edit-panel">
-                  <form
-                    method="POST"
-                    action="?/rename"
-                    class="folder-form"
-                    {@attach fromAction(enhance)}>
+                  <form method="POST" action="?/rename" class="folder-form" {@attach enhance()}>
                     <input type="hidden" name="folder" value={folder.id}>
                     <label class="visually-hidden" for={`name-${folder.id}`}>Folder name</label>
                     <input
@@ -265,7 +261,7 @@ const move: SubmitFunction = ({ cancel }) => {
                   </form>
                   <details>
                     <summary class="button quiet">Remove folder</summary>
-                    <form method="POST" action="?/remove" {@attach fromAction(enhance)}>
+                    <form method="POST" action="?/remove" {@attach enhance()}>
                       <input type="hidden" name="folder" value={folder.id}>
                       <p>Removing this folder moves its feeds to Unfiled.</p>
                       <ConfirmationActions label="Remove folder" />

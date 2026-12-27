@@ -3,9 +3,8 @@ import ActionFeedback from "#lib/ActionFeedback.svelte";
 import EmptyState from "#lib/EmptyState.svelte";
 import PageHeader from "#lib/PageHeader.svelte";
 import Pagination from "#lib/Pagination.svelte";
-import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
-import { enhance } from "$app/forms";
+import { enhance, type SubmitFunction } from "$app/forms";
 import { bookmarkTitle } from "#lib/bookmark-title.ts";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import { allowsLiveArticle, publisherCaptureNotice } from "#lib/publisher-capture-notice.ts";
@@ -14,7 +13,7 @@ import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 let submitting = $state(false);
-const submit: NonNullable<Parameters<typeof enhance>[1]> = () => {
+const submit: SubmitFunction = () => {
   submitting = true;
   return async ({ update }) => {
     try {
@@ -63,10 +62,7 @@ const descriptions = {
   {#if data.view === "gone" && data.counts.gone}
     <details class="bulk-trash">
       <summary class="button quiet">Move all to Trash</summary>
-      <form
-        method="POST"
-        action={actionUrl("trashGone")}
-        {@attach fromAction(enhance, () => submit)}>
+      <form method="POST" action={actionUrl("trashGone")} {@attach enhance(submit)}>
         <p>
           This moves all {data.counts.gone} gone bookmarks, including any saved copies, to Trash.
           You can restore them within 24 hours.
@@ -79,7 +75,7 @@ const descriptions = {
       class="health-actions"
       method="POST"
       action={actionUrl("retryTimeouts")}
-      {@attach fromAction(enhance, () => submit)}>
+      {@attach enhance(submit)}>
       <button type="submit" class="button quiet" disabled={submitting}>
         Retry all timed-out captures
       </button>
@@ -157,7 +153,7 @@ const descriptions = {
 
 {#snippet actions(item: { id: string; title: string; url: string; busy: boolean })}
   {const title = $derived(bookmarkTitle(item.title, item.url))}
-  <form class="health-actions" method="POST" {@attach fromAction(enhance, () => submit)}>
+  <form class="health-actions" method="POST" {@attach enhance(submit)}>
     <input type="hidden" name="id" value={item.id}>
     {#if item.busy}
       <small>Capture in progress</small>

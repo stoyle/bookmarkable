@@ -109,11 +109,7 @@ $effect(() => {
     <span class={{ "reader-mode-chevron": toolbar }}><Icon name="chevron-down" size={14} /></span>
   </summary>
   <div class="asset-panel" bind:this={panel}>
-    <form
-      method="POST"
-      {action}
-      aria-label="Publisher assets"
-      {@attach fromAction(enhance, () => changeAssets)}>
+    <form method="POST" {action} aria-label="Publisher assets" {@attach enhance(changeAssets)}>
       {#each assetModes as option (option.value)}
         <button
           type="submit"

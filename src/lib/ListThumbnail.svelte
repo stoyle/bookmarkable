@@ -1,4 +1,5 @@
 <script lang="ts">
+import { hideBrokenImage } from "#lib/image-error.ts";
 import Icon from "./Icon.svelte";
 
 let {
@@ -25,7 +26,7 @@ let {
         loading="lazy"
         decoding="async"
         referrerpolicy="no-referrer"
-        onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
+        {@attach hideBrokenImage}>
     {/key}
   {/if}
 </div>

@@ -1,4 +1,5 @@
 <script module lang="ts">
+import { onImageError } from "#lib/image-error.ts";
 import { readingProgress } from "#lib/feed-reading-progress.ts";
 import { inlineFeedContent, type ReadingBatch, type ReadingBookmark } from "#lib/feed-reading.ts";
 
@@ -18,7 +19,6 @@ let parked:
 </script>
 
 <script lang="ts">
-import { fromAction } from "svelte/attachments";
 import { afterNavigate, beforeNavigate } from "$app/navigation";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { tick, untrack } from "svelte";
@@ -164,7 +164,7 @@ const saveBookmark: SubmitFunction = ({ formData, cancel }) => {
   savingBookmarks[id] = true;
   return async ({ result, update }) => {
     try {
-      await update({ invalidateAll: false });
+      await update({ refreshAll: false });
       if (result.type === "success") {
         const index = batches.findIndex((batch) => batch.items.some((item) => item.id === id));
         if (index >= 0) await refreshBookmarks(index, [id]);
@@ -318,9 +318,9 @@ let exit: HTMLAnchorElement;
             alt=""
             loading="lazy"
             decoding="async"
-            onerror={() => {
+            {@attach onImageError(() => {
               failedImages[item.id] = true;
-            }}>
+            })}>
         {/if}
         {#if item.text && (!text?.open || samePreview)}
           <div class="article-body stream-text">{item.text}</div>
@@ -380,10 +380,7 @@ let exit: HTMLAnchorElement;
                 <span>{bookmarkLabels[bookmark.location]}</span>
               </a>
             {:else}
-              <form
-                method="POST"
-                action={`?/save&${data.context}`}
-                {@attach fromAction(enhance, () => saveBookmark)}>
+              <form method="POST" action={`?/save&${data.context}`} {@attach enhance(saveBookmark)}>
                 <input type="hidden" name="item" value={item.id}>
                 <button
                   type="submit"

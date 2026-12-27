@@ -1,4 +1,5 @@
 <script lang="ts" generics="Value extends string">
+import { hideBrokenImage } from "#lib/image-error.ts";
 import { fromAction } from "svelte/attachments";
 import Icon from "./Icon.svelte";
 import { type Choice, searchChoices } from "./choice-picker.ts";
@@ -235,7 +236,7 @@ function handleKey(event: KeyboardEvent) {
     height="16"
     loading="lazy"
     decoding="async"
-    onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
+    {@attach hideBrokenImage}>
 {/snippet}
 
 <style>

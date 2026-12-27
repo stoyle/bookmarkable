@@ -2,10 +2,9 @@
 import EmptyState from "#lib/EmptyState.svelte";
 import PageHeader from "#lib/PageHeader.svelte";
 import ActionFeedback from "#lib/ActionFeedback.svelte";
-import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
-import { invalidateAll } from "$app/navigation";
+import { refreshAll } from "$app/navigation";
 import AccountUsageSummary from "#lib/AccountUsageSummary.svelte";
 import { tourPath } from "#lib/onboarding.ts";
 import { usePasskey } from "#lib/passkey-client.ts";
@@ -27,7 +26,7 @@ async function addPasskey() {
   try {
     await usePasskey({ action: "add" });
     notice = { message: "Passkey added." };
-    await invalidateAll();
+    await refreshAll();
   } catch (error) {
     notice = {
       error: error instanceof Error ? error.message : "Unable to add a passkey.",
@@ -47,7 +46,7 @@ async function addPasskey() {
   <p>Signed in as {data.account.name}.</p>
   <section class="account-section" id="private-copies">
     <h2>Private copies</h2>
-    <form method="POST" action="?/automaticCopies" {@attach fromAction(enhance)}>
+    <form method="POST" action="?/automaticCopies" {@attach enhance()}>
       <button
         type="submit"
         class="button quiet copy-setting"
@@ -77,11 +76,7 @@ async function addPasskey() {
         {#key data.cleanup.copy_stamp}
           <details>
             <summary class="button quiet destructive">Clear private copies</summary>
-            <form
-              class="save-form"
-              method="POST"
-              action="?/clearCopies"
-              {@attach fromAction(enhance)}>
+            <form class="save-form" method="POST" action="?/clearCopies" {@attach enhance()}>
               <p>
                 Remove saved feed text, article versions and their reading positions, and cancel
                 pending copies for
@@ -203,7 +198,7 @@ async function addPasskey() {
               >
             </div>
             {#if !session.current}
-              <form method="POST" action="?/revokeSession" {@attach fromAction(enhance)}>
+              <form method="POST" action="?/revokeSession" {@attach enhance()}>
                 <button type="submit" class="button quiet" name="session" value={session.id}>
                   Sign out
                 </button>
@@ -213,7 +208,7 @@ async function addPasskey() {
         {/each}
       </ul>
       {#if data.sessions.length > 1}
-        <form method="POST" action="?/revokeSession" {@attach fromAction(enhance)}>
+        <form method="POST" action="?/revokeSession" {@attach enhance()}>
           <button type="submit" class="button quiet" name="session" value="other">
             Sign out all other sessions
           </button>
@@ -241,11 +236,7 @@ async function addPasskey() {
             {#if data.account.recent && data.passkeys.length > 1}
               <details>
                 <summary class="button quiet">Remove passkey</summary>
-                <form
-                  class="save-form"
-                  method="POST"
-                  action="?/removePasskey"
-                  {@attach fromAction(enhance)}>
+                <form class="save-form" method="POST" action="?/removePasskey" {@attach enhance()}>
                   <input type="hidden" name="key" value={key.management_id}>
                   <label class="confirm-passkey">
                     <input type="checkbox" name="confirm" value="yes" required>
@@ -289,11 +280,7 @@ async function addPasskey() {
         {#key data.cleanup.stamp}
           <details open={Boolean(form?.libraryError)}>
             <summary class="button quiet destructive">Delete all saved articles</summary>
-            <form
-              class="save-form"
-              method="POST"
-              action="?/deleteArticles"
-              {@attach fromAction(enhance)}>
+            <form class="save-form" method="POST" action="?/deleteArticles" {@attach enhance()}>
               <p>
                 This deletes your bookmarks, private copies, tags, notes, passages, shared links and
                 reading progress. You can’t undo this.

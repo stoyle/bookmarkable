@@ -1,5 +1,4 @@
 <script lang="ts">
-import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { invalidate } from "$app/navigation";
 import { capturePolling } from "#lib/background-invalidation.ts";
@@ -32,7 +31,7 @@ $effect(() => {
       <form
         method="POST"
         action={queue.paused ? "?/resume" : "?/pause"}
-        {@attach fromAction(enhance, () => ({ cancel }) => {
+        {@attach enhance(({ cancel }) => {
           if (updating) {
             cancel();
             return;

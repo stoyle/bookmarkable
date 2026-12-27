@@ -461,7 +461,7 @@ $effect(() => {
       <form
         method="POST"
         action={`?/save${actionContext}`}
-        {@attach fromAction(enhance, () => ({ cancel }) => {
+        {@attach enhance(({ cancel }) => {
           if (saving) return cancel();
           saving = true;
           return async ({ update }) => {
@@ -500,7 +500,7 @@ $effect(() => {
       </form>
     {/if}
     {#if !data.reading}
-      <form method="POST" action={`?/mark${actionContext}`} {@attach fromAction(enhance)}>
+      <form method="POST" action={`?/mark${actionContext}`} {@attach enhance()}>
         <input type="hidden" name="item" value={data.item.id}>
         <button
           type="submit"

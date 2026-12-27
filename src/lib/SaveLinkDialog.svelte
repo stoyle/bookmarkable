@@ -1,4 +1,5 @@
 <script lang="ts">
+import { hideBrokenImage } from "#lib/image-error.ts";
 import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { onDestroy } from "svelte";
@@ -129,7 +130,7 @@ async function loadPreview() {
     method="POST"
     {action}
     class="save-form"
-    {@attach fromAction(enhance, () => ({ formData, cancel }) => {
+    {@attach enhance(({ formData, cancel }) => {
       saveError = "";
       const parsed = saveInput.safeParse(Object.fromEntries(formData));
       if (!parsed.success || saving) {
@@ -193,7 +194,7 @@ async function loadPreview() {
                 height="54"
                 alt=""
                 referrerpolicy="no-referrer"
-                onerror={(event) => event.currentTarget.setAttribute("hidden", "")}>
+                {@attach hideBrokenImage}>
             {/key}
           {/if}
           <div>

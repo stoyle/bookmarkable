@@ -1,5 +1,4 @@
 <script lang="ts">
-import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { tick } from "svelte";
 import Icon from "#lib/Icon.svelte";
@@ -325,7 +324,7 @@ let matches = $derived(
       {/if}
       <form
         method="POST"
-        {@attach fromAction(enhance, () => () => {
+        {@attach enhance(() => {
           closing = true;
           return async ({ result, update }) => {
             try {

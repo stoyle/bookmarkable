@@ -414,7 +414,7 @@ function actionUrl(name: string) {
       <p>Items are permanently deleted 24 hours after they’re moved to Trash.</p>
       <details {@attach fromAction(dismissiblePopup)}>
         <summary class="button quiet"><Icon name="trash" size={16} /> Empty trash</summary>
-        <form method="POST" action="?/emptyTrash" {@attach fromAction(enhance)}>
+        <form method="POST" action="?/emptyTrash" {@attach enhance()}>
           <p>
             Permanently delete everything in Trash, including items outside the current filters?
             This cannot be undone.
@@ -449,7 +449,7 @@ function actionUrl(name: string) {
         method="POST"
         action={actionUrl("tags")}
         class="save-form"
-        {@attach fromAction(enhance, () => ({ cancel }) => {
+        {@attach enhance(({ cancel }) => {
           if (savingTags) return cancel();
           savingTags = true;
           tagError = "";
@@ -676,7 +676,7 @@ function actionUrl(name: string) {
       id="save-library-search"
       action={actionUrl("saveSearch")}
       method="POST"
-      {@attach fromAction(enhance, () => () => async ({ result, update }) => {
+      {@attach enhance(() => async ({ result, update }) => {
         await update();
         if (result.type === "success") {
           saveSearchOpen = false;
@@ -737,7 +737,7 @@ function actionUrl(name: string) {
           class="bulk-form"
           method="POST"
           action={actionUrl("bulk")}
-          {@attach fromAction(enhance, () => () => {
+          {@attach enhance(() => {
             applyingBulk = true;
             return async ({ result, update }) => {
               try {
@@ -948,7 +948,7 @@ function actionUrl(name: string) {
                     method="POST"
                     action={actionUrl("state")}
                     aria-busy={readingAction.pending.has(bookmark.id)}
-                    {@attach fromAction(enhance, () => readingAction.submit)}>
+                    {@attach enhance(readingAction.submit)}>
                     <input type="hidden" name="id" value={bookmark.id}>
                     <input type="hidden" name="state" value={bookmark.read_at ? "unread" : "read"}>
                     <input type="hidden" name="from" value={activeUrl}>

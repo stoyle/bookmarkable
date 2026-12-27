@@ -1,5 +1,4 @@
 <script lang="ts">
-import { fromAction } from "svelte/attachments";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { enhance } from "$app/forms";
 import AccountUsageSummary from "#lib/AccountUsageSummary.svelte";
@@ -45,7 +44,7 @@ async function copyInvitation(link: string) {
       >.
     </p>
   {:else if data.ready}
-    <form class="save-form" method="POST" action="?/invite" {@attach fromAction(enhance)}>
+    <form class="save-form" method="POST" action="?/invite" {@attach enhance()}>
       <label for="invite-label">Invite label</label>
       <input id="invite-label" name="label" required maxlength="80" placeholder="Who is this for?">
       <button type="submit" class="button primary">Create invite link</button>
@@ -89,7 +88,7 @@ async function copyInvitation(link: string) {
               !invite.used_at &&
               !invite.revoked_at &&
               invite.expires_at > data.now}
-              <form method="POST" action="?/revoke" {@attach fromAction(enhance)}>
+              <form method="POST" action="?/revoke" {@attach enhance()}>
                 <button type="submit" class="button quiet" name="key" value={invite.token_hash}>
                   Revoke
                 </button>
@@ -120,7 +119,7 @@ async function copyInvitation(link: string) {
           class="save-form copy-review"
           method="POST"
           action="?/clearCopies"
-          {@attach fromAction(enhance)}>
+          {@attach enhance()}>
           <input type="hidden" name="target" value={preview.target}>
           <input type="hidden" name="stamp" value={preview.stamp}>
           <strong>{preview.target}</strong>
@@ -172,7 +171,7 @@ async function copyInvitation(link: string) {
           method="POST"
           action="?/previewCopies"
           onsubmit={() => (block = false)}
-          {@attach fromAction(enhance)}>
+          {@attach enhance()}>
           <label for="copy-target">Article URL or domain</label>
           <input
             id="copy-target"
@@ -195,7 +194,7 @@ async function copyInvitation(link: string) {
                 <span>{entry.target}</span>
                 <details>
                   <summary class="button quiet">Unblock</summary>
-                  <form method="POST" action="?/unblockCopies" {@attach fromAction(enhance)}>
+                  <form method="POST" action="?/unblockCopies" {@attach enhance()}>
                     <input type="hidden" name="id" value={entry.id}>
                     <p>Remove this rule for everyone? Cleared copies won’t be restored.</p>
                     <ConfirmationActions name="confirm" value="yes" label="Remove block" />
@@ -219,11 +218,7 @@ async function copyInvitation(link: string) {
     {#if data.recent && data.canRevokeSessions}
       <details>
         <summary class="button quiet">Sign out everyone</summary>
-        <form
-          class="save-form"
-          method="POST"
-          action="?/revokeSessions"
-          {@attach fromAction(enhance)}>
+        <form class="save-form" method="POST" action="?/revokeSessions" {@attach enhance()}>
           <input type="hidden" name="account" value="all">
           <label class="confirm-sign-out">
             <input type="checkbox" name="confirm" value="yes" required>
@@ -253,7 +248,7 @@ async function copyInvitation(link: string) {
           {#if data.recent && (data.canRevokeSessions || account.role === "member")}
             <div class="member-actions">
               {#if data.canRevokeSessions}
-                <form method="POST" action="?/revokeSessions" {@attach fromAction(enhance)}>
+                <form method="POST" action="?/revokeSessions" {@attach enhance()}>
                   <button type="submit" class="button quiet" name="account" value={account.id}>
                     {account.role === "admin"
                       ? `Sign out all sessions for ${account.name}`
@@ -262,7 +257,7 @@ async function copyInvitation(link: string) {
                 </form>
               {/if}
               {#if account.role === "member"}
-                <form method="POST" action="?/access" {@attach fromAction(enhance)}>
+                <form method="POST" action="?/access" {@attach enhance()}>
                   <input type="hidden" name="id" value={account.id}>
                   <button
                     type="submit"
@@ -276,7 +271,7 @@ async function copyInvitation(link: string) {
                   {/if}
                 </form>
                 {#if account.deletion_scheduled_at}
-                  <form method="POST" action="?/deletionSchedule" {@attach fromAction(enhance)}>
+                  <form method="POST" action="?/deletionSchedule" {@attach enhance()}>
                     <input type="hidden" name="id" value={account.id}>
                     <button type="submit" class="button quiet" name="operation" value="cancel">
                       Cancel deletion
@@ -289,7 +284,7 @@ async function copyInvitation(link: string) {
                       class="save-form"
                       method="POST"
                       action="?/deletionSchedule"
-                      {@attach fromAction(enhance)}>
+                      {@attach enhance()}>
                       <input type="hidden" name="id" value={account.id}>
                       <label for={`deletion-${account.id}`}>Deletion date (UTC)</label>
                       <input

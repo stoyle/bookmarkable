@@ -61,7 +61,7 @@ const previewForm: SubmitFunction = ({ cancel }) => {
   previewing = true;
   return async ({ update }) => {
     try {
-      await update({ reset: false, invalidateAll: false });
+      await update({ reset: false, refreshAll: false });
       previewStale = false;
     } finally {
       previewing = false;
@@ -108,7 +108,7 @@ const saveForm: SubmitFunction = ({ cancel }) => {
       <form
         method="POST"
         action={action("preview")}
-        {@attach fromAction(enhance, () => previewForm)}
+        {@attach enhance(previewForm)}
         oninput={() => (previewStale = true)}>
         <fieldset class="rule-fields" disabled={previewing || saving}>
           <label
@@ -203,7 +203,7 @@ const saveForm: SubmitFunction = ({ cancel }) => {
               {/each}
             </ul>
           {/if}
-          <form method="POST" action={action("save")} {@attach fromAction(enhance, () => saveForm)}>
+          <form method="POST" action={action("save")} {@attach enhance(saveForm)}>
             <input type="hidden" name="name" value={reviewed.name}>
             <input type="hidden" name="terms" value={reviewed.terms}>
             {#each reviewed.scopes as scope (scope)}
@@ -255,7 +255,7 @@ const saveForm: SubmitFunction = ({ cancel }) => {
               >Edit</a
             >
             {#if !rule.expired}
-              <form method="POST" action="?/toggle" {@attach fromAction(enhance)}>
+              <form method="POST" action="?/toggle" {@attach enhance()}>
                 <input type="hidden" name="id" value={rule.id}>
                 <button
                   type="submit"
@@ -274,7 +274,7 @@ const saveForm: SubmitFunction = ({ cancel }) => {
                 if (currentTarget.open) currentTarget.querySelector("button")?.focus();
               }}>
               <summary class="button quiet" aria-label={`Remove ${rule.name}`}>Remove</summary>
-              <form method="POST" action="?/remove" {@attach fromAction(enhance)}>
+              <form method="POST" action="?/remove" {@attach enhance()}>
                 <input type="hidden" name="id" value={rule.id}>
                 <ConfirmationActions label="Remove rule" />
               </form>

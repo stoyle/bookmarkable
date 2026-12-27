@@ -1,3 +1,4 @@
+import { readFile, readdir } from "node:fs/promises";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
@@ -166,4 +167,18 @@ test("feed issues start collapsed and keep individual retry actions", async () =
     ],
   );
   assert.equal(display(2, true).querySelectorAll("button:disabled").length, 2);
+});
+
+test("forms use SvelteKit's attachment API directly", async () => {
+  const root = new URL("../src/", import.meta.url);
+  for (const path of await readdir(root, { recursive: true })) {
+    if (path.endsWith(".svelte")) {
+      const source = await readFile(new URL(path, root), "utf8");
+      assert.doesNotMatch(
+        source,
+        /fromAction\(\s*enhance\b|use:enhance\b|\binvalidateAll\b/,
+        path,
+      );
+    }
+  }
 });

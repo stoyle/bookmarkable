@@ -50,7 +50,7 @@ let summary = $state<HTMLElement>();
     class={{ "lifecycle-actions": inline }}
     method="POST"
     {action}
-    {@attach fromAction(enhance, () => ({ cancel }) => {
+    {@attach enhance(({ cancel }) => {
       if (submitting) return cancel();
       const restore = beforeChange?.();
       submitting = true;

@@ -1,6 +1,5 @@
 <script lang="ts">
 import PageHeader from "#lib/PageHeader.svelte";
-import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { getFeedRefresh } from "#lib/feed-refresh-context.ts";
 import Icon from "#lib/Icon.svelte";
@@ -55,7 +54,7 @@ $effect(() => {
           <form
             method="POST"
             action={`?/follow&topic=${data.topic.id}`}
-            {@attach fromAction(enhance, () => follow.submit)}>
+            {@attach enhance(follow.submit)}>
             <button
               type="submit"
               class="button quiet"
