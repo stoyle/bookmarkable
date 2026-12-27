@@ -56,6 +56,7 @@ export const readingBatch = z.object({
       byline: z.string().nullable(),
       text: z.string(),
       displayedAt: z.string(),
+      hasPublicationDate: z.boolean(),
       read: z.boolean(),
       thumbnail: z.string().nullable(),
       clipped: z.boolean(),

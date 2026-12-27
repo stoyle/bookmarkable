@@ -24,6 +24,7 @@ import { enhance, type SubmitFunction } from "$app/forms";
 import { tick, untrack } from "svelte";
 import { readingBatch, readingScrollRange, readingScrollState } from "#lib/feed-reading.ts";
 import { compactDiscussionCount, discussionLabel } from "#lib/feed-view.ts";
+import FeedTimestamp from "#lib/FeedTimestamp.svelte";
 import Icon from "#lib/Icon.svelte";
 import ContinueFeeds from "#lib/ContinueFeeds.svelte";
 import ActionFeedback from "#lib/ActionFeedback.svelte";
@@ -67,12 +68,6 @@ let sentinel = $state<HTMLButtonElement>();
 let active = false;
 let navigation = 0;
 let previousScroll = 0;
-let date = $derived(
-  new Intl.DateTimeFormat("en", {
-    dateStyle: "medium",
-    timeZone: data.timeZone,
-  }),
-);
 let batchUrl = $derived(`/feeds/reading/items?${data.context}`);
 
 function itemUrl(id: string) {
@@ -306,8 +301,10 @@ let exit: HTMLAnchorElement;
         <header>
           <p class="bookmark-meta">
             <span>{item.source}</span>
-            <span aria-hidden="true">·</span>
-            <time datetime={item.displayedAt}>{date.format(new Date(item.displayedAt))}</time>
+            <FeedTimestamp
+              value={item.displayedAt}
+              published={item.hasPublicationDate}
+              timeZone={data.timeZone} />
           </p>
           <h2><a href={itemUrl(item.id)}>{item.title}</a></h2>
           {#if item.byline}

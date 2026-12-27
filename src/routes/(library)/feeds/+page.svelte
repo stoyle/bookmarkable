@@ -24,6 +24,7 @@ import {
   feedStatuses,
   setFeedFilters,
 } from "#lib/feed-view.ts";
+import FeedTimestamp from "#lib/FeedTimestamp.svelte";
 import Icon from "#lib/Icon.svelte";
 import { getFeedRefresh } from "#lib/feed-refresh-context.ts";
 import ListThumbnail from "#lib/ListThumbnail.svelte";
@@ -166,12 +167,6 @@ let browserTimeZone = $state("UTC");
 onMount(() => {
   browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 });
-let date = $derived(
-  new Intl.DateTimeFormat("en", {
-    dateStyle: "medium",
-    timeZone: data.timeZone,
-  }),
-);
 
 function parameters(
   selection = filters,
@@ -612,12 +607,12 @@ function rememberPosition(event: MouseEvent & { currentTarget: HTMLAnchorElement
                     <a class="feed-source" href={filtersUrl(filters, 1, item.feed_id, null)}
                       >{sources.get(item.feed_id)}</a
                     >
-                    <span aria-hidden="true">·</span>
-                    <time datetime={item.displayed_at.toISOString()}
-                      >{date.format(item.displayed_at)}</time
-                    >
+                    <FeedTimestamp
+                      value={item.displayed_at}
+                      published={item.has_publication_date}
+                      timeZone={data.timeZone} />
                     {#if item.byline}
-                      <span aria-hidden="true">·</span><span>{item.byline}</span>
+                      <span><span aria-hidden="true">·&nbsp;</span>{item.byline}</span>
                     {/if}
                     {#if !item.read_at}
                       <span class="unread-indicator">Unread</span>

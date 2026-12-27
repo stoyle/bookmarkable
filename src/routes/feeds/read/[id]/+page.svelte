@@ -3,6 +3,7 @@ import { fromAction } from "svelte/attachments";
 import { enhance } from "$app/forms";
 import { onMount, untrack } from "svelte";
 import { goto, invalidate } from "$app/navigation";
+import FeedTimestamp from "#lib/FeedTimestamp.svelte";
 import Icon from "#lib/Icon.svelte";
 import { compactDiscussionCount, discussionLabel } from "#lib/feed-view.ts";
 import { mobileReaderToolbar } from "#lib/mobile-reader-toolbar.ts";
@@ -100,12 +101,6 @@ let assetAction = $derived.by(() => {
   const query = viewQuery(fullArticle);
   return `?/readerAssets${querySuffix(query, "&")}`;
 });
-let date = $derived(
-  new Intl.DateTimeFormat("en", {
-    dateStyle: "medium",
-    timeZone: data.timeZone,
-  }),
-);
 
 function itemUrl(id: string, context = data.context) {
   return `/feeds/read/${id}${context}`;
@@ -319,10 +314,10 @@ $effect(() => {
       <header class="reader-heading">
         <p class="bookmark-meta">
           <span>{data.item.feed_title || new URL(data.item.feed_url).hostname}</span>
-          <span aria-hidden="true">·</span>
-          <time datetime={data.item.displayed_at.toISOString()}
-            >{date.format(data.item.displayed_at)}</time
-          >
+          <FeedTimestamp
+            value={data.item.displayed_at}
+            published={data.item.has_publication_date}
+            timeZone={data.timeZone} />
         </p>
         <h1 lang={fullArticle ? article?.language : undefined}>{title}</h1>
         {#if fullArticle && article?.byline}

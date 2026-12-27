@@ -55,6 +55,7 @@ interface Item {
   title: string;
   summary: string;
   displayed_at: Date;
+  has_publication_date: boolean;
   read_at: Date | null;
   bookmark_id: string | null;
   bookmark_read_at: Date | null;
@@ -244,7 +245,8 @@ export function feedInbox(
            "f",
          )}) matches ORDER BY name)
            ELSE ARRAY[]::text[] END AS hidden_by,
-         p.displayed_at, b.id AS bookmark_id, b.read_at AS bookmark_read_at,
+         p.displayed_at, i.published_at IS NOT NULL AS has_publication_date,
+         b.id AS bookmark_id, b.read_at AS bookmark_read_at,
          b.trashed_at AS bookmark_trashed_at
        FROM page p JOIN feed_items i ON i.id = p.id JOIN feed_subscriptions f ON f.id = i.feed_id
        LEFT JOIN bookmarks b ON b.owner_id = f.owner_id AND b.url_digest = i.url_digest
@@ -1007,6 +1009,7 @@ export async function feedReadingBatch(
            'source', coalesce(nullif(f.title, ''), split_part(f.url, '/', 3)),
            'byline', i.byline, 'text', left(coalesce(nullif(i.reader_text, ''), i.summary), $5::int),
            'displayedAt', coalesce(i.published_at, i.discovered_at),
+           'hasPublicationDate', i.published_at IS NOT NULL,
            'read', i.read_at IS NOT NULL,
            'thumbnail', CASE WHEN $4::boolean AND i.thumbnail_url IS NOT NULL
              THEN '/feeds/thumbnail/' || i.id || '?v=' || md5(i.thumbnail_url) END
@@ -1102,6 +1105,7 @@ export async function feedReadingItem(
       SELECT i.id, i.feed_id, i.title, i.url, i.discussion_url, i.discussion_count,
         i.byline, i.summary, i.reader_text, i.read_at,
         coalesce(i.published_at, i.discovered_at) AS displayed_at,
+        i.published_at IS NOT NULL AS has_publication_date,
         f.title AS feed_title, f.url AS feed_url,
         b.id AS bookmark_id, b.read_at AS bookmark_read_at,
         b.trashed_at AS bookmark_trashed_at,

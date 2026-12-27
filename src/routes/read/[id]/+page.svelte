@@ -24,6 +24,7 @@ import TagInput from "#lib/TagInput.svelte";
 import ThemePicker from "#lib/ThemePicker.svelte";
 import ShortcutHelp from "#lib/ShortcutHelp.svelte";
 import ShortcutHelpControls from "#lib/ShortcutHelpControls.svelte";
+import FeedTimestamp from "#lib/FeedTimestamp.svelte";
 import Icon from "#lib/Icon.svelte";
 import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
@@ -1571,8 +1572,7 @@ $effect(() => {
           <Icon name="rss" size={15} /> Saved feed item ·
           {bookmark.added_feed_title || bookmark.domain}
           {#if item.published_at}
-            <span aria-hidden="true">·</span>
-            <time datetime={item.published_at}>{date.format(new Date(item.published_at))}</time>
+            <FeedTimestamp value={item.published_at} published />
           {/if}
         </p>
         <h1>{item.title || displayTitle}</h1>

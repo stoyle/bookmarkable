@@ -143,6 +143,7 @@ try {
     assert.equal((await feedInbox(id, "read", 1)).matchingCount, 0);
     assert.equal(await feedUnreadCount(), 2);
     const [newer, older] = inbox.items;
+    assert.equal(older.has_publication_date, false);
     assert.equal((await feedReadingItem(newer.id, id))?.next_id, older.id);
     assert.equal((await feedReadingItem(older.id, id))?.previous_id, newer.id);
     const listedAt = new Date(Date.now() + 1000);
@@ -162,6 +163,7 @@ try {
     const story = reading.items.find((item) => item.url === article);
     assert.match(story?.thumbnail ?? "", /^\/feeds\/thumbnail\//);
     assert.equal(story?.text, "Full feed entry 1.");
+    assert.equal(story?.hasPublicationDate, false);
     assert.equal(await findFeedReadingText(story!.id), "Full feed entry 1.");
     const longText = "a".repeat(2200) + " more";
     await database().query(
@@ -298,6 +300,11 @@ try {
       "unread",
       null,
       listedAt,
+    );
+    assert.equal(afterPublisherEdit?.has_publication_date, true);
+    assert.equal(
+      afterPublisherEdit?.displayed_at.getTime(),
+      listedAt.getTime() + 1000,
     );
     assert.equal(afterPublisherEdit?.list_position, 2);
     assert.equal(afterPublisherEdit?.previous_id, newer.id);

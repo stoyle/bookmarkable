@@ -29,6 +29,27 @@ async function compilePage(
   return "data:text/javascript," + encodeURIComponent(code);
 }
 
+test("feed timestamps use the feed time zone and distinguish discovery from publication", async () => {
+  const { default: FeedTimestamp } = await import(
+    await compilePage("lib/FeedTimestamp.svelte")
+  );
+  const timestamp = "2026-06-15T22:07:00.000Z";
+  for (const [published, text] of [
+    [true, "16 Jun 2026, 00:07"],
+    [false, "First seen 16 Jun 2026, 00:07"],
+  ]) {
+    const props = {
+      value: published ? timestamp : new Date(timestamp),
+      published,
+      timeZone: "Europe/Oslo",
+    };
+    const html = render(FeedTimestamp, { props }).body;
+    const time = new JSDOM(html).window.document.querySelector("time");
+    assert.equal(time?.dateTime, timestamp);
+    assert.equal(time?.textContent.trim(), text);
+  }
+});
+
 test("reader paging preserves neighbor URLs and omits missing links", async () => {
   const { default: ReaderNeighbors } = await import(
     await compilePage("lib/ReaderNeighbors.svelte")
