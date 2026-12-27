@@ -153,3 +153,29 @@ test("paging from a full feed article links to each neighbor's excerpt", async (
     `/feeds/read/current${context}&resume=1&article=1`,
   );
 });
+
+test("YouTube reader never embeds on initial render and respects private mode", async () => {
+  const { default: Video } = await import(
+    await compilePage("lib/YouTubeReader.svelte", {
+      "$app/forms": "data:text/javascript,export function enhance(){}",
+      "./youtube.ts": import.meta.resolve("../src/lib/youtube.ts"),
+    })
+  );
+  for (const privateMode of [false, true]) {
+    const props = {
+      video: "Example0001",
+      title: "Garden",
+      privateMode,
+      importAction: "?/transcript",
+      saved: false,
+    };
+    const ui = JSDOM.fragment(render(Video, { props }).body);
+    assert.equal(ui.querySelector("iframe, img, script, link"), null);
+    assert.equal(ui.textContent?.includes("Load YouTube player"), !privateMode);
+    assert.equal(
+      ui.querySelector("a")?.getAttribute("href"),
+      "https://www.youtube.com/watch?v=Example0001",
+    );
+    assert.ok(ui.querySelector("textarea[name=transcript]"));
+  }
+});

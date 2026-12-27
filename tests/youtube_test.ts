@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readYouTubeMetadata } from "../src/lib/server/link-preview.ts";
-import { youtubeVideoId } from "../src/lib/youtube.ts";
+import { parseTranscript } from "../src/lib/server/youtube-transcript.ts";
+import { youtubeEmbedUrl, youtubeVideoId } from "../src/lib/youtube.ts";
 
 const id = "dQw4w9WgXcQ";
 
@@ -53,4 +54,20 @@ test("YouTube metadata keeps the title, channel and thumbnail", () => {
   );
   assert.throws(() => readYouTubeMetadata({ ...video, title: "" }));
   assert.throws(() => readYouTubeMetadata({ ...video, type: "rich" }));
+});
+
+test("player uses only the video ID and requests captions without autoplay", () => {
+  assert.equal(
+    youtubeEmbedUrl(id),
+    `https://www.youtube-nocookie.com/embed/${id}?cc_load_policy=1`,
+  );
+});
+
+test("transcripts are bounded plain text with no active markup", () => {
+  for (const bad of ["", "  ", null, "a\0b", "x".repeat(100001)])
+    assert.equal(parseTranscript(bad), null);
+  assert.deepEqual(parseTranscript("  A & B\r\n<iframe>\n\nNext  "), {
+    text: "A & B\n<iframe>\n\nNext",
+    html: "<p>A &amp; B<br>&lt;iframe&gt;</p><p>Next</p>",
+  });
 });

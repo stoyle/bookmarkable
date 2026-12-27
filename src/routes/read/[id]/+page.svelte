@@ -1,4 +1,5 @@
 <script lang="ts">
+import YouTubeReader from "#lib/YouTubeReader.svelte";
 import ConfirmationActions from "#lib/ConfirmationActions.svelte";
 import { fromAction } from "svelte/attachments";
 import { enhance, type SubmitFunction } from "$app/forms";
@@ -1250,11 +1251,16 @@ $effect(() => {
               >
             </summary>
             <div class="reader-tools-panel private-copy-panel">
-              <form method="POST" action={`?/capture&${viewParams}`} {@attach enhance(copyAction)}>
-                <button type="submit" class="button quiet" disabled={working || changingCopy}>
-                  {working ? "Refreshing private copy…" : "Refresh private copy"}
-                </button>
-              </form>
+              {#if !data.youtubeVideo}
+                <form
+                  method="POST"
+                  action={`?/capture&${viewParams}`}
+                  {@attach enhance(copyAction)}>
+                  <button type="submit" class="button quiet" disabled={working || changingCopy}>
+                    {working ? "Refreshing private copy…" : "Refresh private copy"}
+                  </button>
+                </form>
+              {/if}
               <form
                 method="POST"
                 action={`?/deleteCopy&${viewParams}`}
@@ -1693,6 +1699,18 @@ $effect(() => {
           hint="Highlights and passage notes are unavailable for this live article."
           originalUrl={bookmark.url} />
       {/if}
+      {#if data.youtubeVideo}
+        {#key bookmark.id}
+          <YouTubeReader
+            video={data.youtubeVideo}
+            title={displayTitle}
+            privateMode={data.privateReader}
+            saved={Boolean(articleHtml)}
+            importAction={bookmark.trashed_at || bookmark.copy_blocked || bookmark.latest_version
+              ? null
+              : `?/transcript&${viewParams}`} />
+        {/key}
+      {/if}
       {#if articleHtml}
         <article class="article-body" aria-label={displayTitle}>
           <!-- Article HTML is sanitized on the server. -->
@@ -1770,10 +1788,6 @@ $effect(() => {
             </div>
           {/if}
         </article>
-      {:else if data.youtubeVideo}
-        <a class="button primary" href={bookmark.url} target="_blank" rel="noreferrer">
-          <Icon name="external" size={16} /> Watch on YouTube
-        </a>
       {:else if data.liveArticle}
         {#if liveArticle}
           <PublisherCaptureNotice
@@ -1794,7 +1808,7 @@ $effect(() => {
             </p></noscript
           >
         {/if}
-      {:else}
+      {:else if !data.youtubeVideo}
         <p class="reader-status">
           A readable copy is unavailable.
           <a href={bookmark.url} target="_blank" rel="noreferrer">Open the original</a>.

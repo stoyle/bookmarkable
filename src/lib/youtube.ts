@@ -30,3 +30,9 @@ export function youtubeVideoId(input: string): string | null {
   }
   return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
 }
+
+export const transcriptLimit = 100_000;
+
+export function youtubeEmbedUrl(id: string) {
+  return `https://www.youtube-nocookie.com/embed/${id}?cc_load_policy=1`;
+}

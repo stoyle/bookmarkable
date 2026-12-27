@@ -46,6 +46,18 @@ Solid arrows show ownership or related records. Dotted arrows show actions. For
 example, saving a URL queues metadata work. Opening the link can load the
 article live. Choosing **Save private copy** stores a version in PostgreSQL.
 
+For YouTube bookmarks, **Load YouTube player** connects your browser directly
+to YouTube's privacy-enhanced player and requests captions when available.
+Private mode blocks the player. The server can still fetch video metadata and
+thumbnails when saving a link. To read a transcript on YouTube, open the video
+and choose **Show transcript** in its description if available.
+
+**Import transcript** accepts pasted text or a plain text file of up to 100,000
+characters. Save only text you have permission to copy. Saved transcripts
+support search, highlights and reading through connected assistants with library
+access. Use **Remove private copy** to delete a saved transcript and its
+highlights before importing a replacement.
+
 [Explore the data model](docs/database-schema.md) for account isolation, feed
 filters, capture jobs, article versions, sign-in and MCP grants.
 

@@ -1,3 +1,4 @@
+import { saveTranscript } from "../src/lib/server/youtube-transcript.ts";
 import { rememberLiveArticleSource } from "../src/lib/server/live-article-source.ts";
 import { publisherDomainPolicy } from "../src/lib/server/publisher-domains.ts";
 import { removeTag, tagCounts } from "../src/lib/server/tags.ts";
@@ -185,6 +186,27 @@ try {
   assert.equal(videoBookmark?.byline, "The channel");
   assert.equal(videoBookmark?.latest_version, null);
   assert.equal(videoBookmark?.url, "https://youtu.be/dQw4w9WgXcQ?t=30");
+  assert.equal(await saveTranscript(oldest.id, "Wrong type"), "unavailable");
+  assert.equal(await saveTranscript(video.id, "  "), "invalid");
+  assert.equal(
+    await withLibrary("00000000-0000-4000-8000-000000000099", () =>
+      saveTranscript(video.id, "Other account"),
+    ),
+    "unavailable",
+  );
+  assert.equal(await saveTranscript(video.id, "Transcript <img>"), "saved");
+  assert.equal(await saveTranscript(video.id, "Overwrite"), "unavailable");
+  assert.equal((await findBookmark(video.id))?.latest_version, 1);
+  const transcriptVersion = await db.query(
+    "SELECT article_html, article_text FROM bookmark_versions WHERE bookmark_id = $1",
+    [video.id],
+  );
+  assert.deepEqual(transcriptVersion.rows, [
+    {
+      article_html: "<p>Transcript &lt;img&gt;</p>",
+      article_text: "Transcript <img>",
+    },
+  ]);
   await db.query("DELETE FROM bookmarks WHERE id = $1", [video.id]);
   await db.query(
     "DELETE FROM jobs WHERE type = 'bookmark_metadata' AND state = 'succeeded'",
