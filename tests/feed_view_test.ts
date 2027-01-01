@@ -160,6 +160,14 @@ test("unread destinations share one heading and keep each count in its link", as
       ["/feeds?folder=design", "Design 3 unread"],
     ],
   );
+  const queue = JSDOM.fragment(
+    render(component, { props: { links, onclick: () => {} } }).body,
+  );
+  assert.equal(
+    queue.querySelectorAll('[data-sveltekit-preload-data="off"] a').length,
+    links.length,
+  );
+  assert.equal(list.querySelector("[data-sveltekit-preload-data]"), null);
   const empty = render(component, { props: { links: [] } });
   assert.equal(JSDOM.fragment(empty.body).querySelector("nav"), null);
 });

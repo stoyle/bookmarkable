@@ -11,7 +11,8 @@ const headingId = $props.id();
 </script>
 
 {#if links.length}
-  <nav aria-labelledby={headingId}>
+  <!-- The reading queue saves its final unread items on click, after a hover preload. -->
+  <nav aria-labelledby={headingId} data-sveltekit-preload-data={onclick ? "off" : undefined}>
     <header>
       <h2 id={headingId}>Continue reading</h2>
       <span aria-hidden="true">Unread</span>
