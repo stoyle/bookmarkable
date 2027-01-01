@@ -356,11 +356,17 @@ still in Trash are included. Publisher assets are referenced by URL.
 
 **Feeds** follows RSS and Atom in a separate inbox with its own read state. Add
 a feed URL from **Feed options** or import an OPML subscription list from
-**Import**. The inbox opens on **Unread**. While Bookmarkable is open in a
-visible tab, due feeds refresh roughly every 15 minutes. The production server
-checks hourly for feeds without a successful refresh in 24 hours. Recent feed
-downloads can be reused across subscriptions to the same URL in the same server
-process when the publisher marks the response as publicly cacheable. URLs with
+**Import**. The inbox opens on **Unread**. The Feeds badge counts unread
+items for the feed or folder and date range selected on this device. A small
+dot means you’re caught up there and have unread items elsewhere. The dot
+disappears when you’re caught up everywhere. You can turn both indicators
+off in **Feed options**.
+
+While Bookmarkable is open in a visible tab, due feeds refresh roughly every
+15 minutes. The production server checks hourly for feeds without a successful
+refresh in 24 hours. Recent feed downloads can be reused across subscriptions
+to the same URL in the same server process when the publisher marks the
+response as publicly cacheable. URLs with
 query parameters and manual checks use separate downloads. The inbox shows the
 latest check and lists individual check times and failures. Check feeds on
 demand from the inbox, or open one feed to refresh it manually. Failed feeds

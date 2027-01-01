@@ -31,6 +31,7 @@ import {
   feedInbox,
   feedReadingBatch,
   feedReadingItem,
+  feedUnreadBadge,
   feedUnreadCount,
   findFeedIconUrl,
   findFeedReadingText,
@@ -714,8 +715,27 @@ try {
     );
     assert.equal(await markAllFeedItemsRead(feed.id, day), 0);
     assert.equal(await feedUnreadCount(), 1);
+    const all = { feed: null, folder: null };
+    assert.deepEqual(await feedUnreadBadge(all), {
+      count: 1,
+      elsewhere: false,
+    });
+    assert.deepEqual(await feedUnreadBadge({ ...all, feed: feed.id, day }), {
+      count: 1,
+      elsewhere: true,
+    });
+    assert.deepEqual(await feedUnreadBadge({ ...all, folder: feed.folder }), {
+      count: 1,
+      elsewhere: false,
+    });
+    assert.deepEqual(await feedUnreadBadge({ ...all, folder: "unfiled" }), {
+      count: 1,
+      elsewhere: true,
+    });
     assert.equal(await markAllFeedItemsRead(null), 1);
     assert.equal(await feedUnreadCount(), 0);
+    assert.equal(await feedUnreadBadge(all), null);
+    assert.equal(await feedUnreadBadge({ ...all, folder: feed.folder }), null);
     await markFeedItem(updated.id, false);
     assert.equal(await markAllFeedItemsRead(null, undefined, "unfiled"), 0);
     assert.equal(await markAllFeedItemsRead(null, undefined, feed.folder), 1);
@@ -1028,6 +1048,8 @@ try {
       2,
     );
     assert.equal(await feedUnreadCount(target), 3);
+    const badge = () => feedUnreadBadge({ feed: target, folder: null });
+    assert.deepEqual(await badge(), { count: 3, elsewhere: false });
     assert.deepEqual(
       visible.items.map(({ id }) => id),
       [science, books, split],
@@ -1056,6 +1078,7 @@ try {
     assert.equal(read?.list_total, 3);
     assert.equal(read?.next_id, books);
     assert.equal(await markAllFeedItemsRead(target), 3);
+    assert.deepEqual(await badge(), { count: 1, elsewhere: true });
     assert.equal((await feedReadingItem(shopping, target))?.read_at, null);
 
     await seed(target, "New Black Friday specials", "", 0);
@@ -1115,6 +1138,7 @@ try {
     assert.deepEqual(multiSaved.folder_ids, [folder]);
     assert.equal(await feedUnreadCount(target), 0);
     assert.equal(await feedUnreadCount(outside), 0);
+    assert.equal(await badge(), null);
     return { rule: rule.id, item: shopping };
   });
 

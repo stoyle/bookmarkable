@@ -532,6 +532,15 @@ input[type="checkbox"]:disabled {
   text-align: center;
 }
 
+#library-navigation .unread-badge.elsewhere {
+  min-width: 0;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  background: var(--green);
+  opacity: 0.72;
+}
+
 .account-page .save-form {
   max-width: 34rem;
 }
