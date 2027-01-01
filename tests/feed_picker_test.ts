@@ -207,6 +207,66 @@ async function withPickerDom(
   }
 }
 
+test("searchable links accept typing on open and after navigating options", async () => {
+  await withPickerDom("<main></main>", async (window) => {
+    const { document } = window;
+    const target = document.querySelector("main")!;
+    const Picker = await compilePicker("client");
+    const { mount, flushSync, unmount } = await loadSvelteClient();
+    const instance = mount(Picker, {
+      target,
+      props: {
+        name: "feed",
+        label: "Feed or folder",
+        options: [
+          { value: "", label: "All feeds" },
+          { value: "tech", label: "Technology" },
+        ],
+        value: "",
+        searchPlaceholder: "Find a feed or folder",
+        hrefFor: (value: string) => `/feeds?folder=${value}`,
+      },
+    });
+    try {
+      flushSync();
+      const picker = target.querySelector("details")!;
+      const trigger = picker.querySelector("summary")!;
+      const search = picker.querySelector("input")!;
+      const press = (key: string, options: KeyboardEventInit = {}) => {
+        const event = new window.KeyboardEvent("keydown", {
+          key,
+          bubbles: true,
+          cancelable: true,
+          ...options,
+        });
+        document.activeElement!.dispatchEvent(event);
+        flushSync();
+        return event.defaultPrevented;
+      };
+      trigger.focus();
+      trigger.click();
+      picker.dispatchEvent(new window.Event("toggle"));
+      assert.equal(document.activeElement, search);
+      press("ArrowDown");
+      assert.equal(document.activeElement, picker.querySelector("a"));
+      assert.equal(press("k", { metaKey: true }), false);
+      assert.equal(press("T", { shiftKey: true }), true);
+      assert.equal(document.activeElement, search);
+      assert.equal(search.value, "T");
+      assert.equal(picker.querySelectorAll("a").length, 1);
+      assert.equal(
+        picker.querySelector("a")?.textContent?.trim(),
+        "Technology",
+      );
+      press("Escape");
+      assert.equal(picker.open, false);
+      assert.equal(document.activeElement, trigger);
+    } finally {
+      await unmount(instance);
+    }
+  });
+});
+
 test("bulk picker commits a label click even if focus leaves before activation", async () => {
   await withPickerDom(
     "<form></form><button>Outside</button>",

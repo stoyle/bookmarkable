@@ -41,6 +41,7 @@ let picker: HTMLDetailsElement;
 let trigger: HTMLElement;
 let optionList: HTMLDivElement;
 let searchField: HTMLInputElement | undefined = $state();
+let focusOnOpen = false;
 let query = $state("");
 let page = $state(0);
 let { selected, matches, hiddenSelection, currentPage, pageCount, offset, total } = $derived(
@@ -99,10 +100,17 @@ function handleKey(event: KeyboardEvent) {
     event.isComposing ||
     event.altKey ||
     event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey
+    event.metaKey
   )
     return;
+  // A touch or arrow key can leave focus on the trigger or an option.
+  if (searchField && event.target !== searchField && event.key.length === 1 && event.key !== " ") {
+    event.preventDefault();
+    searchField.focus();
+    search(query + event.key);
+    return;
+  }
+  if (event.shiftKey) return;
   const input = event.target instanceof HTMLInputElement ? event.target : null;
   const vertical = event.key === "ArrowDown" || event.key === "ArrowUp";
   const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
@@ -138,7 +146,7 @@ function handleKey(event: KeyboardEvent) {
   {@attach fromAction(dismissiblePopup)}
   ontoggle={() => {
     if (!picker.open) search("");
-    else if (!hrefFor) searchField?.focus();
+    else if (!hrefFor || focusOnOpen) searchField?.focus();
   }}>
   <summary
     class="button quiet choice-trigger"
@@ -148,6 +156,8 @@ function handleKey(event: KeyboardEvent) {
     tabindex={disabled ? -1 : undefined}
     onclick={(event) => {
       if (disabled) event.preventDefault();
+      // Keep the on-screen keyboard out of the way when tapping a list of links.
+      focusOnOpen = !("pointerType" in event && event.pointerType === "touch");
     }}>
     {#if current?.iconSrc}
       {@render choiceIcon(current.iconSrc)}
