@@ -102,7 +102,10 @@ let assetAction = $derived.by(() => {
   return `?/readerAssets${querySuffix(query, "&")}`;
 });
 
-function itemUrl(id: string, context = data.context) {
+function itemUrl(
+  id: string,
+  context = fullArticle && mode !== "private" ? `${data.context}&article=1` : data.context,
+) {
   return `/feeds/read/${id}${context}`;
 }
 

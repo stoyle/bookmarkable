@@ -1,6 +1,12 @@
 <script lang="ts">
 import type { unreadDestinations } from "./feed-view.ts";
-let { links }: { links: ReturnType<typeof unreadDestinations> } = $props();
+let {
+  links,
+  onclick,
+}: {
+  links: ReturnType<typeof unreadDestinations>;
+  onclick?: (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => void;
+} = $props();
 const headingId = $props.id();
 </script>
 
@@ -13,7 +19,7 @@ const headingId = $props.id();
     <ul>
       {#each links as link (link.href)}
         <li>
-          <a href={link.href}>
+          <a href={link.href} {onclick}>
             <span>{link.label}</span>
             <span class="unread-badge"
               >{link.count}<span class="visually-hidden">&nbsp;unread</span></span

@@ -19,7 +19,7 @@ let parked:
 </script>
 
 <script lang="ts">
-import { afterNavigate, beforeNavigate } from "$app/navigation";
+import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
 import { enhance, type SubmitFunction } from "$app/forms";
 import { tick, untrack } from "svelte";
 import { readingBatch, readingScrollRange, readingScrollState } from "#lib/feed-reading.ts";
@@ -239,11 +239,38 @@ function keydown(event: KeyboardEvent) {
   }
 }
 
+let finishing = $state(false);
+
+async function continueReading(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey ||
+    data.status === "read"
+  )
+    return;
+  event.preventDefault();
+  if (finishing) return;
+  finishing = true;
+  const href = event.currentTarget.href;
+  const current = navigation;
+  try {
+    if ((await progress.finish(items)) && current === navigation) {
+      await goto(href, { invalidate: ["app:feeds"] });
+    }
+  } finally {
+    finishing = false;
+  }
+}
+
 function scrolled() {
   const current = window.scrollY;
   const previous = previousScroll;
   previousScroll = current;
-  if (!active || !cards || !bar || current === previous || document.hidden) {
+  if (!active || finishing || !cards || !bar || current === previous || document.hidden) {
     return;
   }
   const state = readingScrollState(data.status, current > previous);
@@ -443,7 +470,12 @@ let exit: HTMLAnchorElement;
   {:else}
     <div class={["stream-end", { "end-of-queue": items.length > 0 }]}>
       <p>{items.length ? "End of this reading queue." : "No feed items match this view."}</p>
-      <ContinueFeeds links={data.more} />
+      {#if finishing}
+        <p role="status">Saving reading progress…</p>
+      {:else if $progress.failed}
+        <p role="alert">Couldn’t save reading progress. Choose a link to try again.</p>
+      {/if}
+      <ContinueFeeds links={data.more} onclick={continueReading} />
     </div>
   {/if}
 </main>

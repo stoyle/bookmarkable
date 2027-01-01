@@ -96,7 +96,7 @@ test("reader paging preserves neighbor URLs and omits missing links", async () =
   );
 });
 
-test("paging from a full feed article links to each neighbor's excerpt", async () => {
+test("feed paging keeps full Proxied and Direct articles open and preserves excerpts", async () => {
   const noop = (names: string[]) =>
     "data:text/javascript," +
     encodeURIComponent(
@@ -130,19 +130,32 @@ test("paging from a full feed article links to each neighbor's excerpt", async (
     fullArticle: true,
     resume: true,
   };
-  const { body } = render(FeedReader, { props: { data } });
-  const document = JSDOM.fragment(body);
-  assert.deepEqual(
-    [...document.querySelectorAll(".reader-neighbors a")].map((link) =>
-      link.getAttribute("href"),
-    ),
-    [
-      `/feeds/read/previous${context}`,
-      `/feeds/read/next${context}`,
-      `/feeds/read/previous${context}`,
-      `/feeds/read/next${context}`,
-    ],
-  );
+  for (const mode of ["proxied", "direct", "private"]) {
+    const context = `?view=read&listAt=123&assets=${mode}`;
+    for (const fullArticle of [true, false]) {
+      const { body } = render(FeedReader, {
+        props: {
+          data: {
+            ...data,
+            assetMode: mode,
+            style: mode === "private" ? "reader" : "original",
+            context,
+            fullArticle,
+          },
+        },
+      });
+      const document = JSDOM.fragment(body);
+      const suffix = fullArticle && mode !== "private" ? "&article=1" : "";
+      assert.deepEqual(
+        [...document.querySelectorAll(".reader-neighbors a")].map((link) =>
+          link.getAttribute("href"),
+        ),
+        ["previous", "next", "previous", "next"].map(
+          (id) => `/feeds/read/${id}${context}${suffix}`,
+        ),
+      );
+    }
+  }
   const excerpt = JSDOM.fragment(
     render(FeedReader, {
       props: { data: { ...data, fullArticle: false } },

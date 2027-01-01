@@ -25,7 +25,7 @@ export function readingProgress(write = writeReadingState) {
   const pending = new Map<string, { read: boolean; initial: boolean }>();
   const saved = new Map<string, boolean>();
   let unreadChange = 0;
-  let saving = false;
+  let saving: Promise<void> | undefined;
   let failed = false;
   const status = writable({ unreadChange, failed });
   const report = () => status.set({ unreadChange, failed });
@@ -42,9 +42,16 @@ export function readingProgress(write = writeReadingState) {
     if (previous !== unreadChange) report();
   }
 
-  async function save(retry = false) {
-    if (saving || (failed && !retry) || !pending.size) return;
-    saving = true;
+  function save(retry = false) {
+    if (saving) return saving;
+    if ((failed && !retry) || !pending.size) return Promise.resolve();
+    saving = flush().finally(() => {
+      saving = undefined;
+    });
+    return saving;
+  }
+
+  async function flush() {
     try {
       if (failed) {
         failed = false;
@@ -80,10 +87,14 @@ export function readingProgress(write = writeReadingState) {
     } catch {
       failed = true;
       report();
-    } finally {
-      saving = false;
     }
   }
 
-  return { subscribe: status.subscribe, setRead, save };
+  async function finish(items: readonly ReadingState[]) {
+    setRead(items, true);
+    await save(true);
+    return !failed;
+  }
+
+  return { subscribe: status.subscribe, setRead, save, finish };
 }

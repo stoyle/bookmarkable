@@ -138,3 +138,48 @@ test("a reading session keeps its feed filters and fixes the day at entry", () =
     `/feeds?feed=${feed}&topic=News&view=read&date=today&tz=Europe%2FOslo`,
   );
 });
+
+test("finishing a queue waits for scrolling and saves the unread tail in batches", async () => {
+  const items = Array.from({ length: 34 }, (_, i) => ({
+    id: String(i),
+    read: i === 1,
+  }));
+  const first = Promise.withResolvers<string[]>();
+  const writes: string[][] = [];
+  const progress = readingProgress(async (ids, read) => {
+    assert.equal(read, true);
+    writes.push(ids);
+    if (writes.length === 1) return first.promise;
+    return ids;
+  });
+  progress.setRead(items.slice(0, 1), true);
+  void progress.save();
+  const done = progress.finish(items);
+  assert.deepEqual(writes, [["0"]]);
+  first.resolve(["0"]);
+  assert.equal(await done, true);
+  assert.deepEqual(
+    writes.map((batch) => batch.length),
+    [1, 30, 2],
+  );
+  assert.deepEqual(
+    writes.flat(),
+    items.filter((item) => !item.read).map((item) => item.id),
+  );
+  assert.equal(get(progress).unreadChange, -33);
+});
+
+test("an unscrolled short queue can retry finishing after a failed save", async () => {
+  let attempts = 0;
+  const progress = readingProgress(async (ids) => {
+    if (++attempts === 1) throw new Error("offline");
+    return ids;
+  });
+  const items = [
+    { id: "one", read: false },
+    { id: "two", read: false },
+  ];
+  assert.equal(await progress.finish(items), false);
+  assert.equal(await progress.finish(items), true);
+  assert.deepEqual(get(progress), { unreadChange: -2, failed: false });
+});
