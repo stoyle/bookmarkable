@@ -489,6 +489,24 @@ export async function markFeedItems(ids: string[], read: boolean) {
   ).rows;
 }
 
+export function feedUnreadBadge({
+  feed,
+  folder,
+  day,
+}: {
+  feed: string | null;
+  folder: string | null;
+  day?: FeedDateRange;
+}) {
+  return withLibraryRead(async () => {
+    const count = await feedUnreadCount(feed, day, folder);
+    if (count) return { count, elsewhere: false };
+    if (!feed && !folder && !day) return null;
+    const elsewhere = await feedUnreadCount();
+    return elsewhere ? { count: elsewhere, elsewhere: true } : null;
+  });
+}
+
 export function feedUnreadCount(
   feed: string | null = null,
   day?: FeedDateRange,

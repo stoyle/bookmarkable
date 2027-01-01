@@ -11,7 +11,10 @@ import {
   setFeedFilters,
   unreadDestinations,
 } from "../src/lib/feed-view.ts";
-import { savedFeedFilters } from "../src/lib/server/feed-preferences.ts";
+import {
+  feedBadgeScope,
+  savedFeedFilters,
+} from "../src/lib/server/feed-preferences.ts";
 import { feedDateRange } from "../src/lib/server/feed-day.ts";
 
 test("feed links default to unread and keep old Today links working", () => {
@@ -82,6 +85,36 @@ test("returning to Feeds restores a single picker choice with the filters", () =
     );
   }
   assert.equal(savedFeedFilters(`feed=${id}&folder=unfiled`), `feed=${id}`);
+});
+
+test("the badge follows the displayed selection, then the device selection away from Feeds", () => {
+  const id = "777509c6-1dc6-428c-a0f5-3a388b0ed22a";
+  const saved = `folder=${id}&date=today&tz=Europe%2FOslo`;
+  const scope = (path: string) =>
+    feedBadgeScope(new URL(path, "https://example.org"), saved);
+  for (const path of [
+    "/library?folder=unfiled",
+    "/feeds",
+    "/feeds?hidden=1",
+    "/feeds/manage",
+  ]) {
+    const result = scope(path);
+    assert.equal(result.feed, null);
+    assert.equal(result.folder, id);
+    assert.equal(result.day?.zone, "Europe/Oslo");
+  }
+  assert.deepEqual(scope(`/feeds?feed=${id}&view=read&topic=News`), {
+    feed: id,
+    folder: null,
+    day: undefined,
+  });
+  assert.deepEqual(scope("/feeds?view=unread"), {
+    feed: null,
+    folder: null,
+    day: undefined,
+  });
+  assert.equal(scope("/feeds?folder=unfiled&date=earlier").day?.start, null);
+  assert.equal(scope("/feeds?folder=unfiled").folder, "unfiled");
 });
 
 test("All feeds drops the picker selection and Reset clears the saved preference", () => {

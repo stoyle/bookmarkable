@@ -19,6 +19,12 @@ import type { LayoutProps } from "./$types";
 
 let { children, data }: LayoutProps = $props();
 let filters = $derived(readLibraryFilters(page.url));
+const feedBadgeLabel = $derived.by(() => {
+  const badge = data.unreadFeeds;
+  if (!badge) return;
+  const unread = `${badge.count} unread feed ${badge.count === 1 ? "item" : "items"}`;
+  return badge.elsewhere ? `All caught up here. ${unread} elsewhere.` : unread;
+});
 let activeDestination = $derived(libraryDestination(page.url));
 let libraryPage = $derived(activeDestination !== "feeds" && activeDestination !== "more");
 let sidebarCollapsed = $state(false);
@@ -354,7 +360,11 @@ function closeMenuOnEscape(event: KeyboardEvent) {
   <a
     class={{ active, "desktop-library-link": desktopOnly }}
     aria-current={active ? "page" : undefined}
-    title={sidebarCollapsed ? item.label : undefined}
+    title={item.view === "feeds" && feedBadgeLabel
+      ? `Feeds · ${feedBadgeLabel}`
+      : sidebarCollapsed
+        ? item.label
+        : undefined}
     href={tabWindowHref(
       item.view === "feeds"
         ? "/feeds"
@@ -376,11 +386,12 @@ function closeMenuOnEscape(event: KeyboardEvent) {
         <span class="visually-hidden">{data.unread} unread</span>
       </span>
     {:else if item.view === "feeds" && data.unreadFeeds}
-      <span class="unread-badge" title={`${data.unreadFeeds} unread feed items`}>
-        {data.unreadFeeds > 99 ? "99+" : data.unreadFeeds}<span class="visually-hidden">
-          unread</span
-        >
+      <span class={["unread-badge", { elsewhere: data.unreadFeeds.elsewhere }]} aria-hidden="true">
+        {#if !data.unreadFeeds.elsewhere}
+          {data.unreadFeeds.count > 99 ? "99+" : data.unreadFeeds.count}
+        {/if}
       </span>
+      <span class="visually-hidden">{feedBadgeLabel}</span>
     {/if}
   </a>
 {/snippet}

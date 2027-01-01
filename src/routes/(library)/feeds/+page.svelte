@@ -107,10 +107,13 @@ $effect(() => {
   const query = feedFilterQuery(data);
   // Save only after display. Link preloading must not change preferences.
   try {
-    // biome-ignore lint/suspicious/noDocumentCookie: The server reads this UI preference before rendering.
+    // Remove the old, narrower cookie so it can't override the selection on /feeds.
+    // biome-ignore lint/suspicious/noDocumentCookie: Migrate the previous cookie path.
+    document.cookie = `${feedFilterCookie}=; Path=/feeds; Max-Age=0`;
+    // biome-ignore lint/suspicious/noDocumentCookie: Navigation needs the selection on every page.
     document.cookie = `${feedFilterCookie}=${encodeURIComponent(
       query,
-    )}; Path=/feeds; SameSite=Lax; Max-Age=${query ? 31536000 : 0}`;
+    )}; Path=/; SameSite=Lax; Max-Age=${query ? 31536000 : 0}`;
   } catch {
     // Explicit filter URLs still work when cookies are blocked.
   }
