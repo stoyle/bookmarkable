@@ -10,7 +10,11 @@ import { mobileReaderToolbar } from "#lib/mobile-reader-toolbar.ts";
 import type { BlockedReaderAsset } from "#lib/reader-asset-notice.ts";
 import ReaderAssetNotice from "#lib/ReaderAssetNotice.svelte";
 import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
-import { publisherCaptureNotice, publisherLiveNotice } from "#lib/publisher-capture-notice.ts";
+import {
+  canRetryLiveArticle,
+  publisherCaptureNotice,
+  publisherLiveNotice,
+} from "#lib/publisher-capture-notice.ts";
 import ReaderAssetsPicker from "#lib/ReaderAssetsPicker.svelte";
 import { readingOffset } from "#lib/reading-progress.ts";
 import ReaderTop from "#lib/ReaderTop.svelte";
@@ -367,7 +371,7 @@ $effect(() => {
           <a class="button quiet" href={privateUrl} data-sveltekit-reload>Read in Private</a>
         {/if}
         {@render feedExcerpt()}
-        {#if !restriction || failure.publisherRestriction === "robots_unavailable"}
+        {#if canRetryLiveArticle(failure.publisherRestriction)}
           <button type="button" class="button quiet" onclick={() => retry++}>Retry</button>
         {/if}
       {:else}

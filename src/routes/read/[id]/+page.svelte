@@ -34,6 +34,7 @@ import PublisherCaptureNotice from "#lib/PublisherCaptureNotice.svelte";
 import { type LiveArticle, liveReaderCache } from "#lib/live-reader-cache.ts";
 import {
   allowsLiveArticle,
+  canRetryLiveArticle,
   publisherCaptureNotice,
   publisherLiveNotice,
 } from "#lib/publisher-capture-notice.ts";
@@ -97,8 +98,7 @@ let feedFailure = $derived(
 );
 let feedRestriction = $derived(publisherCaptureNotice(feedFailure));
 let canLoadArticle = $derived(
-  feedFailure !== "publisher_no_transform" &&
-    (!feedRestriction || allowsLiveArticle(feedFailure)) &&
+  (!feedRestriction || allowsLiveArticle(feedFailure)) &&
     (!bookmark.trashed_at || Boolean(bookmark.latest_version)),
 );
 
@@ -1794,9 +1794,11 @@ $effect(() => {
               detail: liveArticle.error ?? liveFailure,
             }}
             originalUrl={bookmark.url} />
-          <button class="button quiet" type="button" onclick={() => liveRetry++}>
-            Retry live article
-          </button>
+          {#if canRetryLiveArticle(liveArticle.publisherRestriction)}
+            <button class="button quiet" type="button" onclick={() => liveRetry++}>
+              Retry live article
+            </button>
+          {/if}
         {:else}
           <p class="reader-status" role="status">Loading the live article…</p>
           <noscript

@@ -117,9 +117,7 @@ export const load: PageServerLoad = async ({
     const feedFailure = !bookmark.latest_version ? snapshot?.failure : null;
     const preferFeed =
       !bookmark.latest_version &&
-      (bookmark.trashed_at ||
-        publisherCaptureNotice(feedFailure) ||
-        feedFailure === "publisher_no_transform");
+      (bookmark.trashed_at || publisherCaptureNotice(feedFailure));
     const feedItem =
       snapshot && (source === "feed" || (source !== "article" && preferFeed))
         ? snapshot.item

@@ -1,7 +1,11 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import PublisherCaptureNotice from "./PublisherCaptureNotice.svelte";
-import { publisherCaptureNotice, type PublisherNotice } from "./publisher-capture-notice.ts";
+import {
+  canRetryLiveArticle,
+  publisherCaptureNotice,
+  type PublisherNotice,
+} from "./publisher-capture-notice.ts";
 
 let {
   endpoint,
@@ -75,9 +79,11 @@ $effect(() => {
     }}
     {originalUrl} />
   {@render fallback?.()}
-  <button type="button" class="button quiet live-retry" onclick={() => retry++}>
-    Retry live article
-  </button>
+  {#if canRetryLiveArticle(article.publisherRestriction)}
+    <button type="button" class="button quiet live-retry" onclick={() => retry++}>
+      Retry live article
+    </button>
+  {/if}
 {:else}
   <p class="reader-status" role="status">Loading the live article…</p>
   <noscript

@@ -18,6 +18,11 @@ export interface PublisherNotice {
 }
 
 const notices: Record<string, PublisherNotice> = {
+  publisher_no_transform: {
+    title: "Read on the publisher’s site",
+    detail:
+      "The publisher asks services to display this page in its original form. Open the original to read it.",
+  },
   publisher_subscription: {
     title: "Read on the publisher’s site",
     detail:
@@ -81,6 +86,10 @@ export function publisherCaptureNotice(
           : "HTML robots meta tag",
     },
   };
+}
+
+export function canRetryLiveArticle(restriction?: string) {
+  return !restriction || restriction === "robots_unavailable";
 }
 
 export function allowsLiveArticle(code: string | null | undefined) {

@@ -24,8 +24,33 @@ import {
   fetchPublicPage,
   PublicDownloadError,
 } from "../src/lib/server/public-url.ts";
-import { allowsLiveArticle } from "../src/lib/publisher-capture-notice.ts";
+import { feedArticleFailure } from "../src/lib/server/feed-article.ts";
+import {
+  canRetryLiveArticle,
+  allowsLiveArticle,
+} from "../src/lib/publisher-capture-notice.ts";
 import { parseRobots } from "../src/lib/server/robots.ts";
+
+test("reader offers the original instead of retrying a publisher restriction", () => {
+  const failure = (code: string) =>
+    feedArticleFailure(new PublicDownloadError(code, "test"), "unavailable");
+  const original = failure("publisher_no_transform");
+  assert.equal(original.publisherRestriction, "publisher_no_transform");
+  assert.match(original.error, /Open the original/);
+  assert.equal(canRetryLiveArticle(original.publisherRestriction), false);
+  assert.equal(
+    canRetryLiveArticle(failure("robots_disallowed").publisherRestriction),
+    false,
+  );
+  assert.equal(
+    canRetryLiveArticle(failure("robots_unavailable").publisherRestriction),
+    true,
+  );
+  assert.equal(
+    canRetryLiveArticle(failure("timeout").publisherRestriction),
+    true,
+  );
+});
 
 test("robots rules merge matching groups and compare paths and queries", () => {
   const allowed = parseRobots(`
